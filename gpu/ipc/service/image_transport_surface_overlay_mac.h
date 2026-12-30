@@ -134,9 +134,13 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
 
   // True when delayed commit is enabled for CADisplayLink.
   bool supports_delayed_commit_ = false;
+
   // Schedules a deferred CommitOrDelayPresentedFrameToCA() past the
   // post-VSync latch window.
   base::DeadlineTimer delayed_commit_timer_;
+
+  // True when `frame_interval_` is below `kMinFrameIntervalForDelayedCommit`.
+  bool frame_interval_too_short_for_delayed_commit_ = false;
 
   // True when scrolling frames wait for the next VSync callback before
   // committing (used with CVDisplayLink; disabled for CADisplayLink).

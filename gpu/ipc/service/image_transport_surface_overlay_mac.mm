@@ -87,6 +87,20 @@ bool SupportsDelayedCommit(bool has_post_vsync_latch_window) {
          base::FeatureList::IsEnabled(kCADisplayLinkDelayedCommit);
 }
 
+// Window after a VSync tick during which commits are delayed to avoid racing
+// with CoreAnimation's presentation latch. Empirically chosen via local
+// visual testing; keep it as small as possible so DisplayScheduler stays in
+// BeginFrameDeadlineMode::kImmediate.
+constexpr base::TimeDelta kPostVSyncLatchWindow = base::Milliseconds(2);
+
+// Minimum frame interval required to delay commits. On shorter intervals,
+// waiting past `kPostVSyncLatchWindow` can push a commit across the next
+// VSync boundary and may not reduce judder.
+// Reference intervals: 2.78 ms (360 Hz), 3.33 ms (300 Hz), 3.57 ms (280
+// Hz), and 4.17 ms (240 Hz).
+constexpr base::TimeDelta kMinFrameIntervalForDelayedCommit =
+    base::Milliseconds(3);
+
 // Record the delay from the system CVDisplayLink or CADisplaylink source to
 // CrGpuMain OnVSyncPresentation().
 void RecordVSyncCallbackDelay(base::TimeDelta delay) {
@@ -349,6 +363,7 @@ void ImageTransportSurfaceOverlayMacEGL::SetVSyncDisplayID(int64_t display_id,
   next_display_time_ = base::TimeTicks();
   vsync_callback_time_ = base::TimeTicks();
   last_commit_time_ = base::TimeTicks();
+  frame_interval_too_short_for_delayed_commit_ = false;
 
   display_link_mac_ = ui::DisplayLinkMac::GetForDisplay(display_id);
 
@@ -404,6 +419,8 @@ void ImageTransportSurfaceOverlayMacEGL::OnVSyncPresentation(
   if (params.display_times_valid) {
     next_display_time_ = params.display_timebase;
     frame_interval_ = params.display_interval;
+    frame_interval_too_short_for_delayed_commit_ =
+        frame_interval_ < kMinFrameIntervalForDelayedCommit;
   }
 
   if (params.callback_times_valid &&
@@ -438,17 +455,15 @@ void ImageTransportSurfaceOverlayMacEGL::CommitOrDelayPresentedFrameToCA() {
     return;
   }
 
-  // Empirically chosen via local visual testing. Keep this window as small as
-  // possible so DisplayScheduler stays in BeginFrameDeadlineMode::kImmediate.
-  constexpr base::TimeDelta kPostVSyncLatchWindow = base::Microseconds(2000);
-
   // Drain all queued frames that can safely commit now; stop as soon as a
   // delayed commit timer is running or the queue is empty.
   while (ca_layer_tree_coordinator_->NumPendingSwaps()) {
-    // Commit immediately on the first frame or when VSync callbacks or timing
-    // parameters are unavailable.
+    // Commit immediately on the first frame, when VSync callbacks or timing
+    // parameters are unavailable, or when the frame interval is too short for
+    // delayed commits.
     if (!vsync_callback_mac_ || vsync_callback_time_.is_null() ||
-        last_commit_time_.is_null() || !frame_interval_.is_positive()) {
+        last_commit_time_.is_null() || !frame_interval_.is_positive() ||
+        frame_interval_too_short_for_delayed_commit_) {
       CommitPresentedFrameToCA();
       continue;
     }

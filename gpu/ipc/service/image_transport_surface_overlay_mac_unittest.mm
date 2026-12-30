@@ -382,6 +382,83 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
   task_environment_.FastForwardBy(base::Milliseconds(5));
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
 }
+
+// Verifies the 3 ms minimum frame interval for delayed commits. While the
+// interval is below 3 ms, consecutive frames inside the 2 ms post-VSync latch
+// window commit immediately without scheduling a delayed-commit timer. Once
+// the interval reaches 3 ms, delayed commits resume and wait past the window.
+TEST_F(ImageTransportSurfaceOverlayMacTest,
+       DelayedCommitCommitsImmediatelyForShortFrameInterval) {
+  constexpr base::TimeDelta kShortInterval =
+      base::Microseconds(2778);  // 360Hz.
+  constexpr base::TimeDelta kMinInterval = base::Milliseconds(3);
+  surface_overlay_mac_->EnableDelayedCommitForTesting();
+
+  // Commit a priming frame so VSync callbacks stay alive, then commit a
+  // baseline frame at t0 + 2ms (CommitBaselineFrame() advances by 3ms, which
+  // would step past `kShortInterval`).
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
+      .WillOnce([this]() {
+        mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
+      });
+  PresentFrame(/*is_handling_interaction=*/false);
+  testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
+
+  SendVSync(t0, kShortInterval);
+  task_environment_.AdvanceClock(base::Milliseconds(2));
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
+      .WillOnce([this]() {
+        mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
+      });
+  PresentFrame(/*is_handling_interaction=*/false);
+  testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
+
+  // Present a consecutive frame 500us into the 2ms latch window at t1.
+  // Because `kShortInterval` is below 3ms, it commits immediately with no
+  // follow-up timer.
+  const base::TimeTicks t1 = t0 + kShortInterval;
+  task_environment_.AdvanceClock(t1 - base::TimeTicks::Now());
+  SendVSync(t1, kShortInterval);
+  task_environment_.AdvanceClock(base::Microseconds(500));
+
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
+      .WillOnce([this]() {
+        mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
+      });
+  PresentFrame(/*is_handling_interaction=*/false);
+  testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
+
+  const base::TimeTicks t2 = t1 + kShortInterval;
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
+      .Times(0);
+  task_environment_.FastForwardBy(t2 - base::TimeTicks::Now());
+  testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
+
+  // Once the interval reaches 3ms, delayed commit applies again and waits until
+  // t2 + 2ms.
+  SendVSync(t2, kMinInterval);
+  task_environment_.AdvanceClock(base::Microseconds(500));
+
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
+      .Times(0);
+  PresentFrame(/*is_handling_interaction=*/false);
+  task_environment_.FastForwardBy(base::Microseconds(1499));
+  testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
+
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
+      .WillOnce([this]() {
+        mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
+      });
+  task_environment_.FastForwardBy(base::Microseconds(1));
+  testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
+}
 #endif
 
 }  // namespace gpu
