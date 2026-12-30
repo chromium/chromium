@@ -1106,11 +1106,14 @@ lens::ClientToSearchMessage GetSearchHandshakeMessageProto(Profile* profile) {
   if (CanShareTabContext(profile)) {
     ping->add_capabilities(lens::ClientToSearchMessage::HandshakePing::TABS);
   }
+#if !BUILDFLAG(IS_ANDROID)
+  // Lens Overlay (`LensSearchController`) is not built on Android.
   ping->add_capabilities(lens::ClientToSearchMessage::HandshakePing::LENS);
   ping->add_capabilities(
       lens::ClientToSearchMessage::HandshakePing::LENS_CHIP_CORNER_CLOSE);
   ping->add_capabilities(
       lens::ClientToSearchMessage::HandshakePing::LENS_CHIP_ASPECT_RATIOS);
+#endif
   return message;
 }
 

@@ -325,7 +325,8 @@ lens::ClientToAimMessage GetHandshakeMessageProto();
 
 // Returns the `ClientToSearchMessage` containing the `HandshakePing`
 // with supported capabilities for `profile` (may be `nullptr`, in which case
-// tab-sharing capabilities are omitted).
+// tab-sharing capabilities are omitted). Lens capabilities are omitted on
+// Android where Lens Overlay is not supported.
 lens::ClientToSearchMessage GetSearchHandshakeMessageProto(Profile* profile);
 
 // Returns the serialized ClientToAimMessage containing the HandshakePing

@@ -15,6 +15,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
@@ -562,8 +563,9 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
   const std::string document_id = GetMainFrameDocumentId();
 
   // When `CanShareTabContext()` is false (no eligibility forced or `AimService`
-  // configured), `TABS` is omitted and `LENS`, `LENS_CHIP_CORNER_CLOSE`, and
-  // `LENS_CHIP_ASPECT_RATIOS` are included.
+  // configured), `TABS` is omitted. `LENS`, `LENS_CHIP_CORNER_CLOSE`, and
+  // `LENS_CHIP_ASPECT_RATIOS` are only included on non-Android where Lens
+  // Overlay is supported.
   {
     base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
     handler_->GetHandshakeMessage(document_id, handshake_future.GetCallback());
@@ -572,14 +574,22 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
         handshake_wrapper.As<lens::ClientToSearchMessage>();
     ASSERT_TRUE(handshake.has_value());
     ASSERT_TRUE(handshake->has_handshake_ping());
+#if BUILDFLAG(IS_ANDROID)
+    EXPECT_THAT(handshake->handshake_ping().capabilities(), testing::IsEmpty());
+    // Ensure an empty `HandshakePing` still serializes non-empty wire bytes so
+    // `background.ts` does not drop it as an empty payload.
+    EXPECT_GT(handshake->ByteSizeLong(), 0u);
+#else
     EXPECT_THAT(handshake->handshake_ping().capabilities(),
                 testing::ElementsAre(HandshakePing::LENS,
                                      HandshakePing::LENS_CHIP_CORNER_CLOSE,
                                      HandshakePing::LENS_CHIP_ASPECT_RATIOS));
+#endif
   }
 
-  // When `CanShareTabContext()` is true, `TABS`, `LENS`,
-  // `LENS_CHIP_CORNER_CLOSE`, and `LENS_CHIP_ASPECT_RATIOS` are included.
+  // When `CanShareTabContext()` is true, `TABS` is included (and `LENS`,
+  // `LENS_CHIP_CORNER_CLOSE`, and `LENS_CHIP_ASPECT_RATIOS` only on
+  // non-Android).
   {
     base::test::ScopedFeatureList force_eligibility;
     force_eligibility.InitAndEnableFeature(
@@ -592,10 +602,15 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
         handshake_wrapper.As<lens::ClientToSearchMessage>();
     ASSERT_TRUE(handshake.has_value());
     ASSERT_TRUE(handshake->has_handshake_ping());
+#if BUILDFLAG(IS_ANDROID)
+    EXPECT_THAT(handshake->handshake_ping().capabilities(),
+                testing::ElementsAre(HandshakePing::TABS));
+#else
     EXPECT_THAT(handshake->handshake_ping().capabilities(),
                 testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
                                      HandshakePing::LENS_CHIP_CORNER_CLOSE,
                                      HandshakePing::LENS_CHIP_ASPECT_RATIOS));
+#endif
   }
 }
 

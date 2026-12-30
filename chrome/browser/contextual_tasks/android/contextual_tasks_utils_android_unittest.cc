@@ -6,15 +6,21 @@
 
 #include <memory>
 
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/contextual_search/contextual_search_service.h"
+#include "components/contextual_search/pref_names.h"
+#include "components/contextual_tasks/public/features.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/lens_server_proto/search_communication.pb.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/base/test/mock_base_window.h"
@@ -167,6 +173,62 @@ TEST_F(ContextualTasksUtilsAndroidTest,
   EXPECT_FALSE(ShouldUseDarkModeForWebContents(web_contents.get()));
 
   webui::SetBrowserWindowInterface(web_contents.get(), nullptr);
+}
+
+TEST_F(ContextualTasksUtilsAndroidTest,
+       GetSearchHandshakeMessageProto_OmitsLensCapabilities) {
+  using HandshakePing = lens::ClientToSearchMessage::HandshakePing;
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kContextualTasksForceEntryPointEligibility},
+      /*disabled_features=*/{kContextualTasksRearchitecture});
+
+  // Regular profile with tab sharing enabled includes only `TABS`.
+  lens::ClientToSearchMessage regular_msg =
+      GetSearchHandshakeMessageProto(profile_.get());
+  ASSERT_TRUE(regular_msg.has_handshake_ping());
+  EXPECT_THAT(regular_msg.handshake_ping().capabilities(),
+              testing::ElementsAre(HandshakePing::TABS));
+
+  // Incognito (OTR) profile omits `TABS` when rearchitecture is disabled.
+  Profile* otr_profile = profile_->GetPrimaryOTRProfile(true);
+  lens::ClientToSearchMessage otr_msg =
+      GetSearchHandshakeMessageProto(otr_profile);
+  ASSERT_TRUE(otr_msg.has_handshake_ping());
+  EXPECT_THAT(otr_msg.handshake_ping().capabilities(), testing::IsEmpty());
+  EXPECT_GT(otr_msg.ByteSizeLong(), 0u);
+
+  // Incognito (OTR) profile includes only `TABS` when rearchitecture is
+  // enabled.
+  {
+    base::test::ScopedFeatureList rearch_feature_list;
+    rearch_feature_list.InitAndEnableFeature(kContextualTasksRearchitecture);
+    lens::ClientToSearchMessage otr_rearch_msg =
+        GetSearchHandshakeMessageProto(otr_profile);
+    ASSERT_TRUE(otr_rearch_msg.has_handshake_ping());
+    EXPECT_THAT(otr_rearch_msg.handshake_ping().capabilities(),
+                testing::ElementsAre(HandshakePing::TABS));
+  }
+
+  // Null profile omits both `TABS` and Lens capabilities.
+  lens::ClientToSearchMessage null_msg =
+      GetSearchHandshakeMessageProto(nullptr);
+  ASSERT_TRUE(null_msg.has_handshake_ping());
+  EXPECT_THAT(null_msg.handshake_ping().capabilities(), testing::IsEmpty());
+  EXPECT_GT(null_msg.ByteSizeLong(), 0u);
+
+  // Disabling context sharing via pref omits both `TABS` and Lens capabilities.
+  profile_->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kDisabled));
+  lens::ClientToSearchMessage disabled_pref_msg =
+      GetSearchHandshakeMessageProto(profile_.get());
+  ASSERT_TRUE(disabled_pref_msg.has_handshake_ping());
+  EXPECT_THAT(disabled_pref_msg.handshake_ping().capabilities(),
+              testing::IsEmpty());
+  EXPECT_GT(disabled_pref_msg.ByteSizeLong(), 0u);
 }
 
 }  // namespace
