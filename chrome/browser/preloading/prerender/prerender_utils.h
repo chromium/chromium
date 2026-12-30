@@ -7,6 +7,7 @@
 
 class GURL;
 class Profile;
+class TemplateURLService;
 
 namespace content {
 class BrowserContext;
@@ -28,7 +29,22 @@ extern const char kDefaultSearchEngineMetricSuffix[];
 extern const char kDirectUrlInputMetricSuffix[];
 // LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/histograms.xml:PagePreloadingTriggerType, //tools/metrics/histograms/metadata/page/histograms.xml:PagePreloadingTriggerType)
 
-bool IsPrewarmUrl(const GURL& url, const url::Origin& dse_origin);
+// Returns the configured prewarm URL (kPrewarmUrlOverride, or the default
+// Google warmup page) before applying the Google search host override.
+GURL GetBasePrewarmUrl();
+
+// Returns the prewarm URL for `template_url_service`'s default search
+// provider. Applies the Google search host override only when the default
+// search provider is the built-in non-policy Google engine (matching
+// TemplateURLRef::GetGoogleBaseURLValue()), so non-Google, custom, and
+// policy-set search engines don't activate the field trial or drop prewarm.
+GURL GetPrewarmUrl(const TemplateURLService& template_url_service);
+
+bool IsPrewarmUrl(const GURL& url,
+                  const url::Origin& dse_origin,
+                  bool use_google_search_host_override);
+bool IsPrewarmUrl(const GURL& url,
+                  const TemplateURLService& template_url_service);
 
 bool IsDefaultSearchEngine(Profile* profile, const GURL& url);
 

@@ -16,7 +16,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/after_startup_task_utils.h"
 #include "chrome/browser/browser_features.h"
-#include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/headless/headless_mode_util.h"
 #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
@@ -59,6 +58,7 @@
 #include "net/http/http_response_headers.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -658,14 +658,10 @@ PrerenderManager::PrewarmDecision PrerenderManager::ShouldPrewarm(
     // is implemented in the CDP.
     return PrewarmDecision::kDebuggerAttached;
   }
-  prewarm_url = prewarm_url_for_testing_.value_or(
-      ChromeContentBrowserClient::GetPrewarmUrl());
-  if (!prewarm_url.is_valid()) {
-    // A valid URL would not be provided if the feature is enabled from
-    // chrome://flags, or arbitrary command line options.
-    return PrewarmDecision::kInvalidUrl;
-  }
-  if (!prewarm_url_for_testing_.has_value()) {
+  std::optional<url::Origin> dse_origin;
+  if (prewarm_url_for_testing_.has_value()) {
+    prewarm_url = *prewarm_url_for_testing_;
+  } else {
     // Check if the prewarm URL is aligned with the default search provider.
     // This check should be done only when the feature is correctly configured
     // for the production.
@@ -677,10 +673,16 @@ PrerenderManager::PrewarmDecision PrerenderManager::ShouldPrewarm(
     if (!template_url_service) {
       return PrewarmDecision::kNoTemplateUrlService;
     }
-    if (!template_url_service->GetDefaultSearchProviderOrigin()
-             .IsSameOriginWith(prewarm_url)) {
-      return PrewarmDecision::kNotSameOriginWithDSE;
-    }
+    dse_origin = template_url_service->GetDefaultSearchProviderOrigin();
+    prewarm_url = prerender_utils::GetPrewarmUrl(*template_url_service);
+  }
+  if (!prewarm_url.is_valid()) {
+    // A valid URL would not be provided if the feature is enabled from
+    // chrome://flags, or arbitrary command line options.
+    return PrewarmDecision::kInvalidUrl;
+  }
+  if (dse_origin && !dse_origin->IsSameOriginWith(prewarm_url)) {
+    return PrewarmDecision::kNotSameOriginWithDSE;
   }
   if (web_contents()->GetPictureInPictureOptions().has_value()) {
     // Disables the feature in the Picture-in-Picture window as it disallows

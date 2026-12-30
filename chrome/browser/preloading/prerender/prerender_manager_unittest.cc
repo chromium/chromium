@@ -7,6 +7,8 @@
 #include <memory>
 #include <string>
 
+#include "base/feature_list.h"
+#include "base/metrics/field_trial.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -23,14 +25,19 @@
 #include "chrome/browser/preloading/search_preload/search_preload_pipeline_manager.h"
 #include "chrome/browser/preloading/search_preload/search_preload_service.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/page_load_metrics/google/browser/search_preload_process_data.h"
 #include "components/page_load_metrics/google/browser/search_prewarm_outcome.h"
+#include "components/prefs/pref_service.h"
+#include "components/search_engines/default_search_manager.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_data_util.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/preloading.h"
@@ -48,6 +55,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -837,6 +845,184 @@ TEST_F(PrerenderManagerTest, PrewarmDisableOnStartup) {
   } else {
     AfterStartupTaskUtils::UnsafeResetForTesting();
   }
+}
+
+// Initializes `kPrewarm` and `kGoogleSearchHostOverride` before
+// `ChromeRenderViewHostTestHarness` creates `BrowserTaskEnvironment`, and tears
+// them down after teardown, avoiding TSAN data races on `base::FeatureList`.
+class GoogleSearchHostOverridePrewarmFeatureMixin {
+ protected:
+  GoogleSearchHostOverridePrewarmFeatureMixin() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kPrewarm, {}},
+         {google_util::kGoogleSearchHostOverride,
+          {{google_util::kGoogleSearchHostOverrideHostname.name,
+            "alt.google.com"}}}},
+        {features::kPrewarmDisableOnStartup});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class PrerenderManagerGoogleSearchHostOverrideTest
+    : private GoogleSearchHostOverridePrewarmFeatureMixin,
+      public ChromeRenderViewHostTestHarness {
+ public:
+  void SetUp() override {
+    ChromeRenderViewHostTestHarness::SetUp();
+
+    // Configure a non-Google default search provider pref before constructing
+    // `TemplateURLService` so `Init()` does not load the built-in Google engine
+    // and activate `kGoogleSearchHostOverride` during setup.
+    TemplateURLData initial_dse;
+    initial_dse.SetShortName(u"Initial");
+    initial_dse.SetKeyword(u"initial");
+    initial_dse.SetURL("http://127.0.0.1:8080/title1.html?q={searchTerms}");
+    profile()->GetPrefs()->SetDict(
+        DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+        TemplateURLDataToDictionary(initial_dse));
+
+    TemplateURLServiceFactoryTestUtil factory_util(profile());
+
+    PrerenderManager::CreateForWebContents(web_contents());
+    ASSERT_TRUE(PrerenderManager::FromWebContents(web_contents()));
+    web_contents_delegate_ =
+        std::make_unique<content::test::ScopedPrerenderWebContentsDelegate>(
+            *web_contents());
+  }
+
+  void TearDown() override {
+    web_contents_delegate_.reset();
+    ChromeRenderViewHostTestHarness::TearDown();
+  }
+
+ protected:
+  PrerenderManager* prerender_manager() {
+    return PrerenderManager::FromWebContents(web_contents());
+  }
+
+ private:
+  std::unique_ptr<content::test::ScopedPrerenderWebContentsDelegate>
+      web_contents_delegate_;
+};
+
+// Checks that trying to prewarm with a non-Google default search engine
+// doesn't activate the Google search host override field trial.
+TEST_F(PrerenderManagerGoogleSearchHostOverrideTest,
+       PrewarmWithNonGoogleDSEDoesNotActivateGoogleSearchHostOverride) {
+  base::HistogramTester histogram_tester;
+
+  // The fixture's default search engine is a non-Google HTTP engine on a
+  // non-default port.
+  EXPECT_FALSE(prerender_manager()->MaybeStartPrewarmSearchResult());
+  histogram_tester.ExpectUniqueSample(
+      "Prerender.Experimental.PrewarmDecision",
+      PrerenderManager::PrewarmDecision::kNotSameOriginWithDSE, 1);
+
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  ASSERT_TRUE(trial);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Also test an HTTPS default-port non-Google DSE to verify prewarm does not
+  // activate the trial for non-built-in search engines.
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  TemplateURLData template_url_data;
+  template_url_data.SetURL("https://example.com/?q={searchTerms}");
+  template_url_service->SetUserSelectedDefaultSearchProvider(
+      template_url_service->Add(
+          std::make_unique<TemplateURL>(template_url_data)));
+
+  EXPECT_FALSE(prerender_manager()->MaybeStartPrewarmSearchResult());
+  histogram_tester.ExpectUniqueSample(
+      "Prerender.Experimental.PrewarmDecision",
+      PrerenderManager::PrewarmDecision::kNotSameOriginWithDSE, 2);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Reading the prewarm URL queries the override and activates the trial.
+  EXPECT_EQ(GURL("https://alt.google.com/search/warmup.html"),
+            ChromeContentBrowserClient::GetPrewarmUrl());
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+}
+
+// Checks that custom and policy-set www.google.com DSEs keep using the base
+// prewarm URL without activating the Google search host override field trial.
+TEST_F(PrerenderManagerGoogleSearchHostOverrideTest,
+       PrewarmWithPolicyOrCustomGoogleDSEDoesNotActivateOverride) {
+  base::HistogramTester histogram_tester;
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  const GURL www_prewarm("https://www.google.com/search/warmup.html");
+  const GURL alt_prewarm("https://alt.google.com/search/warmup.html");
+
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  ASSERT_TRUE(trial);
+
+  // User-created custom www.google.com DSE (prepopulate_id == 0).
+  {
+    TemplateURLData custom_google;
+    custom_google.SetShortName(u"Custom Google");
+    custom_google.SetKeyword(u"custom-google");
+    custom_google.SetURL("https://www.google.com/search?q={searchTerms}");
+    template_url_service->SetUserSelectedDefaultSearchProvider(
+        template_url_service->Add(
+            std::make_unique<TemplateURL>(custom_google)));
+
+    EXPECT_EQ(www_prewarm,
+              prerender_utils::GetPrewarmUrl(*template_url_service));
+    EXPECT_TRUE(
+        prerender_utils::IsPrewarmUrl(www_prewarm, *template_url_service));
+    EXPECT_FALSE(
+        prerender_utils::IsPrewarmUrl(alt_prewarm, *template_url_service));
+
+    content::test::PrerenderHostRegistryObserver registry_observer(
+        *web_contents());
+    EXPECT_TRUE(prerender_manager()->MaybeStartPrewarmSearchResult());
+    registry_observer.WaitForTrigger(www_prewarm);
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+    prerender_manager()->StopPrewarmSearchResultForTesting();
+  }
+
+  // Policy-set www.google.com DSE (even with Google's prepopulate_id).
+  {
+    TemplateURLData policy_google;
+    policy_google.SetShortName(u"Policy Google");
+    policy_google.SetKeyword(u"policy-google");
+    policy_google.SetURL("https://www.google.com/search?q={searchTerms}");
+    policy_google.prepopulate_id = TemplateURLPrepopulateData::google.id;
+    policy_google.policy_origin =
+        TemplateURLData::PolicyOrigin::kDefaultSearchProvider;
+    ASSERT_TRUE(template_url_service->ApplyDefaultSearchChangeForTesting(
+        &policy_google, DefaultSearchManager::FROM_POLICY));
+    const TemplateURL* dse = template_url_service->GetDefaultSearchProvider();
+    ASSERT_TRUE(dse);
+    ASSERT_TRUE(dse->CreatedByPolicy());
+    ASSERT_EQ(dse->prepopulate_id(), TemplateURLPrepopulateData::google.id);
+
+    EXPECT_EQ(www_prewarm,
+              prerender_utils::GetPrewarmUrl(*template_url_service));
+    EXPECT_TRUE(
+        prerender_utils::IsPrewarmUrl(www_prewarm, *template_url_service));
+    EXPECT_FALSE(
+        prerender_utils::IsPrewarmUrl(alt_prewarm, *template_url_service));
+
+    content::test::PrerenderHostRegistryObserver registry_observer(
+        *web_contents());
+    EXPECT_TRUE(prerender_manager()->MaybeStartPrewarmSearchResult());
+    registry_observer.WaitForTrigger(www_prewarm);
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+    prerender_manager()->StopPrewarmSearchResultForTesting();
+  }
+
+  histogram_tester.ExpectUniqueSample("Prerender.Experimental.PrewarmDecision",
+                                      PrerenderManager::PrewarmDecision::kReady,
+                                      2);
 }
 
 class PrerenderManagerPageLoadAndTabSwitchAfterPaintTest

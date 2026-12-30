@@ -164,6 +164,7 @@ if (!is_android) {
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
     sources = [
+      "google_search_host_override_browsertest.cc",
       "template_url_scraper_browsertest.cc",
       "template_url_service_browsertest.cc",
     ]
@@ -171,7 +172,18 @@ if (!is_android) {
     deps = [
       ":search_engines",
       "//base",
+      "//base/test:test_support",
+      "//chrome/browser:chrome_content_browser_client",
+      "//chrome/browser/preloading",
+      "//chrome/browser/preloading/prerender",
       "//chrome/test:test_support",
+      "//chrome/test/base:browser_test_waiters",
+      "//chrome/test/base:chrome_test_utils",
+      "//components/google/core/common",
+      "//components/google/core/common:search_host_override",
+      "//components/regional_capabilities",
+      "//components/search_engines",
+      "//content/public/browser",
       "//content/test:test_support",
       "//net:test_support",
       "//testing/gtest",

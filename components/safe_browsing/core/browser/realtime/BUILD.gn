@@ -67,6 +67,7 @@ static_library("enterprise_url_lookup_service") {
     "//base",
     "//components/enterprise/common/proto:connectors_proto",
     "//components/enterprise/connectors/core",
+    "//components/google/core/common",
     "//components/policy/core/common",
     "//components/prefs",
     "//components/safe_browsing/core/browser:referrer_chain_provider",

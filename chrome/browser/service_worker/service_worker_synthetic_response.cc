@@ -43,7 +43,7 @@ bool IsServiceWorkerSyntheticResponseAllowed(
 
   // Prewarm page can be treated as a DSE. As we don't want to enable synthetic
   // response on the prewarm page, manually exclude it.
-  if (prerender_utils::IsPrewarmUrl(url, dse_origin)) {
+  if (prerender_utils::IsPrewarmUrl(url, *template_url_service)) {
     return false;
   }
 

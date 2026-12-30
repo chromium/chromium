@@ -164,7 +164,6 @@
 #include "chrome/browser/preloading/prefetch/search_prefetch/field_trial_settings.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_prefetch_url_loader.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_prefetch_url_loader_interceptor.h"
-#include "chrome/browser/preloading/preloading_features.h"
 #include "chrome/browser/preloading/preloading_prefs.h"
 #include "chrome/browser/preloading/preloading_utils.h"
 #include "chrome/browser/preloading/prerender/prerender_utils.h"
@@ -1705,13 +1704,10 @@ bool IsWebUIBundledCodeCacheEnabledForSite(const GURL& site_url) {
 
 // static
 GURL ChromeContentBrowserClient::GetPrewarmUrl() {
-  const std::string override_url = features::kPrewarmUrlOverride.Get();
-  if (!override_url.empty()) {
-    return GURL(override_url);
-  }
-  static const base::NoDestructor<GURL> kDefaultUrl(
-      "https://www.google.com/search/warmup.html");
-  return *kDefaultUrl;
+  // The prewarm page has to share the default search engine's origin, which
+  // follows the Google search host override.
+  return google_util::ApplyGoogleSearchHostOverride(
+      prerender_utils::GetBasePrewarmUrl());
 }
 
 // static

@@ -7,13 +7,16 @@
 #include <optional>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/policy/dm_token_utils.h"
 #include "chrome/browser/safe_browsing/chrome_user_population_helper.h"
@@ -24,6 +27,7 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/enterprise/common/proto/synced/browser_events.pb.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/policy/core/common/cloud/dm_token.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/policy_types.h"
@@ -722,6 +726,43 @@ TEST_F(ChromeEnterpriseRealTimeUrlLookupServiceTest, CanCheckUrl) {
         enterprise_rt_service()->CanCheckUrl(GURL("chrome-native://newtab")));
     EXPECT_FALSE(enterprise_rt_service()->CanCheckUrl(
         GURL("https://www.google.com/search/warmup.html")));
+    EXPECT_TRUE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://alt.google.com/search/warmup.html")));
+  }
+
+  // The warmup page follows the Google search host override, without
+  // activating the field trial for non-warmup paths or non-Google hosts.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeaturesAndParameters(
+        {{kEnterpriseRealTimeUrlCheckUrlSkiplist, {}},
+         {google_util::kGoogleSearchHostOverride,
+          {{google_util::kGoogleSearchHostOverrideHostname.name,
+            "alt.google.com"}}}},
+        {});
+    EXPECT_FALSE(enterprise_rt_service()->CanCheckUrl(GURL()));
+    EXPECT_FALSE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://www.google.com/search/warmup.html")));
+    EXPECT_TRUE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://example.com/search/warmup.html")));
+    EXPECT_TRUE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://alt.google.com/search?q=warmup")));
+    EXPECT_TRUE(enterprise_rt_service()->CanCheckUrl(
+        GURL("http://alt.google.com/search/warmup.html")));
+    EXPECT_TRUE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://alt.google.com/search/warmup.html?a=b")));
+    EXPECT_TRUE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://alt.google.com:8443/search/warmup.html")));
+
+    base::FieldTrial* trial = base::FeatureList::GetFieldTrial(
+        google_util::kGoogleSearchHostOverride);
+    ASSERT_TRUE(trial);
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+    EXPECT_FALSE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://alt.google.com/search/warmup.html")));
+    EXPECT_TRUE(enterprise_rt_service()->CanCheckUrl(
+        GURL("https://other.google.com/search/warmup.html")));
   }
 }
 

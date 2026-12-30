@@ -55,6 +55,7 @@ source_set("impl") {
     "//chrome/browser/ui/browser_window",
     "//chrome/common:chrome_features",
     "//components/content_settings/browser",
+    "//components/google/core/common",
     "//components/optimization_guide/core:features",
     "//components/page_load_metrics/browser",
     "//components/page_load_metrics/google/browser",
@@ -154,6 +155,7 @@ source_set("unit_tests") {
 
   sources = [
     "prerender_manager_unittest.cc",
+    "prerender_utils_unittest.cc",
     "search_preload_progress_service_unittest.cc",
   ]
 
@@ -165,9 +167,11 @@ source_set("unit_tests") {
     "//chrome/browser/preloading:test_support",
     "//chrome/browser/preloading/search_preload",
     "//chrome/browser/preloading/search_preload:feature",
+    "//chrome/browser/search_engines",
     "//chrome/browser/search_engines:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//components/account_id",
+    "//components/google/core/common:search_host_override",
     "//components/page_load_metrics/google/browser",
     "//components/search_engines",
     "//components/tabs:public",

@@ -17,6 +17,7 @@
 #include "components/enterprise/common/proto/synced/browser_events.pb.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/connectors_service_base.h"
+#include "components/google/core/common/google_util.h"
 #include "components/policy/core/common/cloud/dm_token.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/policy_types.h"
@@ -37,6 +38,7 @@
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace safe_browsing {
 
@@ -299,7 +301,20 @@ bool ChromeEnterpriseRealTimeUrlLookupService::CanCheckUrl(const GURL& url) {
         });
 
     // `GURL::spec()` must not be called on invalid URLs.
-    return url.is_valid() && !kSkippedUrls.contains(url.spec());
+    if (!url.is_valid() || kSkippedUrls.contains(url.spec())) {
+      return false;
+    }
+    // The warmup page follows the Google search host override. Pre-check
+    // non-host components and delegate the host check so other URLs don't
+    // query the feature.
+    if (url.SchemeIs(url::kHttpsScheme) && !url.has_port() &&
+        !url.has_query() && !url.has_ref() &&
+        url.path() == google_util::kGoogleSearchPrewarmPath &&
+        google_util::MatchesGoogleSearchHostOverride(url.host()) &&
+        url == google_util::ApplyGoogleSearchHostOverride(GURL(kWarmupURL))) {
+      return false;
+    }
+    return true;
   }
   return true;
 }

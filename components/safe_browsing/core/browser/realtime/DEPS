@@ -1,4 +1,5 @@
 include_rules = [
+  "+components/google/core/common/google_util.h",
   "+components/signin/public/identity_manager",
   "+components/policy/core/common",
 ]
