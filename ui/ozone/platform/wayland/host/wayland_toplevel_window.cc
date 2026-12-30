@@ -263,6 +263,9 @@ void WaylandToplevelWindow::HideNow() {
   if (is_suspended_) {
     is_suspended_ = false;
     frame_manager()->OnWindowSuspensionChanged();
+    if (!weak_this) {
+      return;
+    }
   }
   minimize_sync_callback_.reset();
   fullscreen_sync_callback_.reset();
@@ -968,7 +971,11 @@ void WaylandToplevelWindow::HandleToplevelConfigureWithOrigin(
     return;
   }
   if (prev_suspended != is_suspended_) {
+    // This may process pending frames, which may destroy `this`.
     frame_manager()->OnWindowSuspensionChanged();
+    if (!alive) {
+      return;
+    }
     MaybeUpdateOcclusionState();
   }
 }

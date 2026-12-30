@@ -480,6 +480,77 @@ class WaylandWindowTest : public WaylandTest {
         [&]() { return window->root_surface()->has_buffer(); }));
   }
 
+  // Emulates a frame from Viz with sequence number `seq` using an existing
+  // `buffer`.
+  void CommitFrameWithSeq(WaylandBufferHandle* buffer,
+                          const gfx::Size& buffer_size,
+                          int64_t seq) {
+    wl::WaylandOverlayConfig root_config;
+    root_config.buffer_id = buffer->id();
+    root_config.bounds_rect = gfx::RectF(buffer_size);
+    root_config.damage_region = gfx::Rect(buffer_size);
+    root_config.surface_scale_factor = 1.f;
+    std::vector<wl::WaylandOverlayConfig> configs;
+    configs.push_back(std::move(root_config));
+    window_->CommitOverlays(++frame_id_gen_, gfx::FrameData(seq), configs);
+  }
+
+  // Leaves `window_` with a frame waiting for a frame callback and a throttled
+  // configure that is applied once that frame is processed. Applying it
+  // destroys `window_` and increments `state_update_calls`. If
+  // `park_extra_frame` is true, another frame that doesn't unblock the
+  // configure is queued in front.
+  void PrepareWindowDeletionOnFrameReplay(int& state_update_calls,
+                                          bool park_extra_frame = false) {
+    EXPECT_CALL(delegate_, OnBoundsChanged(_)).Times(testing::AnyNumber());
+
+    constexpr gfx::Size kBufferSize(800, 600);
+    WaylandBufferHandle* buffer =
+        CreateTestShmBuffer(kBufferSize, window_->root_surface());
+    ASSERT_TRUE(buffer);
+
+    // This frame is played back right away and requests a frame callback, which
+    // the server doesn't send.
+    const int64_t initial_viz_seq = delegate_.viz_seq();
+    CommitFrameWithSeq(buffer, kBufferSize, initial_viz_seq);
+
+    // Keep the maximum number of applied requests in flight so the next
+    // configure is throttled.
+    window_->SetBoundsInDIP(gfx::Rect(500, 300));
+    window_->SetBoundsInDIP(gfx::Rect(510, 310));
+    window_->SetBoundsInDIP(gfx::Rect(520, 320));
+    ASSERT_EQ(initial_viz_seq + 3, delegate_.viz_seq());
+
+    if (park_extra_frame) {
+      CommitFrameWithSeq(buffer, kBufferSize, initial_viz_seq);
+    }
+    CommitFrameWithSeq(buffer, kBufferSize, delegate_.viz_seq());
+
+    delegate_.set_on_state_update_callback(
+        base::BindLambdaForTesting([this, &state_update_calls]() {
+          ++state_update_calls;
+          window_.reset();
+          return false;
+        }));
+    // Call the handlers directly. Waiting for the server could advance the mock
+    // time and fire the frame callback timeout early.
+    WaylandWindow::WindowStates window_states;
+    window_states.is_activated = true;
+    window_->HandleToplevelConfigure(700, 500, window_states);
+    window_->HandleSurfaceConfigure(2);
+    ASSERT_EQ(0, state_update_calls);
+    ASSERT_TRUE(window_);
+  }
+
+  // Emulates a configure event with the suspended state.
+  void SuspendWindow() {
+    WaylandWindow* window = window_.get();
+    WaylandWindow::WindowStates window_states;
+    window_states.is_activated = true;
+    window_states.is_suspended = true;
+    window->HandleToplevelConfigure(700, 500, window_states);
+  }
+
   // Surface id of |window|'s the root surface. Stored for convenience.
   uint32_t surface_id_ = 0u;
 
@@ -570,6 +641,55 @@ TEST_P(WaylandWindowTest, DeleteWindowFromStateUpdateDuringSequencePoint) {
   // the window.
   WaylandWindow* window = window_.get();
   window->OnSequencePoint(first_viz_seq);
+
+  EXPECT_EQ(1, calls);
+  EXPECT_FALSE(window_);
+}
+
+TEST_P(WaylandWindowTest, DeleteWindowFromFrameReplayOnSuspend) {
+  window_->SetVideoCapture();
+  int calls = 0;
+  ASSERT_NO_FATAL_FAILURE(PrepareWindowDeletionOnFrameReplay(calls));
+
+  SuspendWindow();
+
+  EXPECT_EQ(1, calls);
+  EXPECT_FALSE(window_);
+}
+
+TEST_P(WaylandWindowTest, DeleteWindowFromSecondReplayedFrame) {
+  window_->SetVideoCapture();
+  int calls = 0;
+  ASSERT_NO_FATAL_FAILURE(
+      PrepareWindowDeletionOnFrameReplay(calls, /*park_extra_frame=*/true));
+
+  SuspendWindow();
+
+  EXPECT_EQ(1, calls);
+  EXPECT_FALSE(window_);
+}
+
+TEST_P(WaylandWindowTest, DeleteWindowFromFrameReplayOnVideoCapture) {
+  int calls = 0;
+  ASSERT_NO_FATAL_FAILURE(PrepareWindowDeletionOnFrameReplay(calls));
+
+  SuspendWindow();
+  ASSERT_EQ(0, calls);
+  ASSERT_TRUE(window_);
+
+  WaylandWindow* window = window_.get();
+  window->SetVideoCapture();
+
+  EXPECT_EQ(1, calls);
+  EXPECT_FALSE(window_);
+}
+
+TEST_P(WaylandWindowTest, DeleteWindowFromFrameReplayOnFrameCallbackTimeout) {
+  window_->SetVideoCapture();
+  int calls = 0;
+  ASSERT_NO_FATAL_FAILURE(PrepareWindowDeletionOnFrameReplay(calls));
+
+  task_environment_.FastForwardBy(base::Milliseconds(100));
 
   EXPECT_EQ(1, calls);
   EXPECT_FALSE(window_);

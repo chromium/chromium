@@ -305,7 +305,11 @@ void WaylandFrameManager::MaybeProcessPendingFrame() {
   // playback another frame.
   if (!submitted_frames_.empty() &&
       (should_skip_frame_callbacks_ || !wl_frame_callback_)) {
+    auto weak_this = weak_factory_.GetWeakPtr();
     MaybeProcessPendingFrame();
+    if (!weak_this) {
+      return;
+    }
   }
 
   // The tail call may have set up a new frame callback
@@ -1276,7 +1280,11 @@ void WaylandFrameManager::OnVideoCaptureUpdate() {
   DVLOG(1) << __func__
            << " surface=" << window_->root_surface()->get_surface_id()
            << " new capture count=" << video_capture_count_;
+  auto weak_this = weak_factory_.GetWeakPtr();
   EvaluateShouldAckSwapWithoutCommit();
+  if (!weak_this) {
+    return;
+  }
   if (!should_ack_swap_without_commit_) {
     // If we're not already ACK-ing swaps immediately, see if we should fallback
     // to not using frame callbacks when window is inactive during tab capture.
