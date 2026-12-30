@@ -81,10 +81,8 @@ class AccountSwitchingSwitchBackConfirmationDialogBrowserTest
     : public SigninBrowserTestBase {
  public:
   AccountSwitchingSwitchBackConfirmationDialogBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewSwitchingAccount},
-        {});
+    feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
   }
 
   ~AccountSwitchingSwitchBackConfirmationDialogBrowserTest() override = default;

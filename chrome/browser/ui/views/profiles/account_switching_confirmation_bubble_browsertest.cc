@@ -91,10 +91,8 @@ class AccountSwitchingConfirmationBubbleBrowserTest
     : public SigninBrowserTestBase {
  public:
   AccountSwitchingConfirmationBubbleBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewSwitchingAccount},
-        {});
+    feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
   }
 
   ~AccountSwitchingConfirmationBubbleBrowserTest() override = default;

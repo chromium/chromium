@@ -999,7 +999,6 @@ class SigninUiUtilSigninAvatarUiBrowserTest : public InProcessBrowserTest {
   SigninUiUtilSigninAvatarUiBrowserTest() {
     feature_list_.InitWithFeatures(
         {switches::kCrossDeviceSigninFromDesktop,
-         switches::kEnableAccountPreviewData,
          switches::kEnableAccountPreviewSwitchingAccount,
          switches::kSigninWindows10DepreciationStateBypassForTesting},
         {});

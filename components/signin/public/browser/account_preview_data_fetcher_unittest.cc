@@ -55,10 +55,8 @@ using FetchState = AccountPreviewDataFetcher::FetchState;
 class AccountPreviewDataFetcherTest : public testing::Test {
  public:
   AccountPreviewDataFetcherTest() {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewDataFetchOptimizations},
-        {});
+    feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewDataFetchOptimizations);
   }
 
   void SetUp() override {

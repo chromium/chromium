@@ -88,10 +88,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingManagerDisabledBrowserTest,
 class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
  public:
   AccountSwitchingManagerBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewSwitchingAccount},
-        {});
+    feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
   }
   ~AccountSwitchingManagerBrowserTest() override = default;
 

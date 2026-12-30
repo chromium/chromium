@@ -55,12 +55,10 @@ class AccountSwitchingConfirmationBubbleUIPixelTest
       : ProfilesPixelTestBaseT<DialogBrowserTest>(GetParam().pixel_test_param) {
     const std::string arm_value =
         GetParam().use_new_profile_arm ? "new_profile" : "in_profile_switch";
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewData, {}},
-         {switches::kEnableAccountPreviewSwitchingAccount,
-          {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-            arm_value}}}},
-        {});
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          arm_value}});
   }
 
   ~AccountSwitchingConfirmationBubbleUIPixelTest() override = default;

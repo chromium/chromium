@@ -136,7 +136,6 @@ class AccountPreviewDataServiceTest : public testing::Test {
       bool enable_restrict_signin_to_pattern = true)
       : identity_test_env_(&test_url_loader_factory_) {
     std::vector<base::test::FeatureRef> enabled_features = {
-        switches::kEnableAccountPreviewData,
         switches::kEnableAccountPreviewDataFetchOptimizations,
         switches::kEnableAccountPreviewPreferredAccount,
         switches::kEnableAccountPreviewSwitchingAccount};
@@ -2645,33 +2644,6 @@ TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
       AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountCleared,
       1);
 }
-
-TEST_F(AccountPreviewDataServiceTest, LogsTriggerCauseWithAllCachesAvailable) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewData, {{"persist_accounts", "false"}});
-  base::HistogramTester histograms;
-
-  // Make account available and cache it.
-  MockSuccessfulFetch(&test_url_loader_factory_);
-  base::RunLoop run_loop;
-  service_->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
-  AccountInfo account_info =
-      identity_test_env_.MakeAccountAvailable("user@gmail.com");
-  run_loop.Run();
-
-  ASSERT_TRUE(
-      service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
-
-  // Trigger a new update for the same account. Since it's already cached,
-  // gaia_ids_to_fetch will be empty (all caches available).
-  identity_test_env_.SetRefreshTokenForAccount(account_info.GetAccountId());
-
-  histograms.ExpectUniqueSample(
-      "Signin.AccountPreview.TriggerCauseWithAllCachesAvailable",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenUpdated,
-      1);
-}
 #endif
 
 TEST_F(AccountPreviewDataServiceTest, LogsPercentAccountsToFetch) {
@@ -2785,8 +2757,6 @@ TEST_F(AccountPreviewDataServiceTest, PeriodicRefreshWithNoAccounts) {
 
 TEST_F(AccountPreviewDataServiceTest, AccountsNotMutatedSkipsFetch) {
   base::HistogramTester histograms;
-  base::test::ScopedFeatureList custom_feature_list;
-  custom_feature_list.InitAndEnableFeature(switches::kEnableAccountPreviewData);
 
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("account1@gmail.com");
@@ -2835,8 +2805,6 @@ TEST_F(AccountPreviewDataServiceTest, AccountsNotMutatedSkipsFetch) {
 TEST_F(AccountPreviewDataServiceTest,
        M1b_AccountsMutatedAdditionTriggersFetch) {
   base::HistogramTester histograms;
-  base::test::ScopedFeatureList custom_feature_list;
-  custom_feature_list.InitAndEnableFeature(switches::kEnableAccountPreviewData);
 
   network_delay_helper_ = nullptr;
   service_.reset();
@@ -2869,8 +2837,6 @@ TEST_F(AccountPreviewDataServiceTest,
 
 TEST_F(AccountPreviewDataServiceTest, AccountsMutatedRemovalTriggersFetch) {
   base::HistogramTester histograms;
-  base::test::ScopedFeatureList custom_feature_list;
-  custom_feature_list.InitAndEnableFeature(switches::kEnableAccountPreviewData);
 
   network_delay_helper_ = nullptr;
   service_.reset();
@@ -2906,9 +2872,6 @@ TEST_F(AccountPreviewDataServiceTest, AccountsMutatedRemovalTriggersFetch) {
 
 TEST_F(AccountPreviewDataServiceTest,
        ClearsPersistedLastFetchAccountsWhenNoAccounts) {
-  base::test::ScopedFeatureList custom_feature_list;
-  custom_feature_list.InitAndEnableFeature(switches::kEnableAccountPreviewData);
-
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("account1@gmail.com");
 
@@ -2927,78 +2890,6 @@ TEST_F(AccountPreviewDataServiceTest,
   // Pref must be cleared when no accounts remain.
   EXPECT_TRUE(
       prefs_.GetList(prefs::kAccountPreviewDataLastFetchAccounts).empty());
-}
-
-TEST_F(AccountPreviewDataServiceTest, PeriodicRefreshTimingParam) {
-  base::test::ScopedFeatureList custom_feature_list;
-  custom_feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewData,
-      {{switches::kAccountPreviewDataPeriodicRefreshTiming.name, "18h"}});
-
-  // Destroy existing service so it can be re-created with the custom param.
-  network_delay_helper_ = nullptr;
-  service_.reset();
-
-  AccountInfo account_info =
-      identity_test_env_.MakeAccountAvailable("user@gmail.com");
-  prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref, base::Time::Now());
-
-  auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
-  network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
-      identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
-      &sync_service_, &local_state_, &prefs_,
-      test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
-      version_info::Channel::UNKNOWN, &profile_metrics_service_);
-
-  MockSuccessfulFetch(&test_url_loader_factory_);
-
-  // Fast forward 17 hours: timer shouldn't fire yet.
-  task_environment_.FastForwardBy(base::Hours(17));
-  EXPECT_FALSE(
-      service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
-
-  // Fast forward 1 more hour (total 18 hours): timer fires.
-  task_environment_.FastForwardBy(base::Hours(1));
-  EXPECT_TRUE(
-      service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
-}
-
-TEST_F(AccountPreviewDataServiceTest,
-       PeriodicRefreshTimingParamClampedToMinimum) {
-  base::test::ScopedFeatureList custom_feature_list;
-  // Set parameter to 10 minutes, which is less than the 12 hour minimum.
-  custom_feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewData,
-      {{switches::kAccountPreviewDataPeriodicRefreshTiming.name, "10m"}});
-
-  // Destroy existing service so it can be re-created with the custom param.
-  network_delay_helper_ = nullptr;
-  service_.reset();
-
-  AccountInfo account_info =
-      identity_test_env_.MakeAccountAvailable("user@gmail.com");
-  prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref, base::Time::Now());
-
-  auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
-  network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
-      identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
-      &sync_service_, &local_state_, &prefs_,
-      test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
-      version_info::Channel::UNKNOWN, &profile_metrics_service_);
-
-  MockSuccessfulFetch(&test_url_loader_factory_);
-
-  // Fast forward 11 hours: timer shouldn't fire (clamped to 12 hours minimum).
-  task_environment_.FastForwardBy(base::Hours(11));
-  EXPECT_FALSE(
-      service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
-
-  // Fast forward 1 more hour (total 12 hours): timer fires.
-  task_environment_.FastForwardBy(base::Hours(1));
-  EXPECT_TRUE(
-      service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
 }
 
 TEST_F(AccountPreviewDataServiceTest,
@@ -4295,23 +4186,6 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(service_->IsRateLimitedForTesting());
 }
 
-TEST_F(AccountPreviewDataServiceTest, RateLimitDisabledByFeatureParam) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      switches::kEnableAccountPreviewData,
-      {{switches::kAccountPreviewData429RateLimitDuration.name, "0s"}});
-
-  Mock429Fetch(&test_url_loader_factory_);
-  base::RunLoop run_loop;
-  service_->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
-  AccountInfo account =
-      identity_test_env_.MakeAccountAvailable("account@gmail.com");
-  run_loop.Run();
-
-  // With duration set to 0, rate limiting is disabled.
-  EXPECT_FALSE(service_->IsRateLimitedForTesting());
-}
-
 TEST_F(AccountPreviewDataServiceTest, RateLimitOn429PeriodicRefresh) {
   base::HistogramTester histograms;
 
@@ -5324,7 +5198,7 @@ TEST_F(AccountPreviewDataServiceTest,
   network_delay_helper_->SetNetworkCallsDelayed(true);
   prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref,
                  base::Time::Now() -
-                     switches::kAccountPreviewDataPeriodicRefreshTiming.Get() -
+                     AccountPreviewDataServiceImpl::kPeriodicRefreshInterval -
                      base::Hours(1));
   network_delay_helper_ = nullptr;
   service_.reset();
@@ -5389,7 +5263,7 @@ TEST_F(AccountPreviewDataServiceTest,
   identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
   prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref,
                  base::Time::Now() -
-                     switches::kAccountPreviewDataPeriodicRefreshTiming.Get() -
+                     AccountPreviewDataServiceImpl::kPeriodicRefreshInterval -
                      base::Hours(1));
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();

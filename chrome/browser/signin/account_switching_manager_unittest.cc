@@ -493,15 +493,8 @@ class AccountSwitchingManagerTest : public testing::Test {
     EXPECT_FALSE(manager_->CanShowPromoForTesting());
   }
 
-  struct FeatureInitializer {
-    FeatureInitializer() {
-      feature_list.InitWithFeatures(
-          {switches::kEnableAccountPreviewData,
-           switches::kEnableAccountPreviewSwitchingAccount},
-          {});
-    }
-    base::test::ScopedFeatureList feature_list;
-  } feature_initializer_;
+  base::test::ScopedFeatureList feature_list_{
+      switches::kEnableAccountPreviewSwitchingAccount};
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   TestingProfileManager profile_manager_{TestingBrowserProcess::GetGlobal()};
@@ -1310,34 +1303,15 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
 }
 
-TEST_F(AccountSwitchingManagerTest, DisabledFeatureFlagsBlockPromo) {
-  // `kEnableAccountPreviewSwitchingAccount` has no effect if
-  // `kEnableAccountPreviewData` is disabled, even with `SkipCooldown`.
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewSwitchingAccount,
-          {{switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.name,
-            "true"}}}},
-        {switches::kEnableAccountPreviewData});
-    EXPECT_FALSE(AccountSwitchingManager::IsFeatureEnabled());
-
-    auto disabled_profile = std::make_unique<TestingProfile>();
-    EXPECT_EQ(
-        AccountSwitchingManagerFactory::GetForProfile(disabled_profile.get()),
-        nullptr);
-  }
-
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(
-        switches::kEnableAccountPreviewSwitchingAccount);
-    EXPECT_FALSE(AccountSwitchingManager::IsFeatureEnabled());
-    auto disabled_profile = std::make_unique<TestingProfile>();
-    EXPECT_EQ(
-        AccountSwitchingManagerFactory::GetForProfile(disabled_profile.get()),
-        nullptr);
-  }
+TEST_F(AccountSwitchingManagerTest, DisabledFeatureFlagBlocksPromo) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kEnableAccountPreviewSwitchingAccount);
+  EXPECT_FALSE(AccountSwitchingManager::IsFeatureEnabled());
+  auto disabled_profile = std::make_unique<TestingProfile>();
+  EXPECT_EQ(
+      AccountSwitchingManagerFactory::GetForProfile(disabled_profile.get()),
+      nullptr);
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -1346,72 +1320,58 @@ TEST_F(AccountSwitchingManagerTest,
   const GaiaId original_gaia_id("original_gaia");
   const GaiaId target_gaia_id("target_gaia");
 
-  auto check_clears_tags =
-      [&](const std::vector<base::test::FeatureRef>& enabled_features,
-          const std::vector<base::test::FeatureRef>& disabled_features) {
-        base::test::ScopedFeatureList feature_list;
-        feature_list.InitWithFeatures(enabled_features, disabled_features);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kEnableAccountPreviewSwitchingAccount);
 
-        auto prefs =
-            std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
-        RegisterUserProfilePrefs(prefs->registry());
-        MarkInProfileAccountSwitch(*prefs, original_gaia_id, target_gaia_id,
-                                   switch_time);
-        {
-          SigninPrefs pre_build_prefs(*prefs);
-          pre_build_prefs.SetAccountSwitchingPromoSuppressedBySwitch(
-              original_gaia_id, target_gaia_id);
-          pre_build_prefs.SetAccountSwitchingSwitchBackWindowStartTime(
-              original_gaia_id, target_gaia_id, switch_time);
-          pre_build_prefs.IncrementAccountSwitchingSwitchBackCount(
-              original_gaia_id, target_gaia_id);
-          ASSERT_EQ(pre_build_prefs.GetAccountSwitchingTag(target_gaia_id),
-                    SigninPrefs::AccountSwitchingTag::kSwitchedTo);
-          ASSERT_EQ(pre_build_prefs.FindAccountSwitchedFrom(
-                        GaiaIdHash::FromGaiaId(original_gaia_id)),
-                    target_gaia_id);
-          ASSERT_EQ(
-              pre_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
+  auto prefs = std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+  RegisterUserProfilePrefs(prefs->registry());
+  MarkInProfileAccountSwitch(*prefs, original_gaia_id, target_gaia_id,
+                             switch_time);
+  {
+    SigninPrefs pre_build_prefs(*prefs);
+    pre_build_prefs.SetAccountSwitchingPromoSuppressedBySwitch(original_gaia_id,
+                                                               target_gaia_id);
+    pre_build_prefs.SetAccountSwitchingSwitchBackWindowStartTime(
+        original_gaia_id, target_gaia_id, switch_time);
+    pre_build_prefs.IncrementAccountSwitchingSwitchBackCount(original_gaia_id,
+                                                             target_gaia_id);
+    ASSERT_EQ(pre_build_prefs.GetAccountSwitchingTag(target_gaia_id),
+              SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+    ASSERT_EQ(pre_build_prefs.FindAccountSwitchedFrom(
+                  GaiaIdHash::FromGaiaId(original_gaia_id)),
+              target_gaia_id);
+    ASSERT_EQ(pre_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
                   original_gaia_id, target_gaia_id),
               switch_time);
-          ASSERT_EQ(pre_build_prefs.GetAccountSwitchingSwitchBackCount(
-                        original_gaia_id, target_gaia_id),
-                    1);
-        }
+    ASSERT_EQ(pre_build_prefs.GetAccountSwitchingSwitchBackCount(
+                  original_gaia_id, target_gaia_id),
+              1);
+  }
 
-        TestingProfile::Builder builder;
-        builder.SetPrefService(std::move(prefs));
-        std::unique_ptr<TestingProfile> disabled_profile = builder.Build();
+  TestingProfile::Builder builder;
+  builder.SetPrefService(std::move(prefs));
+  std::unique_ptr<TestingProfile> disabled_profile = builder.Build();
 
-        EXPECT_EQ(AccountSwitchingManagerFactory::GetForProfile(
-                      disabled_profile.get()),
-                  nullptr);
-        const SigninPrefs post_build_prefs(*disabled_profile->GetPrefs());
-        EXPECT_EQ(post_build_prefs.GetAccountSwitchingTag(target_gaia_id),
-                  SigninPrefs::AccountSwitchingTag::kNone);
-        EXPECT_EQ(post_build_prefs.GetAccountSwitchingTime(target_gaia_id),
-                  std::nullopt);
-        EXPECT_EQ(post_build_prefs.FindAccountSwitchedFrom(
-                      GaiaIdHash::FromGaiaId(original_gaia_id)),
-                  std::nullopt);
-        EXPECT_EQ(post_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
-                      original_gaia_id, target_gaia_id),
-                  std::nullopt);
-        EXPECT_EQ(post_build_prefs.GetAccountSwitchingSwitchBackCount(
-                      original_gaia_id, target_gaia_id),
-                  0);
-        EXPECT_TRUE(post_build_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
-            original_gaia_id, target_gaia_id));
-      };
-
-  // Disabling `kEnableAccountPreviewSwitchingAccount` clears persisted tags.
-  check_clears_tags({switches::kEnableAccountPreviewData},
-                    {switches::kEnableAccountPreviewSwitchingAccount});
-
-  // Disabling `kEnableAccountPreviewData` alone also disables the manager and
-  // clears persisted tags.
-  check_clears_tags({switches::kEnableAccountPreviewSwitchingAccount},
-                    {switches::kEnableAccountPreviewData});
+  EXPECT_EQ(
+      AccountSwitchingManagerFactory::GetForProfile(disabled_profile.get()),
+      nullptr);
+  const SigninPrefs post_build_prefs(*disabled_profile->GetPrefs());
+  EXPECT_EQ(post_build_prefs.GetAccountSwitchingTag(target_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(post_build_prefs.GetAccountSwitchingTime(target_gaia_id),
+            std::nullopt);
+  EXPECT_EQ(post_build_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(original_gaia_id)),
+            std::nullopt);
+  EXPECT_EQ(post_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
+                original_gaia_id, target_gaia_id),
+            std::nullopt);
+  EXPECT_EQ(post_build_prefs.GetAccountSwitchingSwitchBackCount(
+                original_gaia_id, target_gaia_id),
+            0);
+  EXPECT_TRUE(post_build_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      original_gaia_id, target_gaia_id));
 }
 
 TEST_F(AccountSwitchingManagerTest, SwitchBackWindowInactiveByDefault) {
@@ -1454,12 +1414,10 @@ TEST_F(AccountSwitchingManagerTest,
   // enabled.
   {
     base::test::ScopedFeatureList skip_cooldown_list;
-    skip_cooldown_list.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewData, {}},
-         {switches::kEnableAccountPreviewSwitchingAccount,
-          {{"AccountPreviewSwitchingAccountDesktopArm", "in_profile_switch"},
-           {"SkipCooldown", "true"}}}},
-        {});
+    skip_cooldown_list.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{"AccountPreviewSwitchingAccountDesktopArm", "in_profile_switch"},
+         {"SkipCooldown", "true"}});
     SetCandidate(third_account_.GetGaiaId());
     EXPECT_FALSE(manager_->CanShowPromoForTesting());
     EXPECT_FALSE(TriggerPromo());
@@ -1873,14 +1831,12 @@ TEST_F(AccountSwitchingManagerTest,
 
   {
     base::test::ScopedFeatureList negative_cap_list;
-    negative_cap_list.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewData, {}},
-         {switches::kEnableAccountPreviewSwitchingAccount,
-          {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-            "in_profile_switch"},
-           {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-            "-5"}}}},
-        {});
+    negative_cap_list.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "in_profile_switch"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "-5"}});
     for (int i = 7; i <= 12; ++i) {
       EXPECT_TRUE(restarted_manager->SwitchBackAccount());
       EXPECT_EQ(
@@ -1897,14 +1853,12 @@ TEST_F(AccountSwitchingManagerTest,
   // and permanently clears the switch-back window.
   {
     base::test::ScopedFeatureList limited_list;
-    limited_list.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewData, {}},
-         {switches::kEnableAccountPreviewSwitchingAccount,
-          {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-            "in_profile_switch"},
-           {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-            "10"}}}},
-        {});
+    limited_list.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "in_profile_switch"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "10"}});
     EXPECT_FALSE(restarted_manager->IsSwitchBackWindowActiveForTesting());
     EXPECT_EQ(restarted_manager->GetSwitchBackTargetAccount(), std::nullopt);
     EXPECT_EQ(
@@ -1925,14 +1879,12 @@ TEST_F(AccountSwitchingManagerTest,
 TEST_F(AccountSwitchingManagerTest,
        SwitchBackPositiveMaxCountEnforcedAndPersistsAcrossRestart) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{switches::kEnableAccountPreviewData, {}},
-       {switches::kEnableAccountPreviewSwitchingAccount,
-        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-          "in_profile_switch"},
-         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-          "5"}}}},
-      {});
+  feature_list.InitAndEnableFeatureWithParameters(
+      switches::kEnableAccountPreviewSwitchingAccount,
+      {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+        "in_profile_switch"},
+       {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+        "5"}});
   ASSERT_EQ(switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.Get(),
             5);
 
@@ -2011,14 +1963,12 @@ TEST_F(AccountSwitchingManagerTest,
 TEST_F(AccountSwitchingManagerTest,
        SwitchBackMaxCountOneAllowsOnlySingleSwitchBack) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{switches::kEnableAccountPreviewData, {}},
-       {switches::kEnableAccountPreviewSwitchingAccount,
-        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-          "in_profile_switch"},
-         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-          "1"}}}},
-      {});
+  feature_list.InitAndEnableFeatureWithParameters(
+      switches::kEnableAccountPreviewSwitchingAccount,
+      {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+        "in_profile_switch"},
+       {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+        "1"}});
 
   ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
   ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
@@ -2075,14 +2025,12 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest, SwitchBackMaxCountZeroDisablesSwitchBack) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{switches::kEnableAccountPreviewData, {}},
-       {switches::kEnableAccountPreviewSwitchingAccount,
-        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-          "in_profile_switch"},
-         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-          "0"}}}},
-      {});
+  feature_list.InitAndEnableFeatureWithParameters(
+      switches::kEnableAccountPreviewSwitchingAccount,
+      {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+        "in_profile_switch"},
+       {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+        "0"}});
 
   ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
 
@@ -2114,14 +2062,12 @@ TEST_F(AccountSwitchingManagerTest,
       1);
 
   base::test::ScopedFeatureList lowered_cap_list;
-  lowered_cap_list.InitWithFeaturesAndParameters(
-      {{switches::kEnableAccountPreviewData, {}},
-       {switches::kEnableAccountPreviewSwitchingAccount,
-        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-          "in_profile_switch"},
-         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-          "1"}}}},
-      {});
+  lowered_cap_list.InitAndEnableFeatureWithParameters(
+      switches::kEnableAccountPreviewSwitchingAccount,
+      {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+        "in_profile_switch"},
+       {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+        "1"}});
   EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
   EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
   EXPECT_EQ(
@@ -2165,14 +2111,12 @@ TEST_F(AccountSwitchingManagerTest,
   ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
 
   base::test::ScopedFeatureList zero_cap_list;
-  zero_cap_list.InitWithFeaturesAndParameters(
-      {{switches::kEnableAccountPreviewData, {}},
-       {switches::kEnableAccountPreviewSwitchingAccount,
-        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-          "in_profile_switch"},
-         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-          "0"}}}},
-      {});
+  zero_cap_list.InitAndEnableFeatureWithParameters(
+      switches::kEnableAccountPreviewSwitchingAccount,
+      {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+        "in_profile_switch"},
+       {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+        "0"}});
   EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
   EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
   EXPECT_EQ(
@@ -2218,14 +2162,12 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest, SwitchBackMaxCountParamIsNoOpOnArm2) {
   base::test::ScopedFeatureList arm2_list;
-  arm2_list.InitWithFeaturesAndParameters(
-      {{switches::kEnableAccountPreviewData, {}},
-       {switches::kEnableAccountPreviewSwitchingAccount,
-        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-          "new_profile"},
-         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
-          "1"}}}},
-      {});
+  arm2_list.InitAndEnableFeatureWithParameters(
+      switches::kEnableAccountPreviewSwitchingAccount,
+      {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+        "new_profile"},
+       {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+        "1"}});
   manager_->SetNewProfileCreationCallbackForTesting(base::DoNothing());
   ShowAcceptAndCompleteSwitch(/*success=*/true);
   EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
@@ -3012,11 +2954,8 @@ TEST(AccountSwitchingManagerStandaloneTest, ReturnsFalseWithoutPreviewService) {
   base::AutoReset<std::optional<base::TimeDelta>> delay_override =
       AccountSwitchingManager::SetStartupEvaluationDelayForTesting(
           base::TimeDelta());
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {switches::kEnableAccountPreviewData,
-       switches::kEnableAccountPreviewSwitchingAccount},
-      {});
+  base::test::ScopedFeatureList feature_list(
+      switches::kEnableAccountPreviewSwitchingAccount);
   content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
   ScopedTestBrowser test_browser(&profile);
@@ -4524,12 +4463,10 @@ TEST_F(AccountSwitchingManagerTest,
 
   // `SkipCooldown` never bypasses the `ConsentLevel::kSync` exclusion.
   base::test::ScopedFeatureList skip_cooldown_list;
-  skip_cooldown_list.InitWithFeaturesAndParameters(
-      {{switches::kEnableAccountPreviewData, {}},
-       {switches::kEnableAccountPreviewSwitchingAccount,
-        {{"AccountPreviewSwitchingAccountDesktopArm", "in_profile_switch"},
-         {"SkipCooldown", "true"}}}},
-      {});
+  skip_cooldown_list.InitAndEnableFeatureWithParameters(
+      switches::kEnableAccountPreviewSwitchingAccount,
+      {{"AccountPreviewSwitchingAccountDesktopArm", "in_profile_switch"},
+       {"SkipCooldown", "true"}});
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
 }

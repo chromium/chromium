@@ -241,9 +241,8 @@ ShouldShowResult ToShouldShowResult(
 
 // static
 bool AccountSwitchingManager::IsFeatureEnabled() {
-  return base::FeatureList::IsEnabled(switches::kEnableAccountPreviewData) &&
-         base::FeatureList::IsEnabled(
-             switches::kEnableAccountPreviewSwitchingAccount);
+  return base::FeatureList::IsEnabled(
+      switches::kEnableAccountPreviewSwitchingAccount);
 }
 
 // static

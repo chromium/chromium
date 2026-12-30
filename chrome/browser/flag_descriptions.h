@@ -2202,11 +2202,6 @@ inline constexpr char kEnableAccountMenuDescription[] =
     "tapping the toolbar sign-in button on all form factors, not only on "
     "Desktop Android. Requires #signin-button-profile-menu.";
 
-inline constexpr char kEnableAccountPreviewDataName[] =
-    "Enable Account Preview Data";
-inline constexpr char kEnableAccountPreviewDataDescription[] =
-    "Enables fetching and storing account preview data for signed-in accounts.";
-
 inline constexpr char kEnableAccountPreviewPreferredAccountName[] =
     "Enable Account Preview Preferred Account";
 inline constexpr char kEnableAccountPreviewPreferredAccountDescription[] =

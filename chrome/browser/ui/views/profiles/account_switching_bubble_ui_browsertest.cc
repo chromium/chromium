@@ -63,10 +63,8 @@ class AccountSwitchingBubbleUIPixelTest
       switching_params[switches::kAccountPreviewSwitchingAccountDesktopArm
                            .name] = "new_profile";
     }
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewData, {}},
-         {switches::kEnableAccountPreviewSwitchingAccount, switching_params}},
-        {});
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount, switching_params);
   }
 
   ~AccountSwitchingBubbleUIPixelTest() override = default;

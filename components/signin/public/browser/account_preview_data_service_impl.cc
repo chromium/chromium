@@ -75,7 +75,7 @@ constexpr char kExternalAppAccountDictTimestampKey[] = "timestamp";
 constexpr int kBrowserSigninModeDisabled = 0;
 #endif
 
-constexpr base::TimeDelta kMinPeriodicRefreshInterval = base::Hours(12);
+constexpr base::TimeDelta k429RateLimitDuration = base::Hours(24);
 
 // Returns whether preferred account selection is enabled.
 bool IsPreferredAccountSelectionEnabled() {
@@ -348,12 +348,6 @@ AccountPreviewDataServiceImpl::AccountPreviewDataServiceImpl(
 AccountPreviewDataServiceImpl::~AccountPreviewDataServiceImpl() = default;
 
 bool AccountPreviewDataServiceImpl::IsRateLimited() const {
-  base::TimeDelta rate_limit_duration =
-      switches::kAccountPreviewData429RateLimitDuration.Get();
-  if (!rate_limit_duration.is_positive()) {
-    return false;
-  }
-
   base::Time last_429_time =
       profile_prefs_->GetTime(prefs::kAccountPreviewDataLast429TimePref);
   if (last_429_time.is_null()) {
@@ -365,7 +359,7 @@ bool AccountPreviewDataServiceImpl::IsRateLimited() const {
     return false;
   }
 
-  return (now - last_429_time) < rate_limit_duration;
+  return (now - last_429_time) < k429RateLimitDuration;
 }
 
 bool AccountPreviewDataServiceImpl::IsBatchFetchInProgress() const {
@@ -1007,7 +1001,6 @@ void AccountPreviewDataServiceImpl::EnsureAllAccountsFetched(
       cause != FetchTriggerCause::kPrimaryAccountSet &&
       cause != FetchTriggerCause::kPrimaryAccountCleared &&
       cause != FetchTriggerCause::kPreferredAccountMissingForAsyncFetch &&
-      switches::kAccountPreviewDataPersistAccounts.Get() &&
       !HaveAccountsMutatedSinceLastFetch(accounts)) {
     base::UmaHistogramEnumeration(
         "Signin.AccountPreview.TriggerCauseAccountsUnchangedSinceLastFetch",
@@ -1293,16 +1286,12 @@ bool AccountPreviewDataServiceImpl::HaveAccountsMutatedSinceLastFetch(
 }
 
 void AccountPreviewDataServiceImpl::RecordAccountsUsedForLastFetch() {
-  if (switches::kAccountPreviewDataPersistAccounts.Get()) {
-    base::ListValue account_list;
-    for (const auto& [account_id, gaia_id] : account_id_to_gaia_id_) {
-      account_list.Append(gaia_id.ToString());
-    }
-    profile_prefs_->SetList(prefs::kAccountPreviewDataLastFetchAccounts,
-                            std::move(account_list));
-  } else {
-    profile_prefs_->ClearPref(prefs::kAccountPreviewDataLastFetchAccounts);
+  base::ListValue account_list;
+  for (const auto& [account_id, gaia_id] : account_id_to_gaia_id_) {
+    account_list.Append(gaia_id.ToString());
   }
+  profile_prefs_->SetList(prefs::kAccountPreviewDataLastFetchAccounts,
+                          std::move(account_list));
 }
 
 void AccountPreviewDataServiceImpl::OnAllFetchesCompleted(
@@ -1453,8 +1442,7 @@ void AccountPreviewDataServiceImpl::OnSigninAllowedPrefChanged() {
 void AccountPreviewDataServiceImpl::CreateAndStartRepeatingTimer() {
   repeating_timer_ = std::make_unique<PersistentRepeatingTimer>(
       profile_prefs_, prefs::kAccountPreviewDataLastUpdatePref,
-      std::max(switches::kAccountPreviewDataPeriodicRefreshTiming.Get(),
-               kMinPeriodicRefreshInterval),
+      kPeriodicRefreshInterval,
       base::BindRepeating(
           &AccountPreviewDataServiceImpl::RefreshAllAccountPreviewData,
           weak_ptr_factory_.GetWeakPtr()));

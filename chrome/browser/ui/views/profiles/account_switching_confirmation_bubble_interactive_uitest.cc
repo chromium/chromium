@@ -48,12 +48,10 @@ class AccountSwitchingConfirmationBubbleInteractiveUiTest
                 switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile
             ? "new_profile"
             : "in_profile_switch";
-    feature_list_.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewData, {}},
-         {switches::kEnableAccountPreviewSwitchingAccount,
-          {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
-            arm_value}}}},
-        {});
+    feature_list_.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          arm_value}});
   }
 
   ~AccountSwitchingConfirmationBubbleInteractiveUiTest() override = default;

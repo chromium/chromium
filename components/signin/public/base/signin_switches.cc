@@ -276,23 +276,7 @@ BASE_FEATURE(kDisableFirstRunAnimationsForTesting,
 BASE_FEATURE(kEnableAccountMenu, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-// Enables fetching sync preview data from the server for accounts with refresh
-// tokens.
-BASE_FEATURE(kEnableAccountPreviewData, base::FEATURE_ENABLED_BY_DEFAULT);
-const base::FeatureParam<base::TimeDelta>
-    kAccountPreviewDataPeriodicRefreshTiming{
-        &kEnableAccountPreviewData, "AccountPreviewDataPeriodicRefreshTiming",
-        base::Hours(24)};
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kAccountPreviewData429RateLimitDuration,
-                   &kEnableAccountPreviewData,
-                   base::Hours(24));
-// Controls whether fetched accounts are stored to reduce redundant fetches.
-const base::FeatureParam<bool> kAccountPreviewDataPersistAccounts{
-    &kEnableAccountPreviewData, "persist_accounts", true};
-
-// Controls optimizations for fetching account preview data. This flag has no
-// effect if `kEnableAccountPreviewData` is not enabled.
+// Controls optimizations for fetching account preview data.
 BASE_FEATURE(kEnableAccountPreviewDataFetchOptimizations,
              base::FEATURE_ENABLED_BY_DEFAULT);
 // Controls whether only the reduced set of data types (required for heuristics
@@ -316,8 +300,7 @@ BASE_FEATURE_PARAM(bool,
                    true);
 
 // Controls whether storing and exposing the preferred account when offering
-// signed-out users to sign in is enabled. This flag has no effect if
-// `kEnableAccountPreviewData` is not enabled.
+// signed-out users to sign in is enabled.
 // ChromeOS does not create `AccountPreviewDataService`, so this flag has no
 // effect there and needs no ChromeOS guard when removed.
 BASE_FEATURE(kEnableAccountPreviewPreferredAccount,
@@ -425,7 +408,6 @@ BASE_FEATURE_PARAM(base::TimeDelta,
 #endif
 
 // Controls whether storing and exposing the preferred account for switching is
-// enabled. This flag has no effect if `kEnableAccountPreviewData` is not
 // enabled.
 BASE_FEATURE(kEnableAccountPreviewSwitchingAccount,
              base::FEATURE_DISABLED_BY_DEFAULT);

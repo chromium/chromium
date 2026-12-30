@@ -34,10 +34,8 @@ namespace {
 class AccountPreviewDataServiceBrowserTest : public SigninBrowserTestBase {
  public:
   AccountPreviewDataServiceBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewDataFetchOptimizations},
-        {});
+    feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewDataFetchOptimizations);
   }
   ~AccountPreviewDataServiceBrowserTest() override = default;
 

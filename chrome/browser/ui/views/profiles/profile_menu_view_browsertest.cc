@@ -3215,10 +3215,8 @@ constexpr std::array kActionableItems_SingleProfileWithSwitchAccountRow = {
 class ProfileMenuClickTestWithAccountSwitching : public ProfileMenuClickTest {
  public:
   ProfileMenuClickTestWithAccountSwitching() {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewSwitchingAccount},
-        {});
+    feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
   }
 
  private:
@@ -3261,10 +3259,8 @@ class ProfileMenuViewSwitchAccountBrowserTest : public ProfileMenuViewTestBase,
       params[switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name] =
           base::NumberToString(*max_switch_back_count);
     }
-    feature_list_.InitWithFeaturesAndParameters(
-        {{switches::kEnableAccountPreviewData, {}},
-         {switches::kEnableAccountPreviewSwitchingAccount, std::move(params)}},
-        {});
+    feature_list_.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount, params);
   }
 
   void SetUpOnMainThread() override {

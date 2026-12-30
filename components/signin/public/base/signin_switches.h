@@ -328,18 +328,6 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kEnableAccountMenu);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-// Enables fetching and storing preview data for signed-in accounts.
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-BASE_DECLARE_FEATURE(kEnableAccountPreviewData);
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const base::FeatureParam<base::TimeDelta>
-    kAccountPreviewDataPeriodicRefreshTiming;
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
-                           kAccountPreviewData429RateLimitDuration);
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const base::FeatureParam<bool> kAccountPreviewDataPersistAccounts;
-
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kEnableAccountPreviewDataFetchOptimizations);
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
@@ -350,8 +338,7 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE_PARAM(bool, kAccountPreviewDataMediumPriority);
 
 // Controls whether storing and exposing the preferred account when offering
-// signed-out users to sign in is enabled. This flag has no effect if
-// `kEnableAccountPreviewData` is not enabled.
+// signed-out users to sign in is enabled.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kEnableAccountPreviewPreferredAccount);
 // Feature parameters for quartile classification thresholds of sync data
@@ -430,8 +417,7 @@ BASE_DECLARE_FEATURE_PARAM(
 #endif
 
 // Controls whether storing and exposing the preferred account when offering
-// signed-in users to switch accounts is enabled. This flag has no effect if
-// `kEnableAccountPreviewData` is not enabled.
+// signed-in users to switch accounts is enabled.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kEnableAccountPreviewSwitchingAccount);
 // When true, skips cooldowns and per-account-pair throttling limits for the

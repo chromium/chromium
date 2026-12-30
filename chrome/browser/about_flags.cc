@@ -12907,12 +12907,6 @@ const FeatureEntry kFeatureEntries[] = {
                                     "NtpAurora")},
 #endif
 
-    {"enable-account-preview-data",
-     flag_descriptions::kEnableAccountPreviewDataName,
-     flag_descriptions::kEnableAccountPreviewDataDescription,
-     kOsMac | kOsWin | kOsLinux | kOsAndroid,
-     FEATURE_VALUE_TYPE(switches::kEnableAccountPreviewData)},
-
     {"enable-account-preview-preferred-account",
      flag_descriptions::kEnableAccountPreviewPreferredAccountName,
      flag_descriptions::kEnableAccountPreviewPreferredAccountDescription,

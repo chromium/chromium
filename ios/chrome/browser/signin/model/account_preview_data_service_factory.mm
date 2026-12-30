@@ -6,10 +6,8 @@
 
 #import <utility>
 
-#import "base/feature_list.h"
 #import "components/pref_registry/pref_registry_syncable.h"
 #import "components/signin/ios/browser/wait_for_network_callback_helper_ios.h"
-#import "components/signin/public/base/signin_switches.h"
 #import "components/signin/public/browser/account_preview_data_service.h"
 #import "components/signin/public/browser/account_preview_data_service_impl.h"
 #import "ios/chrome/app/tests_hook.h"
@@ -36,10 +34,6 @@ AccountPreviewDataServiceFactory::AccountPreviewDataServiceFactory(PassKey key)
 std::unique_ptr<KeyedService>
 AccountPreviewDataServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
-  if (!base::FeatureList::IsEnabled(switches::kEnableAccountPreviewData)) {
-    return nullptr;
-  }
-
   std::unique_ptr<signin::AccountPreviewDataService> overridden_service =
       tests_hook::GetOverriddenAccountPreviewDataService();
   if (overridden_service) {

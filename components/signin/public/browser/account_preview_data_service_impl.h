@@ -77,6 +77,8 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountPreviewAsyncPreferredAccountResult)
 
+  static constexpr base::TimeDelta kPeriodicRefreshInterval = base::Hours(24);
+
   AccountPreviewDataServiceImpl(
       SigninClient* signin_client,
       IdentityManager* identity_manager,

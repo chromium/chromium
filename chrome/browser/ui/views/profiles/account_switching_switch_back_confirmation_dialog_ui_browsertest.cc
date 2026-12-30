@@ -57,10 +57,8 @@ class AccountSwitchingSwitchBackConfirmationDialogUIPixelTest
  public:
   AccountSwitchingSwitchBackConfirmationDialogUIPixelTest()
       : ProfilesPixelTestBaseT<DialogBrowserTest>(GetParam().pixel_test_param) {
-    scoped_feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewSwitchingAccount},
-        {});
+    scoped_feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
   }
 
   ~AccountSwitchingSwitchBackConfirmationDialogUIPixelTest() override = default;

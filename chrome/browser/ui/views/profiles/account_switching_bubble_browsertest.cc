@@ -109,10 +109,8 @@ std::unique_ptr<KeyedService> CreateTestAccountPreviewDataService(
 class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
  public:
   AccountSwitchingBubbleBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewSwitchingAccount},
-        {});
+    feature_list_.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
   }
 
   ~AccountSwitchingBubbleBrowserTest() override = default;

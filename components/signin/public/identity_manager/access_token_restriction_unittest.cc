@@ -4,10 +4,8 @@
 
 #include "components/signin/public/identity_manager/access_token_restriction.h"
 
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -30,6 +28,7 @@ using signin::OAuth2ScopeRestriction;
 const AccessTokenRestrictionTestParam kTestParams[] = {
  // keep-sorted start
  {GaiaConstants::kAnyApiOAuth2Scope, OAuth2ScopeRestriction::kPrivilegedOAuth2Consumer},
+ {GaiaConstants::kChromeSyncPreviewOAuth2Scope, OAuth2ScopeRestriction::kNoRestriction},
  {GaiaConstants::kGoogleUserInfoEmail, OAuth2ScopeRestriction::kNoRestriction},
  {GaiaConstants::kGoogleUserInfoProfile, OAuth2ScopeRestriction::kNoRestriction},
  {GaiaConstants::kOAuth1LoginScope, OAuth2ScopeRestriction::kSignedIn},
@@ -97,25 +96,5 @@ TEST(AccessTokenRestrictionTest, ConsumerAllowlistedForScope) {
   EXPECT_FALSE(signin::IsConsumerAllowlistedForScope(
       signin::OAuthConsumerId::kCloudPolicyClientRegistration,
       GaiaConstants::kDeviceManagementServiceOAuth));
-}
-
-// Move this test `AccessTokenRestrictionParamTest.VerifyScope` when
-// `switches::kEnableAccountPreviewData` is launched.
-TEST(AccessTokenRestrictionTest,
-     ChromeSyncPreviewUnrestrictedWhenFeatureEnabled) {
-  base::test::ScopedFeatureList feature_list(
-      switches::kEnableAccountPreviewData);
-  EXPECT_EQ(signin::GetOAuth2ScopeRestriction(
-                GaiaConstants::kChromeSyncPreviewOAuth2Scope),
-            signin::OAuth2ScopeRestriction::kNoRestriction);
-}
-
-TEST(AccessTokenRestrictionTest,
-     ChromeSyncPreviewRestrictedWhenFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(switches::kEnableAccountPreviewData);
-  EXPECT_EQ(signin::GetOAuth2ScopeRestriction(
-                GaiaConstants::kChromeSyncPreviewOAuth2Scope),
-            signin::OAuth2ScopeRestriction::kSignedIn);
 }
 }  // namespace
