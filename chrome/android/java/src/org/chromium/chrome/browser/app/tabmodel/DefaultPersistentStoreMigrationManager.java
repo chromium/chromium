@@ -54,7 +54,8 @@ public class DefaultPersistentStoreMigrationManager implements PersistentStoreMi
 
     @Override
     public boolean isShadowStoreCaughtUp() {
-        return true;
+        // Shadow catch-up is never tracked and shadow windows are always razed on init.
+        return false;
     }
 
     @Override

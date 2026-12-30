@@ -1115,6 +1115,22 @@ public class PersistentStoreMigrationManagerImplUnitTest {
     }
 
     @Test
+    public void testDefaultManager_ShadowStoreNeverCaughtUpAndAlwaysRazed() {
+        DefaultPersistentStoreMigrationManager defaultManager =
+                new DefaultPersistentStoreMigrationManager(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, "custom_1");
+
+        assertFalse(defaultManager.isShadowStoreCaughtUp());
+        assertTrue(defaultManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
+
+        defaultManager.onShadowStoreCreated(StoreType.TAB_STATE_STORE);
+        defaultManager.onShadowStoreCaughtUp();
+
+        assertFalse(defaultManager.isShadowStoreCaughtUp());
+        assertTrue(defaultManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
+    }
+
+    @Test
     public void testMultiProfile_MigrationSwapIsolated() {
         ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
