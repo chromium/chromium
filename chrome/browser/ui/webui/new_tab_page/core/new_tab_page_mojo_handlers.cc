@@ -75,6 +75,21 @@
 #include "chrome/browser/ui/webui/new_tab_page/foo/foo_handler.h"
 #endif
 
+namespace {
+
+sessions::LiveTabContext* GetLiveTabContext(
+    content::WebContents* web_contents) {
+#if !BUILDFLAG(IS_ANDROID)
+  auto* browser = webui::GetBrowserWindowInterface(web_contents);
+  return browser ? BrowserLiveTabContext::From(browser) : nullptr;
+#else
+  // Restoring entries is not yet supported on Android.
+  return nullptr;
+#endif
+}
+
+}  // namespace
+
 // static
 int NewTabPageMojoHandlers::instance_count_ = 0;
 
@@ -513,19 +528,8 @@ void NewTabPageMojoHandlers::CreatePageHandler(
     mojo::PendingRemote<ntp::recently_closed::mojom::Page> pending_page,
     mojo::PendingReceiver<ntp::recently_closed::mojom::PageHandler>
         pending_page_handler) {
-  auto live_tab_context_getter = base::BindRepeating(
-      [](content::WebContents* web_contents) -> sessions::LiveTabContext* {
-#if !BUILDFLAG(IS_ANDROID)
-        auto* browser = webui::GetBrowserWindowInterface(web_contents);
-        return browser ? BrowserLiveTabContext::From(browser) : nullptr;
-#else
-        // Restoring entries is not yet supported on Android.
-        return nullptr;
-#endif
-      },
-      base::Unretained(web_contents_));
   recently_closed_handler_ = std::make_unique<RecentlyClosedPageHandler>(
       std::move(pending_page_handler), std::move(pending_page),
       TabRestoreServiceFactory::GetForProfile(profile_),
-      std::move(live_tab_context_getter));
+      base::BindRepeating(&GetLiveTabContext, base::Unretained(web_contents_)));
 }
