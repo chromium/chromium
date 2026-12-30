@@ -51,7 +51,7 @@ export class ComposeboxProxyImpl implements ComposeboxProxy {
 
   // </if>
 
-  static getInstance(): ComposeboxProxyImpl {
+  static getInstance(): ComposeboxProxy {
     if (instance) {
       return instance;
     }
