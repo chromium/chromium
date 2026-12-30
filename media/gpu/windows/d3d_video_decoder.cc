@@ -736,9 +736,10 @@ bool D3DVideoDecoder::CanReadWithoutStalling() const {
     return true;
   }
 
-  // If we haven't given all our picture buffers to the client, it can read.
+  // If at least one picture buffer is unused by both the client and the
+  // decoder, the client can read.
   for (const auto& buffer : picture_buffers_) {
-    if (!buffer->in_client_use()) {
+    if (!buffer->in_client_use() && !buffer->in_picture_use()) {
       return true;
     }
   }

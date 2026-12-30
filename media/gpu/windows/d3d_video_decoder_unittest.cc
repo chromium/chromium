@@ -525,6 +525,70 @@ TEST_F(D3DVideoDecoderTest, CanReadWithoutStalling) {
 
   // Should be true prior to picture buffers being assigned.
   EXPECT_TRUE(decoder_->CanReadWithoutStalling());
+
+  auto add_buffer = [&](size_t picture_index) {
+    auto wrapper = std::make_unique<FakeTexture2DWrapper>();
+    const gfx::Size size = wrapper->GetSize();
+    auto texture = MakeComPtr<NiceMock<D3D11Texture2DMock>>();
+    scoped_refptr<D3DPictureBuffer> picture_buffer =
+        base::MakeRefCounted<D3D11PictureBufferImpl>(
+            task_environment_.GetMainThreadTaskRunner(), std::move(texture),
+            /*array_slice=*/0, std::move(wrapper), size, picture_index);
+    AddPictureBuffer(picture_buffer);
+    return picture_buffer;
+  };
+
+  auto buffer1 = add_buffer(/*picture_index=*/0);
+  auto buffer2 = add_buffer(/*picture_index=*/1);
+  EXPECT_TRUE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), buffer1.get());
+
+  // One buffer held by the client still leaves the other available.
+  buffer1->add_client_use();
+  EXPECT_TRUE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), buffer2.get());
+
+  // The remaining buffer held by the decoder leaves no available buffer.
+  buffer2->set_in_picture_use(true);
+  EXPECT_FALSE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), nullptr);
+
+  // Releasing the client-owned buffer restores availability.
+  buffer1->remove_client_use();
+  EXPECT_TRUE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), buffer1.get());
+
+  // All buffers held only by the decoder leaves no available buffer.
+  buffer1->set_in_picture_use(true);
+  EXPECT_FALSE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), nullptr);
+
+  // Releasing one decoder-owned buffer restores availability.
+  buffer2->set_in_picture_use(false);
+  EXPECT_TRUE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), buffer2.get());
+
+  // A buffer held by both client and decoder remains unavailable until both
+  // release it.
+  buffer2->add_client_use();
+  buffer2->set_in_picture_use(true);
+  EXPECT_FALSE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), nullptr);
+
+  buffer2->remove_client_use();
+  EXPECT_FALSE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), nullptr);
+
+  buffer2->set_in_picture_use(false);
+  EXPECT_TRUE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), buffer2.get());
+
+  // All buffers held only by the client leaves no available buffer.
+  buffer1->set_in_picture_use(false);
+  buffer1->add_client_use();
+  buffer2->add_client_use();
+  EXPECT_FALSE(decoder_->CanReadWithoutStalling());
+  EXPECT_EQ(d3d_decoder_raw_->GetPicture(), nullptr);
 }
 
 TEST_F(D3DVideoDecoderTest, SubmitsDecoderBuffers) {
