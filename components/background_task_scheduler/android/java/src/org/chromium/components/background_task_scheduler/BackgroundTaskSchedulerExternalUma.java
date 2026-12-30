@@ -36,7 +36,7 @@ public abstract class BackgroundTaskSchedulerExternalUma {
     public static final int BACKGROUND_TASK_DOWNLOAD_AUTO_RESUMPTION = 18;
     public static final int BACKGROUND_TASK_ONE_SHOT_SYNC_WAKE_UP = 19;
     public static final int BACKGROUND_TASK_NOTIFICATION_SCHEDULER = 20;
-    public static final int BACKGROUND_TASK_NOTIFICATION_TRIGGER = 21;
+    public static final int BACKGROUND_TASK_DEPRECATED_NOTIFICATION_TRIGGER = 21;
     public static final int BACKGROUND_TASK_PERIODIC_SYNC_WAKE_UP = 22;
     public static final int BACKGROUND_TASK_QUERY_TILE = 23;
     public static final int BACKGROUND_TASK_FEEDV2_REFRESH = 24;
@@ -126,8 +126,8 @@ public abstract class BackgroundTaskSchedulerExternalUma {
                 return BACKGROUND_TASK_ONE_SHOT_SYNC_WAKE_UP;
             case TaskIds.NOTIFICATION_SCHEDULER_JOB_ID:
                 return BACKGROUND_TASK_NOTIFICATION_SCHEDULER;
-            case TaskIds.NOTIFICATION_TRIGGER_JOB_ID:
-                return BACKGROUND_TASK_NOTIFICATION_TRIGGER;
+            case TaskIds.DEPRECATED_NOTIFICATION_TRIGGER_JOB_ID:
+                return BACKGROUND_TASK_DEPRECATED_NOTIFICATION_TRIGGER;
             case TaskIds.PERIODIC_BACKGROUND_SYNC_CHROME_WAKEUP_TASK_JOB_ID:
                 return BACKGROUND_TASK_PERIODIC_SYNC_WAKE_UP;
             case TaskIds.QUERY_TILE_JOB_ID:
@@ -211,7 +211,7 @@ public abstract class BackgroundTaskSchedulerExternalUma {
                 return "BackgroundSyncOneShot";
             case TaskIds.NOTIFICATION_SCHEDULER_JOB_ID:
                 return "NotificationScheduler";
-            case TaskIds.NOTIFICATION_TRIGGER_JOB_ID:
+            case TaskIds.DEPRECATED_NOTIFICATION_TRIGGER_JOB_ID:
                 return "NotificationTrigger";
             case TaskIds.PERIODIC_BACKGROUND_SYNC_CHROME_WAKEUP_TASK_JOB_ID:
                 return "PeriodicBackgroundSyncChromeWakeup";

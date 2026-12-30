@@ -115,7 +115,7 @@ enum class TaskIds {
   // component: UI>Notifications
   // team_email: platform-capabilities@chromium.org
   // owner: peter@chromium.org, dtrainor@chromium.org
-  NOTIFICATION_TRIGGER_JOB_ID = 104,
+  DEPRECATED_NOTIFICATION_TRIGGER_JOB_ID = 104,
   // component: Blink>BackgroundSync
   // team_email: platform-capabilities@chromium.org
   // owner: peter@chromium.org

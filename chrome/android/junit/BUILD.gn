@@ -1067,8 +1067,6 @@ if (is_android) {
     sources = [
       "src/org/chromium/chrome/browser/notifications/ExtensionRequestNotificationHelperUnitTest.java",
       "src/org/chromium/chrome/browser/notifications/NotificationSuspenderUnitTest.java",
-      "src/org/chromium/chrome/browser/notifications/NotificationTriggerBackgroundTaskTest.java",
-      "src/org/chromium/chrome/browser/notifications/NotificationTriggerSchedulerTest.java",
       "src/org/chromium/chrome/browser/notifications/scheduler/DisplayAgentUnitTest.java",
     ]
 

@@ -244,6 +244,7 @@ public class DeprecatedChromePreferenceKeys {
                 "night_mode_available",
                 "night_mode_cct_available",
                 "night_mode_default_to_light",
+                "notification_trigger_scheduler.next_trigger",
                 "ntp_button_enabled",
                 "ntp_button_variant",
                 "ntp_snippets.is_scheduled",

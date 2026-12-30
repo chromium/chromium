@@ -15,7 +15,6 @@ import org.chromium.chrome.browser.auxiliary_search.AuxiliarySearchBackgroundTas
 import org.chromium.chrome.browser.background_sync.BackgroundSyncBackgroundTask;
 import org.chromium.chrome.browser.background_sync.PeriodicBackgroundSyncChromeWakeUpTask;
 import org.chromium.chrome.browser.download.service.DownloadBackgroundTask;
-import org.chromium.chrome.browser.notifications.NotificationTriggerBackgroundTask;
 import org.chromium.chrome.browser.notifications.scheduler.NotificationSchedulerTask;
 import org.chromium.chrome.browser.offlinepages.OfflineBackgroundTask;
 import org.chromium.chrome.browser.omaha.OmahaService;
@@ -92,8 +91,6 @@ public class ChromeBackgroundTaskFactory implements BackgroundTaskFactory {
                 return new BackgroundSyncBackgroundTask();
             case TaskIds.NOTIFICATION_SCHEDULER_JOB_ID:
                 return new NotificationSchedulerTask();
-            case TaskIds.NOTIFICATION_TRIGGER_JOB_ID:
-                return new NotificationTriggerBackgroundTask();
             case TaskIds.PERIODIC_BACKGROUND_SYNC_CHROME_WAKEUP_TASK_JOB_ID:
                 return new PeriodicBackgroundSyncChromeWakeUpTask();
             case TaskIds.SAFETY_HUB_JOB_ID:
@@ -113,6 +110,7 @@ public class ChromeBackgroundTaskFactory implements BackgroundTaskFactory {
             // Retired task IDs. Returning no task, without the assert in the default case,
             // lets BackgroundTaskJobService cancel a job that an older Chrome left scheduled.
             case TaskIds.DEPRECATED_COMPONENT_UPDATE_JOB_ID:
+            case TaskIds.DEPRECATED_NOTIFICATION_TRIGGER_JOB_ID:
             case TaskIds.DEPRECATED_DWA_UPLOAD_JOB_ID:
             case TaskIds.DEPRECATED_PUMA_UPLOAD_JOB_ID:
                 return assumeNonNull(null);

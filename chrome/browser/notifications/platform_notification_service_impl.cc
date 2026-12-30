@@ -216,8 +216,7 @@ void PlatformNotificationServiceImpl::RegisterProfilePrefs(
 
 PlatformNotificationServiceImpl::PlatformNotificationServiceImpl(
     Profile* profile)
-    : profile_(profile),
-      trigger_scheduler_(NotificationTriggerScheduler::Create()) {
+    : profile_(profile) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(profile_, base::NotFatalUntil::M161);
   HostContentSettingsMapFactory::GetForProfile(profile_)->AddObserver(this);
@@ -494,11 +493,6 @@ void PlatformNotificationServiceImpl::RecordNotificationUkmEvent(
 
   RecordNotificationUkmEventWithSourceId(
       std::move(ukm_recorded_closure_for_testing_), data, source_id);
-}
-
-NotificationTriggerScheduler*
-PlatformNotificationServiceImpl::GetNotificationTriggerScheduler() {
-  return trigger_scheduler_.get();
 }
 
 // static

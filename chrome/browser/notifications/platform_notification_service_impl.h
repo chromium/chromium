@@ -14,8 +14,8 @@
 
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/notifications/notification_common.h"
-#include "chrome/browser/notifications/notification_trigger_scheduler.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/buildflags.h"
 #include "components/content_settings/core/browser/content_settings_observer.h"
@@ -84,10 +84,7 @@ class PlatformNotificationServiceImpl
     ukm_recorded_closure_for_testing_ = std::move(closure);
   }
 
-  NotificationTriggerScheduler* GetNotificationTriggerScheduler();
-
  private:
-  friend class NotificationTriggerSchedulerTest;
   friend class PersistentNotificationHandlerTest;
   friend class PlatformNotificationServiceBrowserTest;
   friend class PlatformNotificationServiceTest;
@@ -232,9 +229,6 @@ class PlatformNotificationServiceImpl
   // Tracks the id of persistent notifications that have been closed
   // programmatically to avoid dispatching close events for them.
   std::unordered_set<std::string> closed_notifications_;
-
-  // Scheduler for notifications with a trigger.
-  std::unique_ptr<NotificationTriggerScheduler> trigger_scheduler_;
 
   // Testing-only closure to observe when a UKM event has been recorded.
   base::OnceClosure ukm_recorded_closure_for_testing_;

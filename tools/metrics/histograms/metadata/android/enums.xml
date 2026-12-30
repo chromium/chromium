@@ -1269,7 +1269,7 @@ chromium-metrics-reviews@google.com.
   <int value="18" label="Download auto-resumption task"/>
   <int value="19" label="One shot Background Sync wake up task"/>
   <int value="20" label="Notification scheduler task"/>
-  <int value="21" label="Notification trigger task"/>
+  <int value="21" label="Notification trigger task (deprecated)"/>
   <int value="22" label="Periodic Background Sync wake up task"/>
   <int value="23" label="Query Tile task"/>
   <int value="24" label="Feedv2 refresh task"/>

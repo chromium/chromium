@@ -418,8 +418,6 @@ public final class ChromePreferenceKeys {
     public static final String NOTIFICATIONS_CHANNELS_VERSION = "channels_version_key";
     public static final String NOTIFICATIONS_LAST_SHOWN_NOTIFICATION_TYPE =
             "NotificationUmaTracker.LastShownNotificationType";
-    public static final String NOTIFICATIONS_NEXT_TRIGGER =
-            "notification_trigger_scheduler.next_trigger";
 
     public static final String NOTIFICATION_PERMISSION_RATIONALE_TIMESTAMP_KEY =
             "Chrome.NotificationPermission.RationaleTimestamp";
@@ -1067,7 +1065,6 @@ public final class ChromePreferenceKeys {
                 METRICS_MAIN_INTENT_LAUNCH_TIMESTAMP,
                 NOTIFICATIONS_CHANNELS_VERSION,
                 NOTIFICATIONS_LAST_SHOWN_NOTIFICATION_TYPE,
-                NOTIFICATIONS_NEXT_TRIGGER,
                 OFFLINE_AUTO_FETCH_SHOWING_IN_PROGRESS,
                 OFFLINE_AUTO_FETCH_USER_CANCEL_ACTION_IN_PROGRESS,
                 // Migrated 12/2026 to payments::kPaymentsFirstTransactionCompleted.

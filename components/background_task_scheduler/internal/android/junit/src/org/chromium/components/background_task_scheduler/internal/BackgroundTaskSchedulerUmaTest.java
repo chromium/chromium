@@ -125,9 +125,9 @@ public class BackgroundTaskSchedulerUmaTest {
                 BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
                         TaskIds.NOTIFICATION_SCHEDULER_JOB_ID));
         assertEquals(
-                BackgroundTaskSchedulerUma.BACKGROUND_TASK_NOTIFICATION_TRIGGER,
+                BackgroundTaskSchedulerUma.BACKGROUND_TASK_DEPRECATED_NOTIFICATION_TRIGGER,
                 BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
-                        TaskIds.NOTIFICATION_TRIGGER_JOB_ID));
+                        TaskIds.DEPRECATED_NOTIFICATION_TRIGGER_JOB_ID));
         assertEquals(
                 BackgroundTaskSchedulerUma.BACKGROUND_TASK_PERIODIC_SYNC_WAKE_UP,
                 BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
