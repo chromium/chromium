@@ -350,6 +350,63 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
   return self;
 }
 
+- (void)disconnect {
+  self.consumer = nil;
+  [_sceneState removeObserver:self];
+  _sceneState = nil;
+  _regularButtonMenuFactory = nil;
+  _incognitoButtonMenuFactory = nil;
+  _assistantButtonMenuFactory = nil;
+  self.currentTabGroup = nullptr;
+  if (self.currentWebStateList) {
+    self.currentWebStateList->RemoveObserver(_observerBridge.get());
+    self.currentWebStateList = nullptr;
+  }
+  _regularFullscreenObserver.reset();
+  _incognitoFullscreenObserver.reset();
+  _regularFullscreenBrowserAgent = nullptr;
+  _incognitoFullscreenBrowserAgent = nullptr;
+  _regularFullscreenHandler = nil;
+  _incognitoFullscreenHandler = nil;
+  _activeWebStateControlSubscription = {};
+  _regularNavigationBrowserAgent = nullptr;
+  _incognitoNavigationBrowserAgent = nullptr;
+  _regularTabBasedIPHAgent = nullptr;
+  _incognitoTabBasedIPHAgent = nullptr;
+  _activeWebStateObservationForwarder.reset();
+  _webStateObserver.reset();
+  _lensOverlayHandler = nil;
+  [_tabGridState removeObserver:self];
+  [_incognitoState removeObserver:self];
+  [_lensOverlayState removeObserver:self];
+  _observerBridge.reset();
+  _regularWebStateList = nullptr;
+  _incognitoWebStateList = nullptr;
+  _profile = nullptr;
+  _prefService = nullptr;
+  _prefChangeRegistrar.reset();
+  _prefObserverBridge.reset();
+  _searchEngineObserver.reset();
+  _templateURLService = nullptr;
+  _authServiceObserverBridge.reset();
+  _authenticationService = nullptr;
+  _geminiService = nullptr;
+  _geminiServiceObserver.reset();
+  _geminiBrowserAgent = nullptr;
+  _geminiObserver.reset();
+  _URLLoader = nullptr;
+  _aimEligibilitySubscription = {};
+  _AIMEligibilityService = nullptr;
+  _networkChangeObserver.reset();
+  _incognitoState = nil;
+  _tabGridState = nil;
+  _lensOverlayState = nil;
+  _identityManagerObserver.reset();
+  _identityManager = nullptr;
+}
+
+#pragma mark - Properties
+
 - (void)setConsumer:
     (id<AppBarConsumer, FullscreenBrowserAgentObserving>)consumer {
   if (consumer == _consumer) {
@@ -436,63 +493,6 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
   }
 }
 
-- (void)disconnect {
-  self.consumer = nil;
-  [_sceneState removeObserver:self];
-  _sceneState = nil;
-  _regularButtonMenuFactory = nil;
-  _incognitoButtonMenuFactory = nil;
-  _assistantButtonMenuFactory = nil;
-  self.currentTabGroup = nullptr;
-  if (self.currentWebStateList) {
-    self.currentWebStateList->RemoveObserver(_observerBridge.get());
-    self.currentWebStateList = nullptr;
-  }
-  _regularFullscreenObserver.reset();
-  _incognitoFullscreenObserver.reset();
-  _regularFullscreenBrowserAgent = nullptr;
-  _incognitoFullscreenBrowserAgent = nullptr;
-  _regularFullscreenHandler = nil;
-  _incognitoFullscreenHandler = nil;
-  _activeWebStateControlSubscription = {};
-  _regularNavigationBrowserAgent = nullptr;
-  _incognitoNavigationBrowserAgent = nullptr;
-  _regularTabBasedIPHAgent = nullptr;
-  _incognitoTabBasedIPHAgent = nullptr;
-  _activeWebStateObservationForwarder.reset();
-  _webStateObserver.reset();
-  _lensOverlayHandler = nil;
-  [_tabGridState removeObserver:self];
-  [_incognitoState removeObserver:self];
-  [_lensOverlayState removeObserver:self];
-  _observerBridge.reset();
-  _regularWebStateList = nullptr;
-  _incognitoWebStateList = nullptr;
-  _profile = nullptr;
-  _prefService = nullptr;
-  _prefChangeRegistrar.reset();
-  _prefObserverBridge.reset();
-  _searchEngineObserver.reset();
-  _templateURLService = nullptr;
-  _authServiceObserverBridge.reset();
-  _authenticationService = nullptr;
-  _geminiService = nullptr;
-  _geminiServiceObserver.reset();
-  _geminiBrowserAgent = nullptr;
-  _geminiObserver.reset();
-  _URLLoader = nullptr;
-  _aimEligibilitySubscription = {};
-  _AIMEligibilityService = nullptr;
-  _networkChangeObserver.reset();
-  _incognitoState = nil;
-  _tabGridState = nil;
-  _lensOverlayState = nil;
-  _identityManagerObserver.reset();
-  _identityManager = nullptr;
-}
-
-#pragma mark - Properties
-
 - (BOOL)isIncognitoActive {
   if (_tabGridState.tabGridVisible) {
     TabGridPage page = _tabGridState.currentPage == TabGridPageTabGroups
@@ -501,6 +501,46 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
     return page == TabGridPageIncognitoTabs;
   }
   return _incognitoState.incognitoContentVisible;
+}
+
+- (WebStateList*)currentWebStateList {
+  return _currentWebStateList.get();
+}
+
+- (void)setCurrentWebStateList:(WebStateList*)currentWebStateList {
+  if (_currentWebStateList) {
+    _currentWebStateList->RemoveObserver(_observerBridge.get());
+    _activeWebStateControlSubscription = {};
+    _activeWebStateObservationForwarder.reset();
+  }
+
+  if (currentWebStateList != _currentWebStateList) {
+    self.currentTabGroup = _tabGridState.visibleTabGroup
+                               ? GetGroupForActiveWebState(currentWebStateList)
+                               : nullptr;
+    _currentWebStateList = currentWebStateList;
+  }
+
+  if (_currentWebStateList) {
+    _currentWebStateList->AddObserver(_observerBridge.get());
+    _activeWebStateObservationForwarder =
+        std::make_unique<ActiveWebStateObservationForwarder>(
+            _currentWebStateList, _webStateObserver.get());
+    [self updateActiveWebStateControlObservation];
+  }
+  [self updateConsumer];
+}
+
+- (const TabGroup*)currentTabGroup {
+  return _currentTabGroup.get();
+}
+
+- (void)setCurrentTabGroup:(const TabGroup*)currentTabGroup {
+  if (_currentTabGroup == currentTabGroup) {
+    return;
+  }
+  _currentTabGroup = currentTabGroup;
+  [self updateConsumer];
 }
 
 #pragma mark - PrefObserverDelegate
@@ -900,48 +940,6 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
 
 - (void)onNetworkChanged:(net::NetworkChangeNotifier::ConnectionType)type {
   [self updateAssistantButton];
-}
-
-#pragma mark - Properties
-
-- (WebStateList*)currentWebStateList {
-  return _currentWebStateList.get();
-}
-
-- (void)setCurrentWebStateList:(WebStateList*)currentWebStateList {
-  if (_currentWebStateList) {
-    _currentWebStateList->RemoveObserver(_observerBridge.get());
-    _activeWebStateControlSubscription = {};
-    _activeWebStateObservationForwarder.reset();
-  }
-
-  if (currentWebStateList != _currentWebStateList) {
-    self.currentTabGroup = _tabGridState.visibleTabGroup
-                               ? GetGroupForActiveWebState(currentWebStateList)
-                               : nullptr;
-    _currentWebStateList = currentWebStateList;
-  }
-
-  if (_currentWebStateList) {
-    _currentWebStateList->AddObserver(_observerBridge.get());
-    _activeWebStateObservationForwarder =
-        std::make_unique<ActiveWebStateObservationForwarder>(
-            _currentWebStateList, _webStateObserver.get());
-    [self updateActiveWebStateControlObservation];
-  }
-  [self updateConsumer];
-}
-
-- (const TabGroup*)currentTabGroup {
-  return _currentTabGroup.get();
-}
-
-- (void)setCurrentTabGroup:(const TabGroup*)currentTabGroup {
-  if (_currentTabGroup == currentTabGroup) {
-    return;
-  }
-  _currentTabGroup = currentTabGroup;
-  [self updateConsumer];
 }
 
 #pragma mark - Private
