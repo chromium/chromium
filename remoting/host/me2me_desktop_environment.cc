@@ -236,7 +236,7 @@ bool Me2MeDesktopEnvironment::InitializeSecurity(
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
     if (desktop_environment_options().enable_privacy_overlay() &&
         HostWindow::IsCaptureExclusionSupported()) {
-      disconnect_window_ = HostWindow::CreatePrivacyOverlay(
+      disconnect_window_ = CreatePrivacyOverlay(
           interaction_strategy().CreateLocalInputMonitor());
     } else {
       if (desktop_environment_options().enable_privacy_overlay()) {
@@ -245,7 +245,7 @@ bool Me2MeDesktopEnvironment::InitializeSecurity(
         LOG(WARNING) << "Privacy overlay is not supported on this host; "
                         "falling back to standard disconnect window.";
       }
-      disconnect_window_ = HostWindow::CreateAutoHidingDisconnectWindow(
+      disconnect_window_ = CreateAutoHidingDisconnectWindow(
           interaction_strategy().CreateLocalInputMonitor());
     }
 #else
@@ -261,6 +261,20 @@ bool Me2MeDesktopEnvironment::InitializeSecurity(
 
   return true;
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+std::unique_ptr<HostWindow> Me2MeDesktopEnvironment::CreatePrivacyOverlay(
+    std::unique_ptr<LocalInputMonitor> local_input_monitor) {
+  return HostWindow::CreatePrivacyOverlay(std::move(local_input_monitor));
+}
+
+std::unique_ptr<HostWindow>
+Me2MeDesktopEnvironment::CreateAutoHidingDisconnectWindow(
+    std::unique_ptr<LocalInputMonitor> local_input_monitor) {
+  return HostWindow::CreateAutoHidingDisconnectWindow(
+      std::move(local_input_monitor));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 
 Me2MeDesktopEnvironmentFactory::Me2MeDesktopEnvironmentFactory(
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
