@@ -1126,6 +1126,16 @@ if (!is_android) {
           "//components/prefs",
         ]
       }
+
+      if (is_win || is_mac || is_linux) {
+        deps += [
+          "//chrome/browser:browser_process",
+          "//chrome/browser:global_features",
+          "//chrome/browser/default_browser",
+          "//chrome/browser/default_browser:test_support",
+          "//ui/base/unowned_user_data",
+        ]
+      }
     }
   }
 }

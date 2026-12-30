@@ -9,6 +9,12 @@
 
 #include "base/functional/callback.h"
 
+#if BUILDFLAG(IS_WIN)
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
+#endif  // BUILDFLAG(IS_WIN)
+
 namespace default_browser {
 
 FakeShellDelegate::FakeShellDelegate() = default;
@@ -29,6 +35,13 @@ void FakeShellDelegate::StartCheckDefaultClientProgId(
     prog_id = http_assoc_prog_id_;
   }
   std::move(callback).Run(prog_id);
+}
+
+void FakeShellDelegate::ShowMakeChromeDefaultSystemUI(
+    base::OnceCallback<void(bool)> callback) {
+  ++show_system_ui_call_count_;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), true));
 }
 #endif  // BUILDFLAG(IS_WIN)
 

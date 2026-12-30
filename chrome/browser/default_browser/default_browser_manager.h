@@ -63,6 +63,12 @@ class DefaultBrowserManager {
     virtual void StartCheckDefaultClientProgId(
         const GURL& scheme,
         base::OnceCallback<void(const std::u16string&)> callback) = 0;
+
+    // Asynchronously launches the Windows Settings -> Default apps UI for this
+    // browser executable and invokes `callback` with whether launching
+    // succeeded.
+    virtual void ShowMakeChromeDefaultSystemUI(
+        base::OnceCallback<void(bool)> callback) = 0;
 #endif  // BUILDFLAG(IS_WIN)
   };
 
@@ -104,6 +110,12 @@ class DefaultBrowserManager {
 
   // Utility method to check the current default browser state asynchronously.
   void GetDefaultBrowserState(DefaultBrowserCheckCompletionCallback callback);
+
+#if BUILDFLAG(IS_WIN)
+  // Asynchronously opens the Windows Settings -> Default apps UI for this
+  // browser executable and invokes `callback` with whether launching succeeded.
+  void ShowMakeChromeDefaultSystemUI(base::OnceCallback<void(bool)> callback);
+#endif  // BUILDFLAG(IS_WIN)
 
   // Registers a callback that will be invoked on the manager thread whenever
   // the system's default browser for HTTP/HTTPS protocols changes. The returned

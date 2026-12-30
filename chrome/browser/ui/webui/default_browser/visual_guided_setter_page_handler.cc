@@ -7,18 +7,11 @@
 #include <memory>
 #include <utility>
 
-#include "base/base_paths.h"
-#include "base/files/file_path.h"
 #include "base/functional/bind.h"
-#include "base/location.h"
-#include "base/path_service.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/task/task_runner.h"
-#include "base/task/task_traits.h"
-#include "base/task/thread_pool.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
 #include "chrome/browser/ui/webui/default_browser/visual_guided_setter_controller_win.h"
-#include "chrome/installer/util/shell_util.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "ui/gfx/geometry/size.h"
@@ -78,16 +71,14 @@ void VisualGuidedSetterPageHandler::SetAnchorRect(const gfx::Rect& rect) {
 }
 
 void VisualGuidedSetterPageHandler::OpenSettings() {
-  base::ThreadPool::CreateCOMSTATaskRunner(
-      {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
-      ->PostTaskAndReplyWithResult(
-          FROM_HERE, base::BindOnce([]() {
-            base::FilePath chrome_exe;
-            return base::PathService::Get(base::FILE_EXE, &chrome_exe) &&
-                   ShellUtil::ShowMakeChromeDefaultSystemUI(chrome_exe);
-          }),
-          base::BindOnce(&VisualGuidedSetterPageHandler::OnOpenSettingsResult,
-                         weak_ptr_factory_.GetWeakPtr()));
+  if (auto* manager =
+          default_browser::DefaultBrowserManager::From(g_browser_process)) {
+    manager->ShowMakeChromeDefaultSystemUI(
+        base::BindOnce(&VisualGuidedSetterPageHandler::OnOpenSettingsResult,
+                       weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+  OnOpenSettingsResult(false);
 }
 
 void VisualGuidedSetterPageHandler::OnOpenSettingsResult(bool succeeded) {
@@ -97,7 +88,7 @@ void VisualGuidedSetterPageHandler::OnOpenSettingsResult(bool succeeded) {
 }
 
 void VisualGuidedSetterPageHandler::OnErrorStateChanged(bool has_error) {
-    page_->SetErrorState(has_error);
+  page_->SetErrorState(has_error);
 }
 
 void VisualGuidedSetterPageHandler::OnDockedBoundsChanged(

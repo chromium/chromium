@@ -11,35 +11,30 @@
 #include <string_view>
 #include <utility>
 
-#include "base/base_paths.h"
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/path_service.h"
 #include "base/process/process.h"
 #include "base/process/process_handle.h"
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/task/task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/types/expected.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
 #include "chrome/browser/default_browser/win/settings_row_locator_win.h"
 #include "chrome/browser/default_browser/win/settings_window_finder_win.h"
 #include "chrome/browser/ui/webui/default_browser/guided_setter_overlay_window_win.h"
 #include "chrome/browser/ui/webui/default_browser/visual_guided_setter_layout_utils.h"
-#include "chrome/installer/util/shell_util.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -110,7 +105,9 @@ void VisualGuidedSetterControllerWin::Start() {
   }
 
   LaunchSettings();
-  StartFindSettingsWindow();
+  if (is_running_) {
+    StartFindSettingsWindow();
+  }
 }
 
 void VisualGuidedSetterControllerWin::Stop() {
@@ -338,19 +335,14 @@ void VisualGuidedSetterControllerWin::PrimaryPageChanged(content::Page& page) {
 
 void VisualGuidedSetterControllerWin::LaunchSettings() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Querying base::FILE_EXE and launching the Settings shell URI may block, so
-  // run it off the UI thread.
-  base::ThreadPool::CreateCOMSTATaskRunner(
-      {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
-      ->PostTaskAndReplyWithResult(
-          FROM_HERE, base::BindOnce([]() {
-            base::FilePath chrome_exe;
-            return base::PathService::Get(base::FILE_EXE, &chrome_exe) &&
-                   ShellUtil::ShowMakeChromeDefaultSystemUI(chrome_exe);
-          }),
-          base::BindOnce(
-              &VisualGuidedSetterControllerWin::OnLaunchSettingsResult,
-              weak_ptr_factory_.GetWeakPtr()));
+  if (auto* manager =
+          default_browser::DefaultBrowserManager::From(g_browser_process)) {
+    manager->ShowMakeChromeDefaultSystemUI(
+        base::BindOnce(&VisualGuidedSetterControllerWin::OnLaunchSettingsResult,
+                       weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+  OnLaunchSettingsResult(false);
 }
 
 void VisualGuidedSetterControllerWin::OnLaunchSettingsResult(bool succeeded) {

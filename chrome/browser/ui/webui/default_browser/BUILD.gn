@@ -84,6 +84,7 @@ if (is_win) {
     deps = [
       "//base:i18n",
       "//chrome/app/theme:chrome_unscaled_resources",
+      "//chrome/browser:browser_process",
       "//chrome/browser/default_browser",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/resources/default_browser/visual_guided_setter:resources",
@@ -176,8 +177,15 @@ source_set("browser_tests") {
 
     deps += [
       ":visual_guided_setter",
+      "//base/test:test_support",
+      "//chrome/browser:browser_process",
+      "//chrome/browser:global_features",
+      "//chrome/browser/default_browser",
+      "//chrome/browser/default_browser:test_support",
+      "//chrome/browser/profiles:profile",
       "//chrome/test/base:in_process_browser_test",
       "//chrome/test/base:ui_test_utils",
+      "//ui/base/unowned_user_data",
     ]
   }
 }

@@ -121,7 +121,13 @@ class DefaultBrowserManagerWinBrowserTest : public InProcessBrowserTest {
               return std::make_unique<DefaultBrowserManager>(
                   &browser_process, std::move(fake_shell_delegate),
                   base::BindLambdaForTesting(
-                      [&]() { return browser()->GetProfile(); }));
+                      [&]() { return browser()->GetProfile(); }),
+                  /*monitor=*/nullptr,
+                  base::BindRepeating([](DefaultBrowserSetterType type) {
+                    return std::unique_ptr<DefaultBrowserSetter>(
+                        std::make_unique<FakeDefaultBrowserSetter>(
+                            DefaultBrowserState::IS_DEFAULT, type));
+                  }));
             }));
   }
 

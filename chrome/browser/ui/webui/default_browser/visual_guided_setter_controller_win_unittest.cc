@@ -260,8 +260,8 @@ class TestVisualGuidedSetterControllerWin
   void LaunchSettings() override {}
 
   // Simulates the asynchronous reply of the real LaunchSettings(), which
-  // posts ShellUtil::ShowMakeChromeDefaultSystemUI() to a COM STA task runner
-  // and replies with its result on the UI sequence.
+  // delegates to DefaultBrowserManager::ShowMakeChromeDefaultSystemUI() and
+  // replies with its result on the UI sequence.
   void SimulateLaunchSettingsResult(bool succeeded) {
     OnLaunchSettingsResult(succeeded);
   }

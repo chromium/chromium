@@ -79,6 +79,7 @@ source_set("default_browser") {
       "//chrome/browser/win",
       "//chrome/browser/win:registry_watcher",
       "//chrome/install_static:install_static_util",
+      "//chrome/installer/util:with_no_strings",
     ]
   } else {
     sources += [ "default_browser_monitor_stub.cc" ]

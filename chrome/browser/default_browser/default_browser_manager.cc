@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -22,6 +23,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
@@ -49,7 +51,11 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
+#include "base/base_paths.h"
+#include "base/files/file_path.h"
+#include "base/path_service.h"
 #include "base/win/registry.h"
+#include "chrome/installer/util/shell_util.h"
 #endif  // BUILDFLAG(IS_WIN)
 
 namespace default_browser {
@@ -85,6 +91,21 @@ class ShellDelegateImpl : public DefaultBrowserManager::ShellDelegate {
           std::move(prog_id_handle_callback).Run(prog_id);
         },
         std::move(callback)));
+  }
+
+  void ShowMakeChromeDefaultSystemUI(
+      base::OnceCallback<void(bool)> callback) override {
+    // Querying base::FILE_EXE and launching the Settings shell URI may block,
+    // so run it off the UI thread.
+    base::ThreadPool::CreateCOMSTATaskRunner(
+        {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
+        ->PostTaskAndReplyWithResult(
+            FROM_HERE, base::BindOnce([]() {
+              base::FilePath chrome_exe;
+              return base::PathService::Get(base::FILE_EXE, &chrome_exe) &&
+                     ShellUtil::ShowMakeChromeDefaultSystemUI(chrome_exe);
+            }),
+            std::move(callback));
   }
 #endif  // BUILDFLAG(IS_WIN)
 };
@@ -288,6 +309,13 @@ void DefaultBrowserManager::GetDefaultBrowserState(
       base::BindOnce(&DefaultBrowserManager::OnDefaultBrowserCheckResult,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
+
+#if BUILDFLAG(IS_WIN)
+void DefaultBrowserManager::ShowMakeChromeDefaultSystemUI(
+    base::OnceCallback<void(bool)> callback) {
+  shell_delegate_->ShowMakeChromeDefaultSystemUI(std::move(callback));
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 void DefaultBrowserManager::OnDefaultBrowserCheckResult(
     DefaultBrowserCheckCompletionCallback callback,

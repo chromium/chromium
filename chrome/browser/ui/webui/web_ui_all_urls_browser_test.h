@@ -8,8 +8,13 @@
 #include <string_view>
 
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/enterprise/browser/controller/fake_browser_dm_token_storage.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "ui/base/unowned_user_data/user_data_factory.h"
+#endif
 
 // Class which performs necessary setup to load all chrome urls. If a URL
 // requires a feature flag or other special setup to load correctly, add
@@ -27,6 +32,9 @@ class WebUIAllUrlsBrowserTest
 
  protected:
   void SetUpCommandLine(base::CommandLine* command_line) override;
+#if BUILDFLAG(IS_WIN)
+  void SetUpInProcessBrowserTestFixture() override;
+#endif
 #if BUILDFLAG(IS_CHROMEOS)
   void SetUpOnMainThread() override;
 #endif
@@ -36,6 +44,9 @@ class WebUIAllUrlsBrowserTest
   base::test::ScopedFeatureList feature_list_;
 #if !BUILDFLAG(IS_CHROMEOS)
   policy::FakeBrowserDMTokenStorage fake_dm_token_storage_;
+#endif
+#if BUILDFLAG(IS_WIN)
+  ui::UserDataFactory::ScopedOverride default_browser_manager_override_;
 #endif
 };
 

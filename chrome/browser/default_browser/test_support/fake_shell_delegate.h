@@ -30,6 +30,10 @@ class FakeShellDelegate : public DefaultBrowserManager::ShellDelegate {
   void StartCheckDefaultClientProgId(
       const GURL& scheme,
       base::OnceCallback<void(const std::u16string&)> callback) override;
+  void ShowMakeChromeDefaultSystemUI(
+      base::OnceCallback<void(bool)> callback) override;
+
+  int show_system_ui_call_count() const { return show_system_ui_call_count_; }
 #endif  // BUILDFLAG(IS_WIN)
 
   void set_default_state(DefaultBrowserState state) { default_state_ = state; }
@@ -40,6 +44,9 @@ class FakeShellDelegate : public DefaultBrowserManager::ShellDelegate {
  private:
   DefaultBrowserState default_state_ = shell_integration::NUM_DEFAULT_STATES;
   std::u16string http_assoc_prog_id_ = u"";
+#if BUILDFLAG(IS_WIN)
+  int show_system_ui_call_count_ = 0;
+#endif  // BUILDFLAG(IS_WIN)
 };
 
 }  // namespace default_browser

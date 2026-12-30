@@ -60,6 +60,17 @@
 #include "components/signin/public/base/signin_switches.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include <memory>
+
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
+#include "chrome/browser/default_browser/test_support/fake_default_browser_monitor.h"
+#include "chrome/browser/default_browser/test_support/fake_shell_delegate.h"
+#include "chrome/browser/global_features.h"
+#include "url/gurl.h"
+#endif
+
 WebUIAllUrlsBrowserTest::WebUIAllUrlsBrowserTest() {
   std::vector<base::test::FeatureRefAndParams> enabled_features;
   auto enable_feature = [&](const base::Feature& feature,
@@ -146,6 +157,27 @@ void WebUIAllUrlsBrowserTest::SetUpCommandLine(
   }
 #endif
 }
+
+#if BUILDFLAG(IS_WIN)
+void WebUIAllUrlsBrowserTest::SetUpInProcessBrowserTestFixture() {
+  InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+  if (GURL(GetParam()).host() ==
+      chrome::kChromeUIDefaultBrowserVisualGuidedSetterHost) {
+    // Prevent chrome://default-browser from launching Windows Settings on
+    // page load.
+    default_browser_manager_override_ =
+        GlobalFeatures::GetUserDataFactoryForTesting().AddOverrideForTesting(
+            base::BindLambdaForTesting([&](BrowserProcess& browser_process) {
+              return std::make_unique<default_browser::DefaultBrowserManager>(
+                  &browser_process,
+                  std::make_unique<default_browser::FakeShellDelegate>(),
+                  base::BindLambdaForTesting([&]() { return GetProfile(); }),
+                  std::make_unique<
+                      default_browser::FakeDefaultBrowserMonitor>());
+            }));
+  }
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_CHROMEOS)
 void WebUIAllUrlsBrowserTest::SetUpOnMainThread() {
