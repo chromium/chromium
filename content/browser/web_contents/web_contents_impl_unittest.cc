@@ -2287,6 +2287,29 @@ TEST_F(WebContentsImplTest, CaptureHoldsWakeLock) {
   EXPECT_TRUE(contents()->IsBeingCaptured());
   expect_wake_lock(false);
 
+  // Add another capturer which doesn't care to stay awake and ensure the wake
+  // lock isn't requested again.
+  auto handle4 = contents()->IncrementCapturerCount(
+      gfx::Size(), /*stay_hidden=*/false,
+      /*stay_awake=*/false, /*is_activity=*/true);
+  EXPECT_TRUE(contents()->IsBeingCaptured());
+  expect_wake_lock(false);
+
+  // Add a stay_awake capturer again and ensure the wake lock is held again.
+  auto handle5 = contents()->IncrementCapturerCount(
+      gfx::Size(), /*stay_hidden=*/false,
+      /*stay_awake=*/true, /*is_activity=*/true);
+  EXPECT_TRUE(contents()->IsBeingCaptured());
+  expect_wake_lock(true);
+
+  handle5.RunAndReset();
+  EXPECT_TRUE(contents()->IsBeingCaptured());
+  expect_wake_lock(false);
+
+  handle4.RunAndReset();
+  EXPECT_TRUE(contents()->IsBeingCaptured());
+  expect_wake_lock(false);
+
   handle1.RunAndReset();
   EXPECT_FALSE(contents()->IsBeingCaptured());
   expect_wake_lock(false);

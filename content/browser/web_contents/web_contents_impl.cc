@@ -2934,7 +2934,7 @@ base::ScopedClosureRunner WebContentsImpl::IncrementCapturerCount(
     OnPreferredSizeChanged(preferred_size_);
   }
 
-  if (!capture_wake_lock_ && stay_awake_capturer_count_) {
+  if (!capture_wake_lock_ && NeedsWakeLock()) {
     if (auto* wake_lock_context = GetWakeLockContext()) {
       auto receiver = capture_wake_lock_.BindNewPipeAndPassReceiver();
       wake_lock_context->GetWakeLock(
@@ -2944,7 +2944,7 @@ base::ScopedClosureRunner WebContentsImpl::IncrementCapturerCount(
     }
   }
 
-  if (capture_wake_lock_) {
+  if (capture_wake_lock_ && NeedsWakeLock()) {
     capture_wake_lock_->RequestWakeLock();
   }
 
@@ -13796,12 +13796,15 @@ void WebContentsImpl::DecrementCapturerCount(bool stay_hidden,
     OnPreferredSizeChanged(old_size);
   }
 
-  if (capture_wake_lock_ &&
-      (!is_being_captured || !stay_awake_capturer_count_)) {
+  if (capture_wake_lock_ && !NeedsWakeLock()) {
     capture_wake_lock_->CancelWakeLock();
   }
 
   UpdateVisibilityAndNotifyPageAndView(GetVisibility(), is_activity);
+}
+
+bool WebContentsImpl::NeedsWakeLock() const {
+  return stay_awake_capturer_count_ > 0;
 }
 
 void WebContentsImpl::ReleaseKeepPageVisible() {

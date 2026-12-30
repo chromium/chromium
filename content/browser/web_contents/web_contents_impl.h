@@ -2365,6 +2365,9 @@ class CONTENT_EXPORT WebContentsImpl
                               bool stay_awake,
                               bool is_activity = true);
 
+  // Returns true while a capturer that wants to keep the display awake exists.
+  bool NeedsWakeLock() const;
+
   void ReleaseKeepPageVisible();
 
 #if BUILDFLAG(IS_MAC) && BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
