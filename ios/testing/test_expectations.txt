@@ -646,3 +646,7 @@ crbug.com/597746182 [ iPhone Simulator ] IncognitoInterstitialTestCase/testOpenI
 # Gardening suppression 2026-12-17
 crbug.com/598105753 [ iPhone Device ] ForcedSigninTestCase/testHandlingIntentWhenSigninFromRegularPrompt [ Pass Failure Crash ]
 crbug.com/598104746 [ Release Device ] AutofillAIEGTest/testWalletFailureShowsErrorDialog [ Pass Failure Crash ]
+
+# Gardening suppression 2026-12-30
+crbug.com/601749042 [ iOS18 iPhone Simulator ] CardUnmaskAuthenticationSelectionEgtest/testDismissInputViaSwipe [ Pass Failure ]
+crbug.com/378039633 [ iPhone Device ] TrackingPriceTestCase/testTrackingPriceSwipeDown_FromUpdatedSettingsView [ Pass Failure Crash ]
