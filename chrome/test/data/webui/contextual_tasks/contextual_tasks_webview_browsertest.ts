@@ -16,7 +16,8 @@ import {fixtureUrl, setupTestHandler} from './contextual_tasks_test_utils.js';
 function installWebviewTestHooks() {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.overrideValues({chrome_host: ''});
+    loadTimeData.overrideValues(
+        {chrome_host: '', googleSearchHostOverride: ''});
   });
 
   teardown(() => {
@@ -175,6 +176,139 @@ suite('ContextualTasksWebviewTest HeadersHostAndViewport', () => {
     threadFrame.src = 'https://www.google.com/';
     await completionPromise;
   });
+
+  test(
+      'webview rewrites www.google.com to googleSearchHostOverride',
+      async () => {
+        loadTimeData.overrideValues(
+            {googleSearchHostOverride: 'alt.google.com'});
+
+        setupTestHandler(fixtureUrl);
+
+        const appElement = document.createElement('contextual-tasks-app');
+        document.body.appendChild(appElement);
+        await microtasksFinished();
+
+        const threadFrame = appElement.$.threadFrame;
+
+        if (!isFullWebView(threadFrame)) {
+          return;
+        }
+
+        const completionPromise = new Promise<void>(resolve => {
+          const listener =
+              (details: chrome.webRequest.OnBeforeSendHeadersDetails) => {
+                threadFrame.request.onBeforeSendHeaders.removeListener(
+                    listener);
+                const url = new URL(details.url);
+                assertEquals('alt.google.com', url.host);
+                assertEquals('/search', url.pathname);
+                assertEquals('test', url.searchParams.get('q'));
+                resolve();
+                return {};
+              };
+
+          threadFrame.request.onBeforeSendHeaders.addListener(
+              listener, {urls: ['<all_urls>']}, ['requestHeaders']);
+        });
+
+        threadFrame.src = 'https://www.google.com/search?q=test';
+        await completionPromise;
+
+        const otherHostPromise = new Promise<void>(resolve => {
+          const listener =
+              (details: chrome.webRequest.OnBeforeSendHeadersDetails) => {
+                threadFrame.request.onBeforeSendHeaders.removeListener(
+                    listener);
+                const url = new URL(details.url);
+                assertEquals('other.google.com', url.host);
+                resolve();
+                return {};
+              };
+
+          threadFrame.request.onBeforeSendHeaders.addListener(
+              listener, {urls: ['<all_urls>']}, ['requestHeaders']);
+        });
+
+        threadFrame.src = 'https://other.google.com/search?q=test';
+        await otherHostPromise;
+      });
+
+  test(
+      'webview does not rewrite /sorry/ paths to googleSearchHostOverride',
+      async () => {
+        loadTimeData.overrideValues(
+            {googleSearchHostOverride: 'alt.google.com'});
+
+        setupTestHandler(fixtureUrl);
+
+        const appElement = document.createElement('contextual-tasks-app');
+        document.body.appendChild(appElement);
+        await microtasksFinished();
+
+        const threadFrame = appElement.$.threadFrame;
+
+        if (!isFullWebView(threadFrame)) {
+          return;
+        }
+
+        const completionPromise = new Promise<void>(resolve => {
+          const listener =
+              (details: chrome.webRequest.OnBeforeSendHeadersDetails) => {
+                threadFrame.request.onBeforeSendHeaders.removeListener(
+                    listener);
+                const url = new URL(details.url);
+                assertEquals('www.google.com', url.host);
+                assertEquals('/sorry/index', url.pathname);
+                resolve();
+                return {};
+              };
+
+          threadFrame.request.onBeforeSendHeaders.addListener(
+              listener, {urls: ['<all_urls>']}, ['requestHeaders']);
+        });
+
+        threadFrame.src = 'https://www.google.com/sorry/index';
+        await completionPromise;
+      });
+
+  test(
+      'webview prefers chrome_host over googleSearchHostOverride', async () => {
+        loadTimeData.overrideValues({
+          chrome_host: 'corp.google.com',
+          googleSearchHostOverride: 'alt.google.com',
+        });
+
+        setupTestHandler(fixtureUrl);
+
+        const appElement = document.createElement('contextual-tasks-app');
+        document.body.appendChild(appElement);
+        await microtasksFinished();
+
+        const threadFrame = appElement.$.threadFrame;
+
+        if (!isFullWebView(threadFrame)) {
+          return;
+        }
+
+        const completionPromise = new Promise<void>(resolve => {
+          const listener =
+              (details: chrome.webRequest.OnBeforeSendHeadersDetails) => {
+                threadFrame.request.onBeforeSendHeaders.removeListener(
+                    listener);
+                const url = new URL(details.url);
+                assertEquals('corp.google.com', url.host);
+                resolve();
+                return {};
+              };
+
+          threadFrame.request.onBeforeSendHeaders.addListener(
+              listener, {urls: ['<all_urls>']}, ['requestHeaders']);
+        });
+
+        threadFrame.src = 'https://www.google.com/';
+        await completionPromise;
+      });
 
   test('webview adds viewport size params', async () => {
     setupTestHandler(fixtureUrl);

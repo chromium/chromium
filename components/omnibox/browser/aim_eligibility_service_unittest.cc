@@ -19,6 +19,7 @@
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/host_override.h"
 #include "components/country_codes/country_codes.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search/search.h"
@@ -302,6 +303,66 @@ TEST_F(AimEligibilityServiceTest, IsAimHost_HostOverrideWithPort) {
       GURL("https://localhost.corp.google.com/search"), override_no_port));
   EXPECT_FALSE(aim_eligibility_service_->IsAimHost(
       GURL("https://localhost.corp.google.com:8888/search"), override_no_port));
+}
+
+// Checks that the Google search host override is an AIM host only while the
+// override is on.
+TEST_F(AimEligibilityServiceTest, IsAimHost_GoogleSearchHostOverride) {
+  omnibox::AimEligibilityResponse response;
+  omnibox::AimEligibilityResponse::AimDetectionUrlRule rule;
+  rule.mutable_required_params()->Add(CreateQueryParam("udm", "50"));
+  response.mutable_aim_detection_url_rule()->Add(std::move(rule));
+  response.mutable_interception_allowed_hosts()->Add("www.google.com");
+  response.mutable_interception_allowed_paths()->Add("/search");
+  aim_eligibility_service_->SetAimEligibilityResponse(std::move(response));
+
+  const GURL aim_url("https://alt.google.com/search?udm=50");
+  EXPECT_FALSE(aim_eligibility_service_->IsAimHost(aim_url, std::nullopt));
+  EXPECT_FALSE(aim_eligibility_service_->IsAimUrl(aim_url, std::nullopt));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  EXPECT_TRUE(aim_eligibility_service_->IsAimHost(aim_url, std::nullopt));
+  EXPECT_TRUE(aim_eligibility_service_->IsAimUrl(aim_url, std::nullopt));
+  // The path and params rules still apply on the override host.
+  EXPECT_FALSE(aim_eligibility_service_->IsAimUrl(
+      GURL("https://alt.google.com/search?udm=1"), std::nullopt));
+  EXPECT_FALSE(aim_eligibility_service_->IsAimUrl(
+      GURL("https://alt.google.com/other?udm=50"), std::nullopt));
+  // Other hosts are unaffected.
+  EXPECT_FALSE(aim_eligibility_service_->IsAimHost(
+      GURL("https://other.google.com/search?udm=50"), std::nullopt));
+
+  // The override host is rejected when the server allowlist is empty.
+  omnibox::AimEligibilityResponse empty_hosts_response;
+  omnibox::AimEligibilityResponse::AimDetectionUrlRule empty_hosts_rule;
+  empty_hosts_rule.mutable_required_params()->Add(
+      CreateQueryParam("udm", "50"));
+  empty_hosts_response.mutable_aim_detection_url_rule()->Add(
+      std::move(empty_hosts_rule));
+  empty_hosts_response.mutable_interception_allowed_paths()->Add("/search");
+  aim_eligibility_service_->SetAimEligibilityResponse(
+      std::move(empty_hosts_response));
+  EXPECT_FALSE(aim_eligibility_service_->IsAimHost(aim_url, std::nullopt));
+  EXPECT_FALSE(aim_eligibility_service_->IsAimUrl(aim_url, std::nullopt));
+
+  // The override host is rejected when the server allowlist omits
+  // www.google.com.
+  omnibox::AimEligibilityResponse other_host_response;
+  omnibox::AimEligibilityResponse::AimDetectionUrlRule other_host_rule;
+  other_host_rule.mutable_required_params()->Add(CreateQueryParam("udm", "50"));
+  other_host_response.mutable_aim_detection_url_rule()->Add(
+      std::move(other_host_rule));
+  other_host_response.mutable_interception_allowed_hosts()->Add(
+      "other.google.com");
+  other_host_response.mutable_interception_allowed_paths()->Add("/search");
+  aim_eligibility_service_->SetAimEligibilityResponse(
+      std::move(other_host_response));
+  EXPECT_FALSE(aim_eligibility_service_->IsAimHost(aim_url, std::nullopt));
+  EXPECT_FALSE(aim_eligibility_service_->IsAimUrl(aim_url, std::nullopt));
 }
 
 TEST_F(AimEligibilityServiceTest, IsAimUrl_HostWildcard) {

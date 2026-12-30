@@ -15,12 +15,14 @@
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/no_destructor.h"
 #include "base/strings/pattern.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/google/core/common/google_util.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/logger.h"
@@ -552,13 +554,29 @@ bool AimEligibilityService::IsAimHost(
   OMNIBOX_LOG("aim_url_check")
       << "IsAimHost: Available hosts: "
       << GetMostRecentResponse().interception_allowed_hosts().size();
-  std::string lower_url_host = base::ToLowerASCII(url.host());
+  const std::string lower_url_host = base::ToLowerASCII(url.host());
+  static const base::NoDestructor<std::string> kGoogleHomepageHost(
+      base::ToLowerASCII(GURL(google_util::kGoogleHomepageURL).host()));
+  bool allows_google_homepage_host = false;
   for (const auto& host_pattern :
        GetMostRecentResponse().interception_allowed_hosts()) {
-    if (base::MatchPattern(lower_url_host, base::ToLowerASCII(host_pattern))) {
+    const std::string lower_pattern = base::ToLowerASCII(host_pattern);
+    if (base::MatchPattern(lower_url_host, lower_pattern)) {
       OMNIBOX_LOG("aim_url_check") << "IsAimHost: Matched : " << host_pattern;
       return true;
     }
+    if (!allows_google_homepage_host &&
+        base::MatchPattern(*kGoogleHomepageHost, lower_pattern)) {
+      allows_google_homepage_host = true;
+    }
+  }
+
+  // AI Mode is served from the Google search host override too, as long as the
+  // server allowlist accepts the default Google host.
+  if (allows_google_homepage_host &&
+      google_util::MatchesGoogleSearchHostOverride(url.host())) {
+    OMNIBOX_LOG("aim_url_check") << "IsAimHost: Google search host override";
+    return true;
   }
 
   OMNIBOX_LOG("aim_url_check") << "IsAimHost: No host matched";

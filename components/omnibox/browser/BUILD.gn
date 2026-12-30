@@ -967,6 +967,7 @@ source_set("unit_tests") {
     "//components/content_settings/core/browser",
     "//components/contextual_tasks/public:feature_list",
     "//components/favicon/core/test:test_support",
+    "//components/google/core/common:search_host_override",
     "//components/history/core/test",
     "//components/ntp_tiles",
     "//components/omnibox/common",

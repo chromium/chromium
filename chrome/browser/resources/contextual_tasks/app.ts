@@ -414,7 +414,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
   private postMessageHandler_: PostMessageHandler|null = null;
   private signInDomains_: string[] =
       loadTimeData.getString('contextualTasksSignInDomains').split(',');
-  private host_: string|null = null;
+  private hostOverrideHandler_: ((url: URL) => void)|null = null;
   // Whether the composebox jump fix is enabled. This fix hides the composebox
   // until the server gives the embedded page gives the initial bounds for the
   // composebox.
@@ -493,10 +493,31 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     // Record the WebUI URL in case one of the events below fires and changes
     // it.
     const webUiUrlOnLoad = new URL(window.location.href);
-    // The browser validates this value before exposing it through
+    // The browser validates these values before exposing them through
     // loadTimeData. Do not trust query parameters from the WebUI URL.
-    if (loadTimeData.valueExists('chrome_host')) {
-      this.host_ = loadTimeData.getString('chrome_host');
+    const forcedHost = loadTimeData.valueExists('chrome_host') ?
+        loadTimeData.getString('chrome_host') :
+        '';
+    const googleSearchHostOverride =
+        loadTimeData.valueExists('googleSearchHostOverride') ?
+        loadTimeData.getString('googleSearchHostOverride') :
+        '';
+    if (forcedHost) {
+      this.hostOverrideHandler_ = (url: URL) => {
+        if (!this.signInDomains_.includes(url.host)) {
+          url.host = forcedHost;
+        }
+      };
+    } else if (googleSearchHostOverride) {
+      this.hostOverrideHandler_ = (url: URL) => {
+        if (!this.signInDomains_.includes(url.host) &&
+            url.protocol === 'https:' && url.hostname === 'www.google.com' &&
+            url.port === '' && !url.pathname.startsWith('/sorry/')) {
+          url.hostname = googleSearchHostOverride;
+        }
+      };
+    } else {
+      this.hostOverrideHandler_ = null;
     }
     // Relying on C++ to provide the correct host via getUrlForTask
 
@@ -1740,12 +1761,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
                                 chrome.webRequest.BlockingResponse => {
     const url = new URL(details.url);
     const newUrl = this.addCommonSearchParams(url);
-    const isSigninDomain =
-        !!this.signInDomains_.find((domain) => domain === url.host);
-
-    if (this.host_ && !isSigninDomain) {
-      newUrl.host = this.host_;
-    }
+    this.hostOverrideHandler_?.(newUrl);
     if (newUrl.href !== details.url) {
       return {redirectUrl: newUrl.href};
     }

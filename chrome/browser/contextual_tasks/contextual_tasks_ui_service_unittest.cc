@@ -63,6 +63,7 @@
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/contextual_tasks/public/prefs.h"
 #include "components/embedder_support/switches.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/testing_pref_service.h"
@@ -2381,6 +2382,47 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(net::GetValueForKeyInQuery(url, kChromeHostParam, &host_value));
 }
 
+// Checks that a task created on the Google search host override does not emit a
+// rejected chrome_host param and still lets an explicit forced host win.
+TEST_F(ContextualTasksUiServiceTest,
+       GetContextualTaskUrlForTask_GoogleSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kContextualTasksSidePanel, {}},
+       {google_util::kGoogleSearchHostOverride,
+        {{google_util::kGoogleSearchHostOverrideHostname.name,
+          "alt.google.com"}}}},
+      {});
+
+  ContextualTasksUiService service(
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
+      /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
+      std::make_unique<ContextualTasksEligibilityManager>(
+          profile_->GetPrefs(), /*identity_manager=*/nullptr,
+          aim_eligibility_service_.get()),
+      /*cookie_synchronizer=*/nullptr);
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  service.SetInitialUrlForTask(
+      task_id, GURL("https://alt.google.com/search?udm=50&q=test"));
+
+  std::string host_value;
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(service.GetContextualTaskUrlForTask(task_id),
+                                 kChromeHostParam, &host_value));
+
+  base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+      &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"gws-prod.corp.google.com", std::nullopt});
+
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(service.GetContextualTaskUrlForTask(task_id),
+                                 kChromeHostParam, &host_value));
+  EXPECT_EQ("gws-prod.corp.google.com", host_value);
+}
+
 TEST_F(ContextualTasksUiServiceTest, SrpHomepage_Intercepted) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndDisableFeature(kAimTriggeredThreadLinks);
@@ -2563,6 +2605,114 @@ TEST_F(ContextualTasksUiServiceTest, GetInitialUrlForTask_HasSourceId) {
   std::string ccb;
   EXPECT_TRUE(net::GetValueForKeyInQuery(*initial_url, "ccb", &ccb));
   EXPECT_EQ(ccb, "1");
+}
+
+// Checks that GetInitialUrlForTask rewrites www.google.com URLs to the Google
+// search host override unless an explicit forced host is set.
+TEST_F(ContextualTasksUiServiceTest,
+       GetInitialUrlForTask_GoogleSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  ContextualTasksUiService service(
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
+      /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
+      std::make_unique<ContextualTasksEligibilityManager>(
+          profile_->GetPrefs(), /*identity_manager=*/nullptr,
+          aim_eligibility_service_.get()),
+      /*cookie_synchronizer=*/nullptr);
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  const GURL search_url("https://www.google.com/search?q=test");
+
+  service.SetInitialUrlForTask(task_id, search_url);
+  std::optional<GURL> initial_url = service.GetInitialUrlForTask(task_id);
+  ASSERT_TRUE(initial_url.has_value());
+  EXPECT_EQ("alt.google.com", initial_url->host());
+  EXPECT_EQ("/search", initial_url->path());
+
+  base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+      &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"www.google.com", std::nullopt});
+
+  service.SetInitialUrlForTask(task_id, search_url);
+  initial_url = service.GetInitialUrlForTask(task_id);
+  ASSERT_TRUE(initial_url.has_value());
+  EXPECT_EQ("www.google.com", initial_url->host());
+
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"staging.corp.google.com", std::nullopt});
+  service.SetInitialUrlForTask(task_id, search_url);
+  initial_url = service.GetInitialUrlForTask(task_id);
+  ASSERT_TRUE(initial_url.has_value());
+  EXPECT_EQ("staging.corp.google.com", initial_url->host());
+}
+
+// Checks that GetEffectiveUrl applies the active host override (preferring an
+// explicit forced host over the Google search host override) while skipping
+// non-HTTP(S) URLs, protected auth URLs, and CAPTCHA /sorry/ URLs.
+TEST_F(ContextualTasksUiServiceTest, GetEffectiveUrl) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  const GURL search_url("https://www.google.com/search?q=test");
+  EXPECT_EQ(GURL("https://alt.google.com/search?q=test"),
+            ContextualTasksUiService::GetEffectiveUrl(search_url));
+
+  const GURL other_url("https://other.google.com/search?q=test");
+  EXPECT_EQ(other_url, ContextualTasksUiService::GetEffectiveUrl(other_url));
+
+  const GURL captcha_url("https://www.google.com/sorry/index");
+  EXPECT_EQ(captcha_url,
+            ContextualTasksUiService::GetEffectiveUrl(captcha_url));
+
+  const GURL webui_url("chrome://contextual-tasks/?chrome_task_id=123");
+  EXPECT_EQ(webui_url, ContextualTasksUiService::GetEffectiveUrl(webui_url));
+
+  {
+    base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+        &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(
+        contextual_tasks::HostOverride{"www.google.com", std::nullopt});
+    EXPECT_EQ(search_url,
+              ContextualTasksUiService::GetEffectiveUrl(search_url));
+
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(
+        contextual_tasks::HostOverride{"staging.corp.google.com", 8443});
+    const GURL forced_url("https://staging.corp.google.com:8443/search?q=test");
+    EXPECT_EQ(forced_url,
+              ContextualTasksUiService::GetEffectiveUrl(search_url));
+    EXPECT_EQ(forced_url,
+              ContextualTasksUiService::GetEffectiveUrl(forced_url));
+    EXPECT_EQ(captcha_url,
+              ContextualTasksUiService::GetEffectiveUrl(captcha_url));
+    EXPECT_EQ(webui_url, ContextualTasksUiService::GetEffectiveUrl(webui_url));
+  }
+
+  {
+    base::test::ScopedFeatureList sign_in_features;
+    sign_in_features.InitAndEnableFeatureWithParameters(
+        kContextualTasks,
+        {{"contextual-tasks-sign-in-domains", "www.google.com"}});
+    EXPECT_EQ(search_url,
+              ContextualTasksUiService::GetEffectiveUrl(search_url));
+
+    base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+        &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(
+        contextual_tasks::HostOverride{"staging.corp.google.com",
+                                       std::nullopt});
+    EXPECT_EQ(search_url,
+              ContextualTasksUiService::GetEffectiveUrl(search_url));
+  }
 }
 
 TEST_F(ContextualTasksUiServiceTest, GetDefaultAiPageUrl_HasSourceIdAndCcb) {
@@ -2977,6 +3127,134 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_EQ(webui_url, new_url);
 
   contextual_tasks::SetForcedEmbeddedPageHostOverride(std::nullopt);
+}
+
+// Checks that side panel Search URLs on the Google homepage host move to the
+// Google search host override only while it's on, that other hosts stay, and
+// that an explicit forced host wins.
+TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_GoogleSearchHostOverride) {
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(true));
+
+  const GURL www_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+      GURL("https://www.google.com/search?udm=50&q=test"), web_contents.get());
+  EXPECT_EQ("www.google.com", www_url.host());
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(www_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(www_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+  const GURL moved_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          www_url, web_contents.get());
+  EXPECT_EQ("alt.google.com", moved_url.host());
+  EXPECT_EQ(www_url.path(), moved_url.path());
+  EXPECT_EQ(www_url.query(), moved_url.query());
+
+  // The moved URL needs no further changes (no loop).
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(moved_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+  EXPECT_EQ(moved_url, ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                           moved_url, web_contents.get()));
+
+  const GURL other_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          GURL("https://other.google.com/search?udm=50&q=test"),
+          web_contents.get());
+  EXPECT_EQ("other.google.com", other_url.host());
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(other_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+
+  {
+    base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+        &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(
+        contextual_tasks::HostOverride{"test.google.com", std::nullopt});
+    EXPECT_EQ("test.google.com",
+              ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                  www_url, web_contents.get())
+                  .host());
+
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(
+        contextual_tasks::HostOverride{"www.google.com", std::nullopt});
+    EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+        CreateOpenUrlParams(www_url, /*is_renderer_initiated=*/true),
+        web_contents.get()));
+    EXPECT_EQ("www.google.com",
+              ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                  www_url, web_contents.get())
+                  .host());
+  }
+
+  // Protected auth URLs are not rewritten to the override host.
+  {
+    base::test::ScopedFeatureList sign_in_features;
+    sign_in_features.InitAndEnableFeatureWithParameters(
+        kContextualTasks,
+        {{"contextual-tasks-sign-in-domains", "www.google.com"}});
+    EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+        CreateOpenUrlParams(www_url, /*is_renderer_initiated=*/true),
+        web_contents.get()));
+    EXPECT_EQ("www.google.com",
+              ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                  www_url, web_contents.get())
+                  .host());
+  }
+}
+
+// Checks that non-AI Search results URLs on www.google.com also follow the
+// Google search host override through the IsValidSearchResultsPage path.
+TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_GoogleSearchHostOverride_NonAiSearchUrl) {
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(false));
+  ON_CALL(*aim_eligibility_service_, IsAimHost(_, _))
+      .WillByDefault([](const GURL& url,
+                        std::optional<contextual_tasks::HostOverride>) {
+        return url.host() == "www.google.com" || url.host() == "alt.google.com";
+      });
+
+  const GURL www_search_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          GURL("https://www.google.com/search?q=test"), web_contents.get());
+  EXPECT_EQ("www.google.com", www_search_url.host());
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(www_search_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(www_search_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+  const GURL moved_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          www_search_url, web_contents.get());
+  EXPECT_EQ("alt.google.com", moved_url.host());
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(moved_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
 }
 
 TEST_F(ContextualTasksUiServiceTest,

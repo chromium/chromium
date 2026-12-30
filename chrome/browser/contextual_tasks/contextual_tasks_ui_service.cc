@@ -74,8 +74,10 @@
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/contextual_tasks/public/host_override.h"
 #include "components/contextual_tasks/public/utils.h"
 #include "components/embedder_support/switches.h"
+#include "components/google/core/common/google_util.h"
 #include "components/lens/lens_url_utils.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/common/logger.h"
@@ -1392,21 +1394,23 @@ void ContextualTasksUiService::ResetZeroStateInOpenSidePanel(
     std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
         session_handle,
     omnibox::ChromeAimEntryPoint entry_point) {
+  GURL effective_url = GetEffectiveUrl(url);
   // Cleanly start over with an in-place reset. Creates a new task, records
   // entry point, and adds the active tab.
-  ContextualTask task = contextual_tasks_service_->CreateTaskFromUrl(url);
+  ContextualTask task =
+      contextual_tasks_service_->CreateTaskFromUrl(effective_url);
   const base::Uuid& task_id = task.GetTaskId();
   TaskState& task_state = task_states_[task_id];
   if (entry_point != omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT) {
     task_state.entry_point_override = entry_point;
   }
-  task_state.creation_url = url;
+  task_state.creation_url = effective_url;
   AssociateWebContentsToTask(tab_interface->GetContents(), task_id);
 
   InitializeTaskInSidePanel(panel_contents, task_id, std::move(session_handle));
 
   if (auto* web_ui_interface = GetWebUiInterface(panel_contents)) {
-    web_ui_interface->ResetForNewThread(task_id, url);
+    web_ui_interface->ResetForNewThread(task_id, effective_url);
     web_ui_interface->OnActiveTabContextStatusChanged();
   }
 }
@@ -1803,14 +1807,11 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
     return false;
   }
 
-  const bool is_protected_auth_url = IsProtectedAuthUrl(url);
-
-  // Check if host override is set and needs to be applied.
-  std::optional<HostOverride> forced_host = GetForcedEmbeddedPageHost();
-  if (forced_host && !forced_host->Matches(url) && !is_protected_auth_url) {
+  // Check if a host override needs to be applied.
+  if (GURL effective_url = GetEffectiveUrl(url); effective_url != url) {
     OMNIBOX_LOG("nav_trace")
-        << "ShouldAddRequiredSidePanelUrlChanges: host mismatch: "
-        << std::string(url.host()) << " vs forced " << forced_host->ToString();
+        << "ShouldAddRequiredSidePanelUrlChanges: host mismatch: " << url.host()
+        << " vs " << effective_url.host();
     return true;
   }
 
@@ -1822,7 +1823,7 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
           : profile_.get();
   const base::flat_map<std::string, std::string> forced_params =
       GetForcedEmbeddedPageParamsForProfile(source_profile);
-  if (!is_protected_auth_url) {
+  if (!forced_params.empty() && !IsProtectedAuthUrl(url)) {
     for (const auto& [key, value] : forced_params) {
       if (!HasForcedQueryParam(url, key, value)) {
         OMNIBOX_LOG("nav_trace")
@@ -1943,10 +1944,7 @@ GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
     new_url = net::AppendOrReplaceQueryParameter(new_url, key, value);
   }
 
-  std::optional<HostOverride> forced_host = GetForcedEmbeddedPageHost();
-  if (forced_host && !IsProtectedAuthUrl(new_url)) {
-    new_url = forced_host->ApplyToUrl(new_url);
-  }
+  new_url = GetEffectiveUrl(new_url);
 
   return new_url;
 }
@@ -3378,7 +3376,8 @@ std::string ContextualTasksUiService::GetHostForTask(
     std::string stripped_default_host =
         url_formatter::StripWWW(std::string(default_host));
 
-    if (!stripped_host.empty() && stripped_host != stripped_default_host) {
+    if (!stripped_host.empty() && stripped_host != stripped_default_host &&
+        !google_util::MatchesGoogleSearchHostOverride(creation_host)) {
       return std::string(creation_host);
     }
   }
@@ -3476,6 +3475,17 @@ bool ContextualTasksUiService::IsTrustedHost(const std::string& host) {
          net::IsSubdomainOf(canonical_host, "proxy.googlers.com");
 }
 
+GURL ContextualTasksUiService::GetEffectiveUrl(const GURL& url) {
+  if (!url.SchemeIsHTTPOrHTTPS() || IsProtectedAuthUrl(url) ||
+      base::StartsWith(url.path(), "/sorry/")) {
+    return url;
+  }
+  if (std::optional<HostOverride> forced_host = GetForcedEmbeddedPageHost()) {
+    return forced_host->Matches(url) ? url : forced_host->ApplyToUrl(url);
+  }
+  return google_util::ApplyGoogleSearchHostOverride(url);
+}
+
 std::optional<std::string> ContextualTasksUiService::GetHostFromUrl(
     const GURL& url) {
   std::string host_str;
@@ -3524,6 +3534,7 @@ std::optional<GURL> ContextualTasksUiService::GetInitialUrlForTask(
     // as opposed to threads created by Chrome.
     url = net::AppendOrReplaceQueryParameter(url, "sourceid", "chrome");
     url = net::AppendOrReplaceQueryParameter(url, "ccb", "1");
+    url = GetEffectiveUrl(url);
     omnibox::ChromeAimEntryPoint entry_point =
         it->second.entry_point_override;
     OMNIBOX_LOG("nav_trace")

@@ -11,6 +11,7 @@ source_set("feature_list") {
   ]
   deps = [
     "//base",
+    "//components/google/core/common",
     "//net",
     "//ui/base",
     "//url",
@@ -120,6 +121,7 @@ source_set("unit_tests") {
     ":public",
     ":test_support",
     "//base/test:test_support",
+    "//components/google/core/common:search_host_override",
     "//components/omnibox/browser:test_support",
     "//components/prefs:test_support",
     "//components/sessions:session_id",

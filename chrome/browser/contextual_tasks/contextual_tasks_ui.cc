@@ -4,6 +4,9 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 
+#include <optional>
+#include <string>
+
 #include "base/base64.h"
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
@@ -63,9 +66,11 @@
 #include "components/contextual_tasks/public/context_decoration_params.h"
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/contextual_tasks/public/host_override.h"
 #include "components/contextual_tasks/public/prefs.h"
 #include "components/contextual_tasks/public/utils.h"
 #include "components/favicon_base/favicon_url_parser.h"
+#include "components/google/core/common/google_util.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
@@ -687,16 +692,25 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
 
   dict.Set("userAgentSuffix",
            contextual_tasks::GetContextualTasksUserAgentSuffix());
-  const url::Origin google_base_origin =
-      url::Origin::Create(GURL(UIThreadSearchTermsData().GoogleBaseURLValue()));
+  const std::optional<contextual_tasks::HostOverride> forced_host =
+      contextual_tasks::GetForcedEmbeddedPageHost();
+  // The webview allows geolocation only from this origin, which AI pages load
+  // on. An explicit forced host wins over the Google search host override.
+  const GURL google_base_url(UIThreadSearchTermsData().GoogleBaseURLValue());
+  const url::Origin geolocation_origin = url::Origin::Create(
+      forced_host
+          ? google_base_url
+          : google_util::ApplyGoogleSearchHostOverride(google_base_url));
   dict.Set("googleBaseOrigin",
-           google_base_origin.opaque() ? "" : google_base_origin.Serialize());
+           geolocation_origin.opaque() ? "" : geolocation_origin.Serialize());
+  dict.Set(
+      "googleSearchHostOverride",
+      forced_host ? std::string() : google_util::GetGoogleSearchHostOverride());
   dict.Set("handshakeMessage", GetEncodedHandshakeMessage());
 
   dict.Set("isSmallDeviceFormFactor",
            ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE);
 
-  auto forced_host = contextual_tasks::GetForcedEmbeddedPageHost();
   dict.Set("forcedEmbeddedPageHost",
            forced_host ? forced_host->ToString() : "");
   dict.Set("contextualTasksSignInDomains",
@@ -1653,6 +1667,9 @@ void ContextualTasksUI::TransferNavigationToEmbeddedPage(
         << !!embedded_web_contents_ << " is_allowed_url=" << is_allowed_url;
     return;
   }
+
+  params.url =
+      contextual_tasks::ContextualTasksUiService::GetEffectiveUrl(params.url);
 
   // TODO(465498890): Consider clearning source_site_instance in this case
   //                  since the navigation may be targeting a different storage

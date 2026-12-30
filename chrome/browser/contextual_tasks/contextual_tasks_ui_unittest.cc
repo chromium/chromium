@@ -4,6 +4,7 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 
+#include <optional>
 #include <tuple>
 
 #include "base/functional/bind.h"
@@ -64,8 +65,10 @@
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/contextual_tasks/public/host_override.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/contextual_tasks/public/prefs.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/lens/lens_overlay_mime_type.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/composebox_features.h"
@@ -1124,6 +1127,41 @@ TEST_F(ContextualTasksUiTest, GetContextualTasksLoadTimeData) {
   ASSERT_TRUE(is_system_voice_search_enabled.has_value());
   EXPECT_EQ(is_system_voice_search_enabled.value(),
             !!BUILDFLAG(IS_ANDROID) && !expect_webui_voice_search);
+}
+
+// Checks that the webview allows geolocation from and exposes the Google search
+// host override, while respecting an explicit forced embedded page host.
+TEST_F(ContextualTasksUiTest,
+       GetContextualTasksLoadTimeData_GoogleSearchHostOverride) {
+  {
+    base::DictValue data =
+        ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+    EXPECT_EQ("https://www.google.com", data.FindStr("googleBaseOrigin"));
+    EXPECT_EQ("", data.FindStr("googleSearchHostOverride"));
+  }
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  {
+    base::DictValue data =
+        ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+    EXPECT_EQ("https://alt.google.com", data.FindStr("googleBaseOrigin"));
+    EXPECT_EQ("alt.google.com", data.FindStr("googleSearchHostOverride"));
+  }
+
+  base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+      &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"www.google.com", std::nullopt});
+  {
+    base::DictValue data =
+        ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+    EXPECT_EQ("https://www.google.com", data.FindStr("googleBaseOrigin"));
+    EXPECT_EQ("", data.FindStr("googleSearchHostOverride"));
+  }
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -3058,6 +3096,61 @@ TEST_F(ContextualTasksUiTest,
   ASSERT_TRUE(delegate.last_open_url_params().has_value());
   EXPECT_EQ(delegate.last_open_url_params()->url, exact_matches_url);
   EXPECT_FALSE(delegate.last_open_url_params()->is_renderer_initiated);
+
+  embedded_web_contents_->SetDelegate(nullptr);
+}
+
+// Checks that webview side-panel navigations transferred to the embedded page
+// are rewritten to the Google search host override unless a forced host is set.
+TEST_F(ContextualTasksUiTest,
+       TransferNavigationToEmbeddedPage_GoogleSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  content::TestWebUI web_ui;
+  web_ui.set_web_contents(embedded_web_contents_.get());
+  auto legacy_ui = std::make_unique<ContextualTasksUI>(&web_ui);
+  TriggerOnInnerWebContentsCreated(legacy_ui.get(),
+                                   embedded_web_contents_.get());
+
+  OpenURLCapturingDelegate delegate;
+  embedded_web_contents_->SetDelegate(&delegate);
+
+  const GURL search_url("https://www.google.com/search?q=test&udm=48");
+  content::OpenURLParams renderer_params(
+      search_url, content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+
+  service_for_nav_
+      ->ContextualTasksUiService::OnSearchResultsNavigationInSidePanel(
+          renderer_params, legacy_ui->GetWeakPtr());
+  ASSERT_TRUE(delegate.last_open_url_params().has_value());
+  EXPECT_EQ(GURL("https://alt.google.com/search?q=test&udm=48"),
+            delegate.last_open_url_params()->url);
+
+  base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+      &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"www.google.com", std::nullopt});
+
+  service_for_nav_
+      ->ContextualTasksUiService::OnSearchResultsNavigationInSidePanel(
+          renderer_params, legacy_ui->GetWeakPtr());
+  ASSERT_TRUE(delegate.last_open_url_params().has_value());
+  EXPECT_EQ(search_url, delegate.last_open_url_params()->url);
+
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"staging.corp.google.com", std::nullopt});
+  service_for_nav_
+      ->ContextualTasksUiService::OnSearchResultsNavigationInSidePanel(
+          renderer_params, legacy_ui->GetWeakPtr());
+  ASSERT_TRUE(delegate.last_open_url_params().has_value());
+  EXPECT_EQ(GURL("https://staging.corp.google.com/search?q=test&udm=48"),
+            delegate.last_open_url_params()->url);
 
   embedded_web_contents_->SetDelegate(nullptr);
 }
