@@ -5,8 +5,10 @@
 #ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_ASSOCIATED_INTERFACES_ASSOCIATED_INTERFACE_REGISTRY_H_
 #define THIRD_PARTY_BLINK_PUBLIC_COMMON_ASSOCIATED_INTERFACES_ASSOCIATED_INTERFACE_REGISTRY_H_
 
+#include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -43,16 +45,16 @@ class BLINK_COMMON_EXPORT AssociatedInterfaceRegistry {
   ~AssociatedInterfaceRegistry();
 
   // Adds an interface binder to the registry.
-  void AddInterface(const std::string& name, const Binder& binder);
+  void AddInterface(std::string_view name, const Binder& binder);
 
   // Removes an interface binder from the registry.
-  void RemoveInterface(const std::string& name);
+  void RemoveInterface(std::string_view name);
 
   // Attempts to bind an interface named |interface_name| using a registered
   // binder. If no matching binder exists, this returns |false| and |*handle| is
   // untouched. Otherwise this returns |true| and ownership of |*handle| is
   // taken.
-  bool TryBindInterface(const std::string& name,
+  bool TryBindInterface(std::string_view name,
                         mojo::ScopedInterfaceEndpointHandle* handle);
 
   template <typename Interface>
@@ -83,7 +85,7 @@ class BLINK_COMMON_EXPORT AssociatedInterfaceRegistry {
     binder.Run(mojo::PendingAssociatedReceiver<Interface>(std::move(handle)));
   }
 
-  std::map<std::string, Binder> interfaces_;
+  std::map<std::string, Binder, std::less<>> interfaces_;
   base::WeakPtrFactory<AssociatedInterfaceRegistry> weak_ptr_factory_{this};
 };
 

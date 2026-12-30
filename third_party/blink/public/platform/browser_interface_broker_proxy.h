@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_PUBLIC_PLATFORM_BROWSER_INTERFACE_BROKER_PROXY_H_
 #define THIRD_PARTY_BLINK_PUBLIC_PLATFORM_BROWSER_INTERFACE_BROKER_PROXY_H_
 
+#include <string_view>
 #include <utility>
 
 #include "mojo/public/cpp/bindings/generic_pending_receiver.h"
@@ -40,7 +41,7 @@ class BLINK_PLATFORM_EXPORT BrowserInterfaceBrokerProxy {
   virtual void GetInterface(mojo::GenericPendingReceiver) const = 0;
 
   // TODO(https://crbug.com/40519010): Add a presubmit check for C++ call sites.
-  void GetInterface(const std::string& name,
+  void GetInterface(std::string_view name,
                     mojo::ScopedMessagePipeHandle pipe) const {
     GetInterface(mojo::GenericPendingReceiver(name, std::move(pipe)));
   }

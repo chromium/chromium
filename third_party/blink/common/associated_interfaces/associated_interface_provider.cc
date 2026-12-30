@@ -4,7 +4,11 @@
 
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 
+#include <functional>
 #include <map>
+#include <string>
+#include <string_view>
+#include <utility>
 
 #include "base/no_destructor.h"
 #include "base/task/single_thread_task_runner.h"
@@ -29,21 +33,27 @@ class AssociatedInterfaceProvider::LocalProvider
 
   ~LocalProvider() override = default;
 
-  void SetBinderForName(const std::string& name, const Binder& binder) {
-    binders_[name] = binder;
+  void SetBinderForName(std::string_view name, const Binder& binder) {
+    binders_.insert_or_assign(std::string(name), binder);
   }
 
-  void ResetBinderForName(const std::string& name) { binders_.erase(name); }
+  void ResetBinderForName(std::string_view name) {
+    auto it = binders_.find(name);
+    if (it != binders_.end()) {
+      binders_.erase(it);
+    }
+  }
 
-  bool HasInterface(const std::string& name) const {
+  bool HasInterface(std::string_view name) const {
     return binders_.contains(name);
   }
 
-  void GetInterface(const std::string& name,
+  void GetInterface(std::string_view name,
                     mojo::ScopedInterfaceEndpointHandle handle) {
     return remote_->GetAssociatedInterface(
-        name, mojo::PendingAssociatedReceiver<mojom::AssociatedInterface>(
-                  std::move(handle)));
+        std::string(name),
+        mojo::PendingAssociatedReceiver<mojom::AssociatedInterface>(
+            std::move(handle)));
   }
 
  private:
@@ -58,7 +68,7 @@ class AssociatedInterfaceProvider::LocalProvider
     }
   }
 
-  std::map<std::string, Binder> binders_;
+  std::map<std::string, Binder, std::less<>> binders_;
   mojo::AssociatedReceiver<mojom::AssociatedInterfaceProvider>
       associated_interface_provider_receiver_{this};
   mojo::AssociatedRemote<mojom::AssociatedInterfaceProvider> remote_;
@@ -80,7 +90,7 @@ AssociatedInterfaceProvider::AssociatedInterfaceProvider(
 AssociatedInterfaceProvider::~AssociatedInterfaceProvider() = default;
 
 void AssociatedInterfaceProvider::GetInterface(
-    const std::string& name,
+    std::string_view name,
     mojo::ScopedInterfaceEndpointHandle handle) {
   if (local_provider_ && (local_provider_->HasInterface(name) || !proxy_)) {
     local_provider_->GetInterface(name, std::move(handle));
@@ -88,12 +98,13 @@ void AssociatedInterfaceProvider::GetInterface(
   }
   DCHECK(proxy_);
   proxy_->GetAssociatedInterface(
-      name, mojo::PendingAssociatedReceiver<mojom::AssociatedInterface>(
-                std::move(handle)));
+      std::string(name),
+      mojo::PendingAssociatedReceiver<mojom::AssociatedInterface>(
+          std::move(handle)));
 }
 
 void AssociatedInterfaceProvider::OverrideBinderForTesting(
-    const std::string& name,
+    std::string_view name,
     const base::RepeatingCallback<void(mojo::ScopedInterfaceEndpointHandle)>&
         binder) {
   if (binder) {

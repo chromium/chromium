@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_PUBLIC_COMMON_ASSOCIATED_INTERFACES_ASSOCIATED_INTERFACE_PROVIDER_H_
 
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
@@ -58,7 +59,7 @@ class BLINK_COMMON_EXPORT AssociatedInterfaceProvider {
 
   // Passes an associated endpoint handle to the remote end to be bound to a
   // Channel-associated interface named |name|.
-  void GetInterface(const std::string& name,
+  void GetInterface(std::string_view name,
                     mojo::ScopedInterfaceEndpointHandle handle);
 
   template <typename Interface>
@@ -80,7 +81,7 @@ class BLINK_COMMON_EXPORT AssociatedInterfaceProvider {
   // If there is an override for `name`, passing in a null `binder` removes the
   // override.
   void OverrideBinderForTesting(
-      const std::string& name,
+      std::string_view name,
       const base::RepeatingCallback<void(mojo::ScopedInterfaceEndpointHandle)>&
           binder);
 

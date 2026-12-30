@@ -5,9 +5,11 @@
 #ifndef SERVICES_SERVICE_MANAGER_PUBLIC_CPP_BINDER_REGISTRY_H_
 #define SERVICES_SERVICE_MANAGER_PUBLIC_CPP_BINDER_REGISTRY_H_
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback.h"
 #include "base/logging.h"
@@ -46,7 +48,7 @@ class BinderRegistryWithArgs {
             callback, task_runner));
   }
   void AddInterface(
-      const std::string& interface_name,
+      std::string_view interface_name,
       const base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle,
                                          BinderArgs...)>& callback,
       const scoped_refptr<base::SequencedTaskRunner>& task_runner = nullptr) {
@@ -55,7 +57,7 @@ class BinderRegistryWithArgs {
                            callback, task_runner));
   }
   void AddInterface(
-      const std::string& interface_name,
+      std::string_view interface_name,
       const Binder& callback,
       const scoped_refptr<base::SequencedTaskRunner>& task_runner = nullptr) {
     SetInterfaceBinder(interface_name,
@@ -69,30 +71,30 @@ class BinderRegistryWithArgs {
   void RemoveInterface() {
     RemoveInterface(Interface::Name_);
   }
-  void RemoveInterface(const std::string& interface_name) {
+  void RemoveInterface(std::string_view interface_name) {
     auto it = binders_.find(interface_name);
-    if (it != binders_.end())
+    if (it != binders_.end()) {
       binders_.erase(it);
+    }
   }
 
   // Removes all the binders from the registry.
   void clear() { binders_.clear(); }
 
   // Returns true if an InterfaceBinder is registered for |interface_name|.
-  bool CanBindInterface(const std::string& interface_name) const {
+  bool CanBindInterface(std::string_view interface_name) const {
     auto it = binders_.find(interface_name);
     return it != binders_.end();
   }
 
   // Completes binding the request for |interface_name| on |interface_pipe|, by
   // invoking the corresponding InterfaceBinder.
-  void BindInterface(const std::string& interface_name,
+  void BindInterface(std::string_view interface_name,
                      mojo::ScopedMessagePipeHandle interface_pipe,
                      BinderArgs... args) {
     auto it = binders_.find(interface_name);
     if (it != binders_.end()) {
-      it->second->BindInterface(interface_name, std::move(interface_pipe),
-                                args...);
+      it->second->BindInterface(it->first, std::move(interface_pipe), args...);
     } else {
 #if DCHECK_IS_ON()
       // While it would not be correct to assert that this never happens (e.g.
@@ -115,12 +117,13 @@ class BinderRegistryWithArgs {
   // If the request can be bound, |interface_pipe| is taken and this function
   // returns true. If the request cannot be bound, |interface_pipe| is
   // unmodified and this function returns false.
-  bool TryBindInterface(const std::string& interface_name,
+  bool TryBindInterface(std::string_view interface_name,
                         mojo::ScopedMessagePipeHandle* interface_pipe,
                         BinderArgs... args) {
     bool can_bind = CanBindInterface(interface_name);
-    if (can_bind)
+    if (can_bind) {
       BindInterface(interface_name, std::move(*interface_pipe), args...);
+    }
     return can_bind;
   }
 
@@ -136,14 +139,15 @@ class BinderRegistryWithArgs {
 
  private:
   using InterfaceNameToBinderMap =
-      std::map<std::string, std::unique_ptr<InterfaceBinder<BinderArgs...>>>;
+      std::map<std::string,
+               std::unique_ptr<InterfaceBinder<BinderArgs...>>,
+               std::less<>>;
 
   // Adds |binder| to the internal map.
   void SetInterfaceBinder(
-      const std::string& interface_name,
+      std::string_view interface_name,
       std::unique_ptr<InterfaceBinder<BinderArgs...>> binder) {
-    RemoveInterface(interface_name);
-    binders_[interface_name] = std::move(binder);
+    binders_.insert_or_assign(std::string(interface_name), std::move(binder));
   }
 
   InterfaceNameToBinderMap binders_;

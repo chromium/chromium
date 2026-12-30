@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "services/service_manager/public/cpp/interface_provider.h"
+
 #include "base/task/sequenced_task_runner.h"
 
 namespace service_manager {
@@ -26,8 +27,9 @@ InterfaceProvider::InterfaceProvider(
 InterfaceProvider::~InterfaceProvider() = default;
 
 void InterfaceProvider::Close() {
-  if (pending_receiver_)
+  if (pending_receiver_) {
     pending_receiver_.PassPipe().reset();
+  }
   interface_provider_.reset();
 }
 
@@ -53,7 +55,7 @@ base::WeakPtr<InterfaceProvider> InterfaceProvider::GetWeakPtr() {
 }
 
 void InterfaceProvider::GetInterfaceByName(
-    const std::string& name,
+    std::string_view name,
     mojo::ScopedMessagePipeHandle request_handle) {
   // Local binders can be registered via TestApi.
   auto it = binders_.find(name);
@@ -63,15 +65,25 @@ void InterfaceProvider::GetInterfaceByName(
   }
 
   DCHECK(interface_provider_.is_bound());
-  interface_provider_->GetInterface(name, std::move(request_handle));
+  interface_provider_->GetInterface(std::string(name),
+                                    std::move(request_handle));
 }
 
-bool InterfaceProvider::HasBinderForName(const std::string& name) const {
-  return binders_.find(name) != binders_.end();
+void InterfaceProvider::SetBinderForName(
+    std::string_view name,
+    base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle)> binder) {
+  binders_.insert_or_assign(std::string(name), std::move(binder));
 }
 
-void InterfaceProvider::ClearBinderForName(const std::string& name) {
-  binders_.erase(name);
+bool InterfaceProvider::HasBinderForName(std::string_view name) const {
+  return binders_.contains(name);
+}
+
+void InterfaceProvider::ClearBinderForName(std::string_view name) {
+  auto it = binders_.find(name);
+  if (it != binders_.end()) {
+    binders_.erase(it);
+  }
 }
 
 void InterfaceProvider::ClearBinders() {

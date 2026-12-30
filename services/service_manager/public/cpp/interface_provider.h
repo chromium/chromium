@@ -5,6 +5,12 @@
 #ifndef SERVICES_SERVICE_MANAGER_PUBLIC_CPP_INTERFACE_PROVIDER_H_
 #define SERVICES_SERVICE_MANAGER_PUBLIC_CPP_INTERFACE_PROVIDER_H_
 
+#include <functional>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -35,22 +41,20 @@ class SERVICE_MANAGER_PUBLIC_CPP_EXPORT InterfaceProvider {
     ~TestApi() {}
 
     void SetBinderForName(
-        const std::string& name,
+        std::string_view name,
         base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle)> binder) {
       provider_->SetBinderForName(name, std::move(binder));
     }
 
-    bool HasBinderForName(const std::string& name) {
+    bool HasBinderForName(std::string_view name) {
       return provider_->HasBinderForName(name);
     }
 
-    void ClearBinderForName(const std::string& name) {
+    void ClearBinderForName(std::string_view name) {
       provider_->ClearBinderForName(name);
     }
 
-    void ClearBinders() {
-      provider_->ClearBinders();
-    }
+    void ClearBinders() { provider_->ClearBinders(); }
 
    private:
     raw_ptr<InterfaceProvider, DanglingUntriaged> provider_;
@@ -97,22 +101,21 @@ class SERVICE_MANAGER_PUBLIC_CPP_EXPORT InterfaceProvider {
   void GetInterface(mojo::PendingReceiver<Interface> receiver) {
     GetInterfaceByName(Interface::Name_, receiver.PassPipe());
   }
-  void GetInterfaceByName(const std::string& name,
+  void GetInterfaceByName(std::string_view name,
                           mojo::ScopedMessagePipeHandle request_handle);
 
  private:
   void SetBinderForName(
-      const std::string& name,
-      base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle)> binder) {
-    binders_[name] = std::move(binder);
-  }
-  bool HasBinderForName(const std::string& name) const;
-  void ClearBinderForName(const std::string& name);
+      std::string_view name,
+      base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle)> binder);
+  bool HasBinderForName(std::string_view name) const;
+  void ClearBinderForName(std::string_view name);
   void ClearBinders();
 
   using BinderMap =
       std::map<std::string,
-               base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle)>>;
+               base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle)>,
+               std::less<>>;
   BinderMap binders_;
 
   mojo::Remote<mojom::InterfaceProvider> interface_provider_;
