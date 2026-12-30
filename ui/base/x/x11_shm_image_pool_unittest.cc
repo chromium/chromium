@@ -4,6 +4,10 @@
 
 #include "ui/base/x/x11_shm_image_pool.h"
 
+#include <sys/ipc.h>
+#include <sys/shm.h>
+#include <unistd.h>
+
 #include "base/functional/callback_helpers.h"
 #include "base/test/test_future.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -46,6 +50,34 @@ struct ScopedWindow {
 };
 
 }  // namespace
+
+// Shared memory segments must not be accessible to other users.
+TEST(XShmImagePoolTest, SegmentsAreOwnerOnly) {
+  x11::Connection* connection = x11::Connection::Get();
+  const x11::Screen& screen = connection->default_screen();
+  XShmImagePool pool(connection, screen.root, screen.root_visual,
+                     screen.root_depth, /*max_frames_pending=*/2,
+                     /*enable_multibuffering=*/true);
+  if (!pool.Resize(gfx::Size(64, 64))) {
+    GTEST_SKIP() << "MIT-SHM is unavailable";
+  }
+
+  struct shm_info info;
+  const int max_index =
+      shmctl(0, SHM_INFO, reinterpret_cast<struct shmid_ds*>(&info));
+  ASSERT_GE(max_index, 0);
+  const pid_t pid = getpid();
+  int segments = 0;
+  for (int i = 0; i <= max_index; ++i) {
+    struct shmid_ds ds;
+    if (shmctl(i, SHM_STAT, &ds) < 0 || ds.shm_cpid != pid) {
+      continue;
+    }
+    ++segments;
+    EXPECT_EQ(0u, ds.shm_perm.mode & 077u);
+  }
+  EXPECT_GE(segments, 2);
+}
 
 // Each frame handed out for painting must match what was last painted, even
 // across disjoint partial updates and direct CurrentBitmap() access.

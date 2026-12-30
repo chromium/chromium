@@ -187,9 +187,11 @@ bool XShmImagePool::Resize(const gfx::Size& pixel_size) {
     }
 
     for (FrameState& state : frame_states_) {
+      // Only the owner may access the segment.  If the X server runs as a
+      // different user and cannot attach, Shm::Attach fails below and
+      // callers fall back to the non-SHM path.
       state.shmid =
-          shmget(IPC_PRIVATE, frame_bytes_,
-                 IPC_CREAT | SHM_R | SHM_W | (SHM_R >> 6) | (SHM_W >> 6));
+          shmget(IPC_PRIVATE, frame_bytes_, IPC_CREAT | SHM_R | SHM_W);
       if (state.shmid < 0)
         return false;
       state.shmaddr = reinterpret_cast<char*>(shmat(state.shmid, nullptr, 0));
