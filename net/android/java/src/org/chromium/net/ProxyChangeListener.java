@@ -21,6 +21,7 @@ import androidx.annotation.RequiresApi;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeClassQualifiedName;
 import org.jni_zero.NativeMethods;
 
@@ -135,7 +136,8 @@ public class ProxyChangeListener {
     }
 
     @CalledByNative
-    public static String getProperty(String property) {
+    public static @JniType("std::string") @Nullable String getProperty(
+            @JniType("std::string") String property) {
         return System.getProperty(property);
     }
 
@@ -334,10 +336,10 @@ public class ProxyChangeListener {
         @NativeClassQualifiedName("ProxyConfigServiceAndroid::JNIDelegate")
         void proxySettingsChangedTo(
                 long nativePtr,
-                String host,
+                @JniType("std::string") String host,
                 int port,
-                @Nullable String pacUrl,
-                String[] exclusionList);
+                @JniType("std::string") @Nullable String pacUrl,
+                @JniType("std::vector<std::string>") String[] exclusionList);
 
         @NativeClassQualifiedName("ProxyConfigServiceAndroid::JNIDelegate")
         void proxySettingsChanged(long nativePtr);

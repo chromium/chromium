@@ -5,6 +5,7 @@
 package org.chromium.net;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -29,6 +30,8 @@ public final class HttpUtil {
 
     @NativeMethods
     interface Natives {
-        boolean isAllowedHeader(String headerName, @Nullable String headerValue);
+        boolean isAllowedHeader(
+                @JniType("std::string") String headerName,
+                @JniType("std::string") @Nullable String headerValue);
     }
 }

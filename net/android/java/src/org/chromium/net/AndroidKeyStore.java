@@ -6,6 +6,7 @@ package org.chromium.net;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
@@ -26,7 +27,7 @@ public class AndroidKeyStore {
     private static final String TAG = "AndroidKeyStore";
 
     @CalledByNative
-    private static String getPrivateKeyClassName(PrivateKey privateKey) {
+    private static @JniType("std::string") String getPrivateKeyClassName(PrivateKey privateKey) {
         return privateKey.getClass().getName();
     }
 
@@ -38,7 +39,8 @@ public class AndroidKeyStore {
      * @return whether the algorithm is supported.
      */
     @CalledByNative
-    private static boolean privateKeySupportsSignature(PrivateKey privateKey, String algorithm) {
+    private static boolean privateKeySupportsSignature(
+            PrivateKey privateKey, @JniType("std::string_view") String algorithm) {
         try {
             Signature signature = Signature.getInstance(algorithm);
             signature.initSign(privateKey);
@@ -59,7 +61,8 @@ public class AndroidKeyStore {
      * @return whether the algorithm is supported.
      */
     @CalledByNative
-    private static boolean privateKeySupportsCipher(PrivateKey privateKey, String algorithm) {
+    private static boolean privateKeySupportsCipher(
+            PrivateKey privateKey, @JniType("std::string_view") String algorithm) {
         try {
             Cipher cipher = Cipher.getInstance(algorithm);
             cipher.init(Cipher.ENCRYPT_MODE, privateKey);
@@ -81,8 +84,11 @@ public class AndroidKeyStore {
      * @return signature as a byte buffer.
      */
     @CalledByNative
-    private static byte @Nullable [] signWithPrivateKey(
-            PrivateKey privateKey, String algorithm, byte[] message) {
+    private static @JniType("std::optional<std::vector<uint8_t>>") byte @Nullable []
+            signWithPrivateKey(
+                    PrivateKey privateKey,
+                    @JniType("std::string_view") String algorithm,
+                    @JniType("base::span<const uint8_t>") byte[] message) {
         // Hint: Algorithm names come from:
         // http://docs.oracle.com/javase/6/docs/technotes/guides/security/StandardNames.html
         Signature signature = null;
@@ -121,8 +127,11 @@ public class AndroidKeyStore {
      * @return ciphertext as a byte buffer.
      */
     @CalledByNative
-    private static byte @Nullable [] encryptWithPrivateKey(
-            PrivateKey privateKey, String algorithm, byte[] message) {
+    private static @JniType("std::optional<std::vector<uint8_t>>") byte @Nullable []
+            encryptWithPrivateKey(
+                    PrivateKey privateKey,
+                    @JniType("std::string_view") String algorithm,
+                    @JniType("base::span<const uint8_t>") byte[] message) {
         Cipher cipher = null;
         try {
             cipher = Cipher.getInstance(algorithm);

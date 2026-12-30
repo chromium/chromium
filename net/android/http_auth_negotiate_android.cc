@@ -4,6 +4,8 @@
 
 #include "net/android/http_auth_negotiate_android.h"
 
+#include <utility>
+
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -21,11 +23,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/net_jni_headers/HttpNegotiateAuthenticator_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace net::android {
 
@@ -37,21 +35,16 @@ JavaNegotiateResultWrapper::JavaNegotiateResultWrapper(
 
 JavaNegotiateResultWrapper::~JavaNegotiateResultWrapper() = default;
 
-void JavaNegotiateResultWrapper::SetResult(JNIEnv* env,
-                                           int result,
-                                           JavaRef<jstring> token) {
+void JavaNegotiateResultWrapper::SetResult(int result, std::string&& token) {
   // This will be called on the UI thread, so we have to post a task back to the
-  // correct thread to actually save the result
-  std::string raw_token;
-  if (token.obj())
-    raw_token = ConvertJavaStringToUTF8(env, token);
+  // correct thread to actually save the result.
   // Always post, even if we are on the same thread. This guarantees that the
   // result will be delayed until after the request has completed, which
   // simplifies the logic. In practice the result will only ever come back on
   // the original thread in an obscure error case.
   callback_task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(std::move(thread_safe_callback_), result, raw_token));
+      FROM_HERE, base::BindOnce(std::move(thread_safe_callback_), result,
+                                std::move(token)));
   // We will always get precisely one call to set result for each call to
   // getNextAuthToken, so we can now delete the callback object, and must
   // do so to avoid a memory leak.
@@ -63,7 +56,7 @@ HttpAuthNegotiateAndroid::HttpAuthNegotiateAndroid(
     : prefs_(prefs) {
   JNIEnv* env = AttachCurrentThread();
   java_authenticator_.Reset(HttpNegotiateAuthenticatorJni::create(
-      env, ConvertUTF8ToJavaString(env, GetAuthAndroidNegotiateAccountType())));
+      env, GetAuthAndroidNegotiateAccountType()));
 }
 
 HttpAuthNegotiateAndroid::~HttpAuthNegotiateAndroid() = default;
@@ -126,9 +119,6 @@ int HttpAuthNegotiateAndroid::GenerateAuthToken(
       base::BindOnce(&HttpAuthNegotiateAndroid::SetResultInternal,
                      weak_factory_.GetWeakPtr());
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> java_server_auth_token =
-      ConvertUTF8ToJavaString(env, server_auth_token_);
-  ScopedJavaLocalRef<jstring> java_spn = ConvertUTF8ToJavaString(env, spn);
 
   // It is intentional that callback_wrapper is not owned or deleted by the
   // HttpAuthNegotiateAndroid object. The Java code will call the callback
@@ -142,8 +132,8 @@ int HttpAuthNegotiateAndroid::GenerateAuthToken(
   JavaNegotiateResultWrapper* callback_wrapper = new JavaNegotiateResultWrapper(
       callback_task_runner, std::move(thread_safe_callback));
   java_authenticator_->getNextAuthToken(
-      env, reinterpret_cast<intptr_t>(callback_wrapper), java_spn,
-      java_server_auth_token, can_delegate());
+      env, reinterpret_cast<intptr_t>(callback_wrapper), spn,
+      server_auth_token_, can_delegate());
   return ERR_IO_PENDING;
 }
 

@@ -7,6 +7,9 @@
 
 #include <jni.h>
 
+#include <string>
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "net/android/net_test_support_provider_jni/EmbeddedTestServerImpl_shared_jni.h"
@@ -39,34 +42,26 @@ class EmbeddedTestServerAndroid {
 
   bool Start(int32_t port);
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetRootCertPemPath(JNIEnv* jenv) const;
+  std::string GetRootCertPemPath() const;
 
   bool ShutdownAndWaitUntilComplete();
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetURL(
-      JNIEnv* jenv,
-      jni_zero::JavaRef<jstring> jrelative_url) const;
+  std::string GetURL(const std::string& relative_url) const;
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetURLWithHostName(
-      JNIEnv* jenv,
-      jni_zero::JavaRef<jstring> jhostname,
-      jni_zero::JavaRef<jstring> jrelative_url) const;
+  std::string GetURLWithHostName(const std::string& hostname,
+                                 const std::string& relative_url) const;
 
   std::vector<std::string> GetRequestHeadersForUrl(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jrelative_url);
-  int GetRequestCountForUrl(JNIEnv* env,
-                            jni_zero::JavaRef<jstring> jrelative_url);
+      const std::string& relative_url);
+  int GetRequestCountForUrl(const std::string& relative_url);
 
-  void AddDefaultHandlers(JNIEnv* jenv,
-                          jni_zero::JavaRef<jstring> jdirectory_path);
+  void AddDefaultHandlers(const std::string& directory_path);
 
   void SetSSLConfig(int32_t jserver_certificate);
 
   void RegisterRequestHandler(int64_t handler);
 
-  void ServeFilesFromDirectory(JNIEnv* env,
-                               jni_zero::JavaRef<jstring> jdirectory_path);
+  void ServeFilesFromDirectory(const std::string& directory_path);
 
  private:
   // Connection listener forwarding notifications to EmbeddedTestServerAndroid.

@@ -384,7 +384,7 @@ public class EmbeddedTestServerImpl extends IEmbeddedTestServerImpl.Stub {
     interface Natives {
         void init(
                 EmbeddedTestServerImpl obj,
-                String testDataDir,
+                @JniType("std::string") String testDataDir,
                 @JniType("net::test_server::EmbeddedTestServerAndroid::ServerProtocol")
                         int protocol);
 
@@ -392,26 +392,36 @@ public class EmbeddedTestServerImpl extends IEmbeddedTestServerImpl.Stub {
 
         boolean start(long nativeEmbeddedTestServerAndroid, int port);
 
+        @JniType("std::string")
         String getRootCertPemPath(long nativeEmbeddedTestServerAndroid);
 
         boolean shutdownAndWaitUntilComplete(long nativeEmbeddedTestServerAndroid);
 
-        void addDefaultHandlers(long nativeEmbeddedTestServerAndroid, String directoryPath);
+        void addDefaultHandlers(
+                long nativeEmbeddedTestServerAndroid, @JniType("std::string") String directoryPath);
 
         void setSSLConfig(long nativeEmbeddedTestServerAndroid, int serverCertificate);
 
         void registerRequestHandler(long nativeEmbeddedTestServerAndroid, long handler);
 
-        String getURL(long nativeEmbeddedTestServerAndroid, String relativeUrl);
+        @JniType("std::string")
+        String getURL(
+                long nativeEmbeddedTestServerAndroid, @JniType("std::string") String relativeUrl);
 
+        @JniType("std::string")
         String getURLWithHostName(
-                long nativeEmbeddedTestServerAndroid, String hostName, String relativeUrl);
+                long nativeEmbeddedTestServerAndroid,
+                @JniType("std::string") String hostName,
+                @JniType("std::string") String relativeUrl);
 
-        void serveFilesFromDirectory(long nativeEmbeddedTestServerAndroid, String directoryPath);
+        void serveFilesFromDirectory(
+                long nativeEmbeddedTestServerAndroid, @JniType("std::string") String directoryPath);
 
         @JniType("std::vector<std::string>")
-        String[] getRequestHeadersForUrl(long nativeEmbeddedTestServerAndroid, String relativeUrl);
+        String[] getRequestHeadersForUrl(
+                long nativeEmbeddedTestServerAndroid, @JniType("std::string") String relativeUrl);
 
-        int getRequestCountForUrl(long nativeEmbeddedTestServerAndroid, String relativeUrl);
+        int getRequestCountForUrl(
+                long nativeEmbeddedTestServerAndroid, @JniType("std::string") String relativeUrl);
     }
 }

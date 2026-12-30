@@ -5,6 +5,8 @@
 #ifndef NET_PROXY_RESOLUTION_PROXY_CONFIG_SERVICE_ANDROID_H_
 #define NET_PROXY_RESOLUTION_PROXY_CONFIG_SERVICE_ANDROID_H_
 
+#include <stdint.h>
+
 #include <string>
 #include <vector>
 
@@ -13,7 +15,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "net/base/net_export.h"
 #include "net/proxy_resolution/proxy_config_service.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class SequencedTaskRunner;
@@ -43,11 +44,11 @@ class NET_EXPORT ProxyConfigServiceAndroid : public ProxyConfigService {
     // are either a host/port pair or ("", 0) to indicate "no proxy".
     // The third argument indicates the PAC url.
     // The fourth argument is the proxy exclusion list.
-    virtual void ProxySettingsChangedTo(JNIEnv*,
-                                        jni_zero::JavaRef<jstring>,
-                                        int32_t,
-                                        jni_zero::JavaRef<jstring>,
-                                        jni_zero::JavaRef<JArray<jstring>>) = 0;
+    virtual void ProxySettingsChangedTo(
+        const std::string& host,
+        int32_t port,
+        const std::string& pac_url,
+        const std::vector<std::string>& exclusion_list) = 0;
 
     // Called from Java (on JNI thread) to signal that the proxy settings have
     // changed. New proxy settings are fetched from the system property store.

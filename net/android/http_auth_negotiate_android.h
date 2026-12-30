@@ -5,8 +5,6 @@
 #ifndef NET_ANDROID_HTTP_AUTH_NEGOTIATE_ANDROID_H_
 #define NET_ANDROID_HTTP_AUTH_NEGOTIATE_ANDROID_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <string>
 
@@ -48,7 +46,7 @@ class NET_EXPORT_PRIVATE JavaNegotiateResultWrapper {
       const scoped_refptr<base::TaskRunner>& callback_task_runner,
       base::OnceCallback<void(int, const std::string&)> thread_safe_callback);
 
-  void SetResult(JNIEnv* env, int result, jni_zero::JavaRef<jstring> token);
+  void SetResult(int result, std::string&& token);
 
  private:
   // Class is only allowed to delete itself, nobody else is allowed to delete.

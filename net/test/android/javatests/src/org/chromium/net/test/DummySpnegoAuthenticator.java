@@ -16,6 +16,7 @@ import android.os.Bundle;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeClassQualifiedName;
 import org.jni_zero.NativeMethods;
 
@@ -174,9 +175,10 @@ public class DummySpnegoAuthenticator extends AbstractAccountAuthenticator {
          * checks If the checks fail then the C++ unit test using this authenticator will fail.
          */
         @NativeClassQualifiedName("DummySpnegoAuthenticator::SecurityContextQuery")
-        void checkGetTokenArguments(long nativeQuery, String incomingToken);
+        void checkGetTokenArguments(long nativeQuery, @JniType("std::string") String incomingToken);
 
         @NativeClassQualifiedName("DummySpnegoAuthenticator::SecurityContextQuery")
+        @JniType("std::string")
         String getTokenToReturn(long nativeQuery);
 
         @NativeClassQualifiedName("DummySpnegoAuthenticator::SecurityContextQuery")

@@ -6,6 +6,7 @@ package org.chromium.net;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 
@@ -29,7 +30,9 @@ public class AndroidKeyStoreTestUtil {
      * @return new PrivateKey handle, or null in case of error.
      */
     @CalledByNative
-    public static PrivateKey createPrivateKeyFromPKCS8(String algorithm, byte[] encodedKey) {
+    public static PrivateKey createPrivateKeyFromPKCS8(
+            @JniType("std::string_view") String algorithm,
+            @JniType("std::string") byte[] encodedKey) {
         try {
             @SuppressWarnings("InsecureCryptoUsage") // This util class is for test only.
             KeyFactory factory = KeyFactory.getInstance(algorithm);

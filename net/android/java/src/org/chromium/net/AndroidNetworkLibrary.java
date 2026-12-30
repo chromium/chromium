@@ -70,11 +70,12 @@ class AndroidNetworkLibrary {
     private static @Nullable Boolean sHaveAccessWifiState;
 
     /**
-     * @return the mime type (if any) that is associated with the file
-     *         extension. Returns null if no corresponding mime type exists.
+     * @return the mime type (if any) that is associated with the file extension. Returns null if no
+     *     corresponding mime type exists.
      */
     @CalledByNative
-    public static String getMimeTypeFromExtension(String extension) {
+    public static @JniType("std::optional<std::string>") @Nullable String getMimeTypeFromExtension(
+            @JniType("std::string_view") String extension) {
         return URLConnection.guessContentTypeFromName("foo." + extension);
     }
 
@@ -119,10 +120,10 @@ class AndroidNetworkLibrary {
     @CalledByNative
     public static AndroidCertVerifyResult verifyServerCertificates(
             @JniType("std::vector<std::string>") byte[][] certChain,
-            String authType,
-            String host,
-            byte @Nullable [] ocspResponse,
-            byte @Nullable [] sctList) {
+            @JniType("std::string_view") String authType,
+            @JniType("std::string_view") String host,
+            @JniType("std::optional<std::string_view>") byte @Nullable [] ocspResponse,
+            @JniType("std::optional<std::string_view>") byte @Nullable [] sctList) {
         try {
             return X509Util.verifyServerCertificates(
                     certChain, authType, host, ocspResponse, sctList);
@@ -142,8 +143,8 @@ class AndroidNetworkLibrary {
      * https://www.ietf.org/archive/id/draft-ietf-tls-trust-anchor-ids-08.html#name-recovery).
      */
     @CalledByNative
-    public static byte @Nullable [] getRequestedTrustAnchorIds(
-            @JniType("std::string") String host) {
+    public static @JniType("std::optional<std::vector<uint8_t>>") byte @Nullable []
+            getRequestedTrustAnchorIds(@JniType("std::string_view") String host) {
         return X509Util.getRequestedTrustAnchorIds(host);
     }
 
@@ -159,10 +160,11 @@ class AndroidNetworkLibrary {
 
     /**
      * Adds a test root certificate to the local trust store.
+     *
      * @param rootCert DER encoded bytes of the certificate.
      */
     @CalledByNativeUnchecked
-    public static void addTestRootCertificate(byte[] rootCert)
+    public static void addTestRootCertificate(@JniType("base::span<const uint8_t>") byte[] rootCert)
             throws CertificateException, KeyStoreException, NoSuchAlgorithmException {
         X509Util.addTestRootCertificate(rootCert);
     }
@@ -178,12 +180,11 @@ class AndroidNetworkLibrary {
     }
 
     /**
-     * Returns the MCC+MNC (mobile country code + mobile network code) as
-     * the numeric name of the current registered operator. This function
-     * potentially blocks the thread, so use with care.
+     * Returns the MCC+MNC (mobile country code + mobile network code) as the numeric name of the
+     * current registered operator. This function potentially blocks the thread, so use with care.
      */
     @CalledByNative
-    private static String getNetworkOperator() {
+    private static @JniType("std::string") String getNetworkOperator() {
         TelephonyManager telephonyManager =
                 (TelephonyManager)
                         ContextUtils.getApplicationContext()
@@ -296,7 +297,7 @@ class AndroidNetworkLibrary {
      * string is returned.
      */
     @CalledByNative
-    public static String getWifiSSID() {
+    public static @JniType("std::string") String getWifiSSID() {
         WifiInfo wifiInfo = getWifiInfo();
 
         if (wifiInfo != null) {
@@ -422,7 +423,7 @@ class AndroidNetworkLibrary {
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     @CalledByNative
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
-    static int getEchMode(@JniType("std::string") String host) {
+    static int getEchMode(@JniType("std::string_view") String host) {
         int encryptionMode;
         try {
             encryptionMode = NetworkSecurityPolicyProxy.getInstance().getDomainEncryptionMode(host);
@@ -449,7 +450,7 @@ class AndroidNetworkLibrary {
     /** Returns true if cleartext traffic to |host| is allowed by the current app. */
     @CalledByNative
     @RequiresApi(Build.VERSION_CODES.N)
-    private static boolean isCleartextPermitted(String host) {
+    private static boolean isCleartextPermitted(@JniType("std::string_view") String host) {
         try {
             return NetworkSecurityPolicyProxy.getInstance().isCleartextTrafficPermitted(host);
         } catch (IllegalArgumentException e) {
@@ -764,7 +765,8 @@ class AndroidNetworkLibrary {
     }
 
     @CalledByNative
-    public static void registerQuicConnectionClosePayload(final int socket, final byte[] payload) {
+    public static void registerQuicConnectionClosePayload(
+            final int socket, final @JniType("base::span<const uint8_t>") byte[] payload) {
         final ConnectivityManager cm =
                 (ConnectivityManager)
                         ContextUtils.getApplicationContext()

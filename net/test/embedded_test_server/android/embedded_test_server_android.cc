@@ -4,20 +4,19 @@
 
 #include "net/test/embedded_test_server/android/embedded_test_server_android.h"
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/test/test_support_android.h"
 #include "base/trace_event/trace_event.h"
 #include "net/test/embedded_test_server/http_connection.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/android/net_test_support_provider_jni/EmbeddedTestServerImpl_jni.h"
 
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace net::test_server {
 
@@ -70,40 +69,29 @@ bool EmbeddedTestServerAndroid::Start(int32_t port) {
   return test_server_.Start(static_cast<int>(port));
 }
 
-ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetRootCertPemPath(
-    JNIEnv* env) const {
-  return base::android::ConvertUTF8ToJavaString(
-      env, test_server_.GetRootCertPemPath().value());
+std::string EmbeddedTestServerAndroid::GetRootCertPemPath() const {
+  return test_server_.GetRootCertPemPath().value();
 }
 
 bool EmbeddedTestServerAndroid::ShutdownAndWaitUntilComplete() {
   return test_server_.ShutdownAndWaitUntilComplete();
 }
 
-ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetURL(
-    JNIEnv* env,
-    JavaRef<jstring> jrelative_url) const {
-  const GURL gurl(test_server_.GetURL(
-      base::android::ConvertJavaStringToUTF8(env, jrelative_url)));
-  return base::android::ConvertUTF8ToJavaString(env, gurl.spec());
+std::string EmbeddedTestServerAndroid::GetURL(
+    const std::string& relative_url) const {
+  return test_server_.GetURL(relative_url).spec();
 }
 
-ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetURLWithHostName(
-    JNIEnv* env,
-    JavaRef<jstring> jhostname,
-    JavaRef<jstring> jrelative_url) const {
-  const GURL gurl(test_server_.GetURL(
-      base::android::ConvertJavaStringToUTF8(env, jhostname),
-      base::android::ConvertJavaStringToUTF8(env, jrelative_url)));
-  return base::android::ConvertUTF8ToJavaString(env, gurl.spec());
+std::string EmbeddedTestServerAndroid::GetURLWithHostName(
+    const std::string& hostname,
+    const std::string& relative_url) const {
+  return test_server_.GetURL(hostname, relative_url).spec();
 }
 
 std::vector<std::string> EmbeddedTestServerAndroid::GetRequestHeadersForUrl(
-    JNIEnv* env,
-    JavaRef<jstring> jrelative_url) {
+    const std::string& relative_url) {
   base::AutoLock auto_lock(lock_);
-  std::string path = base::android::ConvertJavaStringToUTF8(env, jrelative_url);
-  CHECK(requests_by_path_.contains(path)) << path;
+  CHECK(requests_by_path_.contains(relative_url)) << relative_url;
 
   // Copy headers from HttpRequest::HeaderMap to std::vector for passing them to
   // Java. For the required SDK version in Cronet, std::map is not available
@@ -111,7 +99,7 @@ std::vector<std::string> EmbeddedTestServerAndroid::GetRequestHeadersForUrl(
   // alternates between header names (even indices) and their corresponding
   // values (odd indices).
   std::vector<std::string> headers;
-  for (auto [key, value] : requests_by_path_[path].headers) {
+  for (auto [key, value] : requests_by_path_[relative_url].headers) {
     headers.push_back(key);
     headers.push_back(value);
   }
@@ -119,11 +107,9 @@ std::vector<std::string> EmbeddedTestServerAndroid::GetRequestHeadersForUrl(
 }
 
 int EmbeddedTestServerAndroid::GetRequestCountForUrl(
-    JNIEnv* env,
-    JavaRef<jstring> jrelative_url) {
+    const std::string& relative_url) {
   base::AutoLock auto_lock(lock_);
-  std::string path = base::android::ConvertJavaStringToUTF8(env, jrelative_url);
-  auto it = requests_by_path_.find(path);
+  auto it = requests_by_path_.find(relative_url);
   if (it == requests_by_path_.end()) {
     return 0;
   }
@@ -131,11 +117,8 @@ int EmbeddedTestServerAndroid::GetRequestCountForUrl(
 }
 
 void EmbeddedTestServerAndroid::AddDefaultHandlers(
-    JNIEnv* env,
-    JavaRef<jstring> jdirectory_path) {
-  const base::FilePath directory(
-      base::android::ConvertJavaStringToUTF8(env, jdirectory_path));
-  test_server_.AddDefaultHandlers(directory);
+    const std::string& directory_path) {
+  test_server_.AddDefaultHandlers(base::FilePath(directory_path));
 }
 
 void EmbeddedTestServerAndroid::SetSSLConfig(int32_t jserver_certificate) {
@@ -152,11 +135,8 @@ void EmbeddedTestServerAndroid::RegisterRequestHandler(int64_t handler) {
 }
 
 void EmbeddedTestServerAndroid::ServeFilesFromDirectory(
-    JNIEnv* env,
-    JavaRef<jstring> jdirectory_path) {
-  const base::FilePath directory(
-      base::android::ConvertJavaStringToUTF8(env, jdirectory_path));
-  test_server_.ServeFilesFromDirectory(directory);
+    const std::string& directory_path) {
+  test_server_.ServeFilesFromDirectory(base::FilePath(directory_path));
 }
 
 void EmbeddedTestServerAndroid::AcceptedSocket(const void* socket_id) {
@@ -176,12 +156,10 @@ void EmbeddedTestServerAndroid::Destroy() {
 static void JNI_EmbeddedTestServerImpl_Init(
     JNIEnv* env,
     JavaRef<JEmbeddedTestServerImpl> jobj,
-    JavaRef<jstring> jtest_data_dir,
+    const std::string& test_data_dir,
     EmbeddedTestServerAndroid::ServerProtocol protocol) {
   TRACE_EVENT0("native", "EmbeddedTestServerAndroid::Init");
-  base::FilePath test_data_dir(
-      base::android::ConvertJavaStringToUTF8(env, jtest_data_dir));
-  base::InitAndroidTestPaths(test_data_dir);
+  base::InitAndroidTestPaths(base::FilePath(test_data_dir));
 
   // Bare new does not leak here because the instance deletes itself when it
   // receives a Destroy() call its Java counterpart. The Java counterpart owns

@@ -6,7 +6,6 @@
 
 #include <sys/system_properties.h>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -25,17 +24,15 @@
 #include "net/base/proxy_server.h"
 #include "net/base/proxy_string_util.h"
 #include "net/proxy_resolution/proxy_config_with_annotation.h"
+#include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/third_party/mozilla/url_parse.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/net_jni_headers/ProxyChangeListener_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace net {
 
@@ -163,11 +160,7 @@ std::string GetJavaProperty(const std::string& property) {
   // Use Java System.getProperty to get configuration information.
   // TODO(pliard): Conversion to/from UTF8 ok here?
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> str = ConvertUTF8ToJavaString(env, property);
-  ScopedJavaLocalRef<jstring> result =
-      ProxyChangeListenerJni::getProperty(env, str);
-  return result.is_null() ?
-      std::string() : ConvertJavaStringToUTF8(env, result.obj());
+  return ProxyChangeListenerJni::getProperty(env, property);
 }
 
 void CreateStaticProxyConfig(const std::string& host,
@@ -428,19 +421,11 @@ class ProxyConfigServiceAndroid::Delegate
 
     // ProxyConfigServiceAndroid::JNIDelegate overrides.
     void ProxySettingsChangedTo(
-        JNIEnv* env,
-        JavaRef<jstring> jhost,
-        int32_t jport,
-        JavaRef<jstring> jpac_url,
-        JavaRef<JArray<jstring>> jexclusion_list) override {
-      std::string host = ConvertJavaStringToUTF8(env, jhost);
-      std::string pac_url;
-      if (jpac_url)
-        pac_url = ConvertJavaStringToUTF8(env, jpac_url);
-      std::vector<std::string> exclusion_list;
-      base::android::AppendJavaStringArrayToStringVector(
-          env, jexclusion_list, &exclusion_list);
-      delegate_->ProxySettingsChangedTo(host, jport, pac_url, exclusion_list);
+        const std::string& host,
+        int32_t port,
+        const std::string& pac_url,
+        const std::vector<std::string>& exclusion_list) override {
+      delegate_->ProxySettingsChangedTo(host, port, pac_url, exclusion_list);
     }
 
     void ProxySettingsChanged() override { delegate_->ProxySettingsChanged(); }

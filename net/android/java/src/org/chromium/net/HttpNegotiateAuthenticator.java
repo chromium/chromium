@@ -26,6 +26,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ApplicationStatus;
@@ -248,7 +249,7 @@ public class HttpNegotiateAuthenticator {
      */
     @VisibleForTesting
     @CalledByNative
-    static HttpNegotiateAuthenticator create(String accountType) {
+    static HttpNegotiateAuthenticator create(@JniType("std::string") String accountType) {
         return new HttpNegotiateAuthenticator(accountType);
     }
 
@@ -264,8 +265,8 @@ public class HttpNegotiateAuthenticator {
     @CalledByNative
     void getNextAuthToken(
             final long nativeResultObject,
-            final String principal,
-            @Nullable String authToken,
+            final @JniType("std::string") String principal,
+            @JniType("std::string") String authToken,
             boolean canDelegate) {
         assert principal != null;
 
@@ -273,9 +274,7 @@ public class HttpNegotiateAuthenticator {
         String[] features = {HttpNegotiateConstants.SPNEGO_FEATURE};
 
         Bundle options = new Bundle();
-        if (authToken != null) {
-            options.putString(HttpNegotiateConstants.KEY_INCOMING_AUTH_TOKEN, authToken);
-        }
+        options.putString(HttpNegotiateConstants.KEY_INCOMING_AUTH_TOKEN, authToken);
         if (mSpnegoContext != null) {
             options.putBundle(HttpNegotiateConstants.KEY_SPNEGO_CONTEXT, mSpnegoContext);
         }
@@ -448,6 +447,8 @@ public class HttpNegotiateAuthenticator {
     @NativeMethods
     interface Natives {
         void setResult(
-                long nativeJavaNegotiateResultWrapper, int status, @Nullable String authToken);
+                long nativeJavaNegotiateResultWrapper,
+                int status,
+                @JniType("std::string") @Nullable String authToken);
     }
 }

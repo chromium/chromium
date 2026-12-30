@@ -11,8 +11,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/android/dummy_spnego_authenticator_jni/DummySpnegoAuthenticator_jni.h"
 
-using jni_zero::JavaRef;
-
 namespace net {
 
 // iso.org.dod.internet.security.mechanism.snego (1.3.6.1.5.5.2)
@@ -139,19 +137,15 @@ DummySpnegoAuthenticator::SecurityContextQuery::SecurityContextQuery(
 DummySpnegoAuthenticator::SecurityContextQuery::~SecurityContextQuery() =
     default;
 
-jni_zero::ScopedJavaLocalRef<jstring>
-DummySpnegoAuthenticator::SecurityContextQuery::GetTokenToReturn(JNIEnv* env) {
-  return base::android::ConvertUTF8ToJavaString(env, output_token.c_str());
+std::string DummySpnegoAuthenticator::SecurityContextQuery::GetTokenToReturn() {
+  return output_token;
 }
 int DummySpnegoAuthenticator::SecurityContextQuery::GetResult() {
   return response_code;
 }
 
 void DummySpnegoAuthenticator::SecurityContextQuery::CheckGetTokenArguments(
-    JNIEnv* env,
-    JavaRef<jstring> j_incoming_token) {
-  std::string incoming_token =
-      base::android::ConvertJavaStringToUTF8(env, j_incoming_token);
+    const std::string& incoming_token) {
   EXPECT_EQ(expected_input_token, incoming_token);
 }
 

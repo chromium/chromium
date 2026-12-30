@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -35,6 +34,7 @@
 #include "net/base/net_errors.h"
 #include "net/base/network_handle.h"
 #include "net/dns/public/dns_protocol.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 #if BUILDFLAG(CRONET_FOR_AOSP_BUILD)
@@ -48,9 +48,6 @@
 #include "net/net_jni_headers/AndroidNetworkLibrary_jni.h"
 #include "net/net_jni_headers/DnsStatus_jni.h"
 
-using base::android::ConvertJavaStringToUTF8;
-using base::android::ConvertUTF8ToJavaString;
-using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -79,33 +76,24 @@ void VerifyX509CertChain(const std::vector<std::string>& cert_chain,
                          std::vector<std::string>* verified_chain) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jstring> auth_string =
-      ConvertUTF8ToJavaString(env, auth_type);
-  DCHECK(!auth_string.is_null());
-
-  ScopedJavaLocalRef<jstring> host_string =
-      ConvertUTF8ToJavaString(env, host);
-  DCHECK(!host_string.is_null());
-
-  ScopedJavaLocalRef<JArray<int8_t>> ocsp_response_byte;
-  ScopedJavaLocalRef<JArray<int8_t>> sct_list_byte;
+  std::optional<std::string_view> ocsp_response_opt;
+  std::optional<std::string_view> sct_list_opt;
   if (base::FeatureList::IsEnabled(
           features::kUseCertTransparencyAwareApiForOsCertVerify)) {
     // We also don't want to pass down an empty OCSP response or SCT list array
     // because the platform cert verifier expects null when there's no OCSP
     // response or SCT list.
     if (!ocsp_response.empty()) {
-      ocsp_response_byte = ToJavaByteArray(env, ocsp_response);
+      ocsp_response_opt = ocsp_response;
     }
     if (!sct_list.empty()) {
-      sct_list_byte = ToJavaByteArray(env, sct_list);
+      sct_list_opt = sct_list;
     }
   }
 
   ScopedJavaLocalRef<JAndroidCertVerifyResult> result =
       AndroidNetworkLibraryJni::verifyServerCertificates(
-          env, cert_chain, auth_string, host_string, ocsp_response_byte,
-          sct_list_byte);
+          env, cert_chain, auth_type, host, ocsp_response_opt, sct_list_opt);
 
   ExtractCertVerifyResult(result, status, is_issued_by_known_root,
                           verified_chain);
@@ -115,22 +103,12 @@ std::optional<std::vector<uint8_t>> GetRequestedTrustAnchorIds(
     std::string_view host) {
   TRACE_EVENT0("net", "AndroidNetworkLibrary::GetRequestedTrustAnchorIds");
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<int8_t>> java_ids =
-      AndroidNetworkLibraryJni::getRequestedTrustAnchorIds(env,
-                                                           std::string(host));
-  std::optional<std::vector<uint8_t>> ids;
-  if (!java_ids.is_null()) {
-    ids.emplace();
-    base::android::JavaByteArrayToByteVector(env, java_ids, &*ids);
-  }
-  return ids;
+  return AndroidNetworkLibraryJni::getRequestedTrustAnchorIds(env, host);
 }
 
 void AddTestRootCertificate(base::span<const uint8_t> cert) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<int8_t>> cert_array = ToJavaByteArray(env, cert);
-  DCHECK(!cert_array.is_null());
-  AndroidNetworkLibraryJni::addTestRootCertificate(env, cert_array);
+  AndroidNetworkLibraryJni::addTestRootCertificate(env, cert);
 }
 
 void ClearTestRootCertificates() {
@@ -140,8 +118,7 @@ void ClearTestRootCertificates() {
 
 bool IsCleartextPermitted(std::string_view host) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> host_string = ConvertUTF8ToJavaString(env, host);
-  return AndroidNetworkLibraryJni::isCleartextPermitted(env, host_string);
+  return AndroidNetworkLibraryJni::isCleartextPermitted(env, host);
 }
 
 EchMode GetEchMode(std::string_view host) {
@@ -153,8 +130,8 @@ EchMode GetEchMode(std::string_view host) {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  EchMode mode = static_cast<EchMode>(
-      AndroidNetworkLibraryJni::getEchMode(env, std::string(host)));
+  EchMode mode =
+      static_cast<EchMode>(AndroidNetworkLibraryJni::getEchMode(env, host));
   if (!base::FeatureList::IsEnabled(kPropagateStrictEchMode) &&
       mode == EchMode::kStrict) {
     return EchMode::kOpportunistic;
@@ -172,20 +149,17 @@ bool HaveOnlyLoopbackAddresses() {
 bool GetMimeTypeFromExtension(std::string_view extension, std::string* result) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jstring> extension_string =
-      ConvertUTF8ToJavaString(env, extension);
-  ScopedJavaLocalRef<jstring> ret =
-      AndroidNetworkLibraryJni::getMimeTypeFromExtension(env, extension_string);
-
-  if (!ret.obj())
+  std::optional<std::string> ret =
+      AndroidNetworkLibraryJni::getMimeTypeFromExtension(env, extension);
+  if (!ret) {
     return false;
-  *result = ConvertJavaStringToUTF8(ret);
+  }
+  *result = std::move(*ret);
   return true;
 }
 
 std::string GetTelephonyNetworkOperator() {
-  return base::android::ConvertJavaStringToUTF8(
-      AndroidNetworkLibraryJni::getNetworkOperator(AttachCurrentThread()));
+  return AndroidNetworkLibraryJni::getNetworkOperator(AttachCurrentThread());
 }
 
 bool GetIsRoaming() {
@@ -197,8 +171,7 @@ bool GetIsCaptivePortal() {
 }
 
 std::string GetWifiSSID() {
-  return base::android::ConvertJavaStringToUTF8(
-      AndroidNetworkLibraryJni::getWifiSSID(AttachCurrentThread()));
+  return AndroidNetworkLibraryJni::getWifiSSID(AttachCurrentThread());
 }
 
 void SetWifiEnabledForTesting(bool enabled) {
@@ -236,11 +209,9 @@ bool GetDnsServersInternal(JNIEnv* env,
   }
 
   *dns_over_tls_active = dns_status->getPrivateDnsActive(env);
-  *dns_over_tls_hostname = base::android::ConvertJavaStringToUTF8(
-      dns_status->getPrivateDnsServerName(env));
+  *dns_over_tls_hostname = dns_status->getPrivateDnsServerName(env);
 
-  std::string search_suffixes_str =
-      base::android::ConvertJavaStringToUTF8(dns_status->getSearchDomains(env));
+  std::string search_suffixes_str = dns_status->getSearchDomains(env);
   *search_suffixes =
       base::SplitString(search_suffixes_str, ",", base::TRIM_WHITESPACE,
                         base::SPLIT_WANT_NONEMPTY);
@@ -392,11 +363,8 @@ NET_EXPORT_PRIVATE int GetAddrInfoForNetwork(handles::NetworkHandle network,
 
 void RegisterQuicConnectionClosePayload(int fd, base::span<uint8_t> payload) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<JArray<int8_t>> payload_array =
-      ToJavaByteArray(env, payload);
-  DCHECK(!payload_array.is_null());
   AndroidNetworkLibraryJni::registerQuicConnectionClosePayload(env, fd,
-                                                               payload_array);
+                                                               payload);
 }
 
 void UnregisterQuicConnectionClosePayload(int fd) {

@@ -52,12 +52,12 @@ public class DnsStatus {
     }
 
     @CalledByNative
-    public String getPrivateDnsServerName() {
+    public @JniType("std::string") String getPrivateDnsServerName() {
         return mPrivateDnsServerName;
     }
 
     @CalledByNative
-    public String getSearchDomains() {
+    public @JniType("std::string") String getSearchDomains() {
         return mSearchDomains;
     }
 }

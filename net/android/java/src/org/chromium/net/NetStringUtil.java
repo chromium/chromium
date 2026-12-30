@@ -6,6 +6,7 @@ package org.chromium.net;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -30,7 +31,8 @@ public class NetStringUtil {
      * @return Unicode string on success, null on failure.
      */
     @CalledByNative
-    private static @Nullable String convertToUnicode(ByteBuffer text, String charsetName) {
+    private static @Nullable String convertToUnicode(
+            ByteBuffer text, @JniType("std::string_view") String charsetName) {
         try {
             Charset charset = Charset.forName(charsetName);
             CharsetDecoder decoder = charset.newDecoder();
@@ -50,8 +52,9 @@ public class NetStringUtil {
      * @return Unicode string on success, null on failure.
      */
     @CalledByNative
-    private static @Nullable String convertToUnicodeAndNormalize(
-            ByteBuffer text, String charsetName) {
+    private static @JniType("std::optional<std::string>") @Nullable String
+            convertToUnicodeAndNormalize(
+                    ByteBuffer text, @JniType("std::string_view") String charsetName) {
         String unicodeString = convertToUnicode(text, charsetName);
         if (unicodeString == null) return null;
         return Normalizer.normalize(unicodeString, Normalizer.Form.NFC);
@@ -66,8 +69,9 @@ public class NetStringUtil {
      * @return Unicode string on success, null on failure.
      */
     @CalledByNative
-    private static @Nullable String convertToUnicodeWithSubstitutions(
-            ByteBuffer text, String charsetName) {
+    private static @JniType("std::optional<std::u16string>") @Nullable String
+            convertToUnicodeWithSubstitutions(
+                    ByteBuffer text, @JniType("std::string_view") String charsetName) {
         try {
             Charset charset = Charset.forName(charsetName);
 
@@ -93,7 +97,8 @@ public class NetStringUtil {
      * @return String converted to uppercase using default locale, null on failure.
      */
     @CalledByNative
-    private static @Nullable String toUpperCase(String str) {
+    private static @JniType("std::optional<std::u16string>") @Nullable String toUpperCase(
+            @JniType("std::u16string_view") String str) {
         try {
             return str.toUpperCase(Locale.getDefault());
         } catch (Exception e) {
