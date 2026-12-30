@@ -7,13 +7,16 @@
 #include <utility>
 
 #include "chromeos/ash/services/bluetooth_config/in_process_instance.h"
+#include "chromeos/ash/services/bluetooth_config/public/cpp/modification_scope.h"
 
 namespace ash {
 
 void GetBluetoothConfigService(
     mojo::PendingReceiver<bluetooth_config::mojom::CrosBluetoothConfig>
-        receiver) {
-  bluetooth_config::BindToInProcessInstance(std::move(receiver));
+        receiver,
+    bluetooth_config::ModificationScope modification_scope) {
+  bluetooth_config::BindToInProcessInstance(std::move(receiver),
+                                            modification_scope);
 }
 
 }  // namespace ash

@@ -464,6 +464,7 @@ component("cpp") {
     "//chromeos/ash/components/audio/public/mojom",
     "//chromeos/ash/components/login/auth",
     "//chromeos/ash/experiences/arc/mojom:notifications",
+    "//chromeos/ash/services/bluetooth_config/public/cpp:modification_scope",
     "//chromeos/ash/services/bluetooth_config/public/mojom",
     "//chromeos/ash/services/cellular_setup/public/mojom",
     "//chromeos/ash/services/connectivity/public/mojom",

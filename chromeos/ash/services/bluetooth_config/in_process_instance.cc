@@ -12,6 +12,7 @@
 #include "chromeos/ash/services/bluetooth_config/cros_bluetooth_config.h"
 #include "chromeos/ash/services/bluetooth_config/fast_pair_delegate.h"
 #include "chromeos/ash/services/bluetooth_config/initializer_impl.h"
+#include "chromeos/ash/services/bluetooth_config/public/cpp/modification_scope.h"
 #include "components/device_event_log/device_event_log.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 
@@ -35,6 +36,7 @@ FastPairDelegate* g_fast_pair_delegate = nullptr;
 void OnBluetoothAdapter(
     std::optional<mojo::PendingReceiver<mojom::CrosBluetoothConfig>>
         pending_receiver,
+    ModificationScope modification_scope,
     scoped_refptr<device::BluetoothAdapter> bluetooth_adapter) {
   if (g_is_shut_down)
     return;
@@ -49,8 +51,10 @@ void OnBluetoothAdapter(
     g_pending_logged_in_profile_prefs = nullptr;
     g_pending_device_prefs = nullptr;
   }
-  if (pending_receiver)
-    g_instance->BindPendingReceiver(std::move(*pending_receiver));
+  if (pending_receiver) {
+    g_instance->BindPendingReceiver(std::move(*pending_receiver),
+                                    modification_scope);
+  }
 }
 
 }  // namespace
@@ -63,7 +67,8 @@ void Initialize(FastPairDelegate* delegate) {
   g_fast_pair_delegate = delegate;
 
   device::BluetoothAdapterFactory::Get()->GetAdapter(
-      base::BindOnce(&OnBluetoothAdapter, /*pending_receiver=*/std::nullopt));
+      base::BindOnce(&OnBluetoothAdapter, /*pending_receiver=*/std::nullopt,
+                     ModificationScope::kReadOnly));
 }
 
 void Shutdown() {
@@ -91,10 +96,11 @@ void SetPrefs(PrefService* logged_in_profile_prefs, PrefService* device_prefs) {
 }
 
 void BindToInProcessInstance(
-    mojo::PendingReceiver<mojom::CrosBluetoothConfig> pending_receiver) {
+    mojo::PendingReceiver<mojom::CrosBluetoothConfig> pending_receiver,
+    ModificationScope modification_scope) {
   BLUETOOTH_LOG(DEBUG) << "Binding to CrosBluetoothConfig";
-  device::BluetoothAdapterFactory::Get()->GetAdapter(
-      base::BindOnce(&OnBluetoothAdapter, std::move(pending_receiver)));
+  device::BluetoothAdapterFactory::Get()->GetAdapter(base::BindOnce(
+      &OnBluetoothAdapter, std::move(pending_receiver), modification_scope));
 }
 
 void OverrideInProcessInstanceForTesting(Initializer* initializer,

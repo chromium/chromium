@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "chromeos/ash/services/bluetooth_config/public/cpp/modification_scope.h"
 #include "chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
@@ -48,8 +49,11 @@ class CrosBluetoothConfig : public mojom::CrosBluetoothConfig {
 
   // Binds a PendingReceiver to this instance. Clients wishing to use the
   // CrosBluetoothConfig API should use this function as an entrypoint.
+  // `modification_scope` restricts when mutating RPCs on this receiver are
+  // accepted.
   void BindPendingReceiver(
-      mojo::PendingReceiver<mojom::CrosBluetoothConfig> pending_receiver);
+      mojo::PendingReceiver<mojom::CrosBluetoothConfig> pending_receiver,
+      ModificationScope modification_scope);
 
  private:
   // mojom::CrosBluetoothConfig:
@@ -73,7 +77,10 @@ class CrosBluetoothConfig : public mojom::CrosBluetoothConfig {
   void SetDeviceNickname(const std::string& device_id,
                          const std::string& nickname) override;
 
-  mojo::ReceiverSet<mojom::CrosBluetoothConfig> receivers_;
+  bool CanModifyBluetoothForCurrentCaller() const;
+
+  // Stores each bound receiver's `ModificationScope`.
+  mojo::ReceiverSet<mojom::CrosBluetoothConfig, ModificationScope> receivers_;
 
   std::unique_ptr<AdapterStateController> adapter_state_controller_;
   std::unique_ptr<BluetoothPowerController> bluetooth_power_controller_;

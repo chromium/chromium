@@ -23,6 +23,9 @@ class SystemPropertiesProvider {
   // disconnect the Mojo pipe to |observer| by deleting the associated Receiver.
   void Observe(mojo::PendingRemote<mojom::SystemPropertiesObserver> observer);
 
+  // Returns whether Bluetooth settings can be modified in the current session.
+  bool CanModifyBluetooth() const;
+
  protected:
   SystemPropertiesProvider();
 

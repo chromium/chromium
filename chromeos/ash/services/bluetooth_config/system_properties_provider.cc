@@ -18,6 +18,11 @@ void SystemPropertiesProvider::Observe(
   NotifyObserver(observers_.Get(id), GenerateProperties());
 }
 
+bool SystemPropertiesProvider::CanModifyBluetooth() const {
+  return ComputeModificationState() ==
+         mojom::BluetoothModificationState::kCanModifyBluetooth;
+}
+
 void SystemPropertiesProvider::NotifyPropertiesChanged() {
   TRACE_EVENT0("ui", "SystemPropertiesProvider::NotifyPropertiesChanged");
   mojom::BluetoothSystemPropertiesPtr properties = GenerateProperties();

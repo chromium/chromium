@@ -18,6 +18,10 @@ source_set("cpp") {
   ]
 }
 
+source_set("modification_scope") {
+  sources = [ "modification_scope.h" ]
+}
+
 source_set("unit_tests") {
   testonly = true
 

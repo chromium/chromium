@@ -6,6 +6,7 @@
 
 #include "base/logging.h"
 #include "base/trace_event/trace_event.h"
+#include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/user_manager.h"
 
@@ -79,14 +80,19 @@ SystemPropertiesProviderImpl::ComputeModificationState() const {
   // * the active user is the primary user, and
   // * the session is not in lock screen
   // The changes will affect the primary user's preferences.
-  if (!session_manager::SessionManager::Get()->IsSessionStarted())
+  const auto* session_manager = session_manager::SessionManager::Get();
+  if (!session_manager->IsSessionStarted()) {
     return mojom::BluetoothModificationState::kCanModifyBluetooth;
+  }
 
-  if (session_manager::SessionManager::Get()->IsScreenLocked())
+  if (session_manager->IsScreenLocked()) {
     return mojom::BluetoothModificationState::kCannotModifyBluetooth;
+  }
 
-  return session_manager::SessionManager::Get()->GetActiveSession() ==
-                 session_manager::SessionManager::Get()->GetPrimarySession()
+  const session_manager::Session* active_session =
+      session_manager->GetActiveSession();
+  return active_session &&
+                 active_session == session_manager->GetPrimarySession()
              ? mojom::BluetoothModificationState::kCanModifyBluetooth
              : mojom::BluetoothModificationState::kCannotModifyBluetooth;
 }
