@@ -37,12 +37,14 @@ import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.ConditionStatus;
+import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -51,12 +53,15 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.customtabs.CustomTabsTestUtils;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
 import org.chromium.chrome.browser.test.MockCertVerifierRuleAndroid;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.WebappTransitTestRule;
@@ -83,6 +88,7 @@ import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /** Tests web navigations originating from a WebappActivity. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -349,7 +355,6 @@ public class WebappNavigationTest {
     @SmallTest
     @Feature({"Webapps"})
     @Restriction(DeviceFormFactor.PHONE)
-    @DisabledTest(message = "Flaky - crbug.com/359629160")
     public void testFormSubmitOffOrigin() throws Exception {
         Intent launchIntent =
                 mActivityTestRule
@@ -369,10 +374,10 @@ public class WebappNavigationTest {
                         "document.getElementById('form').setAttribute('action', '%s')",
                         offOriginUrl()));
         WebappPageStation offOriginPage =
-                page.runTo(
-                                () ->
-                                        DOMUtils.clickNodeWithJavaScript(
-                                                page.webContentsElement.value(), "post_button"))
+                page.runTo(() -> clickNodeWithId(page.webContentsElement.value(), "post_button"))
+                        .waitForAnd(
+                                new PageLoadStoppedCondition(
+                                        page.getTab(), /* expectedUrl= */ null))
                         .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
         assertEquals(Color.CYAN, offOriginPage.getActivity().getToolbarManager().getPrimaryColor());
     }
@@ -400,7 +405,6 @@ public class WebappNavigationTest {
     @Test
     @SmallTest
     @Feature({"Webapps"})
-    @DisabledTest(message = "Flaky, see crbug.com/352075550")
     public void testInScopeNewTabLinkShowsToolbar() throws Exception {
         String inScopeUrl = WebappTestPage.getTestUrl(mActivityTestRule.getTestServer());
         WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
@@ -441,9 +445,6 @@ public class WebappNavigationTest {
         // Needed to get full context menu.
         FirstRunStatus.setFirstRunFlowComplete(true);
         WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
-        WebappActivity activity = page.getActivity();
-        CriteriaHelper.pollUiThread(
-                () -> !activity.getCompositorViewHolderForTesting().controlsResizeView());
 
         WebContents webContents = page.webContentsElement.value();
         addAnchor(webContents, "myTestAnchorId", offOriginUrl(), "_self");
@@ -620,7 +621,59 @@ public class WebappNavigationTest {
 
     private WebappPageStation runWebappActivityAndWaitForIdleWithUrl(Intent intent, String url) {
         return mActivityTestRule.startWebappActivity(
-                intent.putExtra(WebappConstants.EXTRA_URL, url));
+                intent.putExtra(WebappConstants.EXTRA_URL, url),
+                WebappPageStation.newBuilder().withFacility(new BrowserControlsSettledFacility()));
+    }
+
+    private static class BrowserControlsSettledFacility extends Facility<WebappPageStation> {
+        @Override
+        public void declareExtraElements() {
+            declareEnterCondition(
+                    new BrowserControlsSettledCondition(
+                            mHostStation.getActivityElement(), mHostStation.loadedTabElement));
+        }
+
+        private static class BrowserControlsSettledCondition extends Condition {
+            private final Supplier<WebappActivity> mActivitySupplier;
+            private final Supplier<Tab> mTabSupplier;
+
+            private BrowserControlsSettledCondition(
+                    Supplier<WebappActivity> activitySupplier, Supplier<Tab> tabSupplier) {
+                super(/* isRunOnUiThread= */ true);
+                mActivitySupplier = dependOnSupplier(activitySupplier, "WebappActivity");
+                mTabSupplier = dependOnSupplier(tabSupplier, "Tab");
+            }
+
+            @Override
+            protected ConditionStatus checkWithSuppliers() {
+                WebappActivity activity = mActivitySupplier.get();
+                var compositorViewHolder = activity.getCompositorViewHolderForTesting();
+                if (compositorViewHolder == null) {
+                    return notFulfilled("compositorViewHolder not initialized");
+                }
+                BrowserControlsManager controls = activity.getBrowserControlsManager();
+                if (TabBrowserControlsConstraintsHelper.getConstraints(mTabSupplier.get())
+                        == BrowserControlsState.HIDDEN) {
+                    boolean atMinHeight =
+                            controls.getContentOffset() == controls.getTopControlsMinHeight()
+                                    && BrowserControlsUtils.getBottomContentOffset(controls)
+                                            == controls.getBottomControlsMinHeight();
+                    boolean resizing = compositorViewHolder.controlsResizeView();
+                    return whether(
+                            atMinHeight && !resizing,
+                            "atMinHeight=%b, resizing=%b",
+                            atMinHeight,
+                            resizing);
+                }
+                boolean idle = BrowserControlsUtils.areBrowserControlsIdle(controls);
+                return whether(idle, "idle=%b", idle);
+            }
+
+            @Override
+            public String buildDescription() {
+                return "Browser controls settled";
+            }
+        }
     }
 
     private WebappPageStation loadLinkInPage(WebappPageStation page, String url) {
@@ -652,13 +705,23 @@ public class WebappNavigationTest {
                         id, url, target));
     }
 
+    private void clickNodeWithId(WebContents webContents, String id) {
+        DOMUtils.waitForNonZeroNodeBounds(webContents, id);
+        try {
+            JavaScriptUtils.executeJavaScriptWithUserGestureAndWaitForResult(
+                    webContents, String.format("document.getElementById('%s').click();", id));
+        } catch (TimeoutException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     private TripBuilder addAnchorAndClickTo(WebappPageStation page, String url, String target) {
         return page.runTo(
                 () -> {
                     try {
                         WebContents webContents = page.webContentsElement.value();
                         addAnchor(webContents, "testId", url, target);
-                        DOMUtils.clickNodeWithJavaScript(webContents, "testId");
+                        clickNodeWithId(webContents, "testId");
                     } catch (TimeoutException e) {
                         throw new RuntimeException(e);
                     }
