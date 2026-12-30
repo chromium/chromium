@@ -2759,6 +2759,162 @@ TEST_F(WebuiOmniboxHandlerTest,
   EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
 }
 
+TEST_F(WebuiOmniboxHandlerTest, CreateAutocompleteMatch_ExtensionKeywordIcon) {
+  constexpr char kPlainExtId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  constexpr char kPlainTemplateUrl[] =
+      "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/?q={searchTerms}";
+  constexpr char kPlainQueryUrl[] =
+      "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/?q=hi";
+  constexpr char kAgentExtId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  constexpr char kAgentTemplateUrl[] =
+      "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/?q={searchTerms}";
+  constexpr char kAgentQueryUrl[] =
+      "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/?q=hi";
+  constexpr char kOtherExtId[] = "cccccccccccccccccccccccccccccccc";
+  constexpr char kOtherTemplateUrl[] =
+      "chrome-extension://cccccccccccccccccccccccccccccccc/?q={searchTerms}";
+
+  bookmarks::BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmark_model->LoadEmptyForTest();
+  auto* client = static_cast<TestOmniboxClient*>(omnibox_controller_->client());
+  TemplateURLService* turl_service = client->GetTemplateURLService();
+  turl_service->Load();
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  turl_service->RegisterExtensionControlledTURL(
+      kPlainExtId, "Plain Ext", "plain", kPlainTemplateUrl, install_time,
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/false);
+  // Registering a bare keyword with is_agent_extension=true adds both the bare
+  // non-agent entry ("myagent") and the scoped agent entry ("@myagent").
+  turl_service->RegisterExtensionControlledTURL(
+      kAgentExtId, "Agent Ext", "myagent", kAgentTemplateUrl, install_time,
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/true);
+  const TemplateURL* plain_turl =
+      turl_service->GetTemplateURLForKeyword(u"plain");
+  const TemplateURL* agent_turl =
+      turl_service->GetTemplateURLForKeyword(u"@myagent");
+  const TemplateURL* bare_turl =
+      turl_service->GetTemplateURLForKeyword(u"myagent");
+  ASSERT_TRUE(plain_turl);
+  ASSERT_FALSE(plain_turl->is_agent_extension());
+  ASSERT_TRUE(agent_turl);
+  ASSERT_TRUE(agent_turl->is_agent_extension());
+  ASSERT_TRUE(bare_turl);
+  ASSERT_FALSE(bare_turl->is_agent_extension());
+
+  auto make_keyword_match = [](const std::u16string& keyword,
+                               const GURL& destination_url) {
+    AutocompleteMatch match(nullptr, 1500, false,
+                            omnibox::AutocompleteMatchType::kSearchOtherEngine);
+    match.keyword = keyword;
+    match.from_keyword = true;
+    match.destination_url = destination_url;
+    return match;
+  };
+  auto create_mojom_match = [&](const AutocompleteMatch& match) {
+    return handler_->CreateAutocompleteMatch(
+        match, bookmark_model, omnibox::GroupConfigMap(), turl_service);
+  };
+
+  // All omnibox API extension keyword-mode rows (non-agent, bare companion, and
+  // scoped agent; substituted query URL and empty-input template URL) populate
+  // a PNG data URL regardless of kFeaturedAgentExtensionSearch.
+  base::test::ScopedFeatureList disabled_features;
+  disabled_features.InitAndDisableFeature(
+      omnibox::kFeaturedAgentExtensionSearch);
+  {
+    struct {
+      std::u16string keyword;
+      GURL url;
+      raw_ptr<const TemplateURL> expected_turl;
+    } const test_cases[] = {
+        {u"plain", GURL(kPlainQueryUrl), plain_turl},
+        {u"plain", GURL(kPlainTemplateUrl), plain_turl},
+        {u"myagent", GURL(kAgentQueryUrl), bare_turl},
+        {u"@myagent", GURL(kAgentQueryUrl), agent_turl},
+        {u"@myagent", GURL(kAgentTemplateUrl), agent_turl},
+    };
+    for (const auto& test_case : test_cases) {
+      EXPECT_CALL(*client, GetExtensionIcon(test_case.expected_turl.get()))
+          .WillOnce(
+              testing::Return(gfx::test::CreateImage(16, 16, SK_ColorYELLOW)));
+      auto mojom_match = create_mojom_match(
+          make_keyword_match(test_case.keyword, test_case.url));
+      ASSERT_TRUE(mojom_match.has_value());
+      EXPECT_TRUE(mojom_match.value()->icon_url.SchemeIs("data"));
+      EXPECT_TRUE(mojom_match.value()->icon_url.spec().starts_with(
+          "data:image/png;base64,"));
+      testing::Mock::VerifyAndClearExpectations(client);
+    }
+  }
+
+  const AutocompleteMatch plain_match =
+      make_keyword_match(u"plain", GURL(kPlainQueryUrl));
+
+  // Empty extension icon leaves icon_url empty.
+  EXPECT_CALL(*client, GetExtensionIcon(plain_turl))
+      .WillOnce(testing::Return(gfx::Image()));
+  auto mojom_match = create_mojom_match(plain_match);
+  ASSERT_TRUE(mojom_match.has_value());
+  EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  // An explicit match.icon_url is preserved without fetching the extension
+  // icon.
+  AutocompleteMatch explicit_icon_match = plain_match;
+  explicit_icon_match.icon_url = GURL("https://example.com/icon.png");
+  EXPECT_CALL(*client, GetExtensionIcon(testing::_)).Times(0);
+  mojom_match = create_mojom_match(explicit_icon_match);
+  ASSERT_TRUE(mojom_match.has_value());
+  EXPECT_EQ(mojom_match.value()->icon_url, explicit_icon_match.icon_url);
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  // Non-keyword (unscoped), non-kSearchOtherEngine, and invalid-URL matches do
+  // not fetch the extension icon.
+  AutocompleteMatch unscoped_match = plain_match;
+  unscoped_match.from_keyword = false;
+  AutocompleteMatch history_keyword_match = plain_match;
+  history_keyword_match.type = omnibox::AutocompleteMatchType::kHistoryKeyword;
+  for (const AutocompleteMatch& match :
+       {unscoped_match, history_keyword_match,
+        make_keyword_match(u"plain", GURL())}) {
+    EXPECT_CALL(*client, GetExtensionIcon(testing::_)).Times(0);
+    mojom_match = create_mojom_match(match);
+    ASSERT_TRUE(mojom_match.has_value());
+    EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
+    testing::Mock::VerifyAndClearExpectations(client);
+  }
+
+  // Stale match whose keyword is now owned by a different extension must not
+  // show the replacement extension's icon.
+  turl_service->RemoveExtensionControlledTURL(
+      kPlainExtId, TemplateURL::OMNIBOX_API_EXTENSION);
+  turl_service->RegisterExtensionControlledTURL(
+      kOtherExtId, "Other Ext", "plain", kOtherTemplateUrl, install_time,
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/false);
+  ASSERT_TRUE(turl_service->GetTemplateURLForKeyword(u"plain"));
+  EXPECT_CALL(*client, GetExtensionIcon(testing::_)).Times(0);
+  mojom_match = create_mojom_match(plain_match);
+  ASSERT_TRUE(mojom_match.has_value());
+  EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  // Stale match whose keyword is now owned by a non-extension TemplateURL must
+  // not call GetExtensionIcon().
+  turl_service->RemoveExtensionControlledTURL(
+      kOtherExtId, TemplateURL::OMNIBOX_API_EXTENSION);
+  TemplateURLData normal_data;
+  normal_data.SetShortName(u"Other");
+  normal_data.SetKeyword(u"plain");
+  normal_data.SetURL("https://other.example.com/?q={searchTerms}");
+  turl_service->Add(std::make_unique<TemplateURL>(normal_data));
+  EXPECT_CALL(*client, GetExtensionIcon(testing::_)).Times(0);
+  mojom_match = create_mojom_match(plain_match);
+  ASSERT_TRUE(mojom_match.has_value());
+  EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
+  testing::Mock::VerifyAndClearExpectations(client);
+}
+
 TEST_F(WebuiOmniboxHandlerTest, CreateAutocompleteMatch_GeminiStarterPackIcon) {
   bookmarks::BookmarkModel* bookmark_model =
       BookmarkModelFactory::GetForBrowserContext(profile());

@@ -110,6 +110,7 @@
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1130,17 +1131,30 @@ SearchboxHandler::CreateAutocompleteMatch(
       match.GetVectorIcon(is_bookmarked, associated_keyword_turl));
   OverrideIconPaths(match, mojom_match.get());
   mojom_match->icon_url = match.icon_url;
-  // For featured agent extension and featured enterprise search suggestions,
-  // use template url to generate the proper icon url.
+  // For omnibox API extension (featured agent and in-keyword-mode rows) and
+  // featured enterprise search suggestions, use template url to generate the
+  // proper icon url.
   const TemplateURL* keyword_turl =
       match.keyword.empty()
           ? nullptr
           : turl_service->GetTemplateURLForKeyword(match.keyword);
-  if (AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type) &&
+  const bool is_extension_turl =
       keyword_turl &&
       keyword_turl->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
-      match.destination_url.is_valid() &&
-      match.destination_url == GURL(keyword_turl->url())) {
+      match.destination_url.is_valid();
+  const bool is_featured_agent_match =
+      is_extension_turl &&
+      AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type) &&
+      match.destination_url == GURL(keyword_turl->url());
+  // Keyword-mode extension matches substitute {searchTerms} into the query
+  // string, so compare origins rather than the full template URL to reject
+  // stale matches after a keyword is reassigned to another extension.
+  const bool is_extension_keyword_match =
+      is_extension_turl &&
+      match.type == omnibox::AutocompleteMatchType::kSearchOtherEngine &&
+      match.from_keyword && match.icon_url.is_empty() &&
+      url::IsSameOriginWith(match.destination_url, GURL(keyword_turl->url()));
+  if (is_featured_agent_match || is_extension_keyword_match) {
     std::string icon_data_url = GetExtensionIconDataUrl(client(), keyword_turl);
     if (!icon_data_url.empty()) {
       mojom_match->icon_url = GURL(std::move(icon_data_url));
