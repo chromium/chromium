@@ -141,10 +141,10 @@ export class InkTextAnnotationsElement extends CrLitElement {
       const pageAnnotations = Array.from(pageAnnotationsMap.values());
       // Sort visually: top-to-bottom, then left-to-right
       pageAnnotations.sort((a, b) => {
-        if (a.textBoxRect.locationY !== b.textBoxRect.locationY) {
-          return a.textBoxRect.locationY - b.textBoxRect.locationY;
+        if (a.rect.locationY !== b.rect.locationY) {
+          return a.rect.locationY - b.rect.locationY;
         }
-        return a.textBoxRect.locationX - b.textBoxRect.locationX;
+        return a.rect.locationX - b.rect.locationX;
       });
       allAnnotations.push(...pageAnnotations);
     }
@@ -186,7 +186,7 @@ export class InkTextAnnotationsElement extends CrLitElement {
     this.placeholders_ = this.annotations_.map((annotation, index) => {
       const screenRect = activeIndices.has(index) ?
           pageToScreenCoordinates(
-              annotation.pageIndex, annotation.textBoxRect, viewport) :
+              annotation.pageIndex, annotation.rect, viewport) :
           null;
       return {
         screenRect,

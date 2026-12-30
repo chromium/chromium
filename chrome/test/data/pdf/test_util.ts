@@ -752,7 +752,7 @@ export function createTextBox() {
   const annotation = getTestAnnotation(0);
   annotation.text = '';
   annotation.textAttributes.color = hexToColor(TEXT_COLORS[0]!.color);
-  annotation.textBoxRect = {
+  annotation.rect = {
     height: MIN_TEXTBOX_SIZE_PX,
     locationX: 50,
     locationY: 50,
@@ -780,6 +780,12 @@ export function getTestAnnotation(id: number): TextAnnotation {
     mojoTextInfo: new ArrayBuffer(0),
     pageIndex: 0,
     pdfZoom: 1.0,
+    rect: {
+      height: 35,
+      locationX: 60,
+      locationY: 25,
+      width: 50,
+    },
     text: 'Hello World',
     textAttributes: {
       typeface: TextTypeface.SANS_SERIF,
@@ -792,12 +798,6 @@ export function getTestAnnotation(id: number): TextAnnotation {
         strikethrough: false,
         underline: false,
       },
-    },
-    textBoxRect: {
-      height: 35,
-      locationX: 60,
-      locationY: 25,
-      width: 50,
     },
     textOrientation: 0,
     viewportOrientation: 0,

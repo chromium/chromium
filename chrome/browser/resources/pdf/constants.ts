@@ -89,13 +89,13 @@ export interface TextAnnotation {
   // Zoom level at TextAnnotation creation time. Stored for use by the backend
   // on every update. Not used by frontend code.
   pdfZoom: number;
-  text: string;
-  textAttributes: TextAttributes;
   // Location of the text box relative to the top left corner of the page
   // specified by pageIndex. This rect is in screen coordinates in the UI,
   // and is in page coordinates when this annotation is sent or received in
   // a message to/from the plugin.
-  textBoxRect: AnnotationRect;
+  rect: AnnotationRect;
+  text: string;
+  textAttributes: TextAttributes;
   // Orientation of the text in the box relative to the PDF page, in number of
   // clockwise rotations from 0 to 3.
   textOrientation: number;

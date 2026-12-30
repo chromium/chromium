@@ -263,9 +263,9 @@ export class InkTextBoxElement extends InkTextBoxElementBase {
       mojoTextInfo: new ArrayBuffer(0),
       pageIndex: this.pageIndex_,
       pdfZoom: this.zoom_,
+      rect: pageRect,
       text: this.textValue_,
       textAttributes: structuredClone(this.attributes_),
-      textBoxRect: pageRect,
       textOrientation: this.textOrientation_,
       viewportOrientation: this.viewportRotations_,
     };
@@ -402,14 +402,14 @@ export class InkTextBoxElement extends InkTextBoxElementBase {
       mojoTextInfo: new ArrayBuffer(0),
       pageIndex: this.pageIndex_,
       pdfZoom: this.zoom_,
-      text: this.textValue_,
-      textAttributes: structuredClone(this.attributes_),
-      textBoxRect: {
+      rect: {
         height: this.height_,
         locationX: this.locationX_,
         locationY: this.locationY_,
         width: this.width_,
       },
+      text: this.textValue_,
+      textAttributes: structuredClone(this.attributes_),
       textOrientation: this.textOrientation_,
       viewportOrientation: this.viewportRotations_,
     };
@@ -474,12 +474,12 @@ export class InkTextBoxElement extends InkTextBoxElementBase {
     this.pageY_ = pageDimensions.y;
     this.pageWidth_ = pageDimensions.width;
     this.pageHeight_ = pageDimensions.height;
-    this.width_ = annotation.textBoxRect.width;
-    this.height_ = annotation.textBoxRect.height;
+    this.width_ = annotation.rect.width;
+    this.height_ = annotation.rect.height;
     this.minHeight_ = MIN_TEXTBOX_SIZE_PX;
     this.minWidth_ = MIN_TEXTBOX_SIZE_PX;
-    this.locationX_ = annotation.textBoxRect.locationX;
-    this.locationY_ = annotation.textBoxRect.locationY;
+    this.locationX_ = annotation.rect.locationX;
+    this.locationY_ = annotation.rect.locationY;
     this.state_ = this.isPaste ? TextBoxState.EDITED : TextBoxState.NEW;
     this.existing_ = annotation.text !== '' && !this.isPaste;
     this.textValue_ = annotation.text;

@@ -137,8 +137,8 @@ export class Ink2Manager extends EventTarget {
         let candidate: TextAnnotation|null = null;
         let candidateScreenRect: AnnotationRect|null = null;
         for (const annotation of annotationsMap.values()) {
-          const screenRect = pageToScreenCoordinates(
-              page, annotation.textBoxRect, this.viewport_);
+          const screenRect =
+              pageToScreenCoordinates(page, annotation.rect, this.viewport_);
           if (location.x >= screenRect.locationX &&
               location.x <= screenRect.locationX + screenRect.width &&
               location.y >= screenRect.locationY &&
@@ -216,14 +216,14 @@ export class Ink2Manager extends EventTarget {
       mojoTextInfo: new ArrayBuffer(0),
       pageIndex: page,
       pdfZoom: this.viewport_.getZoom(),
-      text: '',
-      textAttributes: structuredClone(this.attributes_),
-      textBoxRect: {
+      rect: {
         height: newBoxHeight,
         locationX: location.x,
         locationY: location.y,
         width: newBoxWidth,
       },
+      text: '',
+      textAttributes: structuredClone(this.attributes_),
       textOrientation: (4 - viewportRotations) % 4,
       viewportOrientation: viewportRotations,
     };
@@ -243,7 +243,7 @@ export class Ink2Manager extends EventTarget {
       if (annotation) {
         assert(this.viewport_);
         const screenRect = pageToScreenCoordinates(
-            annotation.pageIndex, annotation.textBoxRect, this.viewport_);
+            annotation.pageIndex, annotation.rect, this.viewport_);
         return this.activateAnnotation_(annotation, screenRect);
       }
     }
@@ -261,7 +261,7 @@ export class Ink2Manager extends EventTarget {
     }
 
     const annotationToActivate = structuredClone(annotation);
-    annotationToActivate.textBoxRect = screenRect;
+    annotationToActivate.rect = screenRect;
 
     this.initializeTextBox_(
         annotationToActivate, pageDimensions, /*isPaste=*/ false,
@@ -297,7 +297,7 @@ export class Ink2Manager extends EventTarget {
     this.isCutAnnotation_ = isCut;
     this.pastedPageRects_.clear();
     if (!isCut) {
-      this.pastedPageRects_.set(annotation.pageIndex, annotation.textBoxRect);
+      this.pastedPageRects_.set(annotation.pageIndex, annotation.rect);
     }
     this.dispatchEvent(
         new CustomEvent('saved-annotation-to-clipboard-for-testing', {
@@ -315,7 +315,7 @@ export class Ink2Manager extends EventTarget {
   private getPastedAnnotationPosition_(): {
     page: number,
     pageDimensions: ViewportRect,
-    textBoxRect: AnnotationRect,
+    rect: AnnotationRect,
   }|null {
     assert(this.clipboardAnnotation_);
     assert(this.viewport_);
@@ -330,7 +330,7 @@ export class Ink2Manager extends EventTarget {
     // fall back to pasting it on the original page where it was created.
     if (page !== this.clipboardAnnotation_.pageIndex) {
       const screenRectOnPage = pageToScreenCoordinates(
-          page, this.clipboardAnnotation_.textBoxRect, this.viewport_);
+          page, this.clipboardAnnotation_.rect, this.viewport_);
       if (screenRectOnPage.width > pageDimensions.width ||
           screenRectOnPage.height > pageDimensions.height) {
         page = this.clipboardAnnotation_.pageIndex;
@@ -347,7 +347,7 @@ export class Ink2Manager extends EventTarget {
     // the original page, which pre-populates lastRect) offset by 10px each
     // time.
     const offset = lastRect ? 10 : 0;
-    const basePageRect = lastRect ?? this.clipboardAnnotation_.textBoxRect;
+    const basePageRect = lastRect ?? this.clipboardAnnotation_.rect;
     const screenRect =
         pageToScreenCoordinates(page, basePageRect, this.viewport_);
 
@@ -355,14 +355,14 @@ export class Ink2Manager extends EventTarget {
         {x: screenRect.locationX + offset, y: screenRect.locationY + offset},
         screenRect.width, screenRect.height, pageDimensions);
 
-    const textBoxRect: AnnotationRect = {
+    const rect: AnnotationRect = {
       height: screenRect.height,
       locationX: location.x,
       locationY: location.y,
       width: screenRect.width,
     };
 
-    return {page, pageDimensions, textBoxRect};
+    return {page, pageDimensions, rect};
   }
 
   // Pastes the clipboard annotation.
@@ -380,7 +380,7 @@ export class Ink2Manager extends EventTarget {
       return false;
     }
 
-    const {page, pageDimensions, textBoxRect} = position;
+    const {page, pageDimensions, rect} = position;
     const viewportRotations = this.viewport_.getClockwiseRotations();
     let id: number;
     if (this.isCutAnnotation_) {
@@ -396,16 +396,16 @@ export class Ink2Manager extends EventTarget {
       mojoTextInfo: this.clipboardAnnotation_.mojoTextInfo,
       pageIndex: page,
       pdfZoom: this.viewport_.getZoom(),
+      rect,
       text: this.clipboardAnnotation_.text,
       textAttributes: structuredClone(this.clipboardAnnotation_.textAttributes),
-      textBoxRect,
       textOrientation: this.clipboardAnnotation_.textOrientation,
       viewportOrientation: viewportRotations,
     };
 
     // Update the last pasted coordinates on this page for subsequent
     // consecutive pastes (+10px cascading).
-    const pageRect = screenToPageCoordinates(page, textBoxRect, this.viewport_);
+    const pageRect = screenToPageCoordinates(page, rect, this.viewport_);
     this.pastedPageRects_.set(page, pageRect);
 
     this.initializeTextBox_(annotation, pageDimensions, /*isPaste=*/ true);
@@ -615,8 +615,8 @@ export class Ink2Manager extends EventTarget {
       newTypefaces: chrome.pdfViewerPrivate.Typeface[]) {
     assert(this.viewport_);
     assert(annotation.text !== '');
-    annotation.textBoxRect = screenToPageCoordinates(
-        annotation.pageIndex, annotation.textBoxRect, this.viewport_);
+    annotation.rect = screenToPageCoordinates(
+        annotation.pageIndex, annotation.rect, this.viewport_);
 
     if (isEdited) {
       const before = this.updateStoredAnnotation_(annotation);

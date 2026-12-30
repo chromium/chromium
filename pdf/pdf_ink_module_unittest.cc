@@ -364,7 +364,7 @@ TEST_P(PdfInkModuleTest, HandleGetAllTextAnnotationsMessage) {
                 "pageIndex": 0,
                 "pdfZoom": 1.0,
                 "textOrientation": 1,
-                "textBoxRect": {
+                "rect": {
                   "height": 50.0,
                   "locationX": 10.0,
                   "locationY": 20.0,

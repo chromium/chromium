@@ -103,14 +103,14 @@ chrome.test.runTests([
     const annotation1 = {
       ...getTestAnnotation(1),
       text: 'Annotation 1',
-      textBoxRect: {height: 20, locationX: 105, locationY: 103, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 103, width: 100},
     };
 
     // Annotation 2: Page 0, Screen X=105, Y=53 (Page X=50, Y=50)
     const annotation2 = {
       ...getTestAnnotation(2),
       text: 'Annotation 2',
-      textBoxRect: {height: 20, locationX: 105, locationY: 53, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 53, width: 100},
     };
 
     // Annotation 3: Page 1, Screen X=65, Y=513 (Page X=10, Y=10)
@@ -118,7 +118,7 @@ chrome.test.runTests([
       ...getTestAnnotation(3),
       pageIndex: 1,
       text: 'Annotation 3',
-      textBoxRect: {height: 20, locationX: 65, locationY: 513, width: 100},
+      rect: {height: 20, locationX: 65, locationY: 513, width: 100},
     };
 
     // Commit them to manager (out of order)
@@ -182,17 +182,17 @@ chrome.test.runTests([
     const annotation1 = {
       ...getTestAnnotation(1),
       text: 'Scroll Y',
-      textBoxRect: {height: 20, locationX: 105, locationY: 403, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 403, width: 100},
     };
     const annotation2 = {
       ...getTestAnnotation(2),
       text: 'Scroll X',
-      textBoxRect: {height: 20, locationX: 305, locationY: 103, width: 100},
+      rect: {height: 20, locationX: 305, locationY: 103, width: 100},
     };
     const annotation3 = {
       ...getTestAnnotation(3),
       text: 'No Scroll',
-      textBoxRect: {height: 20, locationX: 105, locationY: 53, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 53, width: 100},
     };
 
     manager.commitTextAnnotation(annotation1, true, []);
@@ -273,7 +273,7 @@ chrome.test.runTests([
     const annotation = {
       ...getTestAnnotation(1),
       text: 'Test',
-      textBoxRect: {height: 20, locationX: 105, locationY: 53, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 53, width: 100},
     };
     manager.commitTextAnnotation(annotation, true, []);
 
@@ -393,7 +393,7 @@ chrome.test.runTests([
     // locationX = (195 (screenX) - 55 (pageRect.x)) / 1.0 = 140.
     // locationY = (160 (screenY) - 3 (pageRect.y)) / 1.0 = 157.
     const expectedAnnotationA = getTestAnnotation(0);
-    expectedAnnotationA.textBoxRect = {
+    expectedAnnotationA.rect = {
       locationX: clickXA + 100 - pageRect.x,
       locationY: clickYA - CLICK_OFFSET + 100 - pageRect.y,
       width: DEFAULT_TEXTBOX_WIDTH,
@@ -433,7 +433,7 @@ chrome.test.runTests([
     // locationX = (206 (screenX) - 55 (pageRect.x)) / 1.0 = 151.
     // locationY = (66 (screenY) - 3 (pageRect.y)) / 1.0 = 63.
     const expectedAnnotationB = getTestAnnotation(1);
-    expectedAnnotationB.textBoxRect = {
+    expectedAnnotationB.rect = {
       locationX: clickXB - pageRect.x,
       locationY: clickYB - CLICK_OFFSET - pageRect.y,
       width: DEFAULT_TEXTBOX_WIDTH,
@@ -477,7 +477,7 @@ chrome.test.runTests([
 
     // (3) Commit the annotation and validate.
     const expectedAnnotation = getTestAnnotation(0);
-    expectedAnnotation.textBoxRect = {
+    expectedAnnotation.rect = {
       locationX: clickXA - pageRect.x,
       locationY: clickYA - CLICK_OFFSET - pageRect.y,
       width: DEFAULT_TEXTBOX_WIDTH,
@@ -540,8 +540,8 @@ chrome.test.runTests([
 
     // Manually dispatch 'initialize-text-box' on manager.
     const annotation = getTestAnnotation(1);
-    annotation.textBoxRect.height = DEFAULT_HEIGHT;
-    annotation.textBoxRect.width = DEFAULT_TEXTBOX_WIDTH;
+    annotation.rect.height = DEFAULT_HEIGHT;
+    annotation.rect.width = DEFAULT_TEXTBOX_WIDTH;
     const expectedPageDimensions = viewport.getPageScreenRect(0);
     manager.dispatchEvent(new CustomEvent('initialize-text-box', {
       detail: {
@@ -570,7 +570,7 @@ chrome.test.runTests([
     const annotation = {
       ...getTestAnnotation(1),
       text: 'Test',
-      textBoxRect: {height: 20, locationX: 105, locationY: 53, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 53, width: 100},
     };
     manager.commitTextAnnotation(annotation, true, []);
 
@@ -678,15 +678,15 @@ chrome.test.runTests([
     // Add two annotations to create placeholders.
     const testAnnotation1 = getTestAnnotation(0);
     testAnnotation1.text = 'Hello World';
-    testAnnotation1.textBoxRect.width = DEFAULT_TEXTBOX_WIDTH;
-    testAnnotation1.textBoxRect.height = DEFAULT_HEIGHT;
+    testAnnotation1.rect.width = DEFAULT_TEXTBOX_WIDTH;
+    testAnnotation1.rect.height = DEFAULT_HEIGHT;
 
     const testAnnotation2 = getTestAnnotation(1);
     testAnnotation2.text = 'Goodbye Moon';
-    testAnnotation2.textBoxRect.width = DEFAULT_TEXTBOX_WIDTH;
-    testAnnotation2.textBoxRect.height = DEFAULT_HEIGHT;
-    testAnnotation2.textBoxRect.locationX = 60;
-    testAnnotation2.textBoxRect.locationY = 100;
+    testAnnotation2.rect.width = DEFAULT_TEXTBOX_WIDTH;
+    testAnnotation2.rect.height = DEFAULT_HEIGHT;
+    testAnnotation2.rect.locationX = 60;
+    testAnnotation2.rect.locationY = 100;
 
     mockPlugin.setMessageReply('getAllTextAnnotations', {
       annotations: [testAnnotation1, testAnnotation2],
@@ -713,13 +713,12 @@ chrome.test.runTests([
     chrome.test.assertEq(
         testAnnotation1.text, initEvent.detail.annotation.text);
     // Screen coords: x = 60 + 55 = 115, y = 25 + 3 = 28.
+    chrome.test.assertEq(115, initEvent.detail.annotation.rect.locationX);
+    chrome.test.assertEq(28, initEvent.detail.annotation.rect.locationY);
     chrome.test.assertEq(
-        115, initEvent.detail.annotation.textBoxRect.locationX);
-    chrome.test.assertEq(28, initEvent.detail.annotation.textBoxRect.locationY);
+        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.rect.width);
     chrome.test.assertEq(
-        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.textBoxRect.width);
-    chrome.test.assertEq(
-        DEFAULT_HEIGHT, initEvent.detail.annotation.textBoxRect.height);
+        DEFAULT_HEIGHT, initEvent.detail.annotation.rect.height);
 
     let editTextAnnotationMessage =
         mockPlugin.findMessage<{type: string, data: number}>(
@@ -740,14 +739,12 @@ chrome.test.runTests([
     chrome.test.assertEq(
         testAnnotation2.text, initEvent.detail.annotation.text);
     // Screen coords: x = 60 + 55 = 115, y = 100 + 3 = 103.
+    chrome.test.assertEq(115, initEvent.detail.annotation.rect.locationX);
+    chrome.test.assertEq(103, initEvent.detail.annotation.rect.locationY);
     chrome.test.assertEq(
-        115, initEvent.detail.annotation.textBoxRect.locationX);
+        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.rect.width);
     chrome.test.assertEq(
-        103, initEvent.detail.annotation.textBoxRect.locationY);
-    chrome.test.assertEq(
-        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.textBoxRect.width);
-    chrome.test.assertEq(
-        DEFAULT_HEIGHT, initEvent.detail.annotation.textBoxRect.height);
+        DEFAULT_HEIGHT, initEvent.detail.annotation.rect.height);
 
     editTextAnnotationMessage =
         mockPlugin.findMessage<{type: string, data: number}>(
@@ -773,7 +770,7 @@ chrome.test.runTests([
       pageIndex: 0,
       text: 'Page 1 Annotation',
       // Rectangle is in screen coordinates. y = 403 is on page 1 at 400.
-      textBoxRect: {height: 20, locationX: 105, locationY: 403, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 403, width: 100},
     };
 
     const annotation2 = {
@@ -781,7 +778,7 @@ chrome.test.runTests([
       pageIndex: 1,
       text: 'Page 2 Annotation',
       // Rectangle is in screen coordinates. y = 603 is on page 2 at 100.
-      textBoxRect: {height: 20, locationX: 105, locationY: 603, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 603, width: 100},
     };
 
     const annotation3 = {
@@ -789,7 +786,7 @@ chrome.test.runTests([
       pageIndex: 2,
       text: 'Page 3 Annotation',
       // Rectangle is in screen coordinates. y = 1103 is on page 3 at 100.
-      textBoxRect: {height: 20, locationX: 105, locationY: 1103, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 1103, width: 100},
     };
 
     manager.commitTextAnnotation(annotation1, true, []);
@@ -872,7 +869,7 @@ chrome.test.runTests([
     const annotation = {
       ...getTestAnnotation(1),
       text: 'Test Annotation',
-      textBoxRect: {height: 50, locationX: 10, locationY: 10, width: 50},
+      rect: {height: 50, locationX: 10, locationY: 10, width: 50},
     };
     manager.commitTextAnnotation(annotation, true, []);
     await microtasksFinished();
@@ -903,7 +900,7 @@ chrome.test.runTests([
     const annotation = {
       ...getTestAnnotation(0),
       text: 'Copy Me',
-      textBoxRect: {height: 20, locationX: 50, locationY: 50, width: 100},
+      rect: {height: 20, locationX: 50, locationY: 50, width: 100},
     };
     mockPlugin.setMessageReply('getAllTextAnnotations', {
       annotations: [annotation],
@@ -948,8 +945,8 @@ chrome.test.runTests([
     const activeAnnotation = textbox.annotation;
     chrome.test.assertTrue(activeAnnotation !== null);
     chrome.test.assertFalse(activeAnnotation.id === 0);
-    chrome.test.assertEq(115, activeAnnotation.textBoxRect.locationX);
-    chrome.test.assertEq(63, activeAnnotation.textBoxRect.locationY);
+    chrome.test.assertEq(115, activeAnnotation.rect.locationX);
+    chrome.test.assertEq(63, activeAnnotation.rect.locationY);
 
     // Commit active annotation.
     await textbox.commitTextAnnotation();
@@ -973,8 +970,8 @@ chrome.test.runTests([
     // Second paste is offset by another +10px from the first pasted copy.
     const secondActiveAnnotation = textbox.annotation;
     chrome.test.assertTrue(secondActiveAnnotation !== null);
-    chrome.test.assertEq(125, secondActiveAnnotation.textBoxRect.locationX);
-    chrome.test.assertEq(73, secondActiveAnnotation.textBoxRect.locationY);
+    chrome.test.assertEq(125, secondActiveAnnotation.rect.locationX);
+    chrome.test.assertEq(73, secondActiveAnnotation.rect.locationY);
 
     await textbox.commitTextAnnotation();
     await microtasksFinished();
@@ -989,7 +986,7 @@ chrome.test.runTests([
     const annotation = {
       ...getTestAnnotation(0),
       text: 'Cut Me',
-      textBoxRect: {height: 20, locationX: 50, locationY: 50, width: 100},
+      rect: {height: 20, locationX: 50, locationY: 50, width: 100},
     };
     mockPlugin.setMessageReply('getAllTextAnnotations', {
       annotations: [annotation],
@@ -1030,8 +1027,8 @@ chrome.test.runTests([
     const activeAnnotation = textbox.annotation;
     chrome.test.assertTrue(activeAnnotation !== null);
     chrome.test.assertEq(0, activeAnnotation.id);
-    chrome.test.assertEq(105, activeAnnotation.textBoxRect.locationX);
-    chrome.test.assertEq(53, activeAnnotation.textBoxRect.locationY);
+    chrome.test.assertEq(105, activeAnnotation.rect.locationX);
+    chrome.test.assertEq(53, activeAnnotation.rect.locationY);
 
     // Cut the newly pasted annotation without committing it first.
     keyDownOn(annotationsElement.$.textBox, 0, getCtrlModifier(), 'x');
@@ -1070,7 +1067,7 @@ chrome.test.runTests([
       const annotation = {
         ...getTestAnnotation(i + 1),
         text: `Annotation ${i}`,
-        textBoxRect: {
+        rect: {
           height: 20,
           locationX: 105,
           locationY: 53 + i * 50,
@@ -1196,12 +1193,12 @@ chrome.test.runTests([
     const annotation1 = {
       ...getTestAnnotation(1),
       text: 'Annotation 0',
-      textBoxRect: {height: 20, locationX: 105, locationY: 53, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 53, width: 100},
     };
     const annotation2 = {
       ...getTestAnnotation(2),
       text: 'Annotation 1',
-      textBoxRect: {height: 20, locationX: 105, locationY: 103, width: 100},
+      rect: {height: 20, locationX: 105, locationY: 103, width: 100},
     };
     manager.commitTextAnnotation(annotation1, true, []);
     manager.commitTextAnnotation(annotation2, true, []);

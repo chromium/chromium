@@ -222,7 +222,7 @@ chrome.test.runTests([
     const testAnnotation1 = getTestAnnotation(0);
     const testAnnotation2 = getTestAnnotation(1);
     testAnnotation2.text = 'Goodbye Moon';
-    testAnnotation2.textBoxRect = {
+    testAnnotation2.rect = {
       height: 25,
       locationX: 60,
       locationY: 65,
@@ -254,8 +254,8 @@ chrome.test.runTests([
     const testAnnotation1ScreenCoords = structuredClone(testAnnotation1);
     // Add page offsets. These are the defaults for the test viewport setup
     // of a 400x500 page in a 500x500 window.
-    testAnnotation1ScreenCoords.textBoxRect.locationX += 55;
-    testAnnotation1ScreenCoords.textBoxRect.locationY += 3;
+    testAnnotation1ScreenCoords.rect.locationX += 55;
+    testAnnotation1ScreenCoords.rect.locationY += 3;
     assertDeepEquals(testAnnotation1ScreenCoords, initEvent.detail.annotation);
     // Verify that the init event does not contain a reference to the current
     // attributes.
@@ -268,8 +268,8 @@ chrome.test.runTests([
     mockPlugin.clearMessages();
     initEvent = await changeActiveAnnotation(manager, {x: 120, y: 70});
     const testAnnotation2ScreenCoords = structuredClone(testAnnotation2);
-    testAnnotation2ScreenCoords.textBoxRect.locationX += 55;
-    testAnnotation2ScreenCoords.textBoxRect.locationY += 3;
+    testAnnotation2ScreenCoords.rect.locationX += 55;
+    testAnnotation2ScreenCoords.rect.locationY += 3;
     assertDeepEquals(testAnnotation2ScreenCoords, initEvent.detail.annotation);
     verifyEditTextAnnotationMessage(true, testAnnotation2.id);
 
@@ -559,23 +559,23 @@ chrome.test.runTests([
 
     // The full document fits in the window.
     chrome.test.assertEq(
-        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.textBoxRect.height);
+        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.rect.height);
     // The page is centered on the viewport in the x direction, so it runs from
     // 55 to 445 after subtracting the 5px shadows on each side. The center is
     // at (55 + 445) / 2 = 250. Subtract half the default width to get the left
     // edge.
     chrome.test.assertEq(
         250 - DEFAULT_TEXTBOX_WIDTH / 2,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        initEvent.detail.annotation.rect.locationX);
     // The visible page starts at the y shadow/margin, which is 3, and is 490
     // tall after accounting for shadows. The center is at
     // (493 + 3) / 2 = 248. Subtract half the default height to get the top
     // edge.
     chrome.test.assertEq(
         248 - MIN_TEXTBOX_SIZE_PX / 2,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        initEvent.detail.annotation.rect.locationY);
     chrome.test.assertEq(
-        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.textBoxRect.width);
+        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.rect.width);
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(55, initEvent.detail.pageDimensions.x);
     chrome.test.assertEq(3, initEvent.detail.pageDimensions.y);
@@ -590,21 +590,21 @@ chrome.test.runTests([
     initEvent = await changeActiveAnnotation(manager, null);
 
     chrome.test.assertEq(
-        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.textBoxRect.height);
+        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.rect.height);
     // The page starts at the x shadow/margin, which is 10, and goes to the
     // viewport edge. The center is (500 + 10) / 2 = 255. Subtract half the
     // default width to get the left edge.
     chrome.test.assertEq(
         255 - DEFAULT_TEXTBOX_WIDTH / 2,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        initEvent.detail.annotation.rect.locationX);
     // The visible page starts at the y shadow/margin, which is 6, and goes to
     // the viewport edge. The center is (500 + 6) / 2 = 253. Subtract half the
     // default height to get the top edge.
     chrome.test.assertEq(
         253 - MIN_TEXTBOX_SIZE_PX / 2,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        initEvent.detail.annotation.rect.locationY);
     chrome.test.assertEq(
-        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.textBoxRect.width);
+        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.rect.width);
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(10, initEvent.detail.pageDimensions.x);
     chrome.test.assertEq(6, initEvent.detail.pageDimensions.y);
@@ -619,7 +619,7 @@ chrome.test.runTests([
     initEvent = await changeActiveAnnotation(manager, null);
 
     chrome.test.assertEq(
-        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.textBoxRect.height);
+        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.rect.height);
 
     // The default width goes down from 222 to the width of the page, which is
     // 195 at 0.5 zoom ( 400 * 0.5 - 2 * shadow ).
@@ -627,15 +627,15 @@ chrome.test.runTests([
     // 152.5 to 347.5. The center is at (152.5 + 347.5) / 2 = 250. Subtract half
     // the default width to get the left edge.
     chrome.test.assertEq(
-        250 - 195 / 2, initEvent.detail.annotation.textBoxRect.locationX);
+        250 - 195 / 2, initEvent.detail.annotation.rect.locationX);
     // The page starts at the y margin/shadow of 1.5 and runs to 246.5 since it
     // is 245 tall without the shadows. The center is at
     // (1.5 + 246.5) / 2 = 124. Subtract half the default height to get the top
     // edge.
     chrome.test.assertEq(
         124 - MIN_TEXTBOX_SIZE_PX / 2,
-        initEvent.detail.annotation.textBoxRect.locationY);
-    chrome.test.assertEq(195, initEvent.detail.annotation.textBoxRect.width);
+        initEvent.detail.annotation.rect.locationY);
+    chrome.test.assertEq(195, initEvent.detail.annotation.rect.width);
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(152.5, initEvent.detail.pageDimensions.x);
     chrome.test.assertEq(1.5, initEvent.detail.pageDimensions.y);
@@ -658,34 +658,32 @@ chrome.test.runTests([
     let initEvent = await whenInitEvent;
 
     chrome.test.assertEq(
-        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.textBoxRect.height);
+        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.rect.height);
     // Offset the box from the page edge by the width of the box. The box gets a
     // width of 2x the minimum allowed by Blink.
     chrome.test.assertEq(
         445 - 2 * MIN_TEXTBOX_SIZE_PX,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        initEvent.detail.annotation.rect.locationX);
     // y needs no adjustment in this case, since the location is far enough
     // from the bottom boundary of the page. y is always offset by half the
     // text height.
     chrome.test.assertEq(
         400 - manager.getCurrentTextAttributes().size / 2,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        initEvent.detail.annotation.rect.locationY);
     chrome.test.assertEq(
-        2 * MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.textBoxRect.width);
+        2 * MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.rect.width);
 
     // Now test initializing very close to the bottom of the page. This should
     // instead initialize far enough from bottom to fit the box.
     initEvent = await changeActiveAnnotation(manager, {x: 200, y: 490});
 
     chrome.test.assertEq(
-        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.textBoxRect.height);
+        MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.rect.height);
+    chrome.test.assertEq(200, initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        200, initEvent.detail.annotation.textBoxRect.locationX);
+        493 - MIN_TEXTBOX_SIZE_PX, initEvent.detail.annotation.rect.locationY);
     chrome.test.assertEq(
-        493 - MIN_TEXTBOX_SIZE_PX,
-        initEvent.detail.annotation.textBoxRect.locationY);
-    chrome.test.assertEq(
-        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.textBoxRect.width);
+        DEFAULT_TEXTBOX_WIDTH, initEvent.detail.annotation.rect.width);
 
     chrome.test.succeed();
   },
@@ -709,13 +707,13 @@ chrome.test.runTests([
       chrome.test.assertEq('', initData.annotation.text);
       assertDeepEquals(attributes, initData.annotation.textAttributes);
       chrome.test.assertEq(
-          MIN_TEXTBOX_SIZE_PX, initData.annotation.textBoxRect.height);
-      chrome.test.assertEq(x, initData.annotation.textBoxRect.locationX);
+          MIN_TEXTBOX_SIZE_PX, initData.annotation.rect.height);
+      chrome.test.assertEq(x, initData.annotation.rect.locationX);
       chrome.test.assertEq(
           y - manager.getCurrentTextAttributes().size / 2,
-          initData.annotation.textBoxRect.locationY);
+          initData.annotation.rect.locationY);
       chrome.test.assertEq(
-          DEFAULT_TEXTBOX_WIDTH, initData.annotation.textBoxRect.width);
+          DEFAULT_TEXTBOX_WIDTH, initData.annotation.rect.width);
       chrome.test.assertEq(0, initData.annotation.pageIndex);
       chrome.test.assertEq(id, initData.annotation.id);
       chrome.test.assertEq(rotation, initData.annotation.textOrientation);
@@ -793,7 +791,7 @@ chrome.test.runTests([
     let annotationScreenCoords: TextAnnotation = getTestAnnotation(3);
     let annotationPageCoords: TextAnnotationMessageData =
         getTestAnnotationMessageData(3);
-    annotationPageCoords.textBoxRect = {
+    annotationPageCoords.rect = {
       height: 50,
       width: 35,
       locationX: 333,
@@ -810,7 +808,7 @@ chrome.test.runTests([
     annotationScreenCoords = getTestAnnotation(2);
     annotationPageCoords = getTestAnnotationMessageData(2);
     // Adjust by the x and y offsets to get to page coordinates.
-    annotationPageCoords.textBoxRect = {
+    annotationPageCoords.rect = {
       height: 35,
       width: 50,
       locationX: 335,
@@ -827,7 +825,7 @@ chrome.test.runTests([
     annotationScreenCoords = getTestAnnotation(1);
     annotationPageCoords = getTestAnnotationMessageData(1);
     // Adjust by the x and y offsets to get to page coordinates.
-    annotationPageCoords.textBoxRect = {
+    annotationPageCoords.rect = {
       height: 50,
       width: 35,
       locationX: 22,
@@ -844,7 +842,7 @@ chrome.test.runTests([
     annotationScreenCoords = getTestAnnotation(0);
     annotationPageCoords = getTestAnnotationMessageData(0);
     // Adjust by the x and y offsets to get to page coordinates.
-    annotationPageCoords.textBoxRect = {
+    annotationPageCoords.rect = {
       height: 35,
       width: 50,
       locationX: 5,
@@ -1114,10 +1112,10 @@ chrome.test.runTests([
 
     // Set up expectation with values shared by all checks.
     const expectedMessage = getTestAnnotationMessageData(0);
-    expectedMessage.textBoxRect.width = 222;
-    expectedMessage.textBoxRect.height = 24;
-    expectedMessage.textBoxRect.locationX = 45;
-    expectedMessage.textBoxRect.locationY = 91;
+    expectedMessage.rect.width = 222;
+    expectedMessage.rect.height = 24;
+    expectedMessage.rect.locationX = 45;
+    expectedMessage.rect.locationY = 91;
     expectedMessage.isEdited = true;
 
     // Commit creation
@@ -1241,10 +1239,10 @@ chrome.test.runTests([
 
     // Set up expectation with values shared by all checks.
     const expectedMessage = getTestAnnotationMessageData(0);
-    expectedMessage.textBoxRect.width = 222;
-    expectedMessage.textBoxRect.height = 24;
-    expectedMessage.textBoxRect.locationX = 45;
-    expectedMessage.textBoxRect.locationY = 91;
+    expectedMessage.rect.width = 222;
+    expectedMessage.rect.height = 24;
+    expectedMessage.rect.locationX = 45;
+    expectedMessage.rect.locationY = 91;
     expectedMessage.isEdited = true;
 
     // Commit creation
@@ -1356,6 +1354,7 @@ chrome.test.runTests([
     const manager = await setUpTextMode();
     const originalAnnotation: TextAnnotation = {
       ...getTestAnnotation(5),
+      rect: {height: 20, locationX: 100, locationY: 50, width: 100},
       text: 'Pasted Text',
       textAttributes: {
         alignment: TextAlignment.CENTER,
@@ -1369,7 +1368,6 @@ chrome.test.runTests([
         },
         typeface: TextTypeface.SERIF,
       },
-      textBoxRect: {height: 20, locationX: 100, locationY: 50, width: 100},
     };
 
     // Case 1: Paste when clipboard is empty returns false.
@@ -1394,9 +1392,8 @@ chrome.test.runTests([
     chrome.test.assertEq(0, initEvent.detail.annotation.id);
     // Location is offset by 10px in screen coordinates. Page 0 screen offset is
     // (55, 3).
-    chrome.test.assertEq(
-        165, initEvent.detail.annotation.textBoxRect.locationX);
-    chrome.test.assertEq(63, initEvent.detail.annotation.textBoxRect.locationY);
+    chrome.test.assertEq(165, initEvent.detail.annotation.rect.locationX);
+    chrome.test.assertEq(63, initEvent.detail.annotation.rect.locationY);
     assertDeepEquals(originalAnnotation.textAttributes, attrEvent.detail);
     assertDeepEquals(
         originalAnnotation.textAttributes, manager.getCurrentTextAttributes());
@@ -1407,9 +1404,8 @@ chrome.test.runTests([
     chrome.test.assertTrue(manager.pasteAnnotation());
     initEvent = await whenInitEvent;
     chrome.test.assertEq(1, initEvent.detail.annotation.id);
-    chrome.test.assertEq(
-        175, initEvent.detail.annotation.textBoxRect.locationX);
-    chrome.test.assertEq(73, initEvent.detail.annotation.textBoxRect.locationY);
+    chrome.test.assertEq(175, initEvent.detail.annotation.rect.locationX);
+    chrome.test.assertEq(73, initEvent.detail.annotation.rect.locationY);
 
     // Case 3: Paste cut annotation (isCut = true).
     // Reuses the cut annotation's original ID (5).
@@ -1428,9 +1424,8 @@ chrome.test.runTests([
     chrome.test.assertEq('Pasted Text', initEvent.detail.annotation.text);
     chrome.test.assertEq(5, initEvent.detail.annotation.id);
     // Cut annotation is restored to original position on first paste:
-    chrome.test.assertEq(
-        155, initEvent.detail.annotation.textBoxRect.locationX);
-    chrome.test.assertEq(53, initEvent.detail.annotation.textBoxRect.locationY);
+    chrome.test.assertEq(155, initEvent.detail.annotation.rect.locationX);
+    chrome.test.assertEq(53, initEvent.detail.annotation.rect.locationY);
     assertDeepEquals(originalAnnotation.textAttributes, attrEvent.detail);
 
     // Subsequent paste after cut annotation gets next ID (6) and cascading
@@ -1440,9 +1435,8 @@ chrome.test.runTests([
     chrome.test.assertTrue(manager.pasteAnnotation());
     initEvent = await whenInitEvent;
     chrome.test.assertEq(6, initEvent.detail.annotation.id);
-    chrome.test.assertEq(
-        165, initEvent.detail.annotation.textBoxRect.locationX);
-    chrome.test.assertEq(63, initEvent.detail.annotation.textBoxRect.locationY);
+    chrome.test.assertEq(165, initEvent.detail.annotation.rect.locationX);
+    chrome.test.assertEq(63, initEvent.detail.annotation.rect.locationY);
 
     chrome.test.succeed();
   },
@@ -1462,8 +1456,8 @@ chrome.test.runTests([
     const originalAnnotation: TextAnnotation = {
       ...getTestAnnotation(10),
       pageIndex: 0,
+      rect: {height: 40, locationX: 250, locationY: 350, width: 100},
       text: 'Cross Page Text',
-      textBoxRect: {height: 40, locationX: 250, locationY: 350, width: 100},
     };
     manager.saveAnnotationToClipboard(originalAnnotation, /*isCut=*/ false);
 
@@ -1485,13 +1479,12 @@ chrome.test.runTests([
     // Annotation width is 100, so max X relative to page is
     // pageDimensions1.width - 100. Original X (250) is clamped to maxX.
     const expectedX1 = pageDimensions1.x + pageDimensions1.width -
-        originalAnnotation.textBoxRect.width;
+        originalAnnotation.rect.width;
     chrome.test.assertEq(
-        expectedX1, initEvent.detail.annotation.textBoxRect.locationX);
+        expectedX1, initEvent.detail.annotation.rect.locationX);
     // Original Y (350) fits within page 1 height.
     chrome.test.assertEq(
-        pageDimensions1.y + 350,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions1.y + 350, initEvent.detail.annotation.rect.locationY);
 
     // Consecutive paste on the same page (page 1) should now have a +10px
     // offset, further clamped to page 1 boundaries.
@@ -1503,12 +1496,12 @@ chrome.test.runTests([
     chrome.test.assertEq(1, initEvent.detail.annotation.pageIndex);
     // X was already at max, so X + 10 remains clamped to expectedX1.
     chrome.test.assertEq(
-        expectedX1, initEvent.detail.annotation.textBoxRect.locationX);
+        expectedX1, initEvent.detail.annotation.rect.locationX);
     // Y is clamped to maxY (pageDimensions1.height - 40).
     const expectedY1 = pageDimensions1.y + pageDimensions1.height -
-        originalAnnotation.textBoxRect.height;
+        originalAnnotation.rect.height;
     chrome.test.assertEq(
-        expectedY1, initEvent.detail.annotation.textBoxRect.locationY);
+        expectedY1, initEvent.detail.annotation.rect.locationY);
 
     // Scroll to page 2 and paste. First paste on a new page should be at the
     // original location (250, 350) with 0 offset.
@@ -1526,11 +1519,11 @@ chrome.test.runTests([
     // Page 2 width is 500, height is 600. Annotation fits at the original
     // position without clamping.
     chrome.test.assertEq(
-        pageDimensions2.x + originalAnnotation.textBoxRect.locationX,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        pageDimensions2.x + originalAnnotation.rect.locationX,
+        initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        pageDimensions2.y + originalAnnotation.textBoxRect.locationY,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions2.y + originalAnnotation.rect.locationY,
+        initEvent.detail.annotation.rect.locationY);
 
     // Scroll back to page 0 (original page). Pasting onto the original page
     // should offset by +10px from the original location so it does not paste
@@ -1547,11 +1540,11 @@ chrome.test.runTests([
     chrome.test.assertTrue(pageDimensions0 !== null);
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(
-        pageDimensions0.x + originalAnnotation.textBoxRect.locationX + 10,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        pageDimensions0.x + originalAnnotation.rect.locationX + 10,
+        initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        pageDimensions0.y + originalAnnotation.textBoxRect.locationY + 10,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions0.y + originalAnnotation.rect.locationY + 10,
+        initEvent.detail.annotation.rect.locationY);
 
     // Subsequent paste on page 0 offsets by an additional +10px (+20px total).
     whenInitEvent = eventToPromise<CustomEvent<TextBoxInit>>(
@@ -1561,11 +1554,11 @@ chrome.test.runTests([
 
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(
-        pageDimensions0.x + originalAnnotation.textBoxRect.locationX + 20,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        pageDimensions0.x + originalAnnotation.rect.locationX + 20,
+        initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        pageDimensions0.y + originalAnnotation.textBoxRect.locationY + 20,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions0.y + originalAnnotation.rect.locationY + 20,
+        initEvent.detail.annotation.rect.locationY);
 
     chrome.test.succeed();
   },
@@ -1590,8 +1583,8 @@ chrome.test.runTests([
     const originalAnnotation: TextAnnotation = {
       ...getTestAnnotation(20),
       pageIndex: 0,
+      rect: {height: 40, locationX: 50, locationY: 50, width: 100},
       text: 'Big Annotation',
-      textBoxRect: {height: 40, locationX: 50, locationY: 50, width: 100},
     };
     manager.saveAnnotationToClipboard(originalAnnotation, /*isCut=*/ false);
 
@@ -1611,11 +1604,11 @@ chrome.test.runTests([
     chrome.test.assertTrue(pageDimensions0 !== null);
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(
-        pageDimensions0.x + originalAnnotation.textBoxRect.locationX + 10,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        pageDimensions0.x + originalAnnotation.rect.locationX + 10,
+        initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        pageDimensions0.y + originalAnnotation.textBoxRect.locationY + 10,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions0.y + originalAnnotation.rect.locationY + 10,
+        initEvent.detail.annotation.rect.locationY);
 
     // Case 2: Scroll to page 2 (50x500). Height (40) fits, but width (100) does
     // not fit (width 100 > page width 50).
@@ -1633,11 +1626,11 @@ chrome.test.runTests([
     chrome.test.assertTrue(pageDimensions0Case2 !== null);
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(
-        pageDimensions0Case2.x + originalAnnotation.textBoxRect.locationX + 20,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        pageDimensions0Case2.x + originalAnnotation.rect.locationX + 20,
+        initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        pageDimensions0Case2.y + originalAnnotation.textBoxRect.locationY + 20,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions0Case2.y + originalAnnotation.rect.locationY + 20,
+        initEvent.detail.annotation.rect.locationY);
 
     // Case 3: Scroll to page 3 (400x30). Width (100) fits, but height (40) does
     // not fit (height 40 > page height 30).
@@ -1655,11 +1648,11 @@ chrome.test.runTests([
     chrome.test.assertTrue(pageDimensions0Case3 !== null);
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(
-        pageDimensions0Case3.x + originalAnnotation.textBoxRect.locationX + 30,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        pageDimensions0Case3.x + originalAnnotation.rect.locationX + 30,
+        initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        pageDimensions0Case3.y + originalAnnotation.textBoxRect.locationY + 30,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions0Case3.y + originalAnnotation.rect.locationY + 30,
+        initEvent.detail.annotation.rect.locationY);
 
     // Case 4: Cut annotation on page 0, paste while on page 1 (tiny page).
     manager.saveAnnotationToClipboard(originalAnnotation, /*isCut=*/ true);
@@ -1678,11 +1671,11 @@ chrome.test.runTests([
     chrome.test.assertEq(0, initEvent.detail.annotation.pageIndex);
     chrome.test.assertEq(20, initEvent.detail.annotation.id);
     chrome.test.assertEq(
-        pageDimensions0Case4.x + originalAnnotation.textBoxRect.locationX,
-        initEvent.detail.annotation.textBoxRect.locationX);
+        pageDimensions0Case4.x + originalAnnotation.rect.locationX,
+        initEvent.detail.annotation.rect.locationX);
     chrome.test.assertEq(
-        pageDimensions0Case4.y + originalAnnotation.textBoxRect.locationY,
-        initEvent.detail.annotation.textBoxRect.locationY);
+        pageDimensions0Case4.y + originalAnnotation.rect.locationY,
+        initEvent.detail.annotation.rect.locationY);
 
     chrome.test.succeed();
   },

@@ -278,10 +278,10 @@ base::DictValue SampleFinishTextAnnotationDataWithSource(
       .Set("newTypefaces", base::ListValue())
       .Set("pageIndex", page_index)
       .Set("pdfZoom", pdf_zoom)
+      .Set("rect", SampleTextBoxRectDict())
       .Set("source", source)
       .Set("text", "hi")
       .Set("textAttributes", SampleTextAttributesDict())
-      .Set("textBoxRect", SampleTextBoxRectDict())
       .Set("textOrientation", 1)
       .Set("viewportOrientation", 0);
 }

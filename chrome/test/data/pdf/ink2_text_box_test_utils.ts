@@ -59,12 +59,13 @@ export async function setupTextBoxTest(
 }
 
 export function getTestAnnotation(
-    textBoxRect: AnnotationRect, pdfZoom: number = 1.0): TextAnnotation {
+    rect: AnnotationRect, pdfZoom: number = 1.0): TextAnnotation {
   return {
     id: 0,
     mojoTextInfo: new ArrayBuffer(0),
     pageIndex: 0,
     pdfZoom,
+    rect,
     text: 'Hello World',
     textAttributes: {
       alignment: TextAlignment.LEFT,
@@ -78,7 +79,6 @@ export function getTestAnnotation(
       },
       typeface: TextTypeface.SANS_SERIF,
     },
-    textBoxRect,
     textOrientation: 0,
     viewportOrientation: 0,
   };
@@ -215,10 +215,10 @@ export function reactivateBox(
     textbox: InkTextBoxElement, viewport: Viewport,
     annotation: TextAnnotation) {
   const pageRect = viewport.getPageScreenRect(annotation.pageIndex);
-  const screenRect = pageToScreenCoordinates(
-      annotation.pageIndex, annotation.textBoxRect, viewport);
+  const screenRect =
+      pageToScreenCoordinates(annotation.pageIndex, annotation.rect, viewport);
   const annotationToPass = structuredClone(annotation);
-  annotationToPass.textBoxRect = screenRect;
+  annotationToPass.rect = screenRect;
 
   textbox.annotation = annotationToPass;
   textbox.pageDimensions = pageRect;

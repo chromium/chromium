@@ -98,7 +98,7 @@ chrome.test.runTests([
     // Expected annotation after move: coordinates moved by 50px in page.
     const expectedAnnotationAfterMove =
         structuredClone(expectedAnnotationEditedText);
-    expectedAnnotationAfterMove.textBoxRect = {
+    expectedAnnotationAfterMove.rect = {
       locationX: 20 + 50,  // 70
       locationY: 27 + 50,  // 77
       width: 50,

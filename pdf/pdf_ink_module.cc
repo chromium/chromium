@@ -169,7 +169,7 @@ InkTextBoxAttributes GetTextBoxAttributesFromDict(const base::DictValue& data) {
   CHECK(!text.empty());
 
   return InkTextBoxAttributes{
-      .rect = GetRectFromDict(*data.FindDict("textBoxRect")),
+      .rect = GetRectFromDict(*data.FindDict("rect")),
       .color = GetColorFromDict(text_attributes),
       .css_font_size = css_font_size,
       .typeface = typeface,
@@ -1428,9 +1428,9 @@ void PdfInkModule::HandleGetAllTextAnnotationsMessage(
               // The backend always operates at 100% zoom. The frontend ignores
               // this value.
               .Set("pdfZoom", 1.0)
+              .Set("rect", RectToDict(item.attributes.rect))
               .Set("text", item.attributes.text)
               .Set("textAttributes", std::move(text_attributes))
-              .Set("textBoxRect", RectToDict(item.attributes.rect))
               .Set("textOrientation", item.attributes.orientation)
               .Set("viewportOrientation",
                    GetClockwiseRotationSteps(
