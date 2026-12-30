@@ -3026,7 +3026,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/protocolbuffers/protobuf-javascript' + '@' + 'eb59fef711c3d090d54b988b99b7c067d6b7e3a8',
 
   'src/third_party/pthreadpool/src':
-    Var('chromium_git') + '/external/github.com/google/pthreadpool.git' + '@' + '3008616a630b12f96bd7b1f1785748f322bfaf45',
+    Var('chromium_git') + '/external/github.com/google/pthreadpool.git' + '@' + '9d51f1e8a0dfe61fa3def14b11a06f0073c8a803',
 
   # Dependency of skia.
   'src/third_party/pyelftools': {

@@ -2,7 +2,7 @@ Name: pthreadpool
 Short Name: pthreadpool
 URL: https://github.com/google/pthreadpool
 Version: N/A
-Revision: 3008616a630b12f96bd7b1f1785748f322bfaf45
+Revision: 9d51f1e8a0dfe61fa3def14b11a06f0073c8a803
 Update Mechanism: Autoroll
 License: BSD-2-Clause
 License File: src/LICENSE
