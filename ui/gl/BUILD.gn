@@ -181,6 +181,7 @@ component("gl") {
     "scoped_make_current_unsafe.h",
     "scoped_restore_texture.cc",
     "scoped_restore_texture.h",
+    "shader_compiler_hardening.h",
     "shared_gl_fence_egl.cc",
     "shared_gl_fence_egl.h",
     "sync_control_vsync_provider.cc",
@@ -446,6 +447,13 @@ component("gl") {
     deps += [ "//third_party/libsync" ]
   }
 
+  if (is_linux) {
+    sources += [
+      "linux/linux_shader_compiler_hardener.cc",
+      "linux/linux_shader_compiler_hardener.h",
+    ]
+  }
+
   if (is_linux || is_chromeos) {
     deps += [ "//third_party/angle:angle_gpu_info_util" ]
   }
@@ -607,6 +615,10 @@ test("gl_unittests") {
 
   if (!use_ozone) {
     sources += [ "gl_surface_egl_unittest.cc" ]
+  }
+
+  if (is_linux) {
+    sources += [ "linux/linux_shader_compiler_hardener_unittest.cc" ]
   }
 
   if (is_linux || is_chromeos) {

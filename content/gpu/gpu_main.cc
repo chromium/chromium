@@ -86,6 +86,7 @@
 #include "ui/gl/gl_surface.h"
 #include "ui/gl/gl_switches.h"
 #include "ui/gl/init/gl_factory.h"
+#include "ui/gl/shader_compiler_hardening.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
@@ -399,6 +400,10 @@ int GpuMain(MainFunctionParams parameters) {
   // outside the sandbox.
   DCHECK(base::ThreadPoolInstance::Get());
 
+  // Capture vm.max_map_count and CrGpuMain's TID before Linux seccomp-bpf
+  // blocks /proc access (no-op on non-Linux platforms).
+  gl::PrepareLinuxShaderCompilerHardeningPreSandbox();
+
   // Gpu initialization may fail for various reasons, in which case we will need
   // to tear down this process. However, we can not do so safely until the IPC
   // channel is set up, because the detection of early return of a child process
@@ -413,6 +418,21 @@ int GpuMain(MainFunctionParams parameters) {
   LOG(WARNING) << "gpu initialization completed init_success:" << init_success;
 #endif
   const bool dead_on_arrival = !init_success;
+
+  if (init_success) {
+    const gl::GLImplementationParts gl_impl = gl::GetGLImplementationParts();
+    const gpu::GPUInfo& gpu_info = gpu_init->gpu_info();
+    const bool is_software_renderer =
+        gl_impl.gl == gl::kGLImplementationDisabled ||
+        gl_impl.gl == gl::kGLImplementationMockGL ||
+        gl_impl.gl == gl::kGLImplementationStubGL ||
+        gl_impl.angle == gl::ANGLEImplementation::kNull ||
+        gl::IsSoftwareGLImplementation(gl_impl) ||
+        gpu_info.gl_renderer.find("SwiftShader") != std::string::npos ||
+        gpu_info.gl_renderer.find("llvmpipe") != std::string::npos ||
+        gpu_info.gl_renderer.find("softpipe") != std::string::npos;
+    gl::InitializeLinuxShaderCompilerHardening(is_software_renderer);
+  }
 
   auto* client = GetContentClient()->gpu();
   if (client) {

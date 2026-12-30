@@ -55,6 +55,7 @@
 #include "ui/gl/init/gl_factory.h"
 #include "ui/gl/progress_reporter.h"
 #include "ui/gl/scoped_make_current.h"
+#include "ui/gl/shader_compiler_hardening.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "gpu/command_buffer/service/shared_image/d3d_image_backing_factory.h"
@@ -1586,6 +1587,8 @@ void GLES2DecoderPassthroughImpl::Destroy(bool have_context) {
     }
   }
   pending_read_pixels_.clear();
+  pending_compile_shaders_.clear();
+  pending_link_programs_.clear();
 
   DeleteServiceObjects(&framebuffer_id_map_, have_context,
                        [this](GLuint client_id, GLuint framebuffer) {
@@ -2624,6 +2627,42 @@ GLES2DecoderPassthroughImpl::get_passthrough_program_cache() const {
                 : nullptr;
 }
 
+std::optional<gl::ScopedAsyncLinuxShaderCompile>
+GLES2DecoderPassthroughImpl::ConsumePendingLinkProgram(
+    GLuint service_program_id) {
+  if (!gl::IsLinuxShaderCompilerHardeningActive()) {
+    return std::nullopt;
+  }
+  auto it = pending_link_programs_.find(service_program_id);
+  if (it == pending_link_programs_.end()) {
+    return std::nullopt;
+  }
+  gl::ScopedAsyncLinuxShaderCompile token = std::move(it->second);
+  pending_link_programs_.erase(it);
+  // Resolving a link synchronizes the GL driver command queue (including Mesa
+  // glthread), so any earlier queued shader compiles have also completed once
+  // the caller's synchronous GL call returns.
+  if (pending_link_programs_.empty()) {
+    pending_compile_shaders_.clear();
+  }
+  return token;
+}
+
+std::optional<gl::ScopedAsyncLinuxShaderCompile>
+GLES2DecoderPassthroughImpl::ConsumePendingCompileShader(
+    GLuint service_shader_id) {
+  if (!gl::IsLinuxShaderCompilerHardeningActive()) {
+    return std::nullopt;
+  }
+  auto it = pending_compile_shaders_.find(service_shader_id);
+  if (it == pending_compile_shaders_.end()) {
+    return std::nullopt;
+  }
+  gl::ScopedAsyncLinuxShaderCompile token = std::move(it->second);
+  pending_compile_shaders_.erase(it);
+  return token;
+}
+
 error::Error GLES2DecoderPassthroughImpl::ProcessQueries(bool did_finish) {
   bool program_completion_query_deferred = false;
   while (!pending_queries_.empty()) {
@@ -2697,6 +2736,7 @@ error::Error GLES2DecoderPassthroughImpl::ProcessQueries(bool did_finish) {
         if (!is_valid_current_link) {
           status = GL_TRUE;
         } else {
+          gl::ScopedLinuxShaderCompileGuard guard;
           api()->glGetProgramivFn(query.program_service_id,
                                   GL_COMPLETION_STATUS_KHR, &status);
         }
@@ -2717,8 +2757,14 @@ error::Error GLES2DecoderPassthroughImpl::ProcessQueries(bool did_finish) {
           result = 0;
         } else {
           GLint link_status = 0;
-          api()->glGetProgramivFn(query.program_service_id, GL_LINK_STATUS,
-                                  &link_status);
+          {
+            [[maybe_unused]] std::optional<gl::ScopedAsyncLinuxShaderCompile>
+                async_token =
+                    ConsumePendingLinkProgram(query.program_service_id);
+            gl::ScopedLinuxShaderCompileGuard guard;
+            api()->glGetProgramivFn(query.program_service_id, GL_LINK_STATUS,
+                                    &link_status);
+          }
           result = link_status;
 
           // Send back all program information as early as possible to be cached

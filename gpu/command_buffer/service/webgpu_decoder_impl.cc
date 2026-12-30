@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -72,6 +73,7 @@
 #include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_surface_egl.h"
 #include "ui/gl/gl_utils.h"
+#include "ui/gl/shader_compiler_hardening.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <dawn/native/D3D11Backend.h>
@@ -1188,6 +1190,37 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
     return parent_decoder->RequestDeviceImpl(
         std::forward<decltype(args)>(args)...);
   };
+  if (gl::IsLinuxShaderCompilerHardeningActive()) {
+    // Guard pipeline creation (which invokes vendor Vulkan/GLES shader
+    // compilers via Dawn) without hardening Tint's WGSL parser during
+    // CreateShaderModule.
+    wire_procs.deviceCreateComputePipeline =
+        [](WGPUDevice device, const WGPUComputePipelineDescriptor* descriptor) {
+          gl::ScopedLinuxShaderCompileGuard guard;
+          return dawn::native::GetProcs().deviceCreateComputePipeline(
+              device, descriptor);
+        };
+    wire_procs.deviceCreateRenderPipeline =
+        [](WGPUDevice device, const WGPURenderPipelineDescriptor* descriptor) {
+          gl::ScopedLinuxShaderCompileGuard guard;
+          return dawn::native::GetProcs().deviceCreateRenderPipeline(
+              device, descriptor);
+        };
+    wire_procs.deviceCreateComputePipelineAsync =
+        [](WGPUDevice device, const WGPUComputePipelineDescriptor* descriptor,
+           WGPUCreateComputePipelineAsyncCallbackInfo callback_info) {
+          gl::ScopedLinuxShaderCompileGuard guard;
+          return dawn::native::GetProcs().deviceCreateComputePipelineAsync(
+              device, descriptor, callback_info);
+        };
+    wire_procs.deviceCreateRenderPipelineAsync =
+        [](WGPUDevice device, const WGPURenderPipelineDescriptor* descriptor,
+           WGPUCreateRenderPipelineAsyncCallbackInfo callback_info) {
+          gl::ScopedLinuxShaderCompileGuard guard;
+          return dawn::native::GetProcs().deviceCreateRenderPipelineAsync(
+              device, descriptor, callback_info);
+        };
+  }
 
   wire_server_ = DawnWireServer::Create(
       wire_serializer_.get(), memory_transfer_service_.get(), wire_procs);

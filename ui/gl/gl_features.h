@@ -93,6 +93,20 @@ GL_EXPORT BASE_DECLARE_FEATURE(kAndroidSurfaceControlSetSecure);
 GL_EXPORT bool PreferRGB565ResourcesForDisplay();
 #endif
 
+#if BUILDFLAG(IS_LINUX)
+// Hardens in-process Linux GPU driver shader compiler heap allocations via
+// allocator_shim across compile/link/pipeline scopes and dedicated driver
+// shader threads (draw-time variant recompilations on the GL main thread are
+// not covered). Uses a 3-tier guard-page pool with allocations right-aligned
+// against trailing PROT_NONE guard pages to trap heap overflow reads and writes
+// immediately, leading canaries for underflows, zero-initialization, and
+// quarantine. Transitions to adaptive sampling once >50% of a tier is pinned by
+// live driver state, routing non-sampled/overflow allocations to a zero-filled
+// BackupRefPtr + quarantined PartitionAlloc pool. Disabled by default
+// initially.
+GL_EXPORT BASE_DECLARE_FEATURE(kLinuxShaderCompilerHardening);
+#endif  // BUILDFLAG(IS_LINUX)
+
 }  // namespace features
 
 #endif  // UI_GL_GL_FEATURES_H_

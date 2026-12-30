@@ -1217,6 +1217,27 @@ Called by update_gpu_driver_bug_workaround_entries.py.-->
   <int value="64830" label="0xfd3e, Intel Wildcatlake"/>
 </enum>
 
+<!-- LINT.IfChange(LinuxShaderCompilerHardenerCompilePoolUsage) -->
+
+<enum name="LinuxShaderCompilerHardenerCompilePoolUsage">
+  <int value="0" label="Guarded pool only"/>
+  <int value="1" label="Guarded pool overflowed to PartitionAlloc"/>
+</enum>
+
+<!-- LINT.ThenChange(//ui/gl/linux/linux_shader_compiler_hardener.cc:LinuxShaderCompilerHardenerCompilePoolUsage) -->
+
+<!-- LINT.IfChange(LinuxShaderCompilerHardenerInitResult) -->
+
+<enum name="LinuxShaderCompilerHardenerInitResult">
+  <int value="0" label="Enabled"/>
+  <int value="1" label="Disabled by feature"/>
+  <int value="2" label="Skipped (software renderer)"/>
+  <int value="3" label="Skipped (unsupported build)"/>
+  <int value="4" label="Initialization failed"/>
+</enum>
+
+<!-- LINT.ThenChange(//ui/gl/linux/linux_shader_compiler_hardener.cc:LinuxShaderCompilerHardenerInitResult) -->
+
 <enum name="MetalFamilyMac">
   <int value="0" label="Mac1"/>
   <int value="1" label="Mac2"/>

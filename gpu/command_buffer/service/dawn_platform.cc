@@ -19,9 +19,11 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "build/build_config.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/vulkan/buildflags.h"
 #include "ui/gl/progress_reporter.h"
+#include "ui/gl/shader_compiler_hardening.h"
 
 #if BUILDFLAG(ENABLE_VULKAN)
 #include "gpu/vulkan/vulkan_util.h"
@@ -127,7 +129,10 @@ class AsyncWorkerTaskPool : public dawn::platform::WorkerTaskPool {
       gl::ProgressReporter* progress_reporter,
       scoped_refptr<AsyncWaitableEventImpl> waitable_event_impl) {
     TRACE_EVENT0("toplevel", "DawnPlatformImpl::RunWorkerTask");
-    callback(user_data);
+    {
+      gl::ScopedLinuxShaderCompileGuard guard;
+      callback(user_data);
+    }
     if (progress_reporter) {
       progress_reporter->ReportProgress();
     }

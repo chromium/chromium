@@ -15,6 +15,7 @@
 #include "base/trace_event/trace_event.h"
 #include "third_party/angle/include/platform/PlatformMethods.h"
 #include "ui/gl/gl_bindings.h"
+#include "ui/gl/shader_compiler_hardening.h"
 
 namespace angle {
 
@@ -80,6 +81,7 @@ void ANGLEPlatformImpl_histogramBoolean(PlatformMethods* platform,
 NO_SANITIZE("cfi-icall")
 void AnglePlatformImpl_runWorkerTask(PostWorkerTaskCallback callback, void* user_data) {
   TRACE_EVENT0("toplevel", "ANGLEPlatformImpl::RunWorkerTask");
+  gl::ScopedLinuxShaderCompileGuard guard;
   callback(user_data);
 }
 

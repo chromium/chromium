@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/bits.h"
@@ -44,6 +45,7 @@
 #include "ui/gl/gl_utils.h"
 #include "ui/gl/gl_version_info.h"
 #include "ui/gl/scoped_make_current.h"
+#include "ui/gl/shader_compiler_hardening.h"
 
 namespace gpu::gles2 {
 
@@ -908,7 +910,14 @@ error::Error GLES2DecoderPassthroughImpl::DoColorMaskiOES(GLuint buf,
 }
 
 error::Error GLES2DecoderPassthroughImpl::DoCompileShader(GLuint shader) {
-  api()->glCompileShaderFn(GetShaderServiceID(shader, resources_));
+  GLuint service_id = GetShaderServiceID(shader, resources_);
+  if (gl::IsLinuxShaderCompilerHardeningActive() && service_id != 0u &&
+      service_id != resources_->shader_id_map.invalid_service_id()) {
+    pending_compile_shaders_.insert_or_assign(
+        service_id, gl::ScopedAsyncLinuxShaderCompile(/*activate=*/true));
+  }
+  gl::ScopedLinuxShaderCompileGuard guard;
+  api()->glCompileShaderFn(service_id);
   return error::kNoError;
 }
 
@@ -1222,6 +1231,12 @@ error::Error GLES2DecoderPassthroughImpl::DoDeleteProgram(GLuint program) {
     linking_program_client_id_ = 0u;
     linking_program_link_count_ = 0u;
   }
+  if (gl::IsLinuxShaderCompilerHardeningActive()) {
+    GLuint service_program = 0;
+    if (resources_->program_id_map.GetServiceID(program, &service_program)) {
+      pending_link_programs_.erase(service_program);
+    }
+  }
   resources_->program_link_count_map.erase(program);
   return DeleteHelper(
       program, &resources_->program_id_map,
@@ -1265,6 +1280,12 @@ error::Error GLES2DecoderPassthroughImpl::DoDeleteSync(GLuint sync) {
 }
 
 error::Error GLES2DecoderPassthroughImpl::DoDeleteShader(GLuint shader) {
+  if (gl::IsLinuxShaderCompilerHardeningActive()) {
+    GLuint service_shader = 0;
+    if (resources_->shader_id_map.GetServiceID(shader, &service_shader)) {
+      pending_compile_shaders_.erase(service_shader);
+    }
+  }
   return DeleteHelper(
       shader, &resources_->shader_id_map,
       [this](GLuint shader) { api()->glDeleteShaderFn(shader); });
@@ -1430,7 +1451,21 @@ error::Error GLES2DecoderPassthroughImpl::DoFinish() {
   // amount of time to complete.
   group_->ReportProgress();
 
-  api()->glFinishFn();
+  const bool has_pending_async =
+      !pending_compile_shaders_.empty() || !pending_link_programs_.empty();
+  {
+    gl::ScopedLinuxShaderCompileGuard guard(has_pending_async);
+    api()->glFinishFn();
+  }
+  if (has_pending_async) {
+    // glFinish() synchronously drains driver command queues (including Mesa
+    // glthread), so release async worker tokens while preserving map keys for
+    // any deferred ANGLE post-link queries.
+    pending_compile_shaders_.clear();
+    for (auto& [program_id, token] : pending_link_programs_) {
+      token.Reset();
+    }
+  }
 
   group_->ReportProgress();
 
@@ -1743,8 +1778,11 @@ error::Error GLES2DecoderPassthroughImpl::DoGetAttachedShaders(
 error::Error GLES2DecoderPassthroughImpl::DoGetAttribLocation(GLuint program,
                                                               const char* name,
                                                               GLint* result) {
-  *result = api()->glGetAttribLocationFn(
-      GetProgramServiceID(program, resources_), name);
+  GLuint service_id = GetProgramServiceID(program, resources_);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+      ConsumePendingLinkProgram(service_id);
+  gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+  *result = api()->glGetAttribLocationFn(service_id, name);
   return error::kNoError;
 }
 
@@ -1948,8 +1986,15 @@ error::Error GLES2DecoderPassthroughImpl::DoGetProgramiv(GLuint program,
                                                          GLsizei bufsize,
                                                          GLsizei* length,
                                                          GLint* params) {
-  api()->glGetProgramivRobustANGLEFn(GetProgramServiceID(program, resources_),
-                                     pname, bufsize, length, params);
+  GLuint service_id = GetProgramServiceID(program, resources_);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+      pname != GL_COMPLETION_STATUS_KHR ? ConsumePendingLinkProgram(service_id)
+                                        : std::nullopt;
+  gl::ScopedLinuxShaderCompileGuard guard(
+      async_token.has_value() || pname == GL_LINK_STATUS ||
+      pname == GL_COMPLETION_STATUS_KHR || pname == GL_INFO_LOG_LENGTH);
+  api()->glGetProgramivRobustANGLEFn(service_id, pname, bufsize, length,
+                                     params);
   return error::kNoError;
 }
 
@@ -1957,9 +2002,14 @@ error::Error GLES2DecoderPassthroughImpl::DoGetProgramInfoLog(
     GLuint program,
     std::string* infolog) {
   CheckErrorCallbackState();
+  GLuint service_id = GetProgramServiceID(program, resources_);
   GLint info_log_len = 0;
-  api()->glGetProgramivFn(GetProgramServiceID(program, resources_),
-                          GL_INFO_LOG_LENGTH, &info_log_len);
+  {
+    std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+        ConsumePendingLinkProgram(service_id);
+    gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+    api()->glGetProgramivFn(service_id, GL_INFO_LOG_LENGTH, &info_log_len);
+  }
 
   if (CheckErrorCallbackState()) {
     return error::kNoError;
@@ -1967,8 +2017,8 @@ error::Error GLES2DecoderPassthroughImpl::DoGetProgramInfoLog(
 
   std::vector<char> buffer(info_log_len, 0);
   GLsizei length = 0;
-  api()->glGetProgramInfoLogFn(GetProgramServiceID(program, resources_),
-                               info_log_len, &length, buffer.data());
+  api()->glGetProgramInfoLogFn(service_id, info_log_len, &length,
+                               buffer.data());
   DCHECK(length <= info_log_len);
   *infolog = length > 0 ? std::string(buffer.data(), length) : std::string();
   return error::kNoError;
@@ -2012,8 +2062,15 @@ error::Error GLES2DecoderPassthroughImpl::DoGetShaderiv(GLuint shader,
                                                         GLsizei bufsize,
                                                         GLsizei* length,
                                                         GLint* params) {
-  api()->glGetShaderivRobustANGLEFn(GetShaderServiceID(shader, resources_),
-                                    pname, bufsize, length, params);
+  GLuint service_id = GetShaderServiceID(shader, resources_);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+      pname != GL_COMPLETION_STATUS_KHR
+          ? ConsumePendingCompileShader(service_id)
+          : std::nullopt;
+  gl::ScopedLinuxShaderCompileGuard guard(
+      async_token.has_value() || pname == GL_COMPILE_STATUS ||
+      pname == GL_COMPLETION_STATUS_KHR || pname == GL_INFO_LOG_LENGTH);
+  api()->glGetShaderivRobustANGLEFn(service_id, pname, bufsize, length, params);
   return error::kNoError;
 }
 
@@ -2024,7 +2081,12 @@ error::Error GLES2DecoderPassthroughImpl::DoGetShaderInfoLog(
 
   GLuint service_id = GetShaderServiceID(shader, resources_);
   GLint info_log_len = 0;
-  api()->glGetShaderivFn(service_id, GL_INFO_LOG_LENGTH, &info_log_len);
+  {
+    [[maybe_unused]] std::optional<gl::ScopedAsyncLinuxShaderCompile>
+        async_token = ConsumePendingCompileShader(service_id);
+    gl::ScopedLinuxShaderCompileGuard guard;
+    api()->glGetShaderivFn(service_id, GL_INFO_LOG_LENGTH, &info_log_len);
+  }
   if (CheckErrorCallbackState()) {
     return error::kNoError;
   }
@@ -2163,8 +2225,11 @@ error::Error GLES2DecoderPassthroughImpl::DoGetUniformBlockIndex(
     GLuint program,
     const char* name,
     GLint* index) {
-  *index = api()->glGetUniformBlockIndexFn(
-      GetProgramServiceID(program, resources_), name);
+  GLuint service_id = GetProgramServiceID(program, resources_);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+      ConsumePendingLinkProgram(service_id);
+  gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+  *index = api()->glGetUniformBlockIndexFn(service_id, name);
   return error::kNoError;
 }
 
@@ -2222,8 +2287,11 @@ error::Error GLES2DecoderPassthroughImpl::DoGetUniformLocation(
     GLuint program,
     const char* name,
     GLint* location) {
-  *location = api()->glGetUniformLocationFn(
-      GetProgramServiceID(program, resources_), name);
+  GLuint service_id = GetProgramServiceID(program, resources_);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+      ConsumePendingLinkProgram(service_id);
+  gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+  *location = api()->glGetUniformLocationFn(service_id, name);
   return error::kNoError;
 }
 
@@ -2428,7 +2496,17 @@ error::Error GLES2DecoderPassthroughImpl::DoLinkProgram(GLuint program) {
   // Call report progress to delay GPU Watchdog timeout.
   group_->ReportProgress();
 
-  api()->glLinkProgramFn(program_service_id);
+  if (gl::IsLinuxShaderCompilerHardeningActive() && program_service_id != 0u &&
+      program_service_id != resources_->program_id_map.invalid_service_id()) {
+    pending_link_programs_.insert_or_assign(
+        program_service_id,
+        gl::ScopedAsyncLinuxShaderCompile(/*activate=*/true));
+  }
+
+  {
+    gl::ScopedLinuxShaderCompileGuard guard;
+    api()->glLinkProgramFn(program_service_id);
+  }
 
   group_->ReportProgress();
 
@@ -3759,12 +3837,20 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix4x3fv(
 }
 
 error::Error GLES2DecoderPassthroughImpl::DoUseProgram(GLuint program) {
-  api()->glUseProgramFn(GetProgramServiceID(program, resources_));
+  GLuint service_id = GetProgramServiceID(program, resources_);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+      ConsumePendingLinkProgram(service_id);
+  gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+  api()->glUseProgramFn(service_id);
   return error::kNoError;
 }
 
 error::Error GLES2DecoderPassthroughImpl::DoValidateProgram(GLuint program) {
-  api()->glValidateProgramFn(GetProgramServiceID(program, resources_));
+  GLuint service_id = GetProgramServiceID(program, resources_);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+      ConsumePendingLinkProgram(service_id);
+  gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+  api()->glValidateProgramFn(service_id);
   return error::kNoError;
 }
 
@@ -4436,11 +4522,15 @@ error::Error GLES2DecoderPassthroughImpl::DoGetProgramInfoCHROMIUM(
   }
 
   GLint num_attributes = 0;
-  api()->glGetProgramivFn(service_program, GL_ACTIVE_ATTRIBUTES,
-                          &num_attributes);
-
   GLint num_uniforms = 0;
-  api()->glGetProgramivFn(service_program, GL_ACTIVE_UNIFORMS, &num_uniforms);
+  {
+    std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+        ConsumePendingLinkProgram(service_program);
+    gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+    api()->glGetProgramivFn(service_program, GL_ACTIVE_ATTRIBUTES,
+                            &num_attributes);
+    api()->glGetProgramivFn(service_program, GL_ACTIVE_UNIFORMS, &num_uniforms);
+  }
 
   const base::CheckedNumeric<size_t> buffer_header_size(
       sizeof(ProgramInfoHeader));
@@ -4655,8 +4745,13 @@ error::Error GLES2DecoderPassthroughImpl::DoGetUniformBlocksCHROMIUM(
   }
 
   GLint num_uniform_blocks = 0;
-  api()->glGetProgramivFn(service_program, GL_ACTIVE_UNIFORM_BLOCKS,
-                          &num_uniform_blocks);
+  {
+    std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+        ConsumePendingLinkProgram(service_program);
+    gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+    api()->glGetProgramivFn(service_program, GL_ACTIVE_UNIFORM_BLOCKS,
+                            &num_uniform_blocks);
+  }
 
   // Resize the data to fit the headers and info objects so that strings can be
   // appended.
@@ -4761,8 +4856,13 @@ GLES2DecoderPassthroughImpl::DoGetTransformFeedbackVaryingsCHROMIUM(
   }
 
   GLint transform_feedback_buffer_mode = 0;
-  api()->glGetProgramivFn(service_program, GL_TRANSFORM_FEEDBACK_BUFFER_MODE,
-                          &transform_feedback_buffer_mode);
+  {
+    std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+        ConsumePendingLinkProgram(service_program);
+    gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+    api()->glGetProgramivFn(service_program, GL_TRANSFORM_FEEDBACK_BUFFER_MODE,
+                            &transform_feedback_buffer_mode);
+  }
 
   GLint num_transform_feedback_varyings = 0;
   api()->glGetProgramivFn(service_program, GL_TRANSFORM_FEEDBACK_VARYINGS,
@@ -4835,7 +4935,12 @@ error::Error GLES2DecoderPassthroughImpl::DoGetUniformsES3CHROMIUM(
   }
 
   GLint num_uniforms = 0;
-  api()->glGetProgramivFn(service_program, GL_ACTIVE_UNIFORMS, &num_uniforms);
+  {
+    std::optional<gl::ScopedAsyncLinuxShaderCompile> async_token =
+        ConsumePendingLinkProgram(service_program);
+    gl::ScopedLinuxShaderCompileGuard guard(async_token.has_value());
+    api()->glGetProgramivFn(service_program, GL_ACTIVE_UNIFORMS, &num_uniforms);
+  }
 
   UniformsES3Header header;
   header.num_uniforms = num_uniforms;

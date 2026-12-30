@@ -42,6 +42,7 @@
 #include "ui/gl/gl_fence.h"
 #include "ui/gl/gl_surface.h"
 #include "ui/gl/scoped_make_current.h"
+#include "ui/gl/shader_compiler_hardening.h"
 
 namespace gl {
 class GLFence;
@@ -601,6 +602,15 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
 
   PassthroughProgramCache* get_passthrough_program_cache() const;
 
+  // Returns any moved async hardening token (so it stays alive across the
+  // caller's synchronous GL call) if Linux shader compiler hardening is active
+  // and `service_program_id` / `service_shader_id` may still have an unresolved
+  // ANGLE/glthread compile or link, or `std::nullopt` otherwise.
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> ConsumePendingLinkProgram(
+      GLuint service_program_id);
+  std::optional<gl::ScopedAsyncLinuxShaderCompile> ConsumePendingCompileShader(
+      GLuint service_shader_id);
+
   int commands_to_process_;
 
   DebugMarkerManager debug_marker_manager_;
@@ -929,6 +939,16 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
   GLuint linking_program_service_id_ = 0u;
   GLuint linking_program_client_id_ = 0u;
   uint32_t linking_program_link_count_ = 0u;
+  // Service IDs of shaders/programs with in-flight asynchronous driver
+  // compiles/links (including Mesa glthread queues and ANGLE parallel-compile
+  // backends). Each entry holds a ScopedAsyncLinuxShaderCompile token so
+  // driver worker threads stay hardened across flush/sleep windows until the
+  // compile/link resolves, is deleted, or the context finishes/destroys.
+  // Populated only when gl::IsLinuxShaderCompilerHardeningActive() is true.
+  base::flat_map<GLuint, gl::ScopedAsyncLinuxShaderCompile>
+      pending_compile_shaders_;
+  base::flat_map<GLuint, gl::ScopedAsyncLinuxShaderCompile>
+      pending_link_programs_;
 
   // Opaque identifier registered with PassthroughCallbackRegistry and passed as
   // userParam to ANGLE's per-context debug and blob-cache callbacks instead of

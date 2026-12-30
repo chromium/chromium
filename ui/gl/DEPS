@@ -67,4 +67,7 @@ specific_include_rules = {
   "hdr_metadata_helper_win_unittest.cc": [
     "+media/base/win/d3d11_mocks.h",
   ],
+  "linux_shader_compiler_hardener(_unittest)?\\.(cc|h)": [
+    "+partition_alloc",
+  ],
 }

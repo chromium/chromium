@@ -1576,6 +1576,44 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="GPU.Linux.ShaderCompilerHardener.CompilePoolUsage"
+    enum="LinuxShaderCompilerHardenerCompilePoolUsage"
+    expires_after="2027-03-28">
+  <owner>kbr@chromium.org</owner>
+  <owner>chrome-gpu-metric-alerts@chromium.org</owner>
+  <summary>
+    Records whether a top-level shader compile/link/pipeline-creation scope on
+    Linux fit completely within the guarded-page allocator pool or overflowed
+    into the quarantined PartitionAlloc fallback pool. Recorded on each
+    top-level ScopedLinuxShaderCompileGuard exit when the Linux shader compiler
+    hardener is active.
+  </summary>
+</histogram>
+
+<histogram name="GPU.Linux.ShaderCompilerHardener.InitResult"
+    enum="LinuxShaderCompilerHardenerInitResult" expires_after="2027-03-28">
+  <owner>kbr@chromium.org</owner>
+  <owner>chrome-gpu-metric-alerts@chromium.org</owner>
+  <summary>
+    Records the initialization outcome of the in-process Linux GPU shader
+    compiler allocator hardener (enabled, feature disabled, skipped due to
+    software renderer or unsupported allocator configuration, or initialization
+    failure). Recorded once per Linux GPU process startup.
+  </summary>
+</histogram>
+
+<histogram name="GPU.Linux.ShaderCompilerHardener.VmMaxMapCount" units="VMAs"
+    expires_after="2027-03-28">
+  <owner>kbr@chromium.org</owner>
+  <owner>chrome-gpu-metric-alerts@chromium.org</owner>
+  <summary>
+    Records the value read from /proc/sys/vm/max_map_count before the Linux GPU
+    sandbox engages, which determines the guarded-page pool capacity for the
+    Linux shader compiler hardener. Recorded once per Linux GPU process startup
+    on hardware-accelerated runs where the procfs value was readable.
+  </summary>
+</histogram>
+
 <histogram name="Gpu.Mac.BackpressureUs" units="microseconds"
     expires_after="2027-06-28">
   <owner>magchen@chromium.org</owner>
