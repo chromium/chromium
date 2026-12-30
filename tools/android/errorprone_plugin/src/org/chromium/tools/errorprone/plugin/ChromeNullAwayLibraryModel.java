@@ -62,7 +62,7 @@ public class ChromeNullAwayLibraryModel implements LibraryModels {
         return ImmutableSet.of(
                 methodRef("android.util.SparseArray", "get(int)"),
                 methodRef("android.util.LongSparseArray", "get(long)"),
-                methodRef("java.util.Map", "put(K, V)"),
+                methodRef("java.util.Map", "put(K,V)"),
                 methodRef("java.util.Map", "remove(java.lang.Object)"));
     }
 
