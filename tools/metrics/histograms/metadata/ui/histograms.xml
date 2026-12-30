@@ -647,7 +647,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="DefaultBrowser.{StickyModalEntrypointType}.ShellIntegration.RetryCount"
+    name="DefaultBrowser.{StickyModalEntrypointType}.{DefaultBrowserSetterType}.RetryCount"
     units="retries" expires_after="2027-06-27">
   <owner>alsan@chromium.org</owner>
   <owner>amyhwang@chromium.org</owner>
@@ -656,10 +656,10 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-desktop-ui-waterloo@google.com</owner>
   <summary>
     Records how many times (0, 1, 2, or 3+) the user clicked &quot;Try
-    again&quot; after initially accepting {StickyModalEntrypointType}, recorded
-    once when the prompt session closes. Windows only; the sticky modal is not
-    available with the visual guide setter, so only ShellIntegration is
-    recorded.
+    again&quot; after initially accepting {StickyModalEntrypointType} with
+    {DefaultBrowserSetterType} as the setter, recorded once when the prompt
+    session closes. Windows only; the sticky modal is not available with the
+    visual guide setter, so VisualGuide is never recorded.
   </summary>
   <token key="StickyModalEntrypointType">
     <variant name="StickyModalDialogWithoutSettingsIllustration"
