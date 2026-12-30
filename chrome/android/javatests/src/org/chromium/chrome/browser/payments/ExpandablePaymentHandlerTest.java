@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.payments;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
@@ -17,13 +16,15 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.hamcrest.Matchers.allOf;
 
+import static org.chromium.base.test.transit.Condition.whether;
+import static org.chromium.base.test.transit.Triggers.pressBackTo;
+
 import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.uiautomator.UiDevice;
 
 import org.junit.Assert;
 import org.junit.Assume;
@@ -38,6 +39,11 @@ import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterProvider;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.transit.ConditionStatus;
+import org.chromium.base.test.transit.UiThreadCondition;
+import org.chromium.base.test.transit.ViewElement;
+import org.chromium.base.test.transit.ViewFinder;
+import org.chromium.base.test.transit.ViewPresence;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
@@ -61,6 +67,7 @@ import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.page_info.PageInfoController;
 import org.chromium.components.payments.PaymentFeatureList;
 import org.chromium.components.payments.ui.InputProtector;
 import org.chromium.components.payments.ui.test_support.FakeClock;
@@ -109,7 +116,6 @@ public class ExpandablePaymentHandlerTest {
     private WebPageStation mStartingPage;
     private boolean mUiShownCalled;
     private boolean mUiClosedCalled;
-    private UiDevice mDevice;
     private ChromeTabbedActivity mDefaultActivity;
     private BottomSheetTestSupport mBottomSheetTestSupport;
     private FakeClock mClock;
@@ -161,7 +167,6 @@ public class ExpandablePaymentHandlerTest {
         FeatureOverrides.overrideFlag(
                 ChromeFeatureList.ANDROID_ADAPTIVE_UI_TRANSITIONS, mIsAdaptiveUiEnabled);
         mStartingPage = mRule.startOnBlankPage();
-        mDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         mDefaultActivity = mStartingPage.getActivity();
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
@@ -255,6 +260,11 @@ public class ExpandablePaymentHandlerTest {
 
     private void waitForUiClosed() {
         CriteriaHelper.pollInstrumentationThread(() -> mUiClosedCalled);
+    }
+
+    private static ConditionStatus isPageInfoDismissed() {
+        PageInfoController controller = PageInfoController.getLastPageInfoController();
+        return whether(controller == null || !controller.isDialogShowing());
     }
 
     @Test
@@ -501,26 +511,37 @@ public class ExpandablePaymentHandlerTest {
     @Test
     @SmallTest
     @Feature({"Payments"})
-    @DisabledTest(message = "https://crbug.com/40877540")
+    @DisableIf.Device(DeviceFormFactor.TABLET_OR_DESKTOP) // https://crbug.com/601750952
     public void testOpenPageInfoDialog() throws Throwable {
         startDefaultServer();
         PaymentHandlerFacility<WebPageStation> sheet = createAndShowPaymentHandler();
+        waitForUiShown();
 
-        onView(withId(R.id.security_icon)).perform(click());
+        ViewFinder.waitForView(
+                        withId(R.id.security_icon),
+                        ViewElement.newOptions().initialSettleTime(250).build())
+                .click();
 
         String paymentAppUrl =
                 mServer.getURL(
                         "/components/test/data/payments/maxpay.test/payment_handler_window.html");
 
         // The UI only shows a hostname by default. Expand to full URL.
-        onView(withId(R.id.page_info_url_wrapper)).perform(click());
-        onView(withId(R.id.page_info_url))
-                .check(matches(isDisplayed()))
-                .check(matches(withText(paymentAppUrl)));
+        ViewPresence<View> urlWrapper =
+                ViewFinder.waitForView(
+                        withId(R.id.page_info_url_wrapper),
+                        ViewElement.newOptions().initialSettleTime(250).build());
+        urlWrapper.click();
+        ViewPresence<View> urlView =
+                ViewFinder.waitForView(withId(R.id.page_info_url), withText(paymentAppUrl));
 
-        mDevice.pressBack();
-
-        onView(withId(R.id.page_info_url)).check(doesNotExist());
+        pressBackTo()
+                .exitStateAnd(urlWrapper)
+                .exitStateAnd(urlView)
+                .waitFor(
+                        UiThreadCondition.from(
+                                "PageInfo dialog dismissed",
+                                ExpandablePaymentHandlerTest::isPageInfoDismissed));
 
         sheet.hide();
         waitForUiClosed();
