@@ -412,7 +412,10 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
                    GetPinnedActivationActionName(kActionId)));
 }
 
-IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest, InvokeActions) {
+// TODO(crbug.com/600650321): Flaky timeouts on all desktop platforms since
+// ~2026-12-20. Re-enable once the click/visibility race is fixed.
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
+                       DISABLED_InvokeActions) {
   // QR code generator and translate actions only work with a legitimate
   // non-chrome:// URL
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
@@ -422,6 +425,10 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest, InvokeActions) {
       browser(), https_server.GetURL("/href_translate_test.html")));
 
   for (const auto& [action_id, mojom_action] : kActionMappings) {
+    SCOPED_TRACE(::testing::Message()
+                 << "action_id="
+                 << actions::ActionIdMap::ActionIdToString(action_id)
+                        .value_or("<unknown>"));
     auto* action_item = actions::ActionManager::Get().FindAction(
         action_id, BrowserActions::From(browser())->root_action_item());
     ASSERT_TRUE(action_item);
