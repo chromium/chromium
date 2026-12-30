@@ -8472,7 +8472,6 @@ crbug.com/594445612 [ Android ] external/wpt/webxr/idlharness.https.window.html 
 
 # Gardener 2025-10-17
 crbug.com/301364727 http/tests/devtools/a11y-axe-core/sources/watch-expression-a11y-test.js [ Failure Pass ]
-crbug.com/301364727 http/tests/devtools/sources/debugger-ui/error-in-watch-expressions.js [ Failure Pass ]
 
 # Gardener 2025-10-21
 crbug.com/453886244 [ Linux ] external/wpt/pointerevents/pointerevent_boundary_events_on_image_map.html [ Crash Failure Pass ]
