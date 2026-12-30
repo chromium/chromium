@@ -14,6 +14,7 @@
 
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/weak_ptr.h"
@@ -21,6 +22,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_types.h"
+#include "chrome/browser/contextual_tasks/verified_submitted_tabs_store.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/lens/lens_overlay_invocation_source.h"
@@ -235,6 +237,27 @@ class ContextualTasksUiService : public KeyedService {
 
   // Returns whether the task is waiting for a URL to be generated.
   virtual bool IsTaskWaitingForUrl(const base::Uuid& task_id);
+
+  // Returns the profile-scoped store of Chrome-submitted tab verifications.
+  VerifiedSubmittedTabsStore& verified_submitted_tabs_store() {
+    return verified_submitted_tabs_store_;
+  }
+
+  // Clears all verified submitted tab entries and rotates the HMAC secret.
+  void ClearVerifiedSubmittedTabs();
+
+  // Clears verified submitted tab entries within `[delete_begin, delete_end)`,
+  // rotating the HMAC secret when the store empties or all time is cleared.
+  void ClearVerifiedSubmittedTabsBetween(base::Time delete_begin,
+                                         base::Time delete_end);
+
+  // Removes verified submitted tab entries matching `urls` within
+  // `[delete_begin, delete_end)`, rotating the HMAC secret when the store
+  // empties.
+  void RemoveVerifiedSubmittedTabsForUrls(
+      base::span<const GURL> urls,
+      base::Time delete_begin = base::Time::Min(),
+      base::Time delete_end = base::Time::Max());
 
   // Get a thread URL based on the task ID. If no task is found or the task does
   // not have a thread ID, the default AI URL is returned.
@@ -977,6 +1000,12 @@ class ContextualTasksUiService : public KeyedService {
   // Manager for window trackers. Class responsible for creating and destroying
   // trackers and matching them to URLs and WebContents.
   std::unique_ptr<ContextualTasksWindowTrackerManager> tracker_manager_;
+
+  // Profile-scoped store of tabs submitted by Chrome, keyed by context ID.
+  // Scoped to the `Profile` so tabs with the same URL in different profiles
+  // (with separate cookie jars) are never matched or recontextualized across
+  // profiles, and entries follow per-profile browsing data deletion.
+  VerifiedSubmittedTabsStore verified_submitted_tabs_store_;
 
   // The WebContents that initiated the platform voice recognition. Used to
   // safely inject the transcribed query back into the correct WebUI panel.

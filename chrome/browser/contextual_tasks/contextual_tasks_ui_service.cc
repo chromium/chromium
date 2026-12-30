@@ -470,7 +470,10 @@ ContextualTasksUiService::ContextualTasksUiService(
       cookie_synchronizer_(std::move(cookie_synchronizer)),
       eligibility_manager_(std::move(eligibility_manager)),
       tracker_manager_(
-          std::make_unique<ContextualTasksWindowTrackerManager>(profile)) {
+          std::make_unique<ContextualTasksWindowTrackerManager>(profile)),
+      verified_submitted_tabs_store_(
+          /*pref_service=*/profile ? profile->GetPrefs() : nullptr,
+          /*is_off_the_record=*/profile ? profile->IsOffTheRecord() : true) {
   if (eligibility_manager_ && contextual_tasks::ShouldEnableCookiePrefetch()) {
     eligibility_subscription_ =
         eligibility_manager_->RegisterEligibilityChangedCallback(
@@ -3573,6 +3576,24 @@ void ContextualTasksUiService::AddPendingUrlCallback(
 bool ContextualTasksUiService::IsTaskWaitingForUrl(const base::Uuid& task_id) {
   auto it = task_states_.find(task_id);
   return it != task_states_.end() && it->second.waiting_for_url;
+}
+
+void ContextualTasksUiService::ClearVerifiedSubmittedTabs() {
+  verified_submitted_tabs_store_.ClearAll();
+}
+
+void ContextualTasksUiService::ClearVerifiedSubmittedTabsBetween(
+    base::Time delete_begin,
+    base::Time delete_end) {
+  verified_submitted_tabs_store_.ClearBetween(delete_begin, delete_end);
+}
+
+void ContextualTasksUiService::RemoveVerifiedSubmittedTabsForUrls(
+    base::span<const GURL> urls,
+    base::Time delete_begin,
+    base::Time delete_end) {
+  verified_submitted_tabs_store_.RemoveMatchingUrls(urls, delete_begin,
+                                                    delete_end);
 }
 
 void ContextualTasksUiService::GetThreadUrlFromTaskId(

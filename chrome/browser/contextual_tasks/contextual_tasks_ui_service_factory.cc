@@ -104,6 +104,8 @@ void ContextualTasksUiServiceFactory::RegisterProfilePrefs(
                                 false);
   registry->RegisterDictionaryPref(kContextualTasksSiteExclusions);
   registry->RegisterIntegerPref(kContextualTasksSessionCountPostOnboarding, -1);
+  registry->RegisterStringPref(kContextualTasksVerifiedTabsHmacKey, "");
+  registry->RegisterDictionaryPref(kContextualTasksVerifiedSubmittedTabs);
 }
 
 bool ContextualTasksUiServiceFactory::ServiceIsCreatedWithBrowserContext()

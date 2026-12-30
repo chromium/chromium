@@ -24,6 +24,10 @@ extern const char kContextualTasksSiteExclusions[];
 extern const char kContextualTasksSmartTabSharingSettings[];
 extern const char kContextualTasksOnboardingShownTime[];
 extern const char kContextualTasksSessionCountPostOnboarding[];
+inline constexpr char kContextualTasksVerifiedTabsHmacKey[] =
+    "contextual_tasks.verified_tabs_hmac_key";
+inline constexpr char kContextualTasksVerifiedSubmittedTabs[] =
+    "contextual_tasks.verified_submitted_tabs";
 
 // Registers profile prefs.
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
