@@ -53,7 +53,7 @@ static std::string JNI_Benchmark_RunLookupBenchmark(JNIEnv* env) {
   const int kNumTries = 10000;
   base::ElapsedTimer timer;
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_callMe(env);
+    BenchmarkJni::callMe(env);
   }
   double delta = timer.Elapsed().InMicrosecondsF();
 
@@ -110,7 +110,7 @@ static std::string JNI_Benchmark_RunNativeToJavaParamSizesBenchmark(
 
   base::ElapsedTimer timer;
   for (int tries = 0; tries < kNumTries; tries++) {
-    Java_Benchmark_receiveLargeIntArray(env, array);
+    BenchmarkJni::receiveLargeIntArray(env, array);
   }
   double elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending " << kArraySize
@@ -124,7 +124,7 @@ static std::string JNI_Benchmark_RunNativeToJavaParamSizesBenchmark(
   timer = {};
   for (int tries = 0; tries < kNumTries; tries++) {
     for (int i = 0; i < kArraySize; i++) {
-      Java_Benchmark_receiveSingleInt(env, i);
+      BenchmarkJni::receiveSingleInt(env, i);
     }
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
@@ -139,7 +139,7 @@ static std::string JNI_Benchmark_RunNativeToJavaParamSizesBenchmark(
   timer = {};
   for (int tries = 0; tries < kNumTries; tries++) {
     for (int i = 0; i < kArraySize; i++) {
-      Java_Benchmark_receiveSingleInteger(env, i);
+      BenchmarkJni::receiveSingleInteger(env, i);
     }
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
@@ -178,10 +178,10 @@ static std::string JNI_Benchmark_RunAttachCurrentThreadBenchmark(
 static std::string JNI_Benchmark_RunIntegerBoxingBenchmark(JNIEnv* env) {
   std::stringstream benchmark_log;
   const int kNumTries = 10000;
-  base::FixedArray<ScopedJavaLocalRef<jobject>> j_integerArray(kNumTries);
+  base::FixedArray<ScopedJavaLocalRef<JInteger>> j_integerArray(kNumTries);
   base::ElapsedTimer timer;
   for (int i = 0; i < kNumTries; i++) {
-    j_integerArray[i] = JNI_Integer::Java_Integer_valueOf__int(env, i);
+    j_integerArray[i] = IntegerJni::valueOf(env, i);
   }
   double elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Calling Integer.valueOf (" << kNumTries
@@ -192,7 +192,7 @@ static std::string JNI_Benchmark_RunIntegerBoxingBenchmark(JNIEnv* env) {
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    JNI_Integer::Java_Integer_intValue(env, j_integerArray[i]);
+    j_integerArray[i]->intValue(env);
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Calling Integer.intValue (" << kNumTries
@@ -208,7 +208,7 @@ static std::string JNI_Benchmark_RunNativeToJavaMultipleParamsBenchmark(
   const int kNumTries = 10000;
   base::ElapsedTimer timer;
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receive10Ints(env, i, i, i, i, i, i, i, i, i, i);
+    BenchmarkJni::receive10Ints(env, i, i, i, i, i, i, i, i, i, i);
   }
   double elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending 10 ints [Native -> Java] (" << kNumTries
@@ -219,8 +219,7 @@ static std::string JNI_Benchmark_RunNativeToJavaMultipleParamsBenchmark(
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receive10IntegersConverted(env, i, i, i, i, i, i, i, i, i,
-                                              i);
+    BenchmarkJni::receive10IntegersConverted(env, i, i, i, i, i, i, i, i, i, i);
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log
@@ -249,7 +248,7 @@ static std::string JNI_Benchmark_RunNativeToJavaStringsBenchmark(JNIEnv* env) {
 
   base::ElapsedTimer timer;
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveU8String(env, u8_ascii_string);
+    BenchmarkJni::receiveU8String(env, u8_ascii_string);
   }
   double elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending " << kStringSize
@@ -262,7 +261,7 @@ static std::string JNI_Benchmark_RunNativeToJavaStringsBenchmark(JNIEnv* env) {
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveU16String(env, u16_ascii_string);
+    BenchmarkJni::receiveU16String(env, u16_ascii_string);
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending " << kStringSize
@@ -275,7 +274,7 @@ static std::string JNI_Benchmark_RunNativeToJavaStringsBenchmark(JNIEnv* env) {
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveU8String(env, u8_non_ascii_string);
+    BenchmarkJni::receiveU8String(env, u8_non_ascii_string);
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending " << kStringSize
@@ -289,7 +288,7 @@ static std::string JNI_Benchmark_RunNativeToJavaStringsBenchmark(JNIEnv* env) {
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveU16String(env, u16_non_ascii_string);
+    BenchmarkJni::receiveU16String(env, u16_non_ascii_string);
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending " << kStringSize
@@ -333,13 +332,12 @@ static void JNI_Benchmark_SendByteArrayUseView(JNIEnv* env,
   }
 }
 
-static void JNI_Benchmark_SendLargeObjectArray(JNIEnv* env,
-                                               JavaRef<jobjectArray> j_array) {
+static void JNI_Benchmark_SendLargeObjectArray(
+    JNIEnv* env,
+    JavaRef<JArray<JInteger>> j_array) {
   size_t array_size = static_cast<size_t>(env->GetArrayLength(j_array.obj()));
   for (size_t i = 0; i < array_size; i++) {
-    DoNotOptimize(JNI_Integer::Java_Integer_intValue(
-        env, ScopedJavaLocalRef<jobject>::Adopt(
-                 env, env->GetObjectArrayElement(j_array.obj(), i))));
+    DoNotOptimize(j_array.Get(env, i)->intValue(env));
   }
 }
 
@@ -347,8 +345,7 @@ static void JNI_Benchmark_SendLargeObjectList(JNIEnv* env,
                                               JavaRef<jobject> j_list) {
   size_t array_size = static_cast<size_t>(CollectionSize(env, j_list));
   for (size_t i = 0; i < array_size; i++) {
-    DoNotOptimize(
-        JNI_Integer::Java_Integer_intValue(env, ListGet(env, j_list, i)));
+    DoNotOptimize(ListGet(env, j_list, i).As<JInteger>()->intValue(env));
   }
 }
 
@@ -357,8 +354,8 @@ static void JNI_Benchmark_SendSingleInt(JNIEnv* env, int32_t param) {
 }
 
 static void JNI_Benchmark_SendSingleInteger(JNIEnv* env,
-                                            JavaRef<jobject> param) {
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, param));
+                                            JavaRef<JInteger> param) {
+  DoNotOptimize(param->intValue(env));
 }
 
 static void JNI_Benchmark_Send10Ints(JNIEnv* env,
@@ -376,26 +373,26 @@ static void JNI_Benchmark_Send10Ints(JNIEnv* env,
 }
 
 static void JNI_Benchmark_Send10Integers(JNIEnv* env,
-                                         JavaRef<jobject> a,
-                                         JavaRef<jobject> b,
-                                         JavaRef<jobject> c,
-                                         JavaRef<jobject> d,
-                                         JavaRef<jobject> e,
-                                         JavaRef<jobject> f,
-                                         JavaRef<jobject> g,
-                                         JavaRef<jobject> h,
-                                         JavaRef<jobject> i,
-                                         JavaRef<jobject> j) {
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, a));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, b));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, c));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, d));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, e));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, f));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, g));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, h));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, i));
-  DoNotOptimize(JNI_Integer::Java_Integer_intValue(env, j));
+                                         JavaRef<JInteger> a,
+                                         JavaRef<JInteger> b,
+                                         JavaRef<JInteger> c,
+                                         JavaRef<JInteger> d,
+                                         JavaRef<JInteger> e,
+                                         JavaRef<JInteger> f,
+                                         JavaRef<JInteger> g,
+                                         JavaRef<JInteger> h,
+                                         JavaRef<JInteger> i,
+                                         JavaRef<JInteger> j) {
+  DoNotOptimize(a->intValue(env));
+  DoNotOptimize(b->intValue(env));
+  DoNotOptimize(c->intValue(env));
+  DoNotOptimize(d->intValue(env));
+  DoNotOptimize(e->intValue(env));
+  DoNotOptimize(f->intValue(env));
+  DoNotOptimize(g->intValue(env));
+  DoNotOptimize(h->intValue(env));
+  DoNotOptimize(i->intValue(env));
+  DoNotOptimize(j->intValue(env));
 }
 
 static void JNI_Benchmark_SendAsciiStringConvertedToU8(
@@ -439,7 +436,7 @@ static std::string JNI_Benchmark_RunNativeToJavaSafePointersBenchmark(
 
   base::ElapsedTimer timer;
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveRawLong(env, reinterpret_cast<int64_t>(borrowed_obj));
+    BenchmarkJni::receiveRawLong(env, reinterpret_cast<int64_t>(borrowed_obj));
   }
   double elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending raw long pointer [Native -> Java] (" << kNumTries
@@ -450,7 +447,7 @@ static std::string JNI_Benchmark_RunNativeToJavaSafePointersBenchmark(
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveJniPtr(env, borrowed_obj);
+    BenchmarkJni::receiveJniPtr(env, borrowed_obj);
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending JniPtr [Native -> Java] (" << kNumTries
@@ -461,7 +458,7 @@ static std::string JNI_Benchmark_RunNativeToJavaSafePointersBenchmark(
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveJniRawPtr(env, jni_zero::MakeRaw(borrowed_obj));
+    BenchmarkJni::receiveJniRawPtr(env, jni_zero::MakeRaw(borrowed_obj));
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Sending and releasing JniRawPtr [Native -> Java] ("
@@ -473,7 +470,7 @@ static std::string JNI_Benchmark_RunNativeToJavaSafePointersBenchmark(
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveAndDestroyRawLong(
+    BenchmarkJni::receiveAndDestroyRawLong(
         env, reinterpret_cast<int64_t>(new NativeBenchmarkObject()));
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();
@@ -486,7 +483,7 @@ static std::string JNI_Benchmark_RunNativeToJavaSafePointersBenchmark(
   elapsed_us = 0;
   timer = {};
   for (int i = 0; i < kNumTries; i++) {
-    Java_Benchmark_receiveJniUniquePtr(
+    BenchmarkJni::receiveJniUniquePtr(
         env, jni_zero::MakeUnique<NativeBenchmarkObject>());
   }
   elapsed_us = timer.Elapsed().InMicrosecondsF();

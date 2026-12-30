@@ -81,10 +81,8 @@ android_library("test_java") {
 }
 
 source_set("test_native_side") {
-  deps = [
-    ":test_jni",
-    "//third_party/jni_zero",
-  ]
+  public_deps = [ ":test_jni" ]
+  deps = [ "//third_party/jni_zero" ]
   sources = [
     "sample_for_tests.cc",
     "sample_for_tests.h",

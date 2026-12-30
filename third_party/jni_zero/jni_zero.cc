@@ -209,9 +209,6 @@ void InitVM(JavaVM* vm) {
 #if defined(JNI_ZERO_MULTIPLEXING_ENABLED)
   JniZeroJni::crashIfMultiplexingMisaligned(env, kJniZeroHashWhole,
                                             kJniZeroHashPriority);
-#else
-  // Mark as used when multiplexing not enabled.
-  (void)&Java_JniZero_crashIfMultiplexingMisaligned;
 #endif
   ScopedJavaLocalRef<JArray<jobject>> globals =
       JniZeroJni::init(env, internal::g_raw_ptr_release_fn != nullptr);
@@ -522,7 +519,7 @@ ScopedJavaLocalRef<jobject> CreateJavaJniPtr(JNIEnv* env, jlong ptr) {
   if (!ptr) {
     return nullptr;
   }
-  return Java_JniPtrImpl_Constructor(env, ptr);
+  return JniPtrImplJni::New<jobject>(env, ptr);
 }
 
 ScopedJavaLocalRef<jobject> CreateJavaJniUniquePtr(
@@ -533,7 +530,7 @@ ScopedJavaLocalRef<jobject> CreateJavaJniUniquePtr(
   if (!ptr) {
     return nullptr;
   }
-  return Java_JniUniquePtrImpl_Constructor(
+  return JniUniquePtrImplJni::New<jobject>(
       env, ptr, deleter, CreationContextToJava(env, creation_context));
 }
 
@@ -543,7 +540,7 @@ ScopedJavaLocalRef<jobject> CreateJavaJniRawPtr(JNIEnv* env,
   if (!ptr) {
     return nullptr;
   }
-  return Java_JniRawPtrImpl_Constructor(
+  return JniRawPtrImplJni::New<jobject>(
       env, WrapRawPtr(ptr), CreationContextToJava(env, creation_context));
 }
 
@@ -558,7 +555,7 @@ void ReleaseJavaJniPtr(JNIEnv* env, JavaRef<jobject> obj) {
     pending = AdoptRef(env, env->ExceptionOccurred());
     env->ExceptionClear();
   }
-  Java_JniPtrImpl_release(env, obj);
+  obj.As<JJniPtrImpl<jobject>>()->release(env);
   if (pending) {
     env->Throw(pending.obj());
   }
@@ -568,7 +565,7 @@ jlong GetJavaJniPtrRawValue(JNIEnv* env, JavaRef<jobject> obj) {
   if (obj.is_null()) {
     return 0;
   }
-  return Java_JniZero_getNativePtr(env, obj);
+  return JniZeroJni::getNativePtr(env, obj.As<JJniPtrImplBase<jobject>>());
 }
 
 }  // namespace internal

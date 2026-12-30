@@ -67,10 +67,10 @@ jint CPPClass::Method(JNIEnv* env,
 
 void CPPClass::AddStructB(JNIEnv* env,
                           JavaRef<jobject> caller,
-                          JavaRef<jobject> structb) {
-  long key = Java_InnerStructB_getKey(env, structb);
-  std::string value = jni_zero::FromJniType<std::string>(
-      env, Java_InnerStructB_getValue(env, structb));
+                          JavaRef<JSampleForTests_InnerStructB> structb) {
+  long key = structb->getKey(env);
+  std::string value =
+      jni_zero::FromJniType<std::string>(env, structb->getValue(env));
   map_[key] = value;
 }
 
@@ -117,7 +117,7 @@ static jfloat JNI_SampleForTests_GetFloatFunction(JNIEnv*) {
 static std::vector<jni_zero::ScopedJavaLocalRef<JSampleForTests>>
 JNI_SampleForTests_ListTest2(JNIEnv* env,
                              const std::vector<std::string>& items) {
-  return Java_SampleForTests_listTest1(env, items);
+  return SampleForTestsJni::listTest1(env, items);
 }
 
 static void JNI_SampleForTests_SetNonPODDatatype(JNIEnv*,
@@ -157,7 +157,7 @@ static ScopedJavaLocalRef<jthrowable> JNI_SampleForTests_GetThrowable(
 static std::map<std::string, std::string> JNI_SampleForTests_MapTest2(
     JNIEnv* env,
     const std::map<std::string, std::string>& arg0) {
-  return Java_SampleForTests_mapTest1(env, arg0);
+  return SampleForTestsJni::mapTest1(env, arg0);
 }
 
 static std::vector<bool> JNI_SampleForTests_PrimitiveArrays(
@@ -169,7 +169,7 @@ static std::vector<bool> JNI_SampleForTests_PrimitiveArrays(
     const std::vector<int64_t>& l,
     const std::vector<float>& f,
     const std::vector<double>& d) {
-  return Java_SampleForTests_primitiveArrays(env, b, c, s, i, l, f, d);
+  return SampleForTestsJni::primitiveArrays(env, b, c, s, i, l, f, d);
 }
 
 static MyEnum JNI_SampleForTests_ReturnFromEnum(JNIEnv* env) {
@@ -398,73 +398,62 @@ int main() {
   JNIEnv* env = /* AttachCurrentThread() */ nullptr;
 
   // This is how you call a java static method from C++.
-  bool foo = jni_zero::tests::Java_SampleForTests_staticJavaMethod(env);
+  bool foo = SampleForTestsJni::staticJavaMethod(env);
 
   // This is how you call a java method from C++. Note that you must have
   // obtained the jobject somehow.
-  ScopedJavaLocalRef<jobject> my_java_object;
-  int bar = jni_zero::tests::Java_SampleForTests_javaMethod(env, my_java_object,
-                                                            1, 2);
+  ScopedJavaLocalRef<JSampleForTests> my_java_object;
+  int bar = my_java_object->javaMethod(env, /*_jcaller=*/1, /*ret=*/2);
 
-  jni_zero::tests::Java_SampleForTests_methodWithGenericParams(
-      env, my_java_object, nullptr, nullptr);
+  my_java_object->methodWithGenericParams(env, /*_env=*/nullptr,
+                                          /*bar=*/nullptr);
 
   // This is how you call a java constructor method from C++.
-  ScopedJavaLocalRef<jobject> my_created_object =
-      jni_zero::tests::Java_SampleForTests_Constructor(env, 1, 2);
+  ScopedJavaLocalRef<JSampleForTests> my_created_object =
+      SampleForTestsJni::New(env, /*foo=*/1, /*bar=*/2);
 
   std::vector<const char*> string_vector = {"Test"};
   std::string first_string =
-      jni_zero::tests::Java_SampleForTests_getFirstString(
-          env, my_created_object, string_vector, "");
+      my_created_object->getFirstString(env, string_vector, /*finalArg=*/"");
 
-  jni_zero::tests::Java_SampleForTests_methodWithAnnotationParamAssignment(
-      env, my_created_object);
+  my_created_object->methodWithAnnotationParamAssignment(env);
 
   std::cout << foo << bar << first_string;
 
   for (int i = 0; i < 10; ++i) {
     // Creates a "struct" that will then be used by the java side.
-    ScopedJavaLocalRef<jobject> struct_a =
-        jni_zero::tests::Java_InnerStructA_create(
-            env, 0, 1, ScopedJavaLocalRef<jstring>());
-    jni_zero::tests::Java_SampleForTests_addStructA(env, my_java_object,
-                                                    struct_a, nullptr);
+    ScopedJavaLocalRef<JSampleForTests_InnerStructA> struct_a =
+        SampleForTests_InnerStructAJni::create(env, /*l=*/0, /*i=*/1,
+                                               /*s=*/nullptr);
+    my_java_object->addStructA(env, struct_a, /*b=*/nullptr);
   }
-  jni_zero::tests::Java_SampleForTests_iterateAndDoSomething(env,
-                                                             my_java_object);
-  jni_zero::tests::Java_SampleForTests_packagePrivateJavaMethod(env,
-                                                                my_java_object);
-  jni_zero::tests::Java_SampleForTests_methodThatThrowsException(
-      env, my_java_object);
+  my_java_object->iterateAndDoSomething(env);
+  my_java_object->packagePrivateJavaMethod(env);
+  my_java_object->methodThatThrowsException(env);
   std::vector<int32_t> vec;
-  vec = jni_zero::tests::Java_SampleForTests_jniTypesAndAnnotations(
-      env, my_java_object, jni_zero::tests::MyEnum::kFirstOption, vec, -1, 99);
+  vec = my_java_object->jniTypesAndAnnotations(
+      env, jni_zero::tests::MyEnum::kFirstOption, vec, /*baz=*/-1, /*bat=*/99);
 
-  jni_zero::tests::Java_SampleForTests_getInnerInterface(env);
-  jni_zero::tests::Java_SampleForTests_getInnerEnum(env);
-  jni_zero::tests::Java_SampleForTests_getInnerEnum(env, 0);
+  SampleForTestsJni::getInnerInterface(env);
+  SampleForTestsJni::getInnerEnum(env);
+  SampleForTestsJni::getInnerEnum(env, /*a=*/0);
 
   ScopedJavaLocalRef<jthrowable> throwable;
-  throwable = jni_zero::tests::Java_SampleForTests_getThrowable(
-      env, my_java_object, throwable);
+  throwable = my_java_object->getThrowable(env, throwable);
 
   ScopedJavaLocalRef<jclass> clazz;
-  clazz =
-      jni_zero::tests::Java_SampleForTests_getClass(env, my_java_object, clazz);
+  clazz = my_java_object->getClass(env, clazz);
 
   SampleForTestsJni::Set_sJavaStringField(
       env, SampleForTestsJni::Get_sJavaStringField(env));
-  ScopedJavaLocalRef<JSampleForTests> typed_java_object =
-      SampleForTestsJni::New(env, 1, 2);
-  if (typed_java_object->Get_mFinalField(env)) {
-    typed_java_object->Set_mJavaField(
-        env, typed_java_object->Get_mJavaField(env) + 1);
+  if (my_created_object->Get_mFinalField(env)) {
+    my_created_object->Set_mJavaField(
+        env, my_created_object->Get_mJavaField(env) + 1);
   }
 
+  ScopedJavaLocalRef<JSampleSafePointersKotlin> kotlin_java_object;
   jni_zero::tests::KotlinNativeObj kotlin_obj;
-  jni_zero::tests::Java_SampleSafePointersKotlin_onPtr(env, my_java_object,
-                                                       &kotlin_obj, nullptr);
+  kotlin_java_object->onPtr(env, &kotlin_obj, /*nullablePtr=*/nullptr);
   return 0;
 }
 

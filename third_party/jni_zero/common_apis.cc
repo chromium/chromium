@@ -35,21 +35,21 @@ ScopedJavaLocalRef<jstring> NewAsciiString(JNIEnv* env, const char* str) {
 ScopedJavaLocalRef<jobjectArray> CollectionToArray(
     JNIEnv* env,
     JavaRef<jobject> collection) {
-  return JNI_Collection::Java_Collection_toArray(env, collection);
+  return collection.As<JCollection<jobject>>()->toArray(env);
 }
 
 ScopedJavaLocalRef<jobject> ArrayToList(JNIEnv* env,
                                         JavaRef<jobjectArray> array) {
-  return JNI_Arrays::Java_Arrays_asList(env, array);
+  return ArraysJni::asList<jobject>(env, array);
 }
 
 ScopedJavaLocalRef<jobjectArray> MapToArray(JNIEnv* env, JavaRef<jobject> map) {
-  return Java_CommonApis_mapToArray(env, map);
+  return CommonApisJni::mapToArray(env, map.As<JMap<jobject, jobject>>());
 }
 
 ScopedJavaLocalRef<jobject> ArrayToMap(JNIEnv* env,
                                        JavaRef<jobjectArray> array) {
-  return Java_CommonApis_arrayToMap(env, array);
+  return CommonApisJni::arrayToMap(env, array);
 }
 
 //
@@ -57,7 +57,7 @@ ScopedJavaLocalRef<jobject> ArrayToMap(JNIEnv* env,
 //
 
 void RunRunnable(JavaRef<JRunnable> runnable) {
-  JNI_Runnable::Java_Runnable_run(AttachCurrentThread(), runnable);
+  runnable->run(AttachCurrentThread());
 }
 
 //
@@ -67,14 +67,14 @@ void RunRunnable(JavaRef<JRunnable> runnable) {
 ScopedJavaLocalRef<jobject> ListGet(JNIEnv* env,
                                     JavaRef<jobject> list,
                                     int32_t idx) {
-  return JNI_List::Java_List_get(env, list, idx);
+  return list.As<JList<jobject>>()->get(env, idx);
 }
 
 ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
                                     JavaRef<jobject> list,
                                     int32_t idx,
                                     JavaRef<jobject> value) {
-  return JNI_List::Java_List_set(env, list, idx, value);
+  return list.As<JList<jobject>>()->set(env, idx, value);
 }
 
 //
@@ -84,27 +84,27 @@ ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
 bool CollectionAdd(JNIEnv* env,
                    JavaRef<jobject> collection,
                    JavaRef<jobject> value) {
-  return JNI_Collection::Java_Collection_add(env, collection, value);
+  return collection.As<JCollection<jobject>>()->add(env, value);
 }
 
 bool CollectionRemove(JNIEnv* env,
                       JavaRef<jobject> collection,
                       JavaRef<jobject> value) {
-  return JNI_Collection::Java_Collection_remove(env, collection, value);
+  return collection.As<JCollection<jobject>>()->remove(env, value);
 }
 
 void CollectionClear(JNIEnv* env, JavaRef<jobject> collection) {
-  JNI_Collection::Java_Collection_clear(env, collection);
+  collection.As<JCollection<jobject>>()->clear(env);
 }
 
 bool CollectionContains(JNIEnv* env,
                         JavaRef<jobject> collection,
                         JavaRef<jobject> value) {
-  return JNI_Collection::Java_Collection_contains(env, collection, value);
+  return collection.As<JCollection<jobject>>()->contains(env, value);
 }
 
 int32_t CollectionSize(JNIEnv* env, JavaRef<jobject> collection) {
-  return JNI_Collection::Java_Collection_size(env, collection);
+  return collection.As<JCollection<jobject>>()->size(env);
 }
 
 //
@@ -114,28 +114,28 @@ int32_t CollectionSize(JNIEnv* env, JavaRef<jobject> collection) {
 ScopedJavaLocalRef<jobject> MapGet(JNIEnv* env,
                                    JavaRef<jobject> map,
                                    JavaRef<jobject> key) {
-  return JNI_Map::Java_Map_get(env, map, key);
+  return map.As<JMap<jobject, jobject>>()->get(env, key);
 }
 
 ScopedJavaLocalRef<jobject> MapPut(JNIEnv* env,
                                    JavaRef<jobject> map,
                                    JavaRef<jobject> key,
                                    JavaRef<jobject> value) {
-  return JNI_Map::Java_Map_put(env, map, key, value);
+  return map.As<JMap<jobject, jobject>>()->put(env, key, value);
 }
 
 bool MapContainsKey(JNIEnv* env, JavaRef<jobject> map, JavaRef<jobject> key) {
-  return JNI_Map::Java_Map_containsKey(env, map, key);
+  return map.As<JMap<jobject, jobject>>()->containsKey(env, key);
 }
 
 ScopedJavaLocalRef<jobject> MapRemove(JNIEnv* env,
                                       JavaRef<jobject> map,
                                       JavaRef<jobject> key) {
-  return JNI_Map::Java_Map_remove(env, map, key);
+  return map.As<JMap<jobject, jobject>>()->remove(env, key);
 }
 
 int32_t MapSize(JNIEnv* env, JavaRef<jobject> map) {
-  return JNI_Map::Java_Map_size(env, map);
+  return map.As<JMap<jobject, jobject>>()->size(env);
 }
 
 //
@@ -143,7 +143,7 @@ int32_t MapSize(JNIEnv* env, JavaRef<jobject> map) {
 //
 
 bool FromJniTrait<bool, JBoolean>::Convert(JNIEnv* env, JavaRef<JBoolean> val) {
-  return JNI_Boolean::Java_Boolean_booleanValue(env, val);
+  return val->booleanValue(env);
 }
 
 ScopedJavaLocalRef<JBoolean> ToJniTrait<JBoolean, bool>::Convert(JNIEnv* env,
@@ -153,7 +153,7 @@ ScopedJavaLocalRef<JBoolean> ToJniTrait<JBoolean, bool>::Convert(JNIEnv* env,
 
 int32_t FromJniTrait<int32_t, JInteger>::Convert(JNIEnv* env,
                                                  JavaRef<JInteger> val) {
-  return JNI_Integer::Java_Integer_intValue(env, val);
+  return val->intValue(env);
 }
 
 ScopedJavaLocalRef<JInteger> ToJniTrait<JInteger, int32_t>::Convert(
@@ -163,7 +163,7 @@ ScopedJavaLocalRef<JInteger> ToJniTrait<JInteger, int32_t>::Convert(
 }
 
 int64_t FromJniTrait<int64_t, JLong>::Convert(JNIEnv* env, JavaRef<JLong> val) {
-  return JNI_Long::Java_Long_longValue(env, val);
+  return val->longValue(env);
 }
 
 ScopedJavaLocalRef<JLong> ToJniTrait<JLong, int64_t>::Convert(JNIEnv* env,
@@ -172,7 +172,7 @@ ScopedJavaLocalRef<JLong> ToJniTrait<JLong, int64_t>::Convert(JNIEnv* env,
 }
 
 float FromJniTrait<float, JFloat>::Convert(JNIEnv* env, JavaRef<JFloat> val) {
-  return JNI_Float::Java_Float_floatValue(env, val);
+  return val->floatValue(env);
 }
 
 ScopedJavaLocalRef<JFloat> ToJniTrait<JFloat, float>::Convert(JNIEnv* env,
@@ -182,7 +182,7 @@ ScopedJavaLocalRef<JFloat> ToJniTrait<JFloat, float>::Convert(JNIEnv* env,
 
 double FromJniTrait<double, JDouble>::Convert(JNIEnv* env,
                                               JavaRef<JDouble> val) {
-  return JNI_Double::Java_Double_doubleValue(env, val);
+  return val->doubleValue(env);
 }
 
 ScopedJavaLocalRef<JDouble> ToJniTrait<JDouble, double>::Convert(JNIEnv* env,
@@ -195,7 +195,7 @@ ScopedJavaLocalRef<JDouble> ToJniTrait<JDouble, double>::Convert(JNIEnv* env,
 //
 
 bool ProcessIsIsolated(JNIEnv* env) {
-  return JNI_Process::Java_Process_isIsolated(env);
+  return ProcessJni::isIsolated(env);
 }
 
 //

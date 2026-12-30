@@ -49,8 +49,8 @@ struct NativeObject {
 };
 
 static void JNI_Sample_DoSomething(JNIEnv* env) {
-  std::vector<MyEnum> values = Java_Sample_getArrayOfEnum(env);
-  Java_Sample_setArrayOfEnum(env, values);
+  std::vector<MyEnum> values = SampleJni::getArrayOfEnum(env);
+  SampleJni::setArrayOfEnum(env, values);
 }
 
 static jboolean JNI_Sample_TestMultipleParams(JNIEnv* env,
@@ -62,26 +62,26 @@ static jboolean JNI_Sample_TestMultipleParams(JNIEnv* env,
 }
 
 static void JNI_Sample_CallBackIntoJava(JNIEnv* env) {
-  jni_zero::sample::Java_Sample_staticCallback(env);
+  SampleJni::staticCallback(env);
 }
 
-static ScopedJavaLocalRef<jobject> JNI_Sample_CallBackIntoInstance(
+static ScopedJavaLocalRef<JSample> JNI_Sample_CallBackIntoInstance(
     JNIEnv* env,
-    JavaRef<jobject> sample) {
-  jni_zero::sample::Java_Sample_callback(env, sample);
-  return ScopedJavaLocalRef<jobject>(sample);
+    JavaRef<JSample> sample) {
+  sample->callback(env);
+  return ScopedJavaLocalRef<JSample>(sample);
 }
 
 static void JNI_Sample_TriggerCallbackWithSafePtr(JNIEnv* env, int32_t value) {
   NativeObject obj(value);
-  Java_Sample_acceptSafePtrFromCpp(env, &obj);
+  SampleJni::acceptSafePtrFromCpp(env, &obj);
 
   static NativeObject* borrowed_obj = new NativeObject(0);
   borrowed_obj->value = value;
-  Java_Sample_acceptRawPtrFromCpp(env, jni_zero::MakeRaw(borrowed_obj));
+  SampleJni::acceptRawPtrFromCpp(env, jni_zero::MakeRaw(borrowed_obj));
 
-  Java_Sample_acceptUniquePtrFromCpp(env,
-                                     jni_zero::MakeUnique<NativeObject>(value));
+  SampleJni::acceptUniquePtrFromCpp(env,
+                                    jni_zero::MakeUnique<NativeObject>(value));
 }
 
 static jni_zero::JniUniquePtr<NativeObject> JNI_Sample_CreateNativeObject(
@@ -108,7 +108,7 @@ static bool JNI_Sample_IsNullPtr(JNIEnv* env, NativeObject* ptr) {
 }
 
 static int32_t JNI_Sample_ReadHeldPtrFromCpp(JNIEnv* env) {
-  NativeObject* ptr = Java_Sample_getHeldPtrForCpp(env);
+  NativeObject* ptr = SampleJni::getHeldPtrForCpp(env);
   return ptr ? ptr->value : -1;
 }
 

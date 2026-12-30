@@ -6,10 +6,13 @@
 #define _JNI_ZERO_SAMPLE_FOR_TESTS_H_
 
 #include <jni.h>
+
 #include <map>
 #include <string>
 #include <vector>
+
 #include "third_party/jni_zero/jni_zero.h"
+#include "third_party/jni_zero/test/test_jni/SampleForTests_shared_jni.h"
 
 namespace jni_zero::tests {
 
@@ -56,7 +59,7 @@ class CPPClass {
 
   void AddStructB(JNIEnv* env,
                   jni_zero::JavaRef<jobject> caller,
-                  jni_zero::JavaRef<jobject> structb);
+                  jni_zero::JavaRef<JSampleForTests_InnerStructB> structb);
 
   void IterateAndDoSomethingWithStructB(JNIEnv* env,
                                         jni_zero::JavaRef<jobject> caller);
