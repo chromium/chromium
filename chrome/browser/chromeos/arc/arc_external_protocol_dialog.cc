@@ -172,8 +172,14 @@ constexpr char kActivityForOpeningArcImeSettingsPage[] =
     "org.chromium.arc.applauncher.InputMethodSettingsActivity";
 
 void CloseTabNow(base::WeakPtr<WebContents> web_contents,
+                 content::WeakDocumentPtr main_document,
                  bool safe_to_bypass_ui) {
-  if (!web_contents) {
+  // HasNavigatedAway() is checked before CloseTabIfNeeded() is called. Require
+  // the primary main frame document captured when the close was requested to
+  // still be current so a deferred close cannot close a newly committed
+  // document (including same-origin commits with no initiator in this tab).
+  if (!web_contents || main_document.AsRenderFrameHostIfValid() !=
+                           web_contents->GetPrimaryMainFrame()) {
     return;
   }
 
@@ -193,9 +199,15 @@ void CloseTabNow(base::WeakPtr<WebContents> web_contents,
 // non-nestable so that it does not run in a loop nested in such a caller.
 void CloseTabIfNeeded(base::WeakPtr<WebContents> web_contents,
                       bool safe_to_bypass_ui) {
+  if (!web_contents) {
+    return;
+  }
+  content::WeakDocumentPtr main_document =
+      web_contents->GetPrimaryMainFrame()->GetWeakDocumentPtr();
   base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
       FROM_HERE,
-      base::BindOnce(&CloseTabNow, std::move(web_contents), safe_to_bypass_ui));
+      base::BindOnce(&CloseTabNow, std::move(web_contents),
+                     std::move(main_document), safe_to_bypass_ui));
 }
 
 // Tells whether or not Chrome is an app candidate for the current navigation.

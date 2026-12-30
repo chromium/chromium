@@ -83,6 +83,13 @@ class ArcExternalProtocolDialogTestUtils : public BrowserWithTestWindowTest {
 
   void DestroyTab() { web_contents_.reset(); }
 
+  // Without a live renderer, ClosePage() closes the tab synchronously.
+  void CrashPrimaryMainFrame() {
+    static_cast<content::MockRenderProcessHost*>(
+        web_contents_->GetPrimaryMainFrame()->GetProcess())
+        ->SimulateCrash();
+  }
+
   // Runs the tasks posted to the current sequence so far.
   void RunPostedTasks() {
     base::RunLoop run_loop;
@@ -978,10 +985,7 @@ TEST_F(ArcExternalProtocolDialogTestUtils, CloseTabIfNeededKeepsNavigatedTab) {
   CreateTab(/*started_from_arc=*/false);
   content::WebContentsTester::For(web_contents())
       ->NavigateAndCommit(GURL("https://www.example.com/"));
-  // Without a live renderer ClosePage() closes the tab synchronously.
-  static_cast<content::MockRenderProcessHost*>(
-      web_contents()->GetPrimaryMainFrame()->GetProcess())
-      ->SimulateCrash();
+  CrashPrimaryMainFrame();
   CloseContentsCounter delegate;
   web_contents()->SetDelegate(&delegate);
 
@@ -1040,6 +1044,33 @@ TEST_F(ArcExternalProtocolDialogTestUtils, CloseTabIfNeededAfterTabDestroyed) {
   // The pending task must neither crash nor request to close the tab.
   RunPostedTasks();
   EXPECT_EQ(0, delegate.close_count());
+}
+
+// Tests that a pending close is skipped if the tab commits another document
+// (cross-origin or same-origin) before the close task runs, even when
+// safe_to_bypass_ui is true.
+TEST_F(ArcExternalProtocolDialogTestUtils,
+       CloseTabIfNeededKeepsTabNavigatedBeforeClose) {
+  for (const char* new_url :
+       {"https://other.example/", "https://www.example.com/b"}) {
+    SCOPED_TRACE(new_url);
+    CreateTab(/*started_from_arc=*/false);
+    content::WebContentsTester::For(web_contents())
+        ->NavigateAndCommit(GURL("https://www.example.com/a"));
+    CloseContentsCounter delegate;
+    web_contents()->SetDelegate(&delegate);
+
+    CloseTabIfNeededForTesting(web_contents()->GetWeakPtr(),
+                               /*safe_to_bypass_ui=*/true);
+    content::WebContentsTester::For(web_contents())
+        ->NavigateAndCommit(GURL(new_url));
+    CrashPrimaryMainFrame();
+
+    RunPostedTasks();
+    EXPECT_EQ(0, delegate.close_count());
+
+    web_contents()->SetDelegate(nullptr);
+  }
 }
 
 // Tests that IsChromeAnAppCandidate works as intended.
@@ -1248,8 +1279,10 @@ class ArcExternalProtocolDialogNavigationTest
   void StartDialog(const GURL& page_url,
                    int* handle_intent_count,
                    std::optional<bool>* handled,
-                   int* add_preferred_package_count = nullptr) {
-    CreateTab(/*started_from_arc=*/false);
+                   int* add_preferred_package_count = nullptr,
+                   bool started_from_arc = false,
+                   bool has_initiator_document = true) {
+    CreateTab(started_from_arc);
     content::WebContentsTester::For(web_contents())
         ->NavigateAndCommit(page_url);
 
@@ -1257,10 +1290,14 @@ class ArcExternalProtocolDialogNavigationTest
         &pending_handler_list_callback_, handle_intent_count,
         add_preferred_package_count);
 
+    content::WeakDocumentPtr initiator_document =
+        has_initiator_document
+            ? web_contents()->GetPrimaryMainFrame()->GetWeakDocumentPtr()
+            : content::WeakDocumentPtr();
     RunArcExternalProtocolDialog(
         GURL("external-protocol:foo"), url::Origin::Create(page_url),
-        web_contents()->GetPrimaryMainFrame()->GetWeakDocumentPtr(),
-        web_contents()->GetWeakPtr(), ui::PAGE_TRANSITION_LINK,
+        std::move(initiator_document), web_contents()->GetWeakPtr(),
+        ui::PAGE_TRANSITION_LINK,
         /*has_user_gesture=*/true, /*is_in_fenced_frame_tree=*/false,
         std::move(mojo_delegate),
         base::BindLambdaForTesting(
@@ -1303,6 +1340,33 @@ TEST_F(ArcExternalProtocolDialogNavigationTest,
   EXPECT_EQ(handled, true);
   EXPECT_EQ(browser_controller.show_intent_picker_count(), 0);
   EXPECT_EQ(handle_intent_count, 0);
+}
+
+// Tests that an ARC-started tab with no initiator document is kept open if it
+// commits a new same-origin document after the intent is handled and before
+// the deferred close task runs.
+TEST_F(ArcExternalProtocolDialogNavigationTest,
+       ArcStartedTabDeferredSameOriginNavigationWithoutInitiatorKeepsTab) {
+  int handle_intent_count = 0;
+  std::optional<bool> handled;
+  StartDialog(GURL("https://www.example.com/a"), &handle_intent_count, &handled,
+              /*add_preferred_package_count=*/nullptr,
+              /*started_from_arc=*/true, /*has_initiator_document=*/false);
+  CloseContentsCounter delegate;
+  web_contents()->SetDelegate(&delegate);
+
+  RunPendingHandlerListCallback(CreateSingleHandler());
+  EXPECT_EQ(handled, true);
+  EXPECT_EQ(handle_intent_count, 1);
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://www.example.com/b"));
+  CrashPrimaryMainFrame();
+
+  RunPostedTasks();
+  EXPECT_EQ(0, delegate.close_count());
+
+  web_contents()->SetDelegate(nullptr);
 }
 
 TEST_F(ArcExternalProtocolDialogNavigationTest,
