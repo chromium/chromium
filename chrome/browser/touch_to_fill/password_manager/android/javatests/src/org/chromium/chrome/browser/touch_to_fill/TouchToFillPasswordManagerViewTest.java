@@ -56,7 +56,6 @@ import org.chromium.base.TriState;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.PayloadCallbackHelper;
@@ -77,7 +76,6 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.webauthn.cred_man.CredManSupportProvider;
-import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.modelutil.MVCListAdapter;
@@ -557,7 +555,6 @@ public class TouchToFillPasswordManagerViewTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "b/516254354 the test is flaky.")
     public void testCredentialsAreClickable() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -569,9 +566,7 @@ public class TouchToFillPasswordManagerViewTest {
                 });
         showSheet();
 
-        assertNotNull(getCredentials().getChildAt(0));
-
-        TouchCommon.singleClickView(getCredentials().getChildAt(0));
+        waitForView(withId(R.id.username)).click();
 
         assertThat(mCredentialCallback.getOnlyPayloadBlocking(), is(ANA));
     }
@@ -590,10 +585,7 @@ public class TouchToFillPasswordManagerViewTest {
                 });
         showSheet();
 
-        assertNotNull(getCredentials().getChildAt(0));
-        assertNotNull(getCredentials().getChildAt(1));
-
-        TouchCommon.singleClickView(getCredentials().getChildAt(1));
+        waitForView(withId(R.id.touch_to_fill_button_title)).click();
 
         assertThat(mCredentialCallback.getOnlyPayloadBlocking(), is(ANA));
     }
@@ -612,9 +604,6 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildFooterItem(false)));
                 });
         showSheet();
-
-        assertNotNull(getCredentials().getChildAt(0));
-        assertNotNull(getCredentials().getChildAt(1));
 
         waitForView(withId(R.id.username))
                 .performViewAction(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
@@ -636,9 +625,6 @@ public class TouchToFillPasswordManagerViewTest {
                 });
         showSheet();
 
-        assertNotNull(getCredentials().getChildAt(0));
-        assertNotNull(getCredentials().getChildAt(1));
-
         waitForView(withId(R.id.touch_to_fill_button_title))
                 .performViewAction(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
         assertThat(mCredentialCallback.getOnlyPayloadBlocking(), is(ANA));
@@ -658,9 +644,6 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildFooterItem(false)));
                 });
         showSheet();
-
-        assertNotNull(getCredentials().getChildAt(0));
-        assertNotNull(getCredentials().getChildAt(1));
 
         waitForView(withId(R.id.username))
                 .performViewAction(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
@@ -734,11 +717,7 @@ public class TouchToFillPasswordManagerViewTest {
         // Swipe the sheet up to it's full state.
         expandSheet(sheet);
 
-        TextView manageButton =
-                mTouchToFillView
-                        .getContentView()
-                        .findViewById(R.id.touch_to_fill_sheet_manage_passwords);
-        TouchCommon.singleClickView(manageButton);
+        waitForView(withId(R.id.touch_to_fill_sheet_manage_passwords)).click();
 
         pollUiThread(mManageButtonClicked::get);
     }
@@ -1010,11 +989,7 @@ public class TouchToFillPasswordManagerViewTest {
 
         expandSheet(sheet);
 
-        TextView hybridButton =
-                mTouchToFillView
-                        .getContentView()
-                        .findViewById(R.id.touch_to_fill_sheet_use_passkeys_other_device);
-        TouchCommon.singleClickView(hybridButton);
+        waitForView(withId(R.id.touch_to_fill_sheet_use_passkeys_other_device)).click();
 
         pollUiThread(mHybridButtonClicked::get);
     }
@@ -1034,9 +1009,7 @@ public class TouchToFillPasswordManagerViewTest {
 
         expandSheet(sheet);
 
-        TextView morePasskeysItem =
-                mTouchToFillView.getContentView().findViewById(R.id.more_passkeys_label);
-        TouchCommon.singleClickView(morePasskeysItem);
+        waitForView(withId(R.id.more_passkeys_label)).click();
 
         pollUiThread(mMorePasskeysClicked::get);
     }
