@@ -102,8 +102,7 @@ GL_EXPORT bool PreferRGB565ResourcesForDisplay();
 // immediately, leading canaries for underflows, zero-initialization, and
 // quarantine. Transitions to adaptive sampling once >50% of a tier is pinned by
 // live driver state, routing non-sampled/overflow allocations to a zero-filled
-// BackupRefPtr + quarantined PartitionAlloc pool. Disabled by default
-// initially.
+// BackupRefPtr + quarantined PartitionAlloc pool.
 GL_EXPORT BASE_DECLARE_FEATURE(kLinuxShaderCompilerHardening);
 #endif  // BUILDFLAG(IS_LINUX)
 

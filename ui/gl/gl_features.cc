@@ -176,7 +176,7 @@ BASE_FEATURE(kOptimizeInsertEglFenceAndWait, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_LINUX)
-BASE_FEATURE(kLinuxShaderCompilerHardening, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kLinuxShaderCompilerHardening, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_LINUX)
 
 bool UseGpuVsync() {
