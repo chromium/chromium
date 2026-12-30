@@ -9,6 +9,7 @@ import android.hardware.usb.UsbDevice;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
@@ -83,17 +84,17 @@ final class ChromeUsbDevice {
     }
 
     @CalledByNative
-    private @Nullable String getManufacturerName() {
+    private @JniType("std::u16string") @Nullable String getManufacturerName() {
         return mDevice.getManufacturerName();
     }
 
     @CalledByNative
-    private @Nullable String getProductName() {
+    private @JniType("std::u16string") @Nullable String getProductName() {
         return mDevice.getProductName();
     }
 
     @CalledByNative
-    private @Nullable String getSerialNumber() {
+    private @JniType("std::u16string") @Nullable String getSerialNumber() {
         return mDevice.getSerialNumber();
     }
 

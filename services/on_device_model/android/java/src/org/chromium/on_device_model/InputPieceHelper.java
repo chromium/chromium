@@ -6,6 +6,7 @@ package org.chromium.on_device_model;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.on_device_model.mojom.InputPiece;
@@ -21,7 +22,7 @@ class InputPieceHelper {
     }
 
     @CalledByNative
-    private static InputPiece fromText(String text) {
+    private static InputPiece fromText(@JniType("std::string") String text) {
         InputPiece inputPiece = new InputPiece();
         inputPiece.setText(text);
         return inputPiece;

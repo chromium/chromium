@@ -53,9 +53,8 @@ std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ConvertInputPiecesToJava(
             env, static_cast<int>(piece->get_token())));
         break;
       case Tag::kText:
-        java_inputs.push_back(InputPieceHelperJni::fromText(
-            env,
-            base::android::ConvertUTF8ToJavaString(env, piece->get_text())));
+        java_inputs.push_back(
+            InputPieceHelperJni::fromText(env, piece->get_text()));
         break;
       case Tag::kBitmap:
       case Tag::kAudio:
@@ -334,12 +333,10 @@ static void JNI_AiCoreSessionWrapper_OnComplete(int64_t backend_session,
           j_generate_result));
 }
 
-static void JNI_AiCoreSessionWrapper_OnResponse(
-    JNIEnv* env,
-    int64_t backend_session,
-    jni_zero::JavaRef<jstring> j_response) {
+static void JNI_AiCoreSessionWrapper_OnResponse(int64_t backend_session,
+                                                const std::string& response) {
   reinterpret_cast<BackendSessionImplAndroid*>(backend_session)
-      ->OnResponse(base::android::ConvertJavaStringToUTF8(env, j_response));
+      ->OnResponse(response);
 }
 
 static void JNI_AiCoreSessionWrapper_OnSizeInTokensResult(

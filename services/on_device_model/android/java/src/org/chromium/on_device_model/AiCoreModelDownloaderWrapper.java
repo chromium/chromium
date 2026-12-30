@@ -6,6 +6,7 @@ package org.chromium.on_device_model;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -102,7 +103,9 @@ class AiCoreModelDownloaderWrapper {
     @NativeMethods
     interface Natives {
         void onAvailable(
-                long modelDownloaderAndroid, String baseModelName, String baseModelVersion);
+                long modelDownloaderAndroid,
+                @JniType("std::string") String baseModelName,
+                @JniType("std::string") String baseModelVersion);
 
         void onUnavailable(
                 long modelDownloaderAndroid, @DownloadFailureReason int downloadFailureReason);

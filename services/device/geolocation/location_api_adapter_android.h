@@ -5,6 +5,8 @@
 #ifndef SERVICES_DEVICE_GEOLOCATION_LOCATION_API_ADAPTER_ANDROID_H_
 #define SERVICES_DEVICE_GEOLOCATION_LOCATION_API_ADAPTER_ANDROID_H_
 
+#include <string>
+
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/singleton.h"
@@ -56,7 +58,7 @@ class LocationApiAdapterAndroid {
                                      bool has_speed,
                                      double speed,
                                      bool is_precise);
-  static void OnNewErrorAvailable(jni_zero::JavaRef<jstring> message);
+  static void OnNewErrorAvailable(const std::string& message);
 
   // Returns our singleton.
   static LocationApiAdapterAndroid* GetInstance();

@@ -23,7 +23,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/usb/jni_headers/ChromeUsbDevice_jni.h"
 
-using base::android::ConvertJavaStringToUTF16;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -37,16 +36,8 @@ scoped_refptr<UsbDeviceAndroid> UsbDeviceAndroid::Create(
   ScopedJavaLocalRef<JChromeUsbDevice> wrapper =
       ChromeUsbDeviceJni::create(env, usb_device);
 
-  std::u16string manufacturer_string;
-  ScopedJavaLocalRef<jstring> manufacturer_jstring =
-      wrapper->getManufacturerName(env);
-  if (!manufacturer_jstring.is_null())
-    manufacturer_string = ConvertJavaStringToUTF16(env, manufacturer_jstring);
-
-  std::u16string product_string;
-  ScopedJavaLocalRef<jstring> product_jstring = wrapper->getProductName(env);
-  if (!product_jstring.is_null())
-    product_string = ConvertJavaStringToUTF16(env, product_jstring);
+  std::u16string manufacturer_string = wrapper->getManufacturerName(env);
+  std::u16string product_string = wrapper->getProductName(env);
 
   // Reading the serial number requires device access permission when
   // targeting the Q SDK.
@@ -54,9 +45,7 @@ scoped_refptr<UsbDeviceAndroid> UsbDeviceAndroid::Create(
   if (service->HasDevicePermission(wrapper) ||
       base::android::android_info::sdk_int() <
           base::android::android_info::SDK_VERSION_Q) {
-    ScopedJavaLocalRef<jstring> serial_jstring = wrapper->getSerialNumber(env);
-    if (!serial_jstring.is_null())
-      serial_number = ConvertJavaStringToUTF16(env, serial_jstring);
+    serial_number = wrapper->getSerialNumber(env);
   }
 
   return base::WrapRefCounted(new UsbDeviceAndroid(
@@ -151,9 +140,12 @@ void UsbDeviceAndroid::PermissionGranted(JNIEnv* env, bool granted) {
     return;
   }
 
-  ScopedJavaLocalRef<jstring> serial_jstring = j_object_->getSerialNumber(env);
-  if (!serial_jstring.is_null())
-    device_info_->serial_number = ConvertJavaStringToUTF16(env, serial_jstring);
+  // Avoid overwriting a serial number already read in Create() if Java returns
+  // null (converted to empty).
+  std::u16string serial_number = j_object_->getSerialNumber(env);
+  if (!serial_number.empty()) {
+    device_info_->serial_number = std::move(serial_number);
+  }
 
   Open(
       base::BindOnce(&UsbDeviceAndroid::OnDeviceOpenedToReadDescriptors, this));

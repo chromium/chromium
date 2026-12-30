@@ -7,6 +7,7 @@ package org.chromium.device.geolocation;
 import android.location.Location;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Log;
@@ -98,6 +99,6 @@ public class LocationProviderAdapter {
                 double speed,
                 boolean isPrecise);
 
-        void newErrorAvailable(String message);
+        void newErrorAvailable(@JniType("std::string") String message);
     }
 }

@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.components.optimization_guide.proto.ModelExecutionProto.ModelExecutionFeature;
@@ -405,7 +406,7 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
         }
 
         @CalledByNative
-        public void setExecuteResult(String[] executeResult) {
+        public void setExecuteResult(@JniType("std::vector<std::string>") String[] executeResult) {
             mExecuteResult = executeResult;
         }
     }
@@ -508,7 +509,8 @@ public class OnDeviceModelBridgeNativeUnitTestHelper {
     }
 
     @CalledByNative
-    public void triggerDownloaderOnAvailable(String name, String version) {
+    public void triggerDownloaderOnAvailable(
+            @JniType("std::string") String name, @JniType("std::string") String version) {
         MockAiCoreModelDownloaderBackend backend = mMockAiCoreFactory.getModelDownloaderBackend();
         if (backend != null) {
             backend.onAvailable(name, version);

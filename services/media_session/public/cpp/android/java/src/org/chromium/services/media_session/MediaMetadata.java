@@ -8,6 +8,7 @@ import android.text.TextUtils;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -79,7 +80,10 @@ public final class MediaMetadata {
      */
     @CalledByNative
     private static MediaMetadata create(
-            @Nullable String title, String artist, String album, String sourceTitle) {
+            @JniType("std::u16string") String title,
+            @JniType("std::u16string") String artist,
+            @JniType("std::u16string") String album,
+            @JniType("std::u16string") String sourceTitle) {
         return new MediaMetadata(title, artist, album, sourceTitle);
     }
 

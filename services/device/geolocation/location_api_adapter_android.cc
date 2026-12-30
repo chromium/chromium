@@ -4,6 +4,8 @@
 
 #include "services/device/geolocation/location_api_adapter_android.h"
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -17,7 +19,6 @@
 
 using device::LocationApiAdapterAndroid;
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 
 static void JNI_LocationProviderAdapter_NewLocationAvailable(double latitude,
                                                              double longitude,
@@ -37,7 +38,7 @@ static void JNI_LocationProviderAdapter_NewLocationAvailable(double latitude,
 }
 
 static void JNI_LocationProviderAdapter_NewErrorAvailable(
-    JavaRef<jstring> message) {
+    const std::string& message) {
   LocationApiAdapterAndroid::OnNewErrorAvailable(message);
 }
 
@@ -115,7 +116,8 @@ void LocationApiAdapterAndroid::OnNewLocationAvailable(double latitude,
 }
 
 // static
-void LocationApiAdapterAndroid::OnNewErrorAvailable(JavaRef<jstring> message) {
+void LocationApiAdapterAndroid::OnNewErrorAvailable(
+    const std::string& message) {
   LocationApiAdapterAndroid* self = GetInstance();
   self->task_runner_->PostTask(
       FROM_HERE,
@@ -123,8 +125,7 @@ void LocationApiAdapterAndroid::OnNewErrorAvailable(JavaRef<jstring> message) {
           &LocationApiAdapterAndroid::NotifyNewGeoposition,
           base::Unretained(self),
           mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
-              mojom::GeopositionErrorCode::kPositionUnavailable,
-              base::android::ConvertJavaStringToUTF8(message),
+              mojom::GeopositionErrorCode::kPositionUnavailable, message,
               /*error_technical=*/""))));
 }
 

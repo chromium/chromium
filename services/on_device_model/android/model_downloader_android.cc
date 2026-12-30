@@ -4,6 +4,8 @@
 
 #include "services/on_device_model/android/model_downloader_android.h"
 
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -150,13 +152,11 @@ void ModelDownloaderAndroid::OnDownloadProgressOnSequence(
 }
 
 static void JNI_AiCoreModelDownloaderWrapper_OnAvailable(
-    JNIEnv* env,
     int64_t model_downloader_android,
-    jni_zero::JavaRef<jstring> j_name,
-    jni_zero::JavaRef<jstring> j_version) {
+    const std::string& name,
+    const std::string& version) {
   reinterpret_cast<ModelDownloaderAndroid*>(model_downloader_android)
-      ->OnAvailable(base::android::ConvertJavaStringToUTF8(env, j_name),
-                    base::android::ConvertJavaStringToUTF8(env, j_version));
+      ->OnAvailable(name, version);
 }
 
 static void JNI_AiCoreModelDownloaderWrapper_OnUnavailable(

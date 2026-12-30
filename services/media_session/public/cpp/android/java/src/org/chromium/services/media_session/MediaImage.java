@@ -107,12 +107,14 @@ public final class MediaImage {
 
     /**
      * Create a new {@link MediaImage} from the C++ code.
+     *
      * @param src The URL of the image.
      * @param type The MIME type of the image.
      * @param sizes The array of image sizes.
      */
     @CalledByNative
-    private static MediaImage create(GURL src, String type, Rect[] sizes) {
+    private static MediaImage create(
+            @JniType("GURL") GURL src, @JniType("std::u16string") String type, Rect[] sizes) {
         return new MediaImage(src, type, Arrays.asList(sizes));
     }
 

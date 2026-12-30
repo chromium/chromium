@@ -6,6 +6,7 @@ package org.chromium.on_device_model;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -95,7 +96,7 @@ class AiCoreSessionWrapper {
 
     @NativeMethods
     interface Natives {
-        void onResponse(long backendSession, String response);
+        void onResponse(long backendSession, @JniType("std::string") String response);
 
         void onComplete(long backendSession, @GenerateResult int result);
 

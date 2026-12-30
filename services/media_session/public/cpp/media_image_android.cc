@@ -38,10 +38,6 @@ ScopedJavaLocalRef<JArray<JMediaImage>> MediaImage::ToJavaArray(
 
 ScopedJavaLocalRef<JMediaImage> MediaImage::CreateJavaObject(
     JNIEnv* env) const {
-  ScopedJavaLocalRef<JGURL> j_src(url::GURLAndroid::FromNativeGURL(env, src));
-  ScopedJavaLocalRef<jstring> j_type(
-      base::android::ConvertUTF16ToJavaString(env, type));
-
   // Create a Java array to store the sizes in.
   ScopedJavaLocalRef<jclass> string_clazz =
       jni_zero::GetClass(env, "android/graphics/Rect");
@@ -55,7 +51,7 @@ ScopedJavaLocalRef<JMediaImage> MediaImage::CreateJavaObject(
     joa.Set(env, i, item);
   }
 
-  return MediaImageJni::create(env, j_src, j_type, joa);
+  return MediaImageJni::create(env, src, type, joa);
 }
 
 // static

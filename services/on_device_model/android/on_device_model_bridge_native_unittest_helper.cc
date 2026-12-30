@@ -4,10 +4,12 @@
 
 #include "services/on_device_model/android/on_device_model_bridge_native_unittest_helper.h"
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "services/on_device_model/android/native_j_unittests_jni_headers/OnDeviceModelBridgeNativeUnitTestHelper_jni.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "services/on_device_model/android/native_j_unittests_jni_headers/OnDeviceModelBridgeNativeUnitTestHelper_jni.h"
 
 namespace on_device_model {
 
@@ -81,11 +83,7 @@ void OnDeviceModelBridgeNativeUnitTestHelper::TriggerDownloaderOnAvailable(
     const std::string& name,
     const std::string& version) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jstring> j_name =
-      base::android::ConvertUTF8ToJavaString(env, name);
-  jni_zero::ScopedJavaLocalRef<jstring> j_version =
-      base::android::ConvertUTF8ToJavaString(env, version);
-  java_helper_->triggerDownloaderOnAvailable(env, j_name, j_version);
+  java_helper_->triggerDownloaderOnAvailable(env, name, version);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::
@@ -199,9 +197,7 @@ void OnDeviceModelBridgeNativeUnitTestSettings::SetExecuteResult(
     const std::vector<std::string>& execute_result) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_string_result =
-      base::android::ToJavaArrayOfStrings(env, execute_result);
-  java_settings_->setExecuteResult(env, j_string_result);
+  java_settings_->setExecuteResult(env, execute_result);
 }
 
 }  // namespace on_device_model
