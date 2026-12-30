@@ -244,19 +244,12 @@ source_set("cronet_static") {
 
   include_dirs = [ _cronet_version_header_include_dir ]
 
-  cflags = [
-    "-DLOGGING=1",
-    "-Wno-sign-promo",
-  ]
+  cflags = [ "-DLOGGING=1" ]
 
   libs = [
     "android",
     "log",
   ]
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
 
 _cronet_shared_lib_name = "cronet.$chrome_version_full"

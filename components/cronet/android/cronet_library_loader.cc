@@ -85,10 +85,15 @@ constexpr base::FeatureParam<std::string> kLogMeMessage{&kLogMe, "message", ""};
 // receive Java notifications generally live.
 base::SingleThreadTaskExecutor* g_init_task_executor = nullptr;
 
-std::unique_ptr<net::NetworkChangeNotifier> g_network_change_notifier;
-base::WaitableEvent g_init_thread_init_done(
-    base::WaitableEvent::ResetPolicy::MANUAL,
-    base::WaitableEvent::InitialState::NOT_SIGNALED);
+// Intentionally leaked, matching `g_init_task_executor` above.
+net::NetworkChangeNotifier* g_network_change_notifier = nullptr;
+
+base::WaitableEvent& GetInitThreadInitDone() {
+  static base::NoDestructor<base::WaitableEvent> event(
+      base::WaitableEvent::ResetPolicy::MANUAL,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+  return *event;
+}
 
 std::optional<net::NetLogCaptureMode> g_trace_net_log_capture_mode;
 
@@ -860,10 +865,11 @@ static void JNI_CronetLibraryLoader_CronetInitOnInitThread(
             net::NetworkChangeNotifierDelegateAndroid::ForceUpdateNetworkState::
                 kDisabled));
   }
-  g_network_change_notifier = net::NetworkChangeNotifier::CreateIfNeeded();
+  g_network_change_notifier =
+      net::NetworkChangeNotifier::CreateIfNeeded().release();
   DCHECK(g_network_change_notifier);
 
-  g_init_thread_init_done.Signal();
+  GetInitThreadInitDone().Signal();
 }
 
 static net::NetLogCaptureMode
@@ -881,14 +887,14 @@ static void JNI_CronetLibraryLoader_SetMinLogLevel(int32_t jlog_level) {
 
 void PostTaskToInitThread(const base::Location& posted_from,
                           base::OnceClosure task) {
-  g_init_thread_init_done.Wait();
+  GetInitThreadInitDone().Wait();
   g_init_task_executor->task_runner()->PostTask(posted_from, std::move(task));
 }
 
 void EnsureInitialized() {
   if (g_init_task_executor) {
     // Ensure that init is done on the init thread.
-    g_init_thread_init_done.Wait();
+    GetInitThreadInitDone().Wait();
     return;
   }
 
