@@ -1044,10 +1044,12 @@ class OmniboxEditModel {
   // session.
   bool query_contextualizer_initialized_ = false;
 
-  // Session handle for the query contextualizer. Initiated on-demand when the
-  // user triggers the AI Mode button if there is context to upload. Its
-  // lifecycle is tied to the duration of context submission and URL creation,
-  // and is reset if the contextualizer triggers a cleanup.
+  // Contextual search session for the current AI Mode submission. Created
+  // lazily, either by the query contextualizer when there is context to
+  // upload or when a direct AI Mode submit builds its search URL, and started
+  // on creation. Once the submit's URL is created this handle is released
+  // (asynchronously), normally after handing the session to the navigated
+  // tab, so each submit gets its own session and metrics recorder.
   std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
       session_handle_;
 

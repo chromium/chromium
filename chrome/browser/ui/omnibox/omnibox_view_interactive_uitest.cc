@@ -21,6 +21,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -69,6 +70,7 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
+#include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
@@ -2118,6 +2120,90 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewAiModeTest,
       ContextualSearchWebContentsHelper::FromWebContents(web_contents);
   ASSERT_TRUE(helper);
   EXPECT_NE(helper->session_handle(), nullptr);
+}
+
+// A direct omnibox AI mode submission must record `SubmitQueryV2.Omnibox`
+// exactly once, with a started session, and the omnibox must not keep sharing
+// the session (and its metrics recorder) with the navigated tab. Otherwise the
+// tab retagging the recorder as `ContextualTasks` misattributes every later
+// omnibox submission in the window. Regression test for b/596147950.
+IN_PROC_BROWSER_TEST_F(OmniboxViewAiModeTest,
+                       OpenAiMode_RecordsSingleSubmitAndIsolatesSession) {
+  Profile* profile = browser()->GetProfile();
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile);
+  TemplateURLData data;
+  data.SetShortName(u"google");
+  data.SetKeyword(u"google");
+  data.SetURL("http://google.com/search?q={searchTerms}");
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  OmniboxView* omnibox_view = nullptr;
+  ASSERT_NO_FATAL_FAILURE(GetOmniboxView(&omnibox_view));
+
+  auto submit_from_omnibox = [&](const std::u16string& query) {
+    omnibox_view->SetUserText(query);
+    content::TestNavigationObserver observer(
+        browser()->GetTabStripModel()->GetActiveWebContents());
+    GetOmniboxEditModel()->OpenAiMode(
+        OmniboxEditModel::AimActivation::kClickOrGesture);
+    observer.Wait();
+  };
+
+  // Plain text (no URL) so the session is created lazily on submission.
+  submit_from_omnibox(u"first query");
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualSearch.UserAction.SubmitQueryV2.Omnibox",
+      contextual_search::ContextualSearchContextState::kWithoutContext, 1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualSearch.UserAction.SubmitQueryV2.WithoutContext."
+                "Omnibox"),
+            1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.Session.QuerySubmittedWithoutSessionStart.Omnibox", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.Query.Time.ToSubmission.Omnibox", 1);
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  auto* helper =
+      ContextualSearchWebContentsHelper::FromWebContents(web_contents);
+  ASSERT_TRUE(helper);
+  ASSERT_NE(helper->session_handle(), nullptr);
+  const base::UnguessableToken first_session_id =
+      helper->session_handle()->session_id();
+
+  // Simulate the full-tab AI mode page claiming the tab's session, as the
+  // Contextual Tasks follow-up flow does.
+  auto* tab_recorder = helper->session_handle()->GetMetricsRecorder();
+  ASSERT_NE(tab_recorder, nullptr);
+  tab_recorder->UpdateContextualSearchSource(
+      contextual_search::ContextualSearchSource::kContextualTasks);
+
+  // A second direct submission must start a fresh session and still be
+  // attributed to the omnibox, once.
+  submit_from_omnibox(u"second query");
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualSearch.UserAction.SubmitQueryV2.Omnibox",
+      contextual_search::ContextualSearchContextState::kWithoutContext, 2);
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.UserAction.SubmitQueryV2.ContextualTasks", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.Session.QuerySubmittedWithoutSessionStart.Omnibox", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.Query.Time.ToSubmission.Omnibox", 2);
+
+  helper = ContextualSearchWebContentsHelper::FromWebContents(
+      browser()->GetTabStripModel()->GetActiveWebContents());
+  ASSERT_TRUE(helper);
+  ASSERT_NE(helper->session_handle(), nullptr);
+  EXPECT_NE(helper->session_handle()->session_id(), first_session_id);
 }
 
 class OmniboxViewAiModeSmartTabSharingTest : public OmniboxViewAiModeTest {

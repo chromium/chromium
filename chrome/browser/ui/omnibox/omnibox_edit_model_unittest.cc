@@ -3504,6 +3504,53 @@ TEST_F(OmniboxEditModelContextualSearchTest,
           nullptr);
 }
 
+// Lazily creating the omnibox's session must start it, so that submissions
+// are not logged as `QuerySubmittedWithoutSessionStart`. Repeated calls reuse
+// the same session and must not start it again.
+TEST_F(OmniboxEditModelContextualSearchTest,
+       GetOrCreateContextualSearchSessionHandleStartsSessionOnce) {
+  ContextualSearchServiceFactory::GetInstance()->SetTestingFactory(
+      profile(), base::BindRepeating([](content::BrowserContext* context)
+                                         -> std::unique_ptr<KeyedService> {
+        return std::make_unique<contextual_search::MockContextualSearchService>(
+            /*identity_manager=*/nullptr,
+            /*url_loader_factory=*/nullptr,
+            /*template_url_service=*/nullptr,
+            /*variations_client=*/nullptr, version_info::Channel::UNKNOWN,
+            /*locale=*/"");
+      }));
+
+  auto* contextual_search_service =
+      static_cast<contextual_search::MockContextualSearchService*>(
+          ContextualSearchServiceFactory::GetForProfile(profile()));
+  ASSERT_TRUE(contextual_search_service);
+
+  auto session_handle =
+      std::make_unique<contextual_search::MockContextualSearchSessionHandle>();
+  auto* session_handle_ptr = session_handle.get();
+  EXPECT_CALL(*session_handle_ptr, NotifySessionStarted()).Times(1);
+
+  EXPECT_CALL(*contextual_search_service, CreateSession(_, _, _))
+      .WillOnce([&](std::unique_ptr<
+                        contextual_search::ContextualSearchContextController::
+                            ConfigParams> config_params,
+                    contextual_search::ContextualSearchSource source,
+                    std::optional<lens::LensOverlayInvocationSource>
+                        invocation_source) {
+        EXPECT_EQ(source, contextual_search::ContextualSearchSource::kOmnibox);
+        return std::move(session_handle);
+      });
+
+  auto* first_handle =
+      model()->GetOrCreateContextualSearchSessionHandleForTesting(profile());
+  EXPECT_EQ(first_handle, session_handle_ptr);
+
+  // A second call must return the same session without starting it again.
+  EXPECT_EQ(
+      model()->GetOrCreateContextualSearchSessionHandleForTesting(profile()),
+      session_handle_ptr);
+}
+
 TEST_F(OmniboxEditModelTest, OpenComposeboxForAskG) {
   EXPECT_NE(controller()->popup_state_manager()->popup_state(),
             OmniboxPopupState::kAim);

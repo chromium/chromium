@@ -27,6 +27,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/typed_macros.h"
@@ -183,6 +184,23 @@ void RecordAimEntrypointMetric(const std::string& name,
         base::StrCat({name, ".ByPageContext.", page_context, third_party}),
         value);
   }
+}
+
+// Records the `SubmitQueryV2.Omnibox` metrics for an AI mode submission that
+// navigates without a contextual search session, i.e. when there is no
+// `QueryContextualizer` (non-Chrome omnibox client or no browser window) or no
+// `ContextualSearchService`. Paths that go through
+// `ContextualSearchSessionHandle::CreateSearchUrl()` must not call this, as
+// the session records the submission itself.
+void RecordAiModeSubmitWithoutSessionMetrics(const std::u16string& query_text) {
+  if (query_text.empty()) {
+    return;
+  }
+  base::RecordAction(base::UserMetricsAction(
+      "ContextualSearch.UserAction.SubmitQueryV2.WithoutContext.Omnibox"));
+  base::UmaHistogramEnumeration(
+      "ContextualSearch.UserAction.SubmitQueryV2.Omnibox",
+      contextual_search::ContextualSearchContextState::kWithoutContext);
 }
 
 void EmitEnteredKeywordModeHistogram(
@@ -921,15 +939,6 @@ void OmniboxEditModel::OpenAiMode(AimActivation activation) {
                       omnibox::IsDynamicAimFulfillmentEnabledForOmnibox();
     controller_->popup_state_manager()->SetPopupState(OmniboxPopupState::kAim);
     return;
-  }
-
-  // Queries from the AI mode button will never have tab context.
-  if (!query_text.empty()) {
-    base::RecordAction(base::UserMetricsAction(
-        "ContextualSearch.UserAction.SubmitQueryV2.WithoutContext.Omnibox"));
-    base::UmaHistogramEnumeration(
-        "ContextualSearch.UserAction.SubmitQueryV2.Omnibox",
-        contextual_search::ContextualSearchContextState::kWithoutContext);
   }
 
   InitializeQueryContextualizerIfNeeded();
@@ -3458,6 +3467,16 @@ OmniboxEditModel::GetOrCreateContextualSearchSessionHandle(Profile* profile) {
         lens::LensOverlayInvocationSource::kOmniboxContextualQuery);
     if (session_handle_) {
       session_handle_->CheckSearchContentSharingSettings(profile->GetPrefs());
+      // Start the session so submissions record their query metrics instead
+      // of `QuerySubmittedWithoutSessionStart`. The handle is brand new here,
+      // so this cannot restart an existing session; a later
+      // `NotifySessionStarted()` from the contextualizer on this same handle
+      // is harmless since it happens before any submit and the recorder
+      // keeps its original start time. For a text-only direct submit this
+      // runs right before `CreateSearchUrl()`, so the omnibox's
+      // `Time.ToSubmission` is ~0 by design: it has no earlier "session
+      // opened" moment.
+      session_handle_->NotifySessionStarted();
     }
   }
   return session_handle_.get();
@@ -3532,6 +3551,10 @@ void OmniboxEditModel::
     return;
   }
 
+  // No session is available, so `CreateSearchUrl()` will not record the
+  // submission; record it here instead.
+  RecordAiModeSubmitWithoutSessionMetrics(query_text);
+
   GURL ai_mode_url =
       GetUrlForAim(chrome_omnibox_client->GetTemplateURLService(),
                    omnibox::DESKTOP_CHROME_OMNIBOX_KEYWORD_ENTRY_POINT,
@@ -3581,6 +3604,21 @@ void OmniboxEditModel::
     }
   }
 
+  // This submit is done with the omnibox's session. Release the omnibox's
+  // handle so the next submit starts a fresh session, whether or not the
+  // session was handed to a tab via `new_handle`. Keeping it would reuse a
+  // session that already counted a query, and when a tab does take it over
+  // (e.g. a full-tab AI Mode follow-up) the tab retagging the shared metrics
+  // recorder as `ContextualTasks` would misattribute all later omnibox
+  // submits in this window. Delete it asynchronously:
+  // `ComposeboxQueryController::CreateSearchUrl()` usually runs this callback
+  // synchronously, so the handle's own `CreateSearchUrl()` frame is still on
+  // the stack here.
+  if (session_handle && session_handle_.get() == session_handle.get()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(
+        FROM_HERE, std::move(session_handle_));
+  }
+
   if (new_handle && web_contents) {
     auto navigation_handle_callback = base::BindOnce(
         [](std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
@@ -3617,6 +3655,7 @@ void OmniboxEditModel::
 
 void OmniboxEditModel::NavigateToAiModeWithoutContextualizer(
     const std::u16string& query_text) {
+  RecordAiModeSubmitWithoutSessionMetrics(query_text);
   GURL ai_mode_url =
       GetUrlForAim(controller_->client()->GetTemplateURLService(),
                    omnibox::DESKTOP_CHROME_OMNIBOX_KEYWORD_ENTRY_POINT,
