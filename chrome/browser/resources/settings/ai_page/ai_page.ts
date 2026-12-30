@@ -262,6 +262,10 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
   }
 
   protected onOnDeviceAiRowClick_() {
+    this.recordInteractionMetrics_(
+        AiPageInteractions.ON_DEVICE_AI_CLICK,
+        'Settings.AiPage.OnDeviceAiEntryPointClick');
+
     const router = Router.getInstance();
     router.navigateTo(router.getRoutes().ON_DEVICE_AI);
   }

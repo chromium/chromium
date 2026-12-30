@@ -33922,6 +33922,16 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Settings.AiPage.OnDeviceAiEntryPointClick">
+  <owner>wittman@chromium.org</owner>
+  <owner>msw@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <description>
+    Reported when the user clicks on the On-device AI row on the
+    chrome://settings/ai page.
+  </description>
+</action>
+
 <action name="Settings.AiPage.PasswordChangeEntryPointClick">
   <owner>vsemeniuk@google.com</owner>
   <owner>sideyilmaz@chromium.org</owner>

@@ -395,7 +395,7 @@ suite('AiPage', function() {
   });
 
   // <if expr="_google_chrome">
-  test('onDeviceAiRow', () => {
+  test('onDeviceAiRow', async () => {
     loadTimeData.overrideValues({
       showAiPage: true,
       showOnDeviceAiAdvancedSettings: true,
@@ -410,6 +410,9 @@ suite('AiPage', function() {
     assertTrue(isVisible(onDeviceAiRow));
     assertEquals('settings20:screensaver-auto', onDeviceAiRow.startIcon);
     onDeviceAiRow.click();
+    await verifyFeatureInteractionMetrics(
+        AiPageInteractions.ON_DEVICE_AI_CLICK,
+        'Settings.AiPage.OnDeviceAiEntryPointClick');
 
     const currentRoute = Router.getInstance().getCurrentRoute();
     assertEquals(routes.ON_DEVICE_AI, currentRoute);

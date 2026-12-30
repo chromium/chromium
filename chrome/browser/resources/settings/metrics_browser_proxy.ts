@@ -362,7 +362,8 @@ export enum AiPageInteractions {
   INDIGO_CLICK = 9,
   GOOGLE_SEARCH_AI_MODE_WORKSPACE_CLICK = 10,
   INLINE_CUE_MENU_CLICK = 11,
-  COUNT = 12,
+  ON_DEVICE_AI_CLICK = 12,
+  COUNT = 13,
 }
 // LINT.ThenChange(/tools/metrics/histograms/metadata/settings/enums.xml:SettingsAiPageInteractions)
 
@@ -402,6 +403,27 @@ export enum AiPageSuggestionsInteractions {
   COUNT = 4,
 }
 // LINT.ThenChange(/tools/metrics/histograms/metadata/settings/enums.xml:SettingsAiPageAiSuggestionsInteractions)
+
+// <if expr="_google_chrome">
+/**
+ * Contains all recorded actions for the On-device AI turn-off confirmation
+ * dialog in settings.
+ *
+ * These values are persisted to logs. Entries should not be renumbered and
+ * numeric values should never be reused.
+ *
+ * Must be kept in sync with the SettingsAiPageOnDeviceAiTurnOffDialogAction
+ * enum in histograms/metadata/settings/enums.xml.
+ */
+// LINT.IfChange(AiPageOnDeviceAiTurnOffDialogAction)
+export enum AiPageOnDeviceAiTurnOffDialogAction {
+  INITIATED = 0,
+  CONFIRMED = 1,
+  CANCELLED = 2,
+  COUNT = 3,
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/settings/enums.xml:SettingsAiPageOnDeviceAiTurnOffDialogAction)
+// </if>
 
 /**
  * These values are persisted to logs. Entries should not be renumbered and
@@ -753,6 +775,15 @@ export interface MetricsBrowserProxy {
   recordAiPageSuggestionsInteractions(
       interaction: AiPageSuggestionsInteractions): void;
 
+  // <if expr="_google_chrome">
+  /**
+   * Helper function that calls recordHistogram for the
+   * Settings.AiPage.OnDeviceAi.TurnOffDialogAction histogram.
+   */
+  recordAiPageOnDeviceAiTurnOffDialogAction(
+      action: AiPageOnDeviceAiTurnOffDialogAction): void;
+  // </if>
+
   /**
    * Records a referrer to one of Autofill settings pages.
    */
@@ -1010,6 +1041,17 @@ export class MetricsBrowserProxyImpl implements MetricsBrowserProxy {
       AiPageSuggestionsInteractions.COUNT,
     ]);
   }
+
+  // <if expr="_google_chrome">
+  recordAiPageOnDeviceAiTurnOffDialogAction(
+      action: AiPageOnDeviceAiTurnOffDialogAction): void {
+    chrome.send('metricsHandler:recordInHistogram', [
+      'Settings.AiPage.OnDeviceAi.TurnOffDialogAction',
+      action,
+      AiPageOnDeviceAiTurnOffDialogAction.COUNT,
+    ]);
+  }
+  // </if>
 
   recordAutofillSettingsReferrer(
       histogramName: string, referrer: AutofillSettingsReferrer) {

@@ -2,8 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// clang-format off
 import {SuggestionsFromGeminiAction, SuggestionsFromGeminiEntryPoint, YourSavedInfoDataCategory, YourSavedInfoDataChip, YourSavedInfoRelatedService} from 'chrome://settings/settings.js';
 import type {AiPageComposeInteractions, AiPageInteractions, AiPageSuggestionsInteractions, AutofillAiWalletNoticeFunnelEvents, AutofillSettingsReferrer, DeleteBrowsingDataAction, MetricsBrowserProxy, PrivacyElementInteractions, PrivacyGuideInteractions, PrivacyGuideSettingsStates, PrivacyGuideStepsEligibleAndReached, SafeBrowsingInteractions, SafetyCheckUnusedSitePermissionsModuleInteractions, SafetyHubCardState, SafetyHubEntryPoint, SafetyHubModuleType, SafetyHubSurfaces, SettingsSearchExitReasonDesktop} from 'chrome://settings/settings.js';
+// <if expr="_google_chrome">
+import type {AiPageOnDeviceAiTurnOffDialogAction} from 'chrome://settings/settings.js';
+// </if>
+// clang-format on
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 
 export class TestMetricsBrowserProxy extends TestBrowserProxy implements
@@ -37,6 +42,9 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
       'recordAiPageInteractions',
       'recordAiPageComposeInteractions',
       'recordAiPageSuggestionsInteractions',
+      // <if expr="_google_chrome">
+      'recordAiPageOnDeviceAiTurnOffDialogAction',
+      // </if>
       'recordSettingsSearchExitReason',
       'recordSettingsSearchResultDwellTime',
       'recordSettingsNavCategoryClicked',
@@ -190,6 +198,13 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
       interaction: AiPageSuggestionsInteractions) {
     this.methodCalled('recordAiPageSuggestionsInteractions', interaction);
   }
+
+  // <if expr="_google_chrome">
+  recordAiPageOnDeviceAiTurnOffDialogAction(
+      action: AiPageOnDeviceAiTurnOffDialogAction) {
+    this.methodCalled('recordAiPageOnDeviceAiTurnOffDialogAction', action);
+  }
+  // </if>
 
   recordYourSavedInfoCategoryClick(category: YourSavedInfoDataCategory) {
     this.methodCalled('recordYourSavedInfoCategoryClick', [category]);

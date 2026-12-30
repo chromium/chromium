@@ -400,9 +400,20 @@ chromium-metrics-reviews@google.com.
   <int value="9" label="Indigo row click"/>
   <int value="10" label="Google Search AI Mode Workspace row click"/>
   <int value="11" label="Inline Cue Menu row click"/>
+  <int value="12" label="On-device AI row click"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/resources/settings/metrics_browser_proxy.ts:AiPageInteractions) -->
+
+<!-- LINT.IfChange(SettingsAiPageOnDeviceAiTurnOffDialogAction) -->
+
+<enum name="SettingsAiPageOnDeviceAiTurnOffDialogAction">
+  <int value="0" label="Initiated"/>
+  <int value="1" label="Confirmed"/>
+  <int value="2" label="Cancelled"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/resources/settings/metrics_browser_proxy.ts:AiPageOnDeviceAiTurnOffDialogAction) -->
 
 <enum name="SettingsClearBrowsingDataTimePeriod">
   <int value="0" label="Last hour"/>

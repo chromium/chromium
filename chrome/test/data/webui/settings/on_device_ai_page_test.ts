@@ -6,18 +6,20 @@ import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {OnDeviceAiCapability, SettingsOnDeviceAiPageElement, SettingsOnDeviceAiPageEntryElement} from 'chrome://settings/lazy_load.js';
 import {OnDeviceAiBrowserProxyImpl, OnDeviceModelCategory, OnDeviceModelStatus} from 'chrome://settings/lazy_load.js';
-import {loadTimeData, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router} from 'chrome://settings/settings.js';
+import {AiPageOnDeviceAiTurnOffDialogAction, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createAsrCapability, createGemmaCapability} from './on_device_ai_page_test_util.js';
+import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestOnDeviceAiBrowserProxy} from './test_on_device_ai_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 
 const ON_DEVICE_AI_PREF_KEY = 'synthetic.settings.on_device_ai_enabled';
 
 suite('OnDeviceAiPage', function() {
+  let metricsBrowserProxy: TestMetricsBrowserProxy;
   let testBrowserProxy: TestOnDeviceAiBrowserProxy;
   let openWindowProxy: TestOpenWindowProxy;
   let page: SettingsOnDeviceAiPageElement;
@@ -58,10 +60,27 @@ suite('OnDeviceAiPage', function() {
     await microtasksFinished();
   }
 
+  async function assertTurnOffDialogAction(
+      expected: AiPageOnDeviceAiTurnOffDialogAction) {
+    assertEquals(
+        expected,
+        await metricsBrowserProxy.whenCalled(
+            'recordAiPageOnDeviceAiTurnOffDialogAction'));
+    assertEquals(
+        1,
+        metricsBrowserProxy.getCallCount(
+            'recordAiPageOnDeviceAiTurnOffDialogAction'));
+    metricsBrowserProxy.resetResolver(
+        'recordAiPageOnDeviceAiTurnOffDialogAction');
+  }
+
   setup(async function() {
     const prefsBrowserProxy = new TestPrefsBrowserProxy([]);
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
+
+    metricsBrowserProxy = new TestMetricsBrowserProxy();
+    MetricsBrowserProxyImpl.setInstance(metricsBrowserProxy);
 
     openWindowProxy = new TestOpenWindowProxy();
     OpenWindowProxyImpl.setInstance(openWindowProxy);
@@ -103,6 +122,8 @@ suite('OnDeviceAiPage', function() {
         page.shadowRoot.querySelector('settings-simple-confirmation-dialog');
     assertTrue(!!dialog);
     assertTrue(dialog.$.dialog.open);
+    await assertTurnOffDialogAction(
+        AiPageOnDeviceAiTurnOffDialogAction.INITIATED);
 
     const whenClosed = eventToPromise('close', dialog);
     dialog.$.confirm.click();
@@ -115,6 +136,8 @@ suite('OnDeviceAiPage', function() {
                     .value);
     assertNull(
         page.shadowRoot.querySelector('settings-simple-confirmation-dialog'));
+    await assertTurnOffDialogAction(
+        AiPageOnDeviceAiTurnOffDialogAction.CONFIRMED);
 
     // Turning back on does not need confirmation.
     testBrowserProxy.resetResolver('setOnDeviceAiEnabled');
@@ -127,6 +150,10 @@ suite('OnDeviceAiPage', function() {
     assertTrue(PrefService.getInstance()
                    .getPref<boolean>(ON_DEVICE_AI_PREF_KEY)
                    .value);
+    assertEquals(
+        0,
+        metricsBrowserProxy.getCallCount(
+            'recordAiPageOnDeviceAiTurnOffDialogAction'));
   });
 
   test('infoSectionAccordion', async function() {
@@ -176,6 +203,8 @@ suite('OnDeviceAiPage', function() {
     const dialog =
         page.shadowRoot.querySelector('settings-simple-confirmation-dialog');
     assertTrue(!!dialog);
+    await assertTurnOffDialogAction(
+        AiPageOnDeviceAiTurnOffDialogAction.INITIATED);
 
     const whenClosed = eventToPromise('close', dialog);
     dialog.$.cancel.click();
@@ -188,6 +217,8 @@ suite('OnDeviceAiPage', function() {
                    .value);
     assertNull(
         page.shadowRoot.querySelector('settings-simple-confirmation-dialog'));
+    await assertTurnOffDialogAction(
+        AiPageOnDeviceAiTurnOffDialogAction.CANCELLED);
   });
 
   test('turnOffDialogEscapeKeepsOnDeviceAiOn', async function() {
@@ -196,6 +227,8 @@ suite('OnDeviceAiPage', function() {
     const dialog =
         page.shadowRoot.querySelector('settings-simple-confirmation-dialog');
     assertTrue(!!dialog);
+    await assertTurnOffDialogAction(
+        AiPageOnDeviceAiTurnOffDialogAction.INITIATED);
 
     // Dismissing the dialog (e.g. with the Escape key) cancels the inner
     // cr-dialog and closes it without confirming.
@@ -207,6 +240,8 @@ suite('OnDeviceAiPage', function() {
     assertEquals(0, testBrowserProxy.getCallCount('setOnDeviceAiEnabled'));
     assertNull(
         page.shadowRoot.querySelector('settings-simple-confirmation-dialog'));
+    await assertTurnOffDialogAction(
+        AiPageOnDeviceAiTurnOffDialogAction.CANCELLED);
   });
 
   test('disallowed by policy disables toggle', async function() {

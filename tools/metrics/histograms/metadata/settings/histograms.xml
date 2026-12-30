@@ -158,6 +158,21 @@ Regular profiles start at bucket 1. Incognito profiles count towards the origina
   </summary>
 </histogram>
 
+<histogram name="Settings.AiPage.OnDeviceAi.TurnOffDialogAction"
+    enum="SettingsAiPageOnDeviceAiTurnOffDialogAction"
+    expires_after="2027-06-11">
+  <owner>wittman@chromium.org</owner>
+  <owner>msw@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <summary>
+    Records user funnel actions on the turn-off confirmation dialog on the
+    On-device AI settings subpage (`chrome://settings/ai/onDeviceAi`). Recorded
+    when the user toggles the setting off to open the dialog (`Initiated`), and
+    when the dialog closes via confirm (`Confirmed`) or cancel/dismiss
+    (`Cancelled`). Not recorded when toggling on.
+  </summary>
+</histogram>
+
 <histogram name="Settings.AiPage.Suggestions.Interactions"
     enum="SettingsAiPageAiSuggestionsInteractions" expires_after="2027-05-02">
   <owner>sophiechang@google.com</owner>

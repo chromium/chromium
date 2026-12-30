@@ -28,6 +28,8 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
 import {loadTimeData} from '../i18n_setup.js';
+import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
+import {AiPageOnDeviceAiTurnOffDialogAction, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
 import type {Route} from '../router.js';
 import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
@@ -88,6 +90,8 @@ export class SettingsOnDeviceAiPageElement extends
   protected readonly settingsRefresh2026Enabled_: boolean =
       loadTimeData.getString('settingsRefresh2026') !== '';
   private capabilitiesRequestId_: number = 0;
+  private metricsBrowserProxy_: MetricsBrowserProxy =
+      MetricsBrowserProxyImpl.getInstance();
   private onDeviceAiBrowserProxy_: OnDeviceAiBrowserProxy =
       OnDeviceAiBrowserProxyImpl.getInstance();
 
@@ -170,6 +174,8 @@ export class SettingsOnDeviceAiPageElement extends
 
     // Turning off removes downloaded models, so ask the user to confirm first.
     // The toggle stays visually off until the dialog is resolved.
+    this.metricsBrowserProxy_.recordAiPageOnDeviceAiTurnOffDialogAction(
+        AiPageOnDeviceAiTurnOffDialogAction.INITIATED);
     this.showTurnOffDialog_ = true;
   }
 
@@ -178,8 +184,12 @@ export class SettingsOnDeviceAiPageElement extends
         this.shadowRoot.querySelector('settings-simple-confirmation-dialog');
     assert(dialog);
     if (dialog.wasConfirmed()) {
+      this.metricsBrowserProxy_.recordAiPageOnDeviceAiTurnOffDialogAction(
+          AiPageOnDeviceAiTurnOffDialogAction.CONFIRMED);
       this.applyToggleValue_(this.$.onDeviceAiToggle);
     } else {
+      this.metricsBrowserProxy_.recordAiPageOnDeviceAiTurnOffDialogAction(
+          AiPageOnDeviceAiTurnOffDialogAction.CANCELLED);
       this.$.onDeviceAiToggle.resetToPrefValue();
     }
 
