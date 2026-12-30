@@ -6,6 +6,7 @@ import("//build/config/android/config.gni")
 import("//build/config/android/jdk.gni")
 import("//build/config/compiler/compiler.gni")
 import("//build/config/python.gni")
+import("//build_overrides/build.gni")
 if (is_android) {
   import("//build/config/android/rules.gni")
 }
@@ -20,6 +21,12 @@ declare_args() {
   # is required until we can determine method names (and namespaces) of all
   # java->native functions.
   enable_jni_multiplexing = !is_java_debug && !is_cronet_build
+
+  # Omit legacy Java_<Class>_<method>() free functions so callers must use the
+  # typed *Jni:: and _CalledByNatives<> wrappers. Defaults to
+  # build_with_chromium so standalone GN embedders (e.g. WebRTC) keep building
+  # while they finish migrating.
+  omit_legacy_called_by_natives = build_with_chromium
 }
 
 declare_args() {
@@ -470,6 +477,9 @@ template("generate_jni_impl") {
         "--output-dir",
         rebase_path(_jni_output_dir, root_build_dir),
       ]
+      if (omit_legacy_called_by_natives) {
+        args += [ "--omit-legacy-called-by-natives" ]
+      }
       if (defined(invoker.enable_resolved_types_validation) &&
           invoker.enable_resolved_types_validation) {
         _resolved_types_path =

@@ -43,11 +43,11 @@ API Usage:
   well as for other array types (`JArray<T>` over `jTArray`).
 - Use the `jni_zero::` namespace instead of the `base::android::` aliases (e.g.
   for `*JavaRef`, and `AttachBaseContext()`)
-- To call static Java methods, do not call the `Java_Clazz_method()` functions
-  directly. Call them through their typed wrappers: `ClazzJni::method()`
+- To call static Java methods, use `ClazzJni::method()` (legacy
+  `Java_Clazz_method()` functions are omitted by default in Chromium builds).
 - To call constructors methods, use `ClazzJni::New()`
-- To call member functions given a `JavaRef<jobject>`, use `Java_Clazz_method()`
-- To call member functions given a `JavaRef<JFoo>`, use `foo->method()`
+- To call member functions, type the reference as `JavaRef<JFoo>` (or convert a
+  `JavaRef<jobject>` with `.As<JFoo>()`) and call `foo->method()`.
 
 Creation and ownership of Java counterparts:
 

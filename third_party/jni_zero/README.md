@@ -348,7 +348,9 @@ Calling methods like: `Java_ClassName_methodName(env, ...)`.
 
 This syntax is deprecated and does not use `jobject` subclasses. Pass
 `--omit-legacy-called-by-natives` to `from-source` and `from-jar` to stop
-emitting these functions. Support will be dropped once all usages are migrated.
+emitting these functions (enabled by default in Chromium via the
+`omit_legacy_called_by_natives` GN arg). Support will be dropped once all usages
+are migrated.
 
 ### Accessing Java Fields
 
