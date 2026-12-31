@@ -421,7 +421,7 @@ public class TabStripDragHandlerTest {
     @Test
     public void test_startTabDragAction_exceptionForInvalidTab() {
         assertThrows(
-                AssertionError.class,
+                NullPointerException.class,
                 () ->
                         mSourceInstance.startTabDragAction(
                                 mTabsToolbarView,
@@ -1196,7 +1196,7 @@ public class TabStripDragHandlerTest {
     @Test
     public void testNonLastTabDroppedInStrip_RecordTabRemovedFromGroup() {
         // The tab being dragged is in a tab group.
-        when(mTabModel.isTabInTabGroup(mTabBeingDragged)).thenReturn(true);
+        mTabBeingDragged.setTabGroupId(TAB_GROUP_ID);
 
         // Verify histograms.
         testNonLastTabDroppedInStripHistogram();
@@ -2292,8 +2292,6 @@ public class TabStripDragHandlerTest {
                         mGroupedTab1.getId());
         when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(mTabGroupBeingDragged);
         when(mTabModel.isTabStateInitialized()).thenReturn(true);
-        when(mTabModel.isTabInTabGroup(mGroupedTab1)).thenReturn(true);
-        when(mTabModel.isTabInTabGroup(groupedTab2)).thenReturn(true);
         when(mTabModel.getTabById(mGroupedTab1.getId())).thenReturn(mGroupedTab1);
         when(mTabModel.getTabById(groupedTab2.getId())).thenReturn(groupedTab2);
     }

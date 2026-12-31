@@ -337,7 +337,7 @@ public abstract class TabDragHandlerBase
     }
 
     protected ChromeDropDataAndroid prepareTabDropData(Tab tab) {
-        boolean isTabInGroup = getCurrentModel().isTabInTabGroup(tab);
+        boolean isTabInGroup = tab.getTabGroupId() != null;
         int windowId = getWindowId();
         boolean allowDragToCreateInstance =
                 shouldAllowTabDragToCreateInstance()
