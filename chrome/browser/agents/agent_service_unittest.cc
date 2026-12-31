@@ -1861,7 +1861,6 @@ TEST_F(AgentServiceTest,
 }
 
 TEST_F(AgentServiceTest, TabStatesPruningAcrossPermissionsAndTaskLifecycle) {
-  using Activity = Agent::Task::TabState;
   using State = TabActivityState;
 
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
@@ -1896,9 +1895,6 @@ TEST_F(AgentServiceTest, TabStatesPruningAcrossPermissionsAndTaskLifecycle) {
   EXPECT_EQ(State::kIdle, state(tab1));
   EXPECT_EQ(State::kReading, state(tab2));
   EXPECT_EQ(State::kWorking, state(tab3));
-  const base::flat_map<tabs::TabHandle, Activity> expected_after_update = {
-      {tab2, Activity::kReading}};
-  EXPECT_EQ(expected_after_update, service->GetAgent(id)->tasks[0].tab_states);
 
   updated.allowed_write_tabs = {tab1, tab3};
   ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", updated));
@@ -1935,12 +1931,16 @@ TEST_F(AgentServiceTest, TabActivityStatePrecedenceAcrossAgents) {
   ASSERT_NE(nullptr, service);
   const extensions::ExtensionId id_a = LoadAgent("Agent A");
   const extensions::ExtensionId id_b = LoadAgent("Agent B");
+  const extensions::ExtensionId id_c = LoadAgent("Agent C");
   ASSERT_NE(id_a, id_b);
+  ASSERT_NE(id_a, id_c);
+  ASSERT_NE(id_b, id_c);
 
   const tabs::TabHandle tab(42);
 
   // Precedence ladder: kReading < kPausedByAgent < kWorking < kPausedByUser
-  // across both multiple conversations of one agent and multiple agents.
+  // across agents. Explicit per-agent overrides persist across a same-agent
+  // StartTask() until updated or pruned.
   ASSERT_TRUE(service->StartTask(id_a, "c1", MakeTask({}, {tab})));
   ASSERT_TRUE(service->SetAgentTabStates(
       id_a, {{tab, AgentTabStateRequest::kReading}}));
@@ -1952,6 +1952,11 @@ TEST_F(AgentServiceTest, TabActivityStatePrecedenceAcrossAgents) {
   EXPECT_EQ(State::kPausedByAgent, service->GetTabActivityState(tab));
 
   ASSERT_TRUE(service->StartTask(id_a, "c1_second", MakeTask({tab})));
+  EXPECT_EQ(State::kPausedByAgent, service->GetTabActivityState(tab));
+  ASSERT_TRUE(service->StopTask(id_a, "c1_second"));
+  EXPECT_EQ(State::kPausedByAgent, service->GetTabActivityState(tab));
+
+  ASSERT_TRUE(service->StartTask(id_c, "c3", MakeTask({tab})));
   EXPECT_EQ(State::kWorking, service->GetTabActivityState(tab));
 
   ASSERT_TRUE(service->PauseTabActuation(tab));
@@ -1966,9 +1971,9 @@ TEST_F(AgentServiceTest, TabActivityStatePrecedenceAcrossAgents) {
   EXPECT_EQ(State::kPausedByUser, service->GetTabActivityState(tab));
 
   // Tab-scoped user pause persists while Agent B retains write access even
-  // after Agent A stops its write task, revealing the next-highest active
+  // after Agent C stops its write task, revealing the next-highest active
   // state on resume.
-  ASSERT_TRUE(service->StopTask(id_a, "c1_second"));
+  ASSERT_TRUE(service->StopTask(id_c, "c3"));
   EXPECT_EQ(State::kPausedByUser, service->GetTabActivityState(tab));
 
   ASSERT_TRUE(service->ResumeTabActuation(tab));
@@ -3443,7 +3448,8 @@ TEST_F(AgentServiceTest, SetAgentTabStatesValidationAndTransitions) {
 
   // Setting kPaused when the same agent also holds a read task with
   // kNeedsAttention on the tab clears the read-task override so kPaused is not
-  // shadowed.
+  // shadowed. Stopping the read task preserves kPaused while the write task
+  // remains active.
   Agent::Task t_read;
   t_read.title = u"Read";
   t_read.permissions.allowed_read_tabs = {shared_tab};
@@ -3459,7 +3465,10 @@ TEST_F(AgentServiceTest, SetAgentTabStatesValidationAndTransitions) {
   EXPECT_EQ(TabActivityState::kPausedByAgent,
             service->GetTabActivityState(shared_tab));
   ASSERT_TRUE(service->StopTask(id, "t-read"));
+  EXPECT_EQ(TabActivityState::kPausedByAgent,
+            service->GetTabActivityState(shared_tab));
   ASSERT_TRUE(service->StopTask(id, "t-write"));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(shared_tab));
 
   // kDone/kIdle are allowed on any non-null tab, and active write state retains
   // higher visual priority than kDone until cleared or stopped.
@@ -3510,7 +3519,7 @@ TEST_F(AgentServiceTest, AgentDoneTabsCleanupOnCloseUnloadAndReset) {
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(handle));
   EXPECT_TRUE(detach_callbacks.empty());
 
-  // UnloadExtension clears agent_done_tabs_ and drops detach subscriptions.
+  // UnloadExtension clears agent_tab_states_ and drops detach subscriptions.
   ASSERT_TRUE(
       service->SetAgentTabStates(id, {{handle, AgentTabStateRequest::kDone}}));
   EXPECT_FALSE(detach_callbacks.empty());
@@ -3518,7 +3527,7 @@ TEST_F(AgentServiceTest, AgentDoneTabsCleanupOnCloseUnloadAndReset) {
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(handle));
   EXPECT_TRUE(detach_callbacks.empty());
 
-  // StartTask() clears stale agent_done_tabs_ for the new task's tabs.
+  // StartTask() clears stale kDone state for the new task's tabs.
   LoadExtension(extension);
   ASSERT_TRUE(
       service->SetAgentTabStates(id, {{handle, AgentTabStateRequest::kDone}}));
@@ -3531,8 +3540,8 @@ TEST_F(AgentServiceTest, AgentDoneTabsCleanupOnCloseUnloadAndReset) {
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(handle));
   EXPECT_TRUE(detach_callbacks.empty());
 
-  // RevokeTabFromTask() clears agent_done_tabs_ so revoking a write tab marked
-  // kDone transitions to kIdle rather than revealing kDone.
+  // RevokeTabFromTask() clears kDone so revoking a write tab marked kDone
+  // transitions to kIdle rather than revealing kDone.
   Agent::Task write_task;
   write_task.title = u"Write";
   write_task.permissions.allowed_write_tabs = {handle};
@@ -3545,7 +3554,7 @@ TEST_F(AgentServiceTest, AgentDoneTabsCleanupOnCloseUnloadAndReset) {
   ASSERT_TRUE(service->StopTask(id, "t-write"));
   EXPECT_TRUE(detach_callbacks.empty());
 
-  // SetAgentsForTesting dropping the agent prunes agent_done_tabs_.
+  // SetAgentsForTesting dropping the agent prunes agent_tab_states_.
   ASSERT_TRUE(
       service->SetAgentTabStates(id, {{handle, AgentTabStateRequest::kDone}}));
   service->SetAgentsForTesting({});

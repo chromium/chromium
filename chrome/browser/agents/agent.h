@@ -102,15 +102,6 @@ struct Agent {
   // exposed via `AgentService`. Stopping a task removes it and clears its
   // task-scoped permissions.
   struct Task {
-    // Agent-reported per-tab activity override set via
-    // `AgentService::SetAgentTabStates()`.
-    enum class TabState {
-      kReading,
-      kWorking,
-      kPaused,
-      kNeedsHumanInput,
-    };
-
     Task();
     Task(const Task&);
     Task& operator=(const Task&);
@@ -125,8 +116,6 @@ struct Agent {
     std::u16string title;
     std::u16string description;
     Permissions permissions;
-    // Per-tab activity overrides set via `AgentService::SetAgentTabStates()`.
-    base::flat_map<tabs::TabHandle, TabState> tab_states;
     // Subset of `permissions.allowed_write_tabs` for which the agent has
     // temporarily unlocked Chrome's input-blocking scrim via
     // `AgentService::SetTabInputLocked()`.
