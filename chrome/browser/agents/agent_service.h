@@ -284,9 +284,9 @@ class AgentService : public KeyedService,
   // Replaces the conversations for the agent backed by `extension_id`, and
   // notifies observers if they changed. For each incoming conversation,
   // preserves any existing `active_task` (and its `is_standalone_task` flag)
-  // and `last_task_allowed_origins` from the previously stored conversation
-  // with the same ID when left unset/empty. Active standalone
-  // tasks omitted from `conversations` are also preserved. Completed
+  // from the previously stored conversation with the same ID when left unset.
+  // Active standalone tasks omitted from `conversations` are also preserved.
+  // Completed
   // (`kFinished`) and failed (`kFailed`) conversations are marked unseen unless
   // an existing conversation with the same ID, status, and `last_activity_time`
   // was already seen. Calls OnConversationStatusChanged() for added
@@ -369,20 +369,6 @@ class AgentService : public KeyedService,
                                  const url::Origin& origin,
                                  OriginPermissionSource granted_by);
 
-  // Returns the deduplicated list of origins the task in `conversation_id` for
-  // `extension_id` is allowed to navigate to, combining enterprise policy,
-  // profile-wide user always-allowed settings, and task-scoped grants
-  // (minus disallowed origins when auto-approve is off), sorted by serialized
-  // origin. Precedence on
-  // duplicates is `kEnterprisePolicy` > `kUser` > `kChrome` > `kAgent`. When
-  // the conversation has no active task, returns the snapshot captured when
-  // its most recent task stopped via `StopTask()`. Returns `std::nullopt` if
-  // there is no such agent or conversation, or if no task has run in the
-  // conversation yet.
-  std::optional<std::vector<AllowedOriginEntry>> GetTaskAllowedOrigins(
-      const extensions::ExtensionId& extension_id,
-      std::string_view conversation_id) const;
-
   // Maximum number of persisted per-tab and per-origin grants retained per
   // agent in the in-memory LRU cache before the least-recently-used entries
   // are evicted.
@@ -422,13 +408,11 @@ class AgentService : public KeyedService,
   void RevokePersistedTabPermission(const extensions::ExtensionId& extension_id,
                                     tabs::TabHandle tab);
 
-  // Snapshots the stopping task's effective allowed origins onto the
-  // conversation, clears the active task and its permissions on the
-  // conversation identified by `conversation_id` for the agent backed by
-  // `extension_id`, and notifies observers. For standalone tasks, the
-  // implicit conversation entry is removed and its attached sessions are
-  // permanently detached. Returns false without changing state if there is no
-  // such agent, conversation, or active task.
+  // Clears the active task and its permissions on the conversation identified
+  // by `conversation_id` for the agent backed by `extension_id`, and notifies
+  // observers. For standalone tasks, the implicit conversation entry is removed
+  // and its attached sessions are permanently detached. Returns false without
+  // changing state if there is no such agent, conversation, or active task.
   bool StopTask(const extensions::ExtensionId& extension_id,
                 std::string_view conversation_id);
 
@@ -726,10 +710,6 @@ class AgentService : public KeyedService,
   Agent::Conversation* GetMutableConversation(
       const extensions::ExtensionId& extension_id,
       std::string_view conversation_id);
-  // Computes the sorted, deduplicated effective allowed origins for `task`
-  // across enterprise policy, global user settings, and task grants.
-  std::vector<AllowedOriginEntry> ComputeTaskAllowedOrigins(
-      const Agent::Conversation::Task& task) const;
   // Builds a snapshot of `task`'s live effective granted tabs and origins.
   TaskPermissionsSnapshot BuildTaskPermissionsSnapshot(
       const Agent::Conversation::Task& task) const;
@@ -777,9 +757,6 @@ class AgentService : public KeyedService,
   };
 
   OriginPolicyState ReadPrefOriginPolicy() const;
-  std::vector<AllowedOriginEntry> ComputeTaskAllowedOriginsForPolicy(
-      const Agent::Conversation::Task& task,
-      const OriginPolicyState& pref_policy) const;
   std::vector<url::Origin> ComputeSnapshotAllowedOrigins(
       const Agent::Conversation::Task& task,
       const OriginPolicyState& pref_policy) const;

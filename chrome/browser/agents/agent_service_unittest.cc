@@ -2263,23 +2263,24 @@ TEST_F(AgentServiceOriginGatingTest,
     EXPECT_EQ(2, banner_calls);
   }
 
-  // Verify provenance recorded in `GetTaskAllowedOrigins()`.
-  std::optional<std::vector<AllowedOriginEntry>> allowed =
-      service->GetTaskAllowedOrigins(id, "c1");
-  ASSERT_TRUE(allowed.has_value());
+  // Verify provenance recorded on the active task's permissions.
+  EXPECT_THAT(prefs::GetAlwaysAllowedOrigins(profile_.GetPrefs()),
+              testing::Contains(kAlwaysAllowed));
+  ASSERT_TRUE(service->GetAgent(id)->conversations[0].active_task.has_value());
+  const Agent::Conversation::Permissions& task_perms =
+      service->GetAgent(id)->conversations[0].active_task->permissions;
   EXPECT_THAT(
-      *allowed,
-      testing::ElementsAre(
-          AllowedOriginEntry{kAlwaysAllowed, OriginPermissionSource::kUser},
-          AllowedOriginEntry{
+      task_perms.allowed_origin_sources,
+      testing::UnorderedElementsAre(
+          testing::Pair(
               url::Origin::Create(GURL("https://chrome-prompted.example")),
-              OriginPermissionSource::kUser},
-          AllowedOriginEntry{
+              OriginPermissionSource::kUser),
+          testing::Pair(
               url::Origin::Create(GURL("https://critic-allow.example")),
-              OriginPermissionSource::kAgent},
-          AllowedOriginEntry{
+              OriginPermissionSource::kAgent),
+          testing::Pair(
               url::Origin::Create(GURL("https://critic-prompt.example")),
-              OriginPermissionSource::kUser}));
+              OriginPermissionSource::kUser)));
 
   // Stopping the task cancels any in-flight self-critic review (blocking API
   // navigations) asynchronously without reentrancy.
@@ -2423,7 +2424,9 @@ TEST_F(AgentServiceOriginGatingTest,
     EXPECT_FALSE(renderer_res.Get());
     // Late banner callback after pause is ignored and does not grant origin.
     std::move(pending_banner_cb).Run(true);
-    EXPECT_TRUE(service->GetTaskAllowedOrigins(id, "c1")->empty());
+    EXPECT_TRUE(service->GetAgent(id)
+                    ->conversations[0]
+                    .active_task->permissions.allowed_origins.empty());
 
     // New renderer navigations started AFTER pause still proceed.
     base::test::TestFuture<bool> post_pause_renderer_res;
@@ -2483,7 +2486,9 @@ TEST_F(AgentServiceOriginGatingTest,
     EXPECT_FALSE(renderer_res.Get());
     EXPECT_FALSE(service->RespondToNavigationReview(
         id, api_req, NavigationReviewDecision::kAllow));
-    EXPECT_TRUE(service->GetTaskAllowedOrigins(id, "c1")->empty());
+    EXPECT_TRUE(service->GetAgent(id)
+                    ->conversations[0]
+                    .active_task->permissions.allowed_origins.empty());
   }
 
   // 4) StopTask and SetConversations fail closed (false) for both API and
@@ -2596,159 +2601,52 @@ TEST(AgentServiceNavigationReviewTimeoutTest, SelfCriticTimeoutFailsClosed) {
       extension->id(), req_id, NavigationReviewDecision::kAllow));
 }
 
-TEST_F(AgentServiceTest, GetTaskAllowedOriginsTracksProvenanceAndPrecedence) {
+TEST_F(AgentServiceTest, GrantTaskOriginPermissionPrecedence) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
-  PrefService* pref_service = profile_.GetPrefs();
-  ASSERT_NE(nullptr, pref_service);
-
   const extensions::ExtensionId id =
       LoadAgentWithConversations(service, {"c1"});
+  ASSERT_TRUE(service->StartTask(id, "c1", Agent::Conversation::Task()));
 
-  // Unknown agent, unknown conversation, or no active task returns nullopt.
-  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins("unknown", "c1"));
-  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "missing"));
-  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "c1"));
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
 
-  const url::Origin kAgentOrigin =
-      url::Origin::Create(GURL("https://a-agent.example"));
-  const url::Origin kChromeOrigin =
-      url::Origin::Create(GURL("https://b-chrome.example"));
-  const url::Origin kUserOrigin =
-      url::Origin::Create(GURL("https://c-user.example"));
-  const url::Origin kSettingsOrigin =
-      url::Origin::Create(GURL("https://d-settings.example"));
-  const url::Origin kEnterpriseOrigin =
-      url::Origin::Create(GURL("https://e-enterprise.example"));
-  const url::Origin kDisallowedOrigin =
-      url::Origin::Create(GURL("https://f-disallowed.example"));
-
-  Agent::Conversation::Task task;
-  task.permissions.allowed_origins = {kChromeOrigin, kUserOrigin,
-                                      kEnterpriseOrigin, kDisallowedOrigin};
-  task.permissions.allowed_origin_sources = {
-      {kChromeOrigin, OriginPermissionSource::kChrome},
-      {kEnterpriseOrigin, OriginPermissionSource::kAgent},
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+  auto source_of = [&]() {
+    const Agent::Conversation::Permissions& permissions =
+        service->GetAgent(id)->conversations[0].active_task->permissions;
+    const OriginPermissionSource* source =
+        base::FindOrNull(permissions.allowed_origin_sources, origin);
+    EXPECT_NE(nullptr, source);
+    return *source;
   };
-  ASSERT_TRUE(service->StartTask(id, "c1", task));
 
   ASSERT_TRUE(service->GrantTaskOriginPermission(
-      id, "c1", kAgentOrigin, OriginPermissionSource::kAgent));
-  // Higher-precedence grant upgrades an existing task origin, while lower does
-  // not downgrade it.
+      id, "c1", origin, OriginPermissionSource::kAgent));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(OriginPermissionSource::kAgent, source_of());
+  EXPECT_FALSE(service->HasPersistedOriginPermission(id, origin));
+
+  // Repeating the same provenance does not notify again.
   ASSERT_TRUE(service->GrantTaskOriginPermission(
-      id, "c1", kChromeOrigin, OriginPermissionSource::kAgent));
-  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kSettingsOrigin));
-  ASSERT_TRUE(
-      prefs::AddAlwaysDisallowedOrigin(pref_service, kDisallowedOrigin));
-  EXPECT_FALSE(service->GrantTaskOriginPermission(
-      id, "c1", kDisallowedOrigin, OriginPermissionSource::kUser));
-  service->SetEnterprisePolicyAllowedOriginsForTesting(
-      {kEnterpriseOrigin, kDisallowedOrigin});
+      id, "c1", origin, OriginPermissionSource::kAgent));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(OriginPermissionSource::kAgent, source_of());
 
-  std::optional<std::vector<AllowedOriginEntry>> allowed =
-      service->GetTaskAllowedOrigins(id, "c1");
-  ASSERT_TRUE(allowed.has_value());
-  EXPECT_THAT(
-      *allowed,
-      testing::ElementsAre(
-          AllowedOriginEntry{kAgentOrigin, OriginPermissionSource::kAgent},
-          AllowedOriginEntry{kChromeOrigin, OriginPermissionSource::kChrome},
-          AllowedOriginEntry{kUserOrigin, OriginPermissionSource::kUser},
-          AllowedOriginEntry{kSettingsOrigin, OriginPermissionSource::kUser},
-          AllowedOriginEntry{kEnterpriseOrigin,
-                             OriginPermissionSource::kEnterprisePolicy}));
-
-  // Upgrading `kAgentOrigin` via settings elevates its reported source to
-  // `kUser`.
-  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kAgentOrigin));
-  allowed = service->GetTaskAllowedOrigins(id, "c1");
-  ASSERT_TRUE(allowed.has_value());
-  EXPECT_EQ(OriginPermissionSource::kUser, (*allowed)[0].granted_by);
-}
-
-TEST_F(AgentServiceTest, GetTaskAllowedOriginsSnapshotsOnStopTask) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-  PrefService* pref_service = profile_.GetPrefs();
-  ASSERT_NE(nullptr, pref_service);
-  const extensions::ExtensionId id =
-      LoadAgentWithConversations(service, {"c1", "c2"});
-
-  // Conversations that have never run a task have no allowed-origins snapshot.
-  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "c1"));
-  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "c2"));
-
-  const url::Origin kUserOrigin =
-      url::Origin::Create(GURL("https://a-user.example"));
-  const url::Origin kAgentOrigin =
-      url::Origin::Create(GURL("https://b-agent.example"));
-  const url::Origin kSettingsOrigin =
-      url::Origin::Create(GURL("https://c-settings.example"));
-  const url::Origin kLaterSettingsOrigin =
-      url::Origin::Create(GURL("https://d-later.example"));
-
-  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kSettingsOrigin));
-  Agent::Conversation::Task task;
-  task.permissions.allowed_origins = {kUserOrigin};
-  ASSERT_TRUE(service->StartTask(id, "c1", task));
+  // Upgrading kAgent -> kUser notifies and records a persisted grant.
   ASSERT_TRUE(service->GrantTaskOriginPermission(
-      id, "c1", kAgentOrigin, OriginPermissionSource::kAgent));
+      id, "c1", origin, OriginPermissionSource::kUser));
+  EXPECT_EQ(2, observer.change_count());
+  EXPECT_EQ(OriginPermissionSource::kUser, source_of());
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, origin));
 
-  // Stopping the task snapshots the effective allowed origins and sources.
-  ASSERT_TRUE(service->StopTask(id, "c1"));
-
-  // Subsequent changes to settings do not mutate the finished-task snapshot.
-  prefs::RemoveAlwaysAllowedOrigin(pref_service, kSettingsOrigin);
-  ASSERT_TRUE(
-      prefs::AddAlwaysAllowedOrigin(pref_service, kLaterSettingsOrigin));
-  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(pref_service, kUserOrigin));
-
-  std::optional<std::vector<AllowedOriginEntry>> snapshot =
-      service->GetTaskAllowedOrigins(id, "c1");
-  ASSERT_TRUE(snapshot.has_value());
-  EXPECT_THAT(
-      *snapshot,
-      testing::ElementsAre(
-          AllowedOriginEntry{kUserOrigin, OriginPermissionSource::kUser},
-          AllowedOriginEntry{kAgentOrigin, OriginPermissionSource::kAgent},
-          AllowedOriginEntry{kSettingsOrigin, OriginPermissionSource::kUser}));
-
-  // Mirroring conversation metadata via SetConversations preserves the
-  // snapshot on finished conversations.
-  Agent::Conversation updated_c1;
-  updated_c1.id = "c1";
-  updated_c1.title = u"Finished";
-  updated_c1.status = Agent::Conversation::Status::kFinished;
-  Agent::Conversation updated_c2;
-  updated_c2.id = "c2";
-  updated_c2.title = u"Second";
-  ASSERT_TRUE(service->SetConversations(id, {updated_c1, updated_c2}));
-  snapshot = service->GetTaskAllowedOrigins(id, "c1");
-  ASSERT_TRUE(snapshot.has_value());
-  EXPECT_EQ(3u, snapshot->size());
-
-  // Stopping a task with zero allowed origins snapshots an empty list rather
-  // than std::nullopt.
-  prefs::RemoveAlwaysAllowedOrigin(pref_service, kLaterSettingsOrigin);
-  ASSERT_TRUE(service->StartTask(id, "c2", Agent::Conversation::Task()));
-  ASSERT_TRUE(service->StopTask(id, "c2"));
-  std::optional<std::vector<AllowedOriginEntry>> empty_snapshot =
-      service->GetTaskAllowedOrigins(id, "c2");
-  ASSERT_TRUE(empty_snapshot.has_value());
-  EXPECT_THAT(*empty_snapshot, testing::IsEmpty());
-
-  // Starting a new task in `c1` replaces the finished-task snapshot with live
-  // origins for the new task.
-  prefs::RemoveAlwaysDisallowedOrigin(pref_service, kUserOrigin);
-  Agent::Conversation::Task next_task;
-  next_task.permissions.allowed_origins = {kLaterSettingsOrigin};
-  ASSERT_TRUE(service->StartTask(id, "c1", next_task));
-  std::optional<std::vector<AllowedOriginEntry>> live =
-      service->GetTaskAllowedOrigins(id, "c1");
-  ASSERT_TRUE(live.has_value());
-  EXPECT_THAT(*live, testing::ElementsAre(AllowedOriginEntry{
-                         kLaterSettingsOrigin, OriginPermissionSource::kUser}));
+  // A subsequent kAgent grant must not downgrade kUser or notify.
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      id, "c1", origin, OriginPermissionSource::kAgent));
+  EXPECT_EQ(2, observer.change_count());
+  EXPECT_EQ(OriginPermissionSource::kUser, source_of());
 }
 
 TEST_F(AgentServiceTest,

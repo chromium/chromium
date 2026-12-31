@@ -298,8 +298,9 @@ void AddRequestedOrigins(agents::AgentService& service,
     // `allowed_origins` with no explicit `allowed_origin_sources` entry.
     // Record `kAgent` unless the origin has a persisted grant: enterprise and
     // user always-allowed lists are re-checked dynamically on each navigation
-    // (and merged with higher precedence in `ComputeTaskAllowedOrigins()`), so
-    // removing an origin from those lists stops trusting it on an active task.
+    // (and override `kAgent` in `ComputeSnapshotAllowedOrigins()`),
+    // so removing an origin from those lists stops trusting it on an active
+    // task.
     if (inserted && !target.allowed_origin_sources.contains(origin)) {
       target.allowed_origin_sources[origin] =
           service.HasPersistedOriginPermission(extension_id, origin)

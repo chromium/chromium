@@ -26,22 +26,8 @@ enum class OriginPermissionSource {
   // Explicitly granted by the user (for example, via a permission prompt or
   // browser settings).
   kUser,
-  // Granted automatically by Chrome (for example, via auto-approve settings).
-  kChrome,
   // Granted by the agent's own self-critic review.
   kAgent,
-  // Granted by an enterprise policy.
-  kEnterprisePolicy,
-};
-
-// An origin an agent task is allowed to navigate to together with who granted
-// permission.
-struct AllowedOriginEntry {
-  url::Origin origin;
-  OriginPermissionSource granted_by = OriginPermissionSource::kUser;
-
-  friend bool operator==(const AllowedOriginEntry&,
-                         const AllowedOriginEntry&) = default;
 };
 
 // Computed profile-wide UI state for a tab aggregated across all agents
@@ -184,10 +170,6 @@ struct Agent {
     // Whether this completed (`kFinished`) or failed (`kFailed`) conversation
     // has not yet been seen by the user. Managed by `AgentService`.
     bool unseen = false;
-    // Snapshot of the effective allowed origins (and their grant sources)
-    // captured when this conversation's most recent task stopped via
-    // `StopTask()`, cleared when a new task starts. Managed by `AgentService`.
-    std::optional<std::vector<AllowedOriginEntry>> last_task_allowed_origins;
     // True for implicit task-only entries created by
     // `AgentService::StartStandaloneTask()`. Removed by `StopTask()` so
     // standalone tasks do not leave permanent `kOngoing` entries behind.

@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -640,13 +641,14 @@ class AgentSidePanelPermissionBrowserTest
   }
 
   std::optional<Agent::Conversation::Task> ActiveTask(
-      const extensions::ExtensionId& id) {
+      const extensions::ExtensionId& id,
+      std::string_view conversation_id = "c1") {
     const Agent* agent = GetAgent(id);
     if (!agent) {
       return std::nullopt;
     }
     for (const Agent::Conversation& conversation : agent->conversations) {
-      if (conversation.id == "c1") {
+      if (conversation.id == conversation_id) {
         return conversation.active_task;
       }
     }
@@ -1692,19 +1694,16 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
     ASSERT_TRUE(snap.has_value());
     EXPECT_THAT(snap->allowed_write_tabs, IsEmpty());
     // Neither origin has user/enterprise trust yet, so the v4 snapshot omits
-    // them while `GetTaskAllowedOrigins()` confirms `orig-b` was still added as
-    // a `kAgent` fast-path entry.
+    // them while the active task still records `orig-b` as a `kAgent` fast-path
+    // entry.
     EXPECT_THAT(snap->allowed_origins, IsEmpty());
-    auto all_origins = service->GetTaskAllowedOrigins(agent->id(), "v4-t1");
-    ASSERT_TRUE(all_origins.has_value());
-    EXPECT_THAT(
-        *all_origins,
-        testing::UnorderedElementsAre(
-            testing::Field(&AllowedOriginEntry::origin,
-                           url::Origin::Create(GURL("https://orig-a.example"))),
-            testing::Field(
-                &AllowedOriginEntry::origin,
-                url::Origin::Create(GURL("https://orig-b.example")))));
+    std::optional<Agent::Conversation::Task> task =
+        ActiveTask(agent->id(), "v4-t1");
+    ASSERT_TRUE(task.has_value());
+    EXPECT_THAT(task->permissions.allowed_origins,
+                testing::UnorderedElementsAre(
+                    url::Origin::Create(GURL("https://orig-a.example")),
+                    url::Origin::Create(GURL("https://orig-b.example"))));
 
     // Restore tab1 and orig-a.example (tab1's persisted grant from step 2
     // remains) so step 4 can test concurrent revocation while prompting for
@@ -1770,18 +1769,14 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
     EXPECT_THAT(
         snap->allowed_origins,
         ElementsAre(url::Origin::Create(GURL("https://orig-a.example"))));
-    auto all_origins = service->GetTaskAllowedOrigins(agent->id(), "v4-t1");
-    ASSERT_TRUE(all_origins.has_value());
-    EXPECT_THAT(
-        *all_origins,
-        testing::UnorderedElementsAre(
-            testing::Field(&AllowedOriginEntry::origin,
-                           url::Origin::Create(GURL("https://critic.example"))),
-            testing::Field(&AllowedOriginEntry::origin,
-                           url::Origin::Create(GURL("https://orig-a.example"))),
-            testing::Field(
-                &AllowedOriginEntry::origin,
-                url::Origin::Create(GURL("https://orig-b.example")))));
+    std::optional<Agent::Conversation::Task> task =
+        ActiveTask(agent->id(), "v4-t1");
+    ASSERT_TRUE(task.has_value());
+    EXPECT_THAT(task->permissions.allowed_origins,
+                testing::UnorderedElementsAre(
+                    url::Origin::Create(GURL("https://critic.example")),
+                    url::Origin::Create(GURL("https://orig-a.example")),
+                    url::Origin::Create(GURL("https://orig-b.example"))));
   }
 
   // 5) Downgrading tab2 from write->read (after revoking its persisted grant
@@ -1811,22 +1806,21 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
     EXPECT_THAT(
         snap->allowed_origins,
         ElementsAre(url::Origin::Create(GURL("https://orig-a.example"))));
-    auto all_origins = service->GetTaskAllowedOrigins(agent->id(), "v4-t1");
-    ASSERT_TRUE(all_origins.has_value());
-    EXPECT_THAT(
-        *all_origins,
-        testing::IsSupersetOf({
-            testing::AllOf(testing::Field(&AllowedOriginEntry::origin,
-                                          url::Origin::Create(
-                                              GURL("https://orig-a.example"))),
-                           testing::Field(&AllowedOriginEntry::granted_by,
-                                          OriginPermissionSource::kUser)),
-            testing::AllOf(testing::Field(&AllowedOriginEntry::origin,
-                                          url::Origin::Create(
-                                              GURL("https://critic.example"))),
-                           testing::Field(&AllowedOriginEntry::granted_by,
-                                          OriginPermissionSource::kAgent)),
-        }));
+    std::optional<Agent::Conversation::Task> task =
+        ActiveTask(agent->id(), "v4-t1");
+    ASSERT_TRUE(task.has_value());
+    const Agent::Conversation::Permissions& perms = task->permissions;
+    const url::Origin orig_a =
+        url::Origin::Create(GURL("https://orig-a.example"));
+    const url::Origin critic =
+        url::Origin::Create(GURL("https://critic.example"));
+    EXPECT_THAT(perms.allowed_origins, testing::IsSupersetOf({orig_a, critic}));
+    // `orig_a` retains its implicit `kUser` provenance (absent from
+    // `allowed_origin_sources`), while `critic` stays `kAgent`.
+    EXPECT_FALSE(perms.allowed_origin_sources.contains(orig_a));
+    EXPECT_THAT(perms.allowed_origin_sources,
+                testing::Contains(
+                    testing::Pair(critic, OriginPermissionSource::kAgent)));
 
     // Same-level tab add/remove also skips re-prompting without a persisted
     // grant.

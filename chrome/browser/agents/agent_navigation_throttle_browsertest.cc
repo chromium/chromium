@@ -830,13 +830,18 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(redirect_url));
   EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
 
-  // 4) Verify provenance recorded in `GetTaskAllowedOrigins()`.
-  std::optional<std::vector<AllowedOriginEntry>> allowed =
-      service()->GetTaskAllowedOrigins(ext->id(), "conv-1");
-  ASSERT_TRUE(allowed.has_value());
-  ASSERT_EQ(1u, allowed->size());
-  EXPECT_EQ(url::Origin::Create(allow_url), (*allowed)[0].origin);
-  EXPECT_EQ(OriginPermissionSource::kAgent, (*allowed)[0].granted_by);
+  // 4) Verify provenance recorded on the active task's permissions.
+  const Agent* agent = service()->GetAgent(ext->id());
+  ASSERT_NE(nullptr, agent);
+  ASSERT_EQ(1u, agent->conversations.size());
+  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
+  const Agent::Conversation::Permissions& task_perms =
+      agent->conversations[0].active_task->permissions;
+  const url::Origin allow_origin = url::Origin::Create(allow_url);
+  EXPECT_THAT(task_perms.allowed_origins, testing::ElementsAre(allow_origin));
+  ASSERT_TRUE(task_perms.allowed_origin_sources.contains(allow_origin));
+  EXPECT_EQ(OriginPermissionSource::kAgent,
+            task_perms.allowed_origin_sources.at(allow_origin));
 
   // 5) Pausing actuation lets user renderer navigations proceed even to
   // origins the self-critic would deny.
