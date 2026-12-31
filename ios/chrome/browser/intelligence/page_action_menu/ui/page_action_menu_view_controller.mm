@@ -51,6 +51,7 @@ const CGFloat kSmallButtonIconSize = 18;
 const CGFloat kSmallButtonImagePadding = 2;
 
 // Paddings and spacing
+const CGFloat kTitleSubtitleSpacing = 2;
 const CGFloat kSpacingSmall = 8;
 const CGFloat kSpacingMedium = 12;
 const CGFloat kSpacingLarge = 16;
@@ -441,6 +442,7 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
   ]];
   labelStack.axis = UILayoutConstraintAxisVertical;
   labelStack.alignment = UIStackViewAlignmentLeading;
+  labelStack.spacing = kTitleSubtitleSpacing;
   [buttonContentStack addArrangedSubview:labelStack];
 
   // Add trailing icon.
@@ -864,11 +866,12 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
 // Builds the main content sections including Reader Mode and feature rows.
 - (void)setupContent {
   // Reader mode section.
+  UIView* readerModeSection = nil;
   if ([self.mutator isReaderModeActive]) {
-    UIView* originalReaderModeSection = [self createReaderModeActiveSection];
-    [_contentStackView addArrangedSubview:originalReaderModeSection];
+    readerModeSection = [self createReaderModeActiveSection];
+    [_contentStackView addArrangedSubview:readerModeSection];
     [_contentStackView setCustomSpacing:kSpacingMedium
-                              afterView:originalReaderModeSection];
+                              afterView:readerModeSection];
   }
 
   // Create dedicated feature rows container.
@@ -877,10 +880,22 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
   _featureRowsStackView.translatesAutoresizingMaskIntoConstraints = NO;
   [_contentStackView addArrangedSubview:_featureRowsStackView];
 
-  [self rebuildFeatureRows];
+  [self setupFeatureRows];
 
   // Horizontal stack view for the side-by-side buttons.
   if ([self.mutator shouldShowFeatureEntryPoints]) {
+    UIView* lastActiveSection = _featureRowsStackView.hidden
+                                    ? readerModeSection
+                                    : _featureRowsStackView;
+    if (lastActiveSection) {
+      UIView* divider =
+          [self createDividerWithOrientation:UILayoutConstraintAxisHorizontal];
+      [_contentStackView addArrangedSubview:divider];
+      [_contentStackView setCustomSpacing:kStackViewMargins
+                                afterView:lastActiveSection];
+      [_contentStackView setCustomSpacing:kStackViewMargins afterView:divider];
+    }
+
     _smallButtonsStackView = [self createSmallButtonsStackView];
     [_contentStackView addArrangedSubview:_smallButtonsStackView];
     [_contentStackView setCustomSpacing:kStackViewMargins
@@ -989,13 +1004,8 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
   [NSLayoutConstraint activateConstraints:constraints];
 }
 
-// Rebuilds feature rows based on current availability state.
-- (void)rebuildFeatureRows {
-  // Clear existing feature rows.
-  for (UIView* view in _featureRowsStackView.arrangedSubviews) {
-    [_featureRowsStackView removeArrangedSubview:view];
-    [view removeFromSuperview];
-  }
+// Populates the feature rows once during initial setup.
+- (void)setupFeatureRows {
   _permissionDropdowns = [[NSMutableDictionary alloc] init];
   _permissionDisclaimers = [[NSMutableDictionary alloc] init];
 
@@ -1003,12 +1013,9 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
   NSArray<PageActionMenuFeature*>* activeFeatures =
       [self.mutator activeFeatures];
 
-  UIView* lastView = nil;
-
   for (PageActionMenuFeature* feature in activeFeatures) {
     UIView* featureRow = [self createFeatureRowWithData:feature];
     [_featureRowsStackView addArrangedSubview:featureRow];
-    lastView = featureRow;
 
     // Every dropdown permission row carries its own disclaimer.
     const BOOL hasDisclaimer =
@@ -1026,7 +1033,6 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
     [_featureRowsStackView addArrangedSubview:disclaimer];
     [_featureRowsStackView setCustomSpacing:kSpacingMedium
                                   afterView:disclaimer];
-    lastView = disclaimer;
   }
 
   // Add shared permission explanation if any toggle-based permission rows are
@@ -1034,17 +1040,6 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
   if ([self hasTogglePermissionFeatures:activeFeatures]) {
     UILabel* explanation = [self createPermissionExplanationLabel];
     [_featureRowsStackView addArrangedSubview:explanation];
-    lastView = explanation;
-  }
-
-  if (lastView && [self.mutator shouldShowFeatureEntryPoints]) {
-    UIView* divider =
-        [self createDividerWithOrientation:UILayoutConstraintAxisHorizontal];
-    [_featureRowsStackView addArrangedSubview:divider];
-    [_featureRowsStackView setCustomSpacing:kStackViewMargins
-                                  afterView:lastView];
-    [_featureRowsStackView setCustomSpacing:kStackViewMargins
-                                  afterView:divider];
   }
 
   if (_featureRowsStackView.arrangedSubviews.count > 0) {
@@ -1121,19 +1116,8 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
   UIView* iconView = [self createIconWithImage:feature.icon];
   [stackView addArrangedSubview:iconView];
 
-  UIStackView* labelsStack = [[UIStackView alloc] init];
-  labelsStack.axis = UILayoutConstraintAxisVertical;
-  labelsStack.alignment = UIStackViewAlignmentLeading;
-
-  UILabel* titleLabel = [self primaryLabel];
-  titleLabel.text = feature.title;
-  [labelsStack addArrangedSubview:titleLabel];
-
-  if (feature.subtitle && feature.subtitle.length > 0) {
-    UILabel* subtitleLabel = [self secondaryLabel];
-    subtitleLabel.text = feature.subtitle;
-    [labelsStack addArrangedSubview:subtitleLabel];
-  }
+  UIStackView* labelsStack =
+      [self createFeatureRowLabelsStackWithFeature:feature];
 
   [stackView addArrangedSubview:labelsStack];
 
@@ -1427,6 +1411,7 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
   UIStackView* labelsStack = [[UIStackView alloc] init];
   labelsStack.axis = UILayoutConstraintAxisVertical;
   labelsStack.alignment = UIStackViewAlignmentLeading;
+  labelsStack.spacing = kTitleSubtitleSpacing;
 
   UILabel* titleLabel = [self primaryLabel];
   titleLabel.text = feature.title;

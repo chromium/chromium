@@ -21,6 +21,7 @@
 #import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_options_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -46,6 +47,26 @@
 @end
 
 using chrome_test_util::FindViewById;
+using chrome_test_util::FindViewsWithPredicate;
+using chrome_test_util::IsSameDynamicColor;
+
+namespace {
+
+// Test view dimensions used to lay out the menu in unit tests.
+constexpr CGFloat kTestViewWidth = 390;
+constexpr CGFloat kTestViewHeight = 844;
+
+// Returns visible horizontal separator views inside `root`.
+NSArray<UIView*>* FindHorizontalDividers(UIView* root) {
+  UIColor* separator_color = [UIColor colorNamed:kSeparatorColor];
+  return FindViewsWithPredicate(root, ^BOOL(UIView* view) {
+    return [view isMemberOfClass:[UIView class]] && !view.hidden &&
+           CGRectGetWidth(view.bounds) > CGRectGetHeight(view.bounds) &&
+           IsSameDynamicColor(view.backgroundColor, separator_color);
+  });
+}
+
+}  // namespace
 
 // Test fixture for PageActionMenuViewController.
 class PageActionMenuViewControllerTest : public PlatformTest {
@@ -71,14 +92,7 @@ class PageActionMenuViewControllerTest : public PlatformTest {
         OCMProtocolMock(@protocol(ReaderModeOptionsCommands));
 
     // Initialize the view controller and inject mocks.
-    view_controller_ = [[PageActionMenuViewController alloc] init];
-    view_controller_.mutator = mock_mutator_;
-    view_controller_.delegate = mock_delegate_;
-    view_controller_.pageActionMenuHandler = mock_page_action_menu_handler_;
-    view_controller_.lensOverlayHandler = mock_lens_overlay_handler_;
-    view_controller_.readerModeHandler = mock_reader_mode_handler_;
-    view_controller_.readerModeOptionsHandler =
-        mock_reader_mode_options_handler_;
+    CreateViewController();
 
     // Stub mutator methods with defaults to avoid fragile tests.
     StubMutatorWithDefaults();
@@ -97,14 +111,42 @@ class PageActionMenuViewControllerTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
-  void StubMutatorWithDefaults() {
-    OCMStub([mock_mutator_ shouldShowFeatureEntryPoints]).andReturn(YES);
+  void CreateViewController() {
+    view_controller_ = [[PageActionMenuViewController alloc] init];
+    view_controller_.mutator = mock_mutator_;
+    view_controller_.delegate = mock_delegate_;
+    view_controller_.pageActionMenuHandler = mock_page_action_menu_handler_;
+    view_controller_.lensOverlayHandler = mock_lens_overlay_handler_;
+    view_controller_.readerModeHandler = mock_reader_mode_handler_;
+    view_controller_.readerModeOptionsHandler =
+        mock_reader_mode_options_handler_;
+  }
+
+  void StubMutatorWithDefaults(bool show_entry_points = true) {
+    OCMStub([mock_mutator_ shouldShowFeatureEntryPoints])
+        .andReturn(show_entry_points ? YES : NO);
 
     PageActionMenuContentEntryPoint* enabledEntryPoint =
         [[PageActionMenuContentEntryPoint alloc] initWithEnabled:YES];
     OCMStub([mock_mutator_ lensEntryPointForTraitCollection:[OCMArg any]])
         .andReturn(enabledEntryPoint);
     OCMStub([mock_mutator_ readerModeEntryPoint]).andReturn(enabledEntryPoint);
+  }
+
+  // Rebuilds and lays out `view_controller_` with a retained mutator stubbed
+  // for the given active sections and entry-point visibility.
+  void LayoutMenu(bool reader_mode_active,
+                  NSArray<PageActionMenuFeature*>* active_features,
+                  bool show_entry_points) {
+    mock_mutator_ = OCMProtocolMock(@protocol(PageActionMenuMutator));
+    StubMutatorWithDefaults(show_entry_points);
+    OCMStub([mock_mutator_ isReaderModeActive])
+        .andReturn(reader_mode_active ? YES : NO);
+    OCMStub([mock_mutator_ activeFeatures]).andReturn(active_features);
+    CreateViewController();
+    view_controller_.view.frame =
+        CGRectMake(0, 0, kTestViewWidth, kTestViewHeight);
+    [view_controller_.view layoutIfNeeded];
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -463,4 +505,36 @@ TEST_F(PageActionMenuViewControllerTest, PermissionStateChangedUpdatesUI) {
   NSString* expectedSettingTitle =
       l10n_util::GetNSString(IDS_IOS_PERMISSIONS_SETTING_NOT_ALLOWED);
   EXPECT_NSEQ(dropdownButton.accessibilityValue, expectedSettingTitle);
+}
+
+// Tests that a single horizontal divider is shown when at least one active
+// section appears above visible entry-point buttons, and omitted otherwise.
+TEST_F(PageActionMenuViewControllerTest,
+       ShowsHorizontalDividerAboveEntryPointsOnlyWithActiveSection) {
+  PageActionMenuFeature* translate_feature = [[PageActionMenuFeature alloc]
+      initWithFeatureType:PageActionMenuTranslate
+                    title:@"Translate"
+                     icon:[[UIImage alloc] init]
+               actionType:PageActionMenuSettingsAction];
+
+  LayoutMenu(/*reader_mode_active=*/true, @[], /*show_entry_points=*/true);
+  EXPECT_EQ(FindHorizontalDividers(view_controller_.view).count, 1u);
+
+  LayoutMenu(/*reader_mode_active=*/true, @[ translate_feature ],
+             /*show_entry_points=*/true);
+  EXPECT_EQ(FindHorizontalDividers(view_controller_.view).count, 1u);
+
+  LayoutMenu(/*reader_mode_active=*/false, @[ translate_feature ],
+             /*show_entry_points=*/true);
+  EXPECT_EQ(FindHorizontalDividers(view_controller_.view).count, 1u);
+
+  LayoutMenu(/*reader_mode_active=*/true, @[], /*show_entry_points=*/false);
+  EXPECT_EQ(FindHorizontalDividers(view_controller_.view).count, 0u);
+
+  LayoutMenu(/*reader_mode_active=*/false, @[ translate_feature ],
+             /*show_entry_points=*/false);
+  EXPECT_EQ(FindHorizontalDividers(view_controller_.view).count, 0u);
+
+  LayoutMenu(/*reader_mode_active=*/false, @[], /*show_entry_points=*/true);
+  EXPECT_EQ(FindHorizontalDividers(view_controller_.view).count, 0u);
 }
