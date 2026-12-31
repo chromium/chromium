@@ -177,15 +177,6 @@ void FileChooserImpl::OpenFileChooser(blink::mojom::FileChooserParamsPtr params,
     return;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  WebContents* web_contents =
-      WebContents::FromRenderFrameHost(render_frame_host());
-  if (!GetContentClient()->browser()->ShouldAllowSystemUiPopups(
-          web_contents)) {
-    std::move(callback).Run(nullptr);
-    return;
-  }
-#endif
   is_intercepted_by_devtools_ = false;
   callback_ = std::move(callback);
   is_directory_enumeration_ = false;
