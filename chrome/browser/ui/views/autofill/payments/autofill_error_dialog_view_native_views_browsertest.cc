@@ -224,7 +224,7 @@ IN_PROC_BROWSER_TEST_P(AutofillErrorDialogViewNativeViewsBrowserTest,
   base::HistogramTester histogram_tester;
 
   ShowUi("temporary");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   contents()->Close();
   base::RunLoop().RunUntilIdle();
 
@@ -248,7 +248,7 @@ IN_PROC_BROWSER_TEST_P(AutofillErrorDialogViewNativeViewsBrowserTest,
   base::HistogramTester histogram_tester;
 
   ShowUi("temporary");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetWindow()->Close();
   base::RunLoop().RunUntilIdle();
 
@@ -272,7 +272,7 @@ IN_PROC_BROWSER_TEST_P(AutofillErrorDialogViewNativeViewsBrowserTest,
   base::HistogramTester histogram_tester;
 
   ShowUi("temporary");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   GetDialogViews()->CancelDialog();
   base::RunLoop().RunUntilIdle();
 

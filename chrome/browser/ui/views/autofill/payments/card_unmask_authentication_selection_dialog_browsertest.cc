@@ -102,7 +102,7 @@ IN_PROC_BROWSER_TEST_F(
           CardUnmaskChallengeOptionType::kSmsOtp,
           CardUnmaskChallengeOptionType::kCvc}));
   ShowUi("");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
 
   // Select the CVC challenge option in the dialog.
   auto cvc_challenge_option = std::ranges::find_if(
@@ -175,7 +175,7 @@ IN_PROC_BROWSER_TEST_P(
   SetChallengeOptions(
       test::GetCardUnmaskChallengeOptions(GetChallengeOptionTypes()));
   ShowUi("");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetTabStripModel()->GetActiveWebContents()->Close();
   base::RunLoop().RunUntilIdle();
   EXPECT_THAT(
@@ -197,7 +197,7 @@ IN_PROC_BROWSER_TEST_P(
   SetChallengeOptions(
       test::GetCardUnmaskChallengeOptions(GetChallengeOptionTypes()));
   ShowUi("");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetWindow()->Close();
   base::RunLoop().RunUntilIdle();
   EXPECT_THAT(
@@ -219,7 +219,7 @@ IN_PROC_BROWSER_TEST_P(
   SetChallengeOptions(
       test::GetCardUnmaskChallengeOptions(GetChallengeOptionTypes()));
   ShowUi("");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   // Put the dialog in pending state.
   GetDialog()->Accept();
   // Close the browser while in pending state.

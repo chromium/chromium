@@ -50,12 +50,6 @@ class SelectBnplIssuerDialogBrowserTest
         base::DoNothing(), base::DoNothing());
   }
 
-  bool VerifyUi() override {
-    // TODO(crbug.com/363332740): Verify issuers list and other UI elements once
-    // implemented.
-    return true;
-  }
-
   void DismissUi() override { select_bnpl_issuer_dialog_controller_.reset(); }
 
   void SetIssuerContexts(std::vector<BnplIssuerContext> issuer_contexts) {

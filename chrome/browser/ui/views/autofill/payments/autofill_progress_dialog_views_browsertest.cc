@@ -118,7 +118,7 @@ IN_PROC_BROWSER_TEST_P(AutofillProgressDialogViewsBrowserTest,
                        CloseTabWhileDialogShowing) {
   base::HistogramTester histogram_tester;
   ShowUi(GetDialogTypeStringForLogging());
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   web_contents()->Close();
   base::RunLoop().RunUntilIdle();
   histogram_tester.ExpectUniqueSample(
@@ -137,7 +137,7 @@ IN_PROC_BROWSER_TEST_P(AutofillProgressDialogViewsBrowserTest,
                        CloseBrowserWhileDialogShowing) {
   base::HistogramTester histogram_tester;
   ShowUi(GetDialogTypeStringForLogging());
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetWindow()->Close();
   base::RunLoop().RunUntilIdle();
   histogram_tester.ExpectUniqueSample(
@@ -155,7 +155,7 @@ IN_PROC_BROWSER_TEST_P(AutofillProgressDialogViewsBrowserTest,
                        ClickCancelButton) {
   base::HistogramTester histogram_tester;
   ShowUi(GetDialogTypeStringForLogging());
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   auto* dialog_view = GetDialogView();
   ASSERT_TRUE(dialog_view);
   views::test::WidgetDestroyedWaiter destroyed_waiter(
@@ -178,7 +178,7 @@ IN_PROC_BROWSER_TEST_P(AutofillProgressDialogViewsBrowserTest,
                        CloseDialogWithConfirmation) {
   base::HistogramTester histogram_tester;
   ShowUi(GetDialogTypeStringForLogging());
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   auto* dialog_view = GetDialogView();
   ASSERT_TRUE(dialog_view);
   views::test::WidgetDestroyedWaiter destroyed_waiter(
@@ -218,7 +218,7 @@ IN_PROC_BROWSER_TEST_P(AutofillProgressDialogViewsBrowserTest,
             browser()->GetTabStripModel()->active_index(),
             TabCloseTypes::CLOSE_NONE);
       }));
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
 
   // Replacing the dialog destroys the old controller and invokes its cancel
   // callback, closing the tab synchronously.

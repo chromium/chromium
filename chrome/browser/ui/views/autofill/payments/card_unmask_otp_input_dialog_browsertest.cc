@@ -108,7 +108,7 @@ IN_PROC_BROWSER_TEST_P(CardUnmaskOtpInputDialogBrowserTest,
 IN_PROC_BROWSER_TEST_P(CardUnmaskOtpInputDialogBrowserTest,
                        CanCloseTabWhileDialogShowing) {
   ShowUi("");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetTabStripModel()->GetActiveWebContents()->Close();
   base::RunLoop().RunUntilIdle();
 }
@@ -117,7 +117,7 @@ IN_PROC_BROWSER_TEST_P(CardUnmaskOtpInputDialogBrowserTest,
 IN_PROC_BROWSER_TEST_P(CardUnmaskOtpInputDialogBrowserTest,
                        CanCloseBrowserWhileDialogShowing) {
   ShowUi("");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetWindow()->Close();
   base::RunLoop().RunUntilIdle();
 }
@@ -133,7 +133,7 @@ IN_PROC_BROWSER_TEST_P(CardUnmaskOtpInputDialogBrowserTest,
 IN_PROC_BROWSER_TEST_P(CardUnmaskOtpInputDialogBrowserTest,
                        MAYBE_LinkInvalidatesOnActivation) {
   ShowUi("");
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   // Link should be disabled on click.
   GetDialog()->OnNewCodeLinkClicked();
   EXPECT_FALSE(GetDialog()->NewCodeLinkIsEnabledForTesting());

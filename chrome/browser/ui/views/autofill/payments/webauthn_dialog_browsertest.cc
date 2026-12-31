@@ -81,7 +81,7 @@ IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest, InvokeUi_Offer) {
 IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
                        OfferDialog_CanCloseTabWhileDialogShowing) {
   ShowUi(kOfferDialogName);
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   web_contents()->Close();
   base::RunLoop().RunUntilIdle();
 }
@@ -90,7 +90,7 @@ IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
 IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
                        OfferDialog_CanCloseBrowserWhileDialogShowing) {
   ShowUi(kOfferDialogName);
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetWindow()->Close();
   base::RunLoop().RunUntilIdle();
 }
@@ -99,7 +99,7 @@ IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
 IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
                        OfferDialog_ClickCancelButton) {
   ShowUi(kOfferDialogName);
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   GetWebauthnDialogView()->CancelDialog();
   base::RunLoop().RunUntilIdle();
 }
@@ -111,7 +111,7 @@ IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest, InvokeUi_Verify) {
 IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
                        VerifyPendingDialog_CanCloseTabWhileDialogShowing) {
   ShowUi(kVerifyDialogName);
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   web_contents()->Close();
   base::RunLoop().RunUntilIdle();
 }
@@ -120,7 +120,7 @@ IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
 IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
                        VerifyPendingDialog_CanCloseBrowserWhileDialogShowing) {
   ShowUi(kVerifyDialogName);
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   browser()->GetWindow()->Close();
   base::RunLoop().RunUntilIdle();
 }
@@ -129,7 +129,7 @@ IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
 IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
                        VerifyPendingDialog_VerificationFinishes) {
   ShowUi(kVerifyDialogName);
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   controller()->CloseDialog();
   base::RunLoop().RunUntilIdle();
 }
@@ -138,7 +138,7 @@ IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
 IN_PROC_BROWSER_TEST_F(WebauthnDialogBrowserTest,
                        VerifyPendingDialog_ClickCancelButton) {
   ShowUi(kVerifyDialogName);
-  VerifyUi();
+  ASSERT_TRUE(VerifyUi());
   GetWebauthnDialogView()->CancelDialog();
   base::RunLoop().RunUntilIdle();
 }
