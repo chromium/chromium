@@ -1807,6 +1807,42 @@ TEST_F(ActorLoginDelegateImplTest, AuthorizeFillingAbortsOnPrimaryPageChanged) {
   EXPECT_EQ(future.Get().error(), AuthorizeFillingError::kPageChanged);
 }
 
+// The page changes when the password is already on its way to the caller.
+TEST_F(ActorLoginDelegateImplTest,
+       AuthorizeFillingDropsPasswordOnPrimaryPageChanged) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  const GURL url(kTestUrl);
+  const url::Origin origin = url::Origin::Create(url);
+  client_.profile_store()->AddLogin(password_manager::FromPasswordForm(
+      CreateSavedPasswordForm(url, kTestUsername, u"password")));
+
+  // This is the last check before the password is returned. The task posted
+  // here runs before the one that delivers the password.
+  base::test::TestFuture<PasswordOrError> next_future;
+  const auto change_page = [&]() {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          delegate_->OnPrimaryPageChanged();
+          delegate_->AuthorizeFilling(
+              CreateTestCredential(u"unsaved_user", url, origin),
+              mock_driver_.AsWeakPtr(), next_future.GetCallback());
+        }));
+    return false;
+  };
+  ON_CALL(client_, IsReauthBeforeFillingRequired).WillByDefault(change_page);
+
+  base::test::TestFuture<PasswordOrError> future;
+  delegate_->AuthorizeFilling(CreateTestCredential(kTestUsername, url, origin),
+                              mock_driver_.AsWeakPtr(), future.GetCallback());
+
+  EXPECT_EQ(future.Get(),
+            base::unexpected(AuthorizeFillingError::kPageChanged));
+  // The password isn't delivered to the next request either.
+  EXPECT_EQ(next_future.Get(),
+            base::unexpected(AuthorizeFillingError::kInvalidCredential));
+}
+
 TEST_F(ActorLoginDelegateImplTest,
        AuthorizeFillingDoesNotAffectAttemptedLogin) {
   base::test::ScopedFeatureList feature_list;

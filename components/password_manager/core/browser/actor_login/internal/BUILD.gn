@@ -42,6 +42,7 @@ source_set("delegate") {
   deps = [
     ":permission_cleaner",
     "//base",
+    "//components/affiliations/core/browser/domain_matching",
     "//components/device_reauth",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/password_manager/core/browser",
@@ -116,6 +117,7 @@ source_set("unit_tests") {
     "actor_login_credential_filler_unittest.cc",
     "actor_login_delegate_impl_unittest.cc",
     "actor_login_duplicate_permission_cleaner_unittest.cc",
+    "actor_login_filling_authorizer_unittest.cc",
     "actor_login_get_credentials_helper_unittest.cc",
     "actor_login_password_credentials_fetcher_unittest.cc",
     "actor_login_permission_service_impl_unittest.cc",
