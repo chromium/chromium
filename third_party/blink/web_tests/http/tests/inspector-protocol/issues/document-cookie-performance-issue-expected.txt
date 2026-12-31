@@ -1,4 +1,5 @@
 Tests that performance issues are reported for document.cookie access
+Issues before enable: 0
 Inspector issue: {
     issue : {
         code : PerformanceIssue

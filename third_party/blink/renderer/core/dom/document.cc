@@ -7150,11 +7150,6 @@ String Document::cookie(ScriptState* script_state,
 
   CountUse(WebFeature::kCookieGet);
 
-  // Report PerformanceIssue for DevTools
-  if (auto* execution_context = GetExecutionContext()) {
-    AuditsIssue::ReportDocumentCookiePerformanceIssue(execution_context);
-  }
-
   if (!dom_window_->GetSecurityOrigin()->CanAccessCookies()) {
     if (dom_window_->IsSandboxed(
             network::mojom::blink::WebSandboxFlags::kOrigin)) {
@@ -7169,6 +7164,15 @@ String Document::cookie(ScriptState* script_state,
     return String();
   } else if (dom_window_->GetSecurityOrigin()->IsLocal()) {
     CountUse(WebFeature::kFileAccessedCookies);
+  }
+
+  // Only report PerformanceIssue when an audits agent is attached to avoid
+  // capturing a stack trace and filling InspectorIssueStorage on every
+  // document.cookie read.
+  if (HasInspectorAuditsAgents(*this)) {
+    if (auto* execution_context = GetExecutionContext()) {
+      AuditsIssue::ReportDocumentCookiePerformanceIssue(execution_context);
+    }
   }
 
   return cookie_jar_->Cookies();
