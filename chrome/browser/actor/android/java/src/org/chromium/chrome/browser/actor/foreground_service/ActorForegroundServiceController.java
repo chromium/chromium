@@ -202,7 +202,7 @@ public interface ActorForegroundServiceController {
 
     /**
      * Returns true if there is a visible Chrome activity that has one of the tabs, the given task
-     * is acting on.
+     * is acting on. If {@code tabIds} is empty, only the focused activity is considered.
      */
     boolean isActivityVisibleForTabs(Set<Integer> tabIds);
 

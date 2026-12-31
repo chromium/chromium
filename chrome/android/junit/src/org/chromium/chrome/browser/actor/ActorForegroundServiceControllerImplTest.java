@@ -19,6 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.Activity;
 import android.app.Notification;
 import android.app.PictureInPictureParams;
 import android.content.Intent;
@@ -45,12 +46,17 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.UserDataHost;
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
+import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -71,11 +77,16 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 /** Unit tests for {@link ActorForegroundServiceControllerImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ActorForegroundServiceControllerImplTest {
+    private static final int CHROME_WINDOW_ID = 1;
+    private static final int OTHER_WINDOW_ID = 2;
+
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private ActorBackgroundActuationManager mMockBackgroundManager;
@@ -84,24 +95,34 @@ public class ActorForegroundServiceControllerImplTest {
     @Mock private ActorForegroundServiceImpl.LocalBinder mBinder;
     @Mock private Notification mNotification;
     @Mock private TabModelSelector mTabModelSelector;
+    @Mock private TabModelSelector mOtherWindowTabModelSelector;
+    @Mock private TabWindowManager mTabWindowManager;
     @Mock private Tab mTab;
     @Mock private Profile mProfile;
 
+    private final SettableNonNullObservableSupplier<Boolean> mChromeWindowOcclusionSupplier =
+            ObservableSuppliers.createNonNull(false);
+    // UnownedUserDataHost holds attached values weakly, so the test keeps them alive.
+    private final List<NonNullObservableSupplier<TabModelSelector>> mSelectorSuppliers =
+            new ArrayList<>();
+
     private ActorForegroundServiceControllerImpl mController;
-    // Not created: production only checks its type and Activity state, and reads
-    // getWindowAndroid(), which is irrelevant since TabModelSelectorSupplier is overridden.
+    // Not created: production only checks its type and Activity state, and reads the test
+    // WindowAndroid that carries the window's TabModelSelector and occlusion state.
     private TestAsyncInitializationActivity mChromeActivity;
     private ShadowApplication mShadowApplication;
 
     @Before
     public void setUp() {
         mController = new ActorForegroundServiceControllerImpl();
-        mChromeActivity = Robolectric.buildActivity(TestAsyncInitializationActivity.class).get();
+        mChromeActivity =
+                createTabbedWindow(
+                        mTabModelSelector, CHROME_WINDOW_ID, mChromeWindowOcclusionSupplier);
         mShadowApplication = shadowOf(RuntimeEnvironment.getApplication());
         when(mBinder.getService()).thenReturn(mServiceImpl);
         ApplicationStatus.destroyForJUnitTests();
         ApplicationStatus.initialize(RuntimeEnvironment.getApplication());
-        TabModelSelectorSupplier.setInstanceForTesting(mTabModelSelector);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         ActorKeyedServiceFactory.setForTesting(mMockActorService);
     }
 
@@ -109,7 +130,6 @@ public class ActorForegroundServiceControllerImplTest {
     public void tearDown() {
         DeviceInfo.resetIsDesktopForTesting();
         ActorKeyedServiceFactory.setForTesting(null);
-        TabModelSelectorSupplier.setInstanceForTesting(null);
         ApplicationStatus.destroyForJUnitTests();
     }
 
@@ -446,6 +466,65 @@ public class ActorForegroundServiceControllerImplTest {
         ApplicationStatus.onStateChangeForTesting(settingsActivity, ActivityState.CREATED);
         ApplicationStatus.onStateChangeForTesting(settingsActivity, ActivityState.RESUMED);
         assertFalse(mController.isActivityVisibleForTabs(Collections.singleton(123)));
+    }
+
+    @Test
+    public void testIsActivityVisibleForTabs_UnfocusedTabbedWindowHostsTab() {
+        int tabId = 123;
+        when(mTabModelSelector.getTabById(tabId)).thenReturn(mTab);
+        Activity focusedWindow = focusOtherTabbedWindowNextToChromeWindow();
+        assertEquals(focusedWindow, ApplicationStatus.getLastTrackedFocusedActivity());
+
+        assertTrue(mController.isActivityVisibleForTabs(Collections.singleton(tabId)));
+    }
+
+    @Test
+    public void testIsActivityVisibleForTabs_StoppedUnfocusedWindowHostsTab() {
+        int tabId = 123;
+        when(mTabModelSelector.getTabById(tabId)).thenReturn(mTab);
+        focusOtherTabbedWindowNextToChromeWindow();
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.PAUSED);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.STOPPED);
+
+        assertFalse(mController.isActivityVisibleForTabs(Collections.singleton(tabId)));
+    }
+
+    @Test
+    public void testIsActivityVisibleForTabs_EmptyTabsIgnoresUnfocusedWindow() {
+        focusOtherTabbedWindowNextToChromeWindow();
+        assertTrue(mController.isActivityVisibleForTabs(Collections.emptySet()));
+
+        when(mOtherWindowTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(true);
+
+        assertFalse(mController.isActivityVisibleForTabs(Collections.emptySet()));
+    }
+
+    @Test
+    public void testIsActivityVisibleForTabs_OccludedWindow() {
+        int tabId = 123;
+        when(mTabModelSelector.getTabById(tabId)).thenReturn(mTab);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.RESUMED);
+        assertTrue(mController.isActivityVisibleForTabs(Collections.singleton(tabId)));
+
+        mChromeWindowOcclusionSupplier.set(true);
+
+        assertFalse(mController.isActivityVisibleForTabs(Collections.singleton(tabId)));
+    }
+
+    @Test
+    public void testIsActivityVisibleForTabs_CustomTabOrWebappWindow() {
+        int tabId = 123;
+        when(mTabModelSelector.getTabById(tabId)).thenReturn(mTab);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.RESUMED);
+        assertTrue(mController.isActivityVisibleForTabs(Collections.emptySet()));
+
+        when(mTabWindowManager.getWindowIdForSelector(mTabModelSelector))
+                .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
+
+        assertFalse(mController.isActivityVisibleForTabs(Collections.emptySet()));
+        assertFalse(mController.isActivityVisibleForTabs(Collections.singleton(tabId)));
     }
 
     @Test
@@ -898,6 +977,39 @@ public class ActorForegroundServiceControllerImplTest {
                 mController.getBackgroundActuationManager());
         verify(mMockActorService).setTabReady(mTab, "test-message-id");
         verify(mMockActorService, never()).notifyBackgroundSetupFailed(any());
+    }
+
+    private TestAsyncInitializationActivity createTabbedWindow(
+            TabModelSelector selector,
+            int windowId,
+            SettableNonNullObservableSupplier<Boolean> occlusionSupplier) {
+        ActivityWindowAndroid window = mock(ActivityWindowAndroid.class);
+        UnownedUserDataHost host = new UnownedUserDataHost();
+        when(window.getUnownedUserDataHost()).thenReturn(host);
+        when(window.getOcclusionSupplier()).thenReturn(occlusionSupplier);
+        NonNullObservableSupplier<TabModelSelector> selectorSupplier =
+                ObservableSuppliers.createNonNull(selector);
+        mSelectorSuppliers.add(selectorSupplier);
+        TabModelSelectorSupplier.attach(host, selectorSupplier);
+        when(mTabWindowManager.getWindowIdForSelector(selector)).thenReturn(windowId);
+
+        TestAsyncInitializationActivity activity =
+                Robolectric.buildActivity(TestAsyncInitializationActivity.class).get();
+        activity.setWindowAndroidForTesting(window);
+        return activity;
+    }
+
+    private Activity focusOtherTabbedWindowNextToChromeWindow() {
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.RESUMED);
+        TestAsyncInitializationActivity otherWindow =
+                createTabbedWindow(
+                        mOtherWindowTabModelSelector,
+                        OTHER_WINDOW_ID,
+                        ObservableSuppliers.createNonNull(false));
+        ApplicationStatus.onStateChangeForTesting(otherWindow, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(otherWindow, ActivityState.RESUMED);
+        return otherWindow;
     }
 
     public ServiceConnection getServiceConnectionForTesting() {

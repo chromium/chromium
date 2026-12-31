@@ -266,18 +266,43 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
 
     private boolean isActivityVisibleForTabs(Set<Integer> tabIds, boolean allowNtp) {
         ThreadUtils.assertOnUiThread();
-        Activity activity = ApplicationStatus.getLastTrackedFocusedActivity();
+        // TODO(crbug.com/494093802): When the task first starts and ends, getTabs is empty, so
+        // there is no way to tell which window shows the task. Only trust the focused window then.
+        if (tabIds.isEmpty()) {
+            Activity focusedActivity = ApplicationStatus.getLastTrackedFocusedActivity();
+            return focusedActivity != null
+                    && isWindowVisibleForTabs(focusedActivity, tabIds, allowNtp);
+        }
 
-        // An activity is considered visible for a task if it is a ChromeTabbedActivity that is not
-        // in PiP. Since we cannot directly reference ChromeTabbedActivity, we use the
-        // TabModelSelector to determine relevance: the activity must host at least one of the
-        // task's tabs. If the task is generic (has no tabs), it is considered not visible.
+        // Check every window, not just the focused one: in split screen and desktop windowing,
+        // unfocused windows stay visible.
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (isWindowVisibleForTabs(activity, tabIds, allowNtp)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isWindowVisibleForTabs(
+            Activity activity, Set<Integer> tabIds, boolean allowNtp) {
         if (!(activity instanceof AsyncInitializationActivity asyncInitActivity)) return false;
         if (!isActivityVisible(asyncInitActivity)) return false;
 
-        TabModelSelector selector =
-                TabModelSelectorSupplier.getValueOrNullFrom(asyncInitActivity.getWindowAndroid());
-        if (selector == null || selector.isIncognitoBrandedModelSelected()) return false;
+        // Only set when window occlusion optimizations are enabled. Covers desktop windows that
+        // stay resumed while another window fully covers them.
+        WindowAndroid window = asyncInitActivity.getWindowAndroid();
+        if (window == null || window.getOcclusionSupplier().get()) return false;
+
+        // Custom tabs and webapps also have a TabModelSelector, but only tabbed windows get a
+        // TabWindowManager window ID.
+        TabModelSelector selector = TabModelSelectorSupplier.getValueOrNullFrom(window);
+        TabWindowManager tabWindowManager = TabWindowManagerSingleton.getInstanceIfCreated();
+        if (selector == null
+                || selector.isIncognitoBrandedModelSelected()
+                || tabWindowManager == null
+                || tabWindowManager.getWindowIdForSelector(selector)
+                        == TabWindowManager.INVALID_WINDOW_ID) {
+            return false;
+        }
 
         // If the user is on the NTP, there are no visible indicators of a background task, so
         // treat it as not visible unless allowNtp is enabled for this NTP tab (or tabIds is empty).
@@ -288,9 +313,6 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
             if (!isNtpAllowed) return false;
         }
 
-        // TODO(crbug.com/494093802): When the task first starts and ends, getTabs is empty. This
-        // check is neccesarry to ensure that we have silent notifications when the user is on the
-        // CTA that the task is being performed on.
         if (tabIds.isEmpty()) return true;
 
         for (int tabId : tabIds) {

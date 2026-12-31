@@ -6,8 +6,10 @@ package org.chromium.chrome.browser.actor;
 
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.supplier.OneshotSupplierImpl;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.ui.base.ActivityWindowAndroid;
 
 /**
  * Minimal concrete {@link AsyncInitializationActivity}, since production code checks for that type.
@@ -16,6 +18,7 @@ import org.chromium.chrome.browser.profiles.ProfileProvider;
  */
 class TestAsyncInitializationActivity extends AsyncInitializationActivity {
     private boolean mDestroyedForTesting;
+    private @Nullable ActivityWindowAndroid mWindowAndroidForTesting;
 
     @Override
     public boolean shouldStartGpuProcess() {
@@ -39,5 +42,17 @@ class TestAsyncInitializationActivity extends AsyncInitializationActivity {
 
     void setDestroyedForTesting(boolean destroyed) {
         mDestroyedForTesting = destroyed;
+    }
+
+    // The real WindowAndroid is created in onCreate(), which can't run here.
+    @Override
+    public @Nullable ActivityWindowAndroid getWindowAndroid() {
+        return mWindowAndroidForTesting != null
+                ? mWindowAndroidForTesting
+                : super.getWindowAndroid();
+    }
+
+    void setWindowAndroidForTesting(ActivityWindowAndroid windowAndroid) {
+        mWindowAndroidForTesting = windowAndroid;
     }
 }
