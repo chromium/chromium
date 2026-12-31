@@ -154,6 +154,8 @@ class RemoteDatabaseManagerTest
   void TearDown() override {
     db_->StopOnUIThread(/*shutdown=*/false);
     db_ = nullptr;
+    SafeBrowsingApiHandlerBridge::GetInstance().SetInterceptorForTesting(
+        nullptr);
     safe_browsing::test::WithMockSafeBrowsingApiHandler::TearDown();
   }
 
