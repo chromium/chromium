@@ -4,6 +4,8 @@
 
 package org.chromium.components.webauthn;
 
+import static org.chromium.components.webauthn.WebauthnModeProvider.isChrome;
+
 import android.content.Context;
 
 import org.chromium.base.ContextUtils;
@@ -43,14 +45,20 @@ public class AuthenticatorFactory implements InterfaceFactory<@Nullable Authenti
             return null;
         }
 
-        WindowAndroid window = webContents.getTopLevelNativeWindow();
         Context context = null;
-        // In practice, `window` is sometimes null for unclear reasons (crbug.com/1459476).
-        if (window != null) {
-            context = window.getActivity().get();
-        }
-        if (context == null) {
-            context = ContextUtils.getApplicationContext();
+        FidoIntentSender intentSender;
+        if (isChrome(webContents)) {
+            WindowAndroid window = webContents.getTopLevelNativeWindow();
+            // In practice, `window` is sometimes null for unclear reasons (crbug.com/1459476).
+            if (window != null) {
+                context = window.getActivity().get();
+            }
+            if (context == null) {
+                context = ContextUtils.getApplicationContext();
+            }
+            intentSender = new AuthenticatorImpl.WindowIntentSender(window);
+        } else {
+            intentSender = new AuthenticatorImpl.WebViewIntentSender(webContents);
         }
 
         CreateConfirmationUiDelegate createConfirmationUiDelegate =
@@ -59,7 +67,7 @@ public class AuthenticatorFactory implements InterfaceFactory<@Nullable Authenti
         return new AuthenticatorImpl(
                 context,
                 webContents,
-                new AuthenticatorImpl.WindowIntentSender(window),
+                intentSender,
                 createConfirmationUiDelegate,
                 mRenderFrameHost,
                 topOrigin);

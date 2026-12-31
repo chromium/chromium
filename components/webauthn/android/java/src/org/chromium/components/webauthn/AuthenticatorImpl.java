@@ -11,13 +11,16 @@ import static org.chromium.components.webauthn.WebauthnLogger.updateLogState;
 import static org.chromium.components.webauthn.WebauthnModeProvider.isChrome;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentSender.SendIntentException;
 import android.os.Bundle;
 import android.util.Pair;
 
 import org.chromium.base.Callback;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.blink.mojom.Authenticator;
@@ -85,7 +88,8 @@ public final class AuthenticatorImpl implements Authenticator, AuthenticationCon
     /**
      * Builds the Authenticator service implementation.
      *
-     * @param context The context of the AndroidWindow that triggered this operation.
+     * @param context The context of the AndroidWindow that triggered this operation, or null to
+     *     resolve the live Activity dynamically from {@code webContents}.
      * @param webContents The WebContents that triggered this operation, used to determine the
      *     WebAuthn mode and visibility. May be null.
      * @param intentSender The interface that will be used to start {@link Intent}s from Play
@@ -662,9 +666,36 @@ public final class AuthenticatorImpl implements Authenticator, AuthenticationCon
         close();
     }
 
+    private static boolean isActivityUsable(@Nullable Activity activity) {
+        return activity != null && !activity.isDestroyed() && !activity.isFinishing();
+    }
+
+    /** Resolves a live {@link Activity} from {@code window}, unwrapping context wrappers. */
+    static @Nullable Activity resolveActivityContext(@Nullable WindowAndroid window) {
+        if (window == null) {
+            return null;
+        }
+        Context windowContext = window.getContext().get();
+        if (windowContext != null) {
+            Activity activity = ContextUtils.activityFromContext(windowContext);
+            return isActivityUsable(activity) ? activity : null;
+        }
+        Activity activity = window.getActivity().get();
+        return isActivityUsable(activity) ? activity : null;
+    }
+
     @Override
     public @Nullable Context getContext() {
-        return mContext;
+        if (mContext != null) {
+            return mContext;
+        }
+        if (mWebContents != null && !mWebContents.isDestroyed()) {
+            Activity liveActivity = resolveActivityContext(mWebContents.getTopLevelNativeWindow());
+            if (liveActivity != null) {
+                return liveActivity;
+            }
+        }
+        return ContextUtils.getApplicationContext();
     }
 
     @Override
@@ -716,6 +747,48 @@ public final class AuthenticatorImpl implements Authenticator, AuthenticationCon
             public void onIntentCompleted(int resultCode, @Nullable Intent data) {
                 mCallback.onResult(new Pair<>(resultCode, data));
             }
+        }
+    }
+
+    /**
+     * Implements {@link FidoIntentSender} for WebView by launching directly from the live {@link
+     * Activity}. WebView FIDO2 requests receive responses via {@code ResultReceiver} rather than
+     * {@link Activity#onActivityResult}, and launching via {@code startIntentSenderForResult} with
+     * a non-negative request code keeps {@link Activity#getCallingActivity()} populated.
+     */
+    static class WebViewIntentSender implements FidoIntentSender {
+        // Non-negative request code (matching IntentRequestTrackerImpl's prefix) so Android
+        // populates getCallingActivity() for the target PendingIntent.
+        private static final int WEBVIEW_INTENT_REQUEST_CODE = 1000;
+
+        private final WebContents mWebContents;
+
+        WebViewIntentSender(WebContents webContents) {
+            mWebContents = webContents;
+        }
+
+        @Override
+        public boolean showIntent(
+                PendingIntent intent, Callback<Pair<Integer, @Nullable Intent>> callback) {
+            if (mWebContents.isDestroyed()) {
+                return false;
+            }
+            Activity liveActivity = resolveActivityContext(mWebContents.getTopLevelNativeWindow());
+            if (liveActivity == null) {
+                return false;
+            }
+            try {
+                liveActivity.startIntentSenderForResult(
+                        intent.getIntentSender(),
+                        WEBVIEW_INTENT_REQUEST_CODE,
+                        new Intent(),
+                        0,
+                        0,
+                        0);
+            } catch (SendIntentException e) {
+                return false;
+            }
+            return true;
         }
     }
 }

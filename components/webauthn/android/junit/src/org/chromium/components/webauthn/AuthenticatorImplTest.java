@@ -5,7 +5,10 @@
 package org.chromium.components.webauthn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,6 +19,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.IntentSender;
+import android.content.IntentSender.SendIntentException;
+import android.content.MutableContextWrapper;
 import android.os.Build;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -30,7 +39,10 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.TriState;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -46,6 +58,7 @@ import org.chromium.blink.mojom.Mediation;
 import org.chromium.blink.mojom.PublicKeyCredentialCreationOptions;
 import org.chromium.blink.mojom.PublicKeyCredentialRequestOptions;
 import org.chromium.blink.mojom.WebAuthnClientCapability;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.ukm.UkmRecorder;
 import org.chromium.components.ukm.UkmRecorderJni;
 import org.chromium.components.webauthn.cred_man.CredManSupportProvider;
@@ -53,8 +66,16 @@ import org.chromium.content_public.browser.LifecycleState;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.Visibility;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.WebContentsStatics;
+import org.chromium.ui.base.ActivityWindowAndroid;
+import org.chromium.ui.base.IntentRequestTracker;
+import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 import org.chromium.url.Origin;
+
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Tests for {@link AuthenticatorImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -764,5 +785,266 @@ public class AuthenticatorImplTest {
             mAuthenticator.getCredential(options, mock(Authenticator.GetCredential_Response.class));
             watcher.assertExpected();
         }
+    }
+
+    @Test
+    public void testGetContext_resolvesLiveActivityAcrossMutableContextAndAdopt() {
+        when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.BROWSER);
+        when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.NONE);
+
+        Activity initialActivity = Robolectric.buildActivity(Activity.class).create().get();
+        Activity swappedActivity = Robolectric.buildActivity(Activity.class).create().get();
+        MutableContextWrapper wrapper = new MutableContextWrapper(initialActivity);
+
+        WindowAndroid window = mock(WindowAndroid.class);
+        when(window.getContext()).thenReturn(new WeakReference<>(wrapper));
+        when(window.getActivity()).thenReturn(new WeakReference<>(initialActivity));
+        when(mWebContents.getTopLevelNativeWindow()).thenReturn(window);
+
+        AuthenticatorImpl dynamicAuthenticator =
+                new AuthenticatorImpl(
+                        /* context= */ null,
+                        mWebContents,
+                        mIntentSender,
+                        /* createConfirmationUiDelegate= */ null,
+                        mRenderFrameHost,
+                        mTopOrigin);
+
+        assertEquals(initialActivity, dynamicAuthenticator.getContext());
+
+        // Simulates MutableContextWrapper.setBaseContext() while WindowAndroid.getActivity() still
+        // holds the original Activity.
+        wrapper.setBaseContext(swappedActivity);
+        assertEquals(swappedActivity, dynamicAuthenticator.getContext());
+
+        // Simulates moving WebContents to a new WindowAndroid.
+        Activity adoptedActivity = Robolectric.buildActivity(Activity.class).create().get();
+        WindowAndroid newWindow = mock(WindowAndroid.class);
+        when(newWindow.getContext()).thenReturn(new WeakReference<>(adoptedActivity));
+        when(newWindow.getActivity()).thenReturn(new WeakReference<>(adoptedActivity));
+        when(mWebContents.getTopLevelNativeWindow()).thenReturn(newWindow);
+        assertEquals(adoptedActivity, dynamicAuthenticator.getContext());
+
+        // Destroyed WebContents falls back to ApplicationContext.
+        when(mWebContents.isDestroyed()).thenReturn(true);
+        assertEquals(ContextUtils.getApplicationContext(), dynamicAuthenticator.getContext());
+
+        // Non-null initial context (Chrome) keeps returning the bound context without dynamic
+        // resolution.
+        assertEquals(ApplicationProvider.getApplicationContext(), mAuthenticator.getContext());
+    }
+
+    @Test
+    public void testGetContext_skipsDestroyedOrFinishingActivityAndFallsBackToAppContext() {
+        when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.BROWSER);
+        when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.NONE);
+
+        Activity destroyedActivity =
+                Robolectric.buildActivity(Activity.class).create().destroy().get();
+        MutableContextWrapper wrapper =
+                new MutableContextWrapper(ApplicationProvider.getApplicationContext());
+
+        WindowAndroid window = mock(WindowAndroid.class);
+        when(window.getContext()).thenReturn(new WeakReference<>(wrapper));
+        when(window.getActivity()).thenReturn(new WeakReference<>(destroyedActivity));
+        when(mWebContents.getTopLevelNativeWindow()).thenReturn(window);
+
+        AuthenticatorImpl authenticator =
+                new AuthenticatorImpl(
+                        /* context= */ null,
+                        mWebContents,
+                        mIntentSender,
+                        /* createConfirmationUiDelegate= */ null,
+                        mRenderFrameHost,
+                        mTopOrigin);
+
+        assertEquals(ContextUtils.getApplicationContext(), authenticator.getContext());
+
+        Activity finishingActivity = Robolectric.buildActivity(Activity.class).create().get();
+        finishingActivity.finish();
+        assertTrue(finishingActivity.isFinishing());
+        wrapper.setBaseContext(finishingActivity);
+        assertNull(AuthenticatorImpl.resolveActivityContext(window));
+        assertEquals(ContextUtils.getApplicationContext(), authenticator.getContext());
+    }
+
+    @Test
+    public void testGetContext_resetToAppContextWhileInitialActivityAlive_returnsAppContext() {
+        when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.BROWSER);
+        when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.NONE);
+
+        Activity initialActivity = Robolectric.buildActivity(Activity.class).create().get();
+        assertFalse(initialActivity.isDestroyed());
+        MutableContextWrapper wrapper = new MutableContextWrapper(initialActivity);
+
+        WindowAndroid window = mock(WindowAndroid.class);
+        when(window.getContext()).thenReturn(new WeakReference<>(wrapper));
+        when(window.getActivity()).thenReturn(new WeakReference<>(initialActivity));
+        when(mWebContents.getTopLevelNativeWindow()).thenReturn(window);
+
+        AuthenticatorImpl authenticator =
+                new AuthenticatorImpl(
+                        /* context= */ null,
+                        mWebContents,
+                        mIntentSender,
+                        /* createConfirmationUiDelegate= */ null,
+                        mRenderFrameHost,
+                        mTopOrigin);
+        assertEquals(initialActivity, authenticator.getContext());
+
+        // Simulates detaching a pooled WebView by resetting MutableContextWrapper to
+        // ApplicationContext while initialActivity is still alive in the background.
+        wrapper.setBaseContext(ApplicationProvider.getApplicationContext());
+        assertNull(AuthenticatorImpl.resolveActivityContext(window));
+        assertEquals(ContextUtils.getApplicationContext(), authenticator.getContext());
+
+        AuthenticatorImpl.WebViewIntentSender sender =
+                new AuthenticatorImpl.WebViewIntentSender(mWebContents);
+        assertFalse(sender.showIntent(mock(PendingIntent.class), result -> {}));
+        verify(window, never()).showCancelableIntent(any(PendingIntent.class), any(), any());
+    }
+
+    private static class RecordingIntentSenderActivity extends Activity {
+        final List<IntentSender> mStartedIntentSenders = new ArrayList<>();
+        final List<Integer> mStartedRequestCodes = new ArrayList<>();
+        boolean mThrowSendIntentException;
+
+        @Override
+        public void startIntentSenderForResult(
+                IntentSender intent,
+                int requestCode,
+                @Nullable Intent fillInIntent,
+                int flagsMask,
+                int flagsValues,
+                int extraFlags)
+                throws SendIntentException {
+            if (mThrowSendIntentException) {
+                throw new SendIntentException("failed");
+            }
+            mStartedIntentSenders.add(intent);
+            mStartedRequestCodes.add(requestCode);
+        }
+    }
+
+    @Test
+    public void testWebViewIntentSender_launchesOnLiveActivity() {
+        RecordingIntentSenderActivity initialActivity =
+                Robolectric.buildActivity(RecordingIntentSenderActivity.class).create().get();
+        ActivityController<RecordingIntentSenderActivity> swappedController =
+                Robolectric.buildActivity(RecordingIntentSenderActivity.class).create();
+        RecordingIntentSenderActivity swappedActivity = swappedController.get();
+        RecordingIntentSenderActivity adoptedActivity =
+                Robolectric.buildActivity(RecordingIntentSenderActivity.class).create().get();
+
+        MutableContextWrapper wrapper = new MutableContextWrapper(initialActivity);
+        ActivityWindowAndroid pooledWindow =
+                new ActivityWindowAndroid(
+                        wrapper,
+                        /* listenToActivityState= */ false,
+                        IntentRequestTracker.createFromActivity(initialActivity),
+                        /* insetObserver= */ null,
+                        /* occlusionTrackingAllowed= */ false);
+        ActivityWindowAndroid adoptedWindow =
+                new ActivityWindowAndroid(
+                        adoptedActivity,
+                        /* listenToActivityState= */ false,
+                        IntentRequestTracker.createFromActivity(adoptedActivity),
+                        /* insetObserver= */ null,
+                        /* occlusionTrackingAllowed= */ false);
+        MutableContextWrapper prewarmedWrapper =
+                new MutableContextWrapper(ApplicationProvider.getApplicationContext());
+        WindowAndroid prewarmedWindow =
+                new WindowAndroid(prewarmedWrapper, /* occlusionTrackingAllowed= */ false);
+        try {
+            when(mWebContents.getTopLevelNativeWindow()).thenReturn(pooledWindow);
+
+            PendingIntent pendingIntent = mock(PendingIntent.class);
+            IntentSender intentSender = mock(IntentSender.class);
+            when(pendingIntent.getIntentSender()).thenReturn(intentSender);
+
+            AuthenticatorImpl.WebViewIntentSender sender =
+                    new AuthenticatorImpl.WebViewIntentSender(mWebContents);
+
+            // Swap baseContext on the same ActivityWindowAndroid before getActivity() is called.
+            wrapper.setBaseContext(swappedActivity);
+            assertTrue(sender.showIntent(pendingIntent, result -> {}));
+            assertTrue(initialActivity.mStartedIntentSenders.isEmpty());
+            assertEquals(List.of(intentSender), swappedActivity.mStartedIntentSenders);
+            assertTrue(swappedActivity.mStartedRequestCodes.get(0) >= 0);
+
+            // Pre-warmed plain WindowAndroid (null tracker) attached via setBaseContext also
+            // launches on swappedActivity.
+            prewarmedWrapper.setBaseContext(swappedActivity);
+            when(mWebContents.getTopLevelNativeWindow()).thenReturn(prewarmedWindow);
+            assertTrue(sender.showIntent(pendingIntent, result -> {}));
+            assertEquals(
+                    List.of(intentSender, intentSender), swappedActivity.mStartedIntentSenders);
+            assertTrue(swappedActivity.mStartedRequestCodes.get(1) >= 0);
+
+            // SendIntentException returns false cleanly.
+            swappedActivity.mThrowSendIntentException = true;
+            assertFalse(sender.showIntent(pendingIntent, result -> {}));
+            swappedActivity.mThrowSendIntentException = false;
+
+            // Destroyed Activity returns false.
+            swappedController.destroy();
+            assertFalse(sender.showIntent(pendingIntent, result -> {}));
+
+            // Adopting into a new WindowAndroid launches on adoptedActivity.
+            when(mWebContents.getTopLevelNativeWindow()).thenReturn(adoptedWindow);
+            assertTrue(sender.showIntent(pendingIntent, result -> {}));
+            assertEquals(List.of(intentSender), adoptedActivity.mStartedIntentSenders);
+            assertTrue(adoptedActivity.mStartedRequestCodes.get(0) >= 0);
+
+            // Detached WebView (null top-level window) returns false.
+            when(mWebContents.getTopLevelNativeWindow()).thenReturn(null);
+            assertFalse(sender.showIntent(pendingIntent, result -> {}));
+
+            // Destroyed WebContents returns false.
+            when(mWebContents.getTopLevelNativeWindow()).thenReturn(adoptedWindow);
+            when(mWebContents.isDestroyed()).thenReturn(true);
+            assertFalse(sender.showIntent(pendingIntent, result -> {}));
+            assertEquals(1, adoptedActivity.mStartedIntentSenders.size());
+        } finally {
+            pooledWindow.destroy();
+            adoptedWindow.destroy();
+            prewarmedWindow.destroy();
+        }
+    }
+
+    @Test
+    public void testAuthenticatorFactory_usesWebViewIntentSenderAndDynamicContextForWebView() {
+        WebContentsStatics.setWebContentsForTesting(mWebContents);
+        when(mWebContents.getMainFrame()).thenReturn(mRenderFrameHost);
+
+        Activity initialActivity = Robolectric.buildActivity(Activity.class).create().get();
+        Activity swappedActivity = Robolectric.buildActivity(Activity.class).create().get();
+        MutableContextWrapper wrapper = new MutableContextWrapper(initialActivity);
+        WindowAndroid window = mock(WindowAndroid.class);
+        when(window.getContext()).thenReturn(new WeakReference<>(wrapper));
+        when(window.getActivity()).thenReturn(new WeakReference<>(initialActivity));
+        when(mWebContents.getTopLevelNativeWindow()).thenReturn(window);
+
+        AuthenticatorFactory factory =
+                new AuthenticatorFactory(mRenderFrameHost, /* confirmationFactory= */ null);
+
+        // WebView mode uses dynamic context resolution and WebViewIntentSender.
+        when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.BROWSER);
+        when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.NONE);
+        AuthenticatorImpl webViewAuth = (AuthenticatorImpl) factory.createImpl();
+        assertTrue(webViewAuth.getIntentSender() instanceof AuthenticatorImpl.WebViewIntentSender);
+        assertEquals(initialActivity, webViewAuth.getContext());
+        wrapper.setBaseContext(swappedActivity);
+        assertEquals(swappedActivity, webViewAuth.getContext());
+
+        // Chrome mode captures context at bind time and keeps WindowIntentSender.
+        wrapper.setBaseContext(initialActivity);
+        when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.CHROME);
+        when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.CHROME);
+        AuthenticatorImpl chromeAuth = (AuthenticatorImpl) factory.createImpl();
+        assertTrue(chromeAuth.getIntentSender() instanceof AuthenticatorImpl.WindowIntentSender);
+        assertEquals(initialActivity, chromeAuth.getContext());
+        wrapper.setBaseContext(swappedActivity);
+        assertEquals(initialActivity, chromeAuth.getContext());
     }
 }
