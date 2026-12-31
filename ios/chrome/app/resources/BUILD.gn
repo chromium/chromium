@@ -234,6 +234,11 @@ tweak_info_plist("experimental_info_plist") {
   if (ios_enable_sandbox_dump) {
     info_plists += [ "Settings.bundle/ExperimentalSandboxDump.plist" ]
   }
+  if (target_environment == "simulator") {
+    # Simulator-only: devices can use a Sandbox Apple Account instead.
+    # DeclaredAgeRangeOverride is read by internal code.
+    info_plists += [ "Settings.bundle/ExperimentalSimulator.plist" ]
+  }
   info_plists += [ "Settings.bundle/ExperimentalFlags.plist" ]
 }
 
