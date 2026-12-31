@@ -470,9 +470,9 @@ void FileSystemChooseEntryFunction::ShowPicker(
   DCHECK(delegate);
 
   // The callbacks passed to the dialog will retain references to this
-  // UIThreadExtenisonFunction, preventing its destruction (and subsequent
-  // sending of the function response) until the user has selected a file or
-  // cancelled the picker.
+  // ExtensionFunction, preventing its destruction (and subsequent sending of
+  // the function response) until the user has selected a file or cancelled the
+  // picker.
   if (!delegate->ShowSelectFileDialog(
           this, picker_type, initial_path, &file_type_info,
           base::BindOnce(&FileSystemChooseEntryFunction::FilesSelected, this),
