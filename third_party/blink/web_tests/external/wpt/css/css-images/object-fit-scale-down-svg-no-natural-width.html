@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test: 'object-fit: scale-down' on an SVG image with a natural height but no natural width or aspect ratio</title>
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#valdef-object-fit-scale-down">
+<link rel="match" href="object-fit-scale-down-svg-no-natural-width-ref.html">
+<meta name="assert" content="'contain' gives 100x200 and 'none' is never smaller, so 'scale-down' must use 100x200. With 'object-position: 0 200%', a 100x200 object covers the content box, while a 100x300 object would be placed at -200px and leave the bottom 100px uncovered.">
+<style>
+  img {
+    display: block;
+    width: 100px;
+    height: 200px;
+    background: red;
+    object-fit: scale-down;
+    object-position: 0 200%;
+  }
+</style>
+<p>Test passes if there is a filled green rectangle and <strong>no red</strong>.</p>
+<img src="support/green-height-300-no-width.svg">
