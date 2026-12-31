@@ -4,6 +4,7 @@
 
 #include "components/page_content_annotations/content/browser/page_settled_monitor.h"
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 
@@ -151,10 +152,43 @@ void PageSettledMonitor::Wait(content::WebContents* web_contents,
 
   Observe(web_contents);
 
-  PostMoveToStateClosure(State::kDidTimeout, delegate_->GetCompletionTimeout())
-      .Run();
+  const base::TimeDelta completion_timeout = delegate_->GetCompletionTimeout();
+  if (is_paused_) {
+    remaining_completion_timeout_ = completion_timeout;
+  } else {
+    completion_timeout_timer_.Start(FROM_HERE, completion_timeout,
+                                    MoveToStateClosure(State::kDidTimeout));
+  }
 
   MoveToState(State::kWaitForPageStability);
+}
+
+void PageSettledMonitor::Pause() {
+  if (is_paused_) {
+    return;
+  }
+  is_paused_ = true;
+  if (completion_timeout_timer_.IsRunning()) {
+    remaining_completion_timeout_ = std::max(
+        base::TimeDelta(),
+        completion_timeout_timer_.desired_run_time() - base::TimeTicks::Now());
+    completion_timeout_timer_.Stop();
+  }
+}
+
+void PageSettledMonitor::Resume() {
+  if (!is_paused_) {
+    return;
+  }
+  is_paused_ = false;
+  if (state_ == State::kDone) {
+    return;
+  }
+  if (std::optional<base::TimeDelta> remaining =
+          std::exchange(remaining_completion_timeout_, std::nullopt)) {
+    completion_timeout_timer_.Start(FROM_HERE, *remaining,
+                                    MoveToStateClosure(State::kDidTimeout));
+  }
 }
 
 void PageSettledMonitor::OnPageStable() {
@@ -345,7 +379,7 @@ void PageSettledMonitor::MoveToState(State new_state) {
                 delegate->GetLargestContentfulPaintHandler()
                     .MergeMainFrameAndSubframes();
             if (!lcp.ContainsValidTime()) {
-              PostMoveToStateClosure(State::kDelayForLcp).Run();
+              PostMoveToState(State::kDelayForLcp);
               break;
             }
           }
@@ -355,16 +389,17 @@ void PageSettledMonitor::MoveToState(State new_state) {
       break;
     }
     case State::kDelayForLcp:
-      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
-          FROM_HERE,
-          base::BindOnce(&PageSettledMonitor::OnLcpSettled,
-                         weak_ptr_factory_.GetWeakPtr()),
-          delegate_->GetLcpDelay());
+      lcp_delay_timer_.Start(FROM_HERE, delegate_->GetLcpDelay(),
+                             base::BindOnce(&PageSettledMonitor::OnLcpSettled,
+                                            weak_ptr_factory_.GetWeakPtr()));
       break;
     case State::kDidTimeout:
       MoveToState(State::kDone);
       break;
     case State::kDone:
+      completion_timeout_timer_.Stop();
+      remaining_completion_timeout_.reset();
+      lcp_delay_timer_.Stop();
       // The state machine is never entered until Wait is called so a callback
       // must be provided.
       CHECK(ready_callback_);
@@ -416,37 +451,37 @@ void PageSettledMonitor::NotifyMilestone(Milestone milestone) {
   last_notified_milestone_ = milestone;
 
   delegate_->OnMilestoneReached(
-      milestone, base::BindOnce(&PageSettledMonitor::Resume,
+      milestone, base::BindOnce(&PageSettledMonitor::ResumeMilestone,
                                 weak_ptr_factory_.GetWeakPtr(), milestone));
 }
 
-void PageSettledMonitor::Resume(Milestone milestone) {
+void PageSettledMonitor::ResumeMilestone(Milestone milestone) {
   if (state_ == State::kDone) {
     return;
   }
 
   switch (milestone) {
     case Milestone::kPageStability:
-      PostMoveToStateClosure(State::kWaitForLoadCompletion).Run();
+      PostMoveToState(State::kWaitForLoadCompletion);
       break;
     case Milestone::kLoadCompletion:
-      PostMoveToStateClosure(State::kWaitForScriptTools).Run();
+      PostMoveToState(State::kWaitForScriptTools);
       break;
     case Milestone::kScriptToolsReady:
       if (ShouldWaitForPdfLoad()) {
-        PostMoveToStateClosure(State::kWaitForPdfLoadCompletion).Run();
+        PostMoveToState(State::kWaitForPdfLoadCompletion);
       } else {
-        PostMoveToStateClosure(State::kWaitForVisualStateUpdate).Run();
+        PostMoveToState(State::kWaitForVisualStateUpdate);
       }
       break;
     case Milestone::kPdfLoadCompletion:
-      PostMoveToStateClosure(State::kWaitForVisualStateUpdate).Run();
+      PostMoveToState(State::kWaitForVisualStateUpdate);
       break;
     case Milestone::kVisualStateUpdate:
-      PostMoveToStateClosure(State::kMaybeDelayForLcp).Run();
+      PostMoveToState(State::kMaybeDelayForLcp);
       break;
     case Milestone::kLcpSettled:
-      PostMoveToStateClosure(State::kDone).Run();
+      PostMoveToState(State::kDone);
       break;
   }
 }
@@ -534,16 +569,9 @@ base::OnceClosure PageSettledMonitor::MoveToStateClosure(State new_state) {
                         weak_ptr_factory_.GetWeakPtr(), new_state);
 }
 
-base::OnceClosure PageSettledMonitor::PostMoveToStateClosure(
-    State new_state,
-    base::TimeDelta delay) {
-  return base::BindOnce(
-      [](scoped_refptr<base::SequencedTaskRunner> task_runner,
-         base::OnceClosure task, base::TimeDelta delay) {
-        task_runner->PostDelayedTask(FROM_HERE, std::move(task), delay);
-      },
-      base::SequencedTaskRunner::GetCurrentDefault(),
-      MoveToStateClosure(new_state), delay);
+void PageSettledMonitor::PostMoveToState(State new_state) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, MoveToStateClosure(new_state));
 }
 
 bool PageSettledMonitor::IsPdf() const {

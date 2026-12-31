@@ -7,6 +7,9 @@
 #include <memory>
 #include <utility>
 
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -66,7 +69,11 @@ class MockPageSettledMonitorDelegate : public PageSettledMonitor::Delegate {
  public:
   MockPageSettledMonitorDelegate()
       : PageSettledMonitor::Delegate(PageSettledMonitor::PageStabilityConfig{
-            .supports_paint_stability = false}) {}
+            .supports_paint_stability = false}) {
+    ON_CALL(*this, GetCompletionTimeout).WillByDefault([this]() {
+      return PageSettledMonitor::Delegate::GetCompletionTimeout();
+    });
+  }
 
   MOCK_METHOD(mojo::PendingRemote<mojom::PageStabilityMonitor>,
               CreatePageStabilityMonitor,
@@ -78,6 +85,7 @@ class MockPageSettledMonitorDelegate : public PageSettledMonitor::Delegate {
               (PageSettledMonitor::Milestone, base::OnceClosure),
               (override));
   MOCK_METHOD(void, OnEvent, (PageSettledMonitor::Event), (override));
+  MOCK_METHOD(base::TimeDelta, GetCompletionTimeout, (), (const, override));
 };
 
 class PageSettledMonitorBrowserTest : public content::ContentBrowserTest {
@@ -250,6 +258,133 @@ IN_PROC_BROWSER_TEST_F(PageSettledMonitorScriptToolsBrowserTest,
   EXPECT_FALSE(settled_future.IsReady());
 
   ASSERT_TRUE(content::ExecJs(web_contents(), "finishRegisteringTools()"));
+  EXPECT_TRUE(settled_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(PageSettledMonitorBrowserTest,
+                       PauseFreezesCompletionTimeoutUntilResume) {
+  auto delegate_ptr =
+      std::make_unique<NiceMock<MockPageSettledMonitorDelegate>>();
+  auto* delegate = delegate_ptr.get();
+
+  EXPECT_CALL(*delegate, CreatePageStabilityMonitor)
+      .WillOnce(Return(ByMove(mojo::NullRemote())));
+  EXPECT_CALL(*delegate, GetCompletionTimeout())
+      .WillOnce(Return(base::Milliseconds(200)));
+
+  base::OnceClosure hang_callback;
+  EXPECT_CALL(*delegate, OnMilestoneReached(
+                             PageSettledMonitor::Milestone::kPageStability, _))
+      .WillOnce(WithArg<1>([&hang_callback](base::OnceClosure resume_callback) {
+        hang_callback = std::move(resume_callback);
+      }));
+
+  {
+    InSequence s;
+    EXPECT_CALL(
+        *delegate,
+        WillMoveToState(PageSettledMonitor::State::kWaitForPageStability));
+    EXPECT_CALL(*delegate,
+                WillMoveToState(PageSettledMonitor::State::kDidTimeout));
+    EXPECT_CALL(*delegate, WillMoveToState(PageSettledMonitor::State::kDone));
+  }
+
+  PageSettledMonitor monitor(main_rfh(), std::move(delegate_ptr));
+  base::test::TestFuture<void> settled_future;
+  monitor.Wait(web_contents(), settled_future.GetCallback());
+  monitor.Pause();
+
+  base::RunLoop wait_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, wait_loop.QuitClosure(), base::Milliseconds(350));
+  wait_loop.Run();
+  EXPECT_FALSE(settled_future.IsReady());
+
+  monitor.Resume();
+  EXPECT_TRUE(settled_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(PageSettledMonitorBrowserTest,
+                       PauseBeforeWaitFreezesCompletionTimeoutUntilResume) {
+  auto delegate_ptr =
+      std::make_unique<NiceMock<MockPageSettledMonitorDelegate>>();
+  auto* delegate = delegate_ptr.get();
+
+  EXPECT_CALL(*delegate, CreatePageStabilityMonitor)
+      .WillOnce(Return(ByMove(mojo::NullRemote())));
+  EXPECT_CALL(*delegate, GetCompletionTimeout())
+      .WillOnce(Return(base::Milliseconds(200)));
+
+  base::OnceClosure hang_callback;
+  EXPECT_CALL(*delegate, OnMilestoneReached(
+                             PageSettledMonitor::Milestone::kPageStability, _))
+      .WillOnce(WithArg<1>([&hang_callback](base::OnceClosure resume_callback) {
+        hang_callback = std::move(resume_callback);
+      }));
+
+  {
+    InSequence s;
+    EXPECT_CALL(
+        *delegate,
+        WillMoveToState(PageSettledMonitor::State::kWaitForPageStability));
+    EXPECT_CALL(*delegate,
+                WillMoveToState(PageSettledMonitor::State::kDidTimeout));
+    EXPECT_CALL(*delegate, WillMoveToState(PageSettledMonitor::State::kDone));
+  }
+
+  PageSettledMonitor monitor(main_rfh(), std::move(delegate_ptr));
+  monitor.Pause();
+
+  base::test::TestFuture<void> settled_future;
+  monitor.Wait(web_contents(), settled_future.GetCallback());
+
+  base::RunLoop wait_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, wait_loop.QuitClosure(), base::Milliseconds(350));
+  wait_loop.Run();
+  EXPECT_FALSE(settled_future.IsReady());
+
+  monitor.Resume();
+  EXPECT_TRUE(settled_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    PageSettledMonitorBrowserTest,
+    ResumeDuringFirstWillMoveToStateRestartsCompletionTimeout) {
+  auto delegate_ptr =
+      std::make_unique<NiceMock<MockPageSettledMonitorDelegate>>();
+  auto* delegate = delegate_ptr.get();
+
+  EXPECT_CALL(*delegate, CreatePageStabilityMonitor)
+      .WillOnce(Return(ByMove(mojo::NullRemote())));
+  EXPECT_CALL(*delegate, GetCompletionTimeout())
+      .WillOnce(Return(base::Milliseconds(50)));
+
+  base::OnceClosure hang_callback;
+  EXPECT_CALL(*delegate, OnMilestoneReached(
+                             PageSettledMonitor::Milestone::kPageStability, _))
+      .WillOnce(WithArg<1>([&hang_callback](base::OnceClosure resume_callback) {
+        hang_callback = std::move(resume_callback);
+      }));
+
+  std::unique_ptr<PageSettledMonitor> monitor;
+  {
+    InSequence s;
+    EXPECT_CALL(
+        *delegate,
+        WillMoveToState(PageSettledMonitor::State::kWaitForPageStability))
+        .WillOnce([&monitor]() { monitor->Resume(); });
+    EXPECT_CALL(*delegate,
+                WillMoveToState(PageSettledMonitor::State::kDidTimeout));
+    EXPECT_CALL(*delegate, WillMoveToState(PageSettledMonitor::State::kDone));
+  }
+
+  monitor =
+      std::make_unique<PageSettledMonitor>(main_rfh(), std::move(delegate_ptr));
+  monitor->Pause();
+
+  base::test::TestFuture<void> settled_future;
+  monitor->Wait(web_contents(), settled_future.GetCallback());
   EXPECT_TRUE(settled_future.Wait());
 }
 

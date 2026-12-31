@@ -13,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "build/buildflag.h"
 #include "components/page_content_annotations/content/browser/script_tools_ready_waiter.h"
 #include "components/page_content_annotations/content/mojom/page_stability.mojom.h"
@@ -146,6 +147,18 @@ class PageSettledMonitor : public content::WebContentsObserver {
   // `callback` is invoked when the page is settled or on timeout.
   void Wait(content::WebContents* web_contents, ReadyCallback callback);
 
+  // Freezes the completion timeout timer while waiting for external user input.
+  // Normal settling steps (including the post-load LCP delay) continue to run.
+  // Only freezes the timer, so page events can still advance states unless
+  // the delegate holds a milestone callback. Idempotent; may be called before
+  // or after `Wait()`.
+  void Pause();
+
+  // Restarts the completion timeout timer frozen by `Pause()` with its
+  // remaining duration. Idempotent; timer always fires asynchronously on the
+  // task runner.
+  void Resume();
+
  private:
   friend class actor::TestObservationDelayController;
 
@@ -159,9 +172,7 @@ class PageSettledMonitor : public content::WebContentsObserver {
   void MoveToState(State new_state);
   void DCheckStateTransition(State old_state, State new_state);
   base::OnceClosure MoveToStateClosure(State new_state);
-  base::OnceClosure PostMoveToStateClosure(
-      State new_state,
-      base::TimeDelta delay = base::TimeDelta());
+  void PostMoveToState(State new_state);
 
   void OnPageStable();
   void OnMojoDisconnected();
@@ -173,7 +184,7 @@ class PageSettledMonitor : public content::WebContentsObserver {
   void OnLcpSettled();
 
   void NotifyMilestone(Milestone milestone);
-  void Resume(Milestone milestone);
+  void ResumeMilestone(Milestone milestone);
 
   bool IsPdf() const;
   bool ShouldWaitForPdfLoad() const;
@@ -188,6 +199,10 @@ class PageSettledMonitor : public content::WebContentsObserver {
 #endif
   mojo::Remote<mojom::PageStabilityMonitor> page_stability_monitor_remote_;
   std::unique_ptr<ScriptToolsReadyWaiter> script_tools_ready_waiter_;
+  bool is_paused_ = false;
+  base::OneShotTimer completion_timeout_timer_;
+  std::optional<base::TimeDelta> remaining_completion_timeout_;
+  base::OneShotTimer lcp_delay_timer_;
   base::WeakPtrFactory<PageSettledMonitor> weak_ptr_factory_{this};
 };
 
