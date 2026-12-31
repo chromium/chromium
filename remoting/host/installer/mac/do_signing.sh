@@ -41,6 +41,7 @@ setup() {
   ME2ME_HOST="PrivilegedHelperTools/${HOST_BUNDLE_NAME}"
   ME2ME_EXE_DIR="${ME2ME_HOST}/Contents/MacOS/"
   REMOTING_CORE="${ME2ME_EXE_DIR}/libremoting_core.dylib"
+  CRASHPAD_HANDLER="${ME2ME_EXE_DIR}/remoting_crashpad_handler"
   REMOTE_WEBAUTHN="${ME2ME_EXE_DIR}/remote_webauthn"
   ME2ME_AGENT_PROCESS_BROKER="${ME2ME_EXE_DIR}/remoting_agent_process_broker"
   ME2ME_LAUNCHD_SERVICE="${ME2ME_EXE_DIR}/remoting_me2me_host_service"
@@ -156,6 +157,7 @@ sign_binaries() {
 
   local binaries=(\
     "${REMOTING_CORE}" \
+    "${CRASHPAD_HANDLER}" \
     "${REMOTE_WEBAUTHN}" \
     "${ME2ME_AGENT_PROCESS_BROKER}" \
     "${ME2ME_LAUNCHD_SERVICE}" \
@@ -172,6 +174,10 @@ sign_binaries() {
     # productsign_id.
     if [[ -n "${productsign_id}" && "${binary}" == "${ME2ME_HOST}" ]]; then
       entitlements="${ME2ME_ENTITLEMENTS}"
+    elif [[ "${binary}" == "${CRASHPAD_HANDLER}" ]]; then
+      # Crashpad handler requires no entitlements (matching
+      # chrome_crashpad_handler).
+      entitlements=""
     fi
     sign "${input_dir}/${binary}" "${keychain}" "${id}" "${entitlements}"
   done
