@@ -106,6 +106,19 @@ class TabsEventRouter : public favicon::FaviconDriverObserver,
       last_known_index_ = last_known_index;
     }
 
+    // Updates the cached extension-visible group for `tab` and emits a groupId
+    // update when the visible group changed. Requires an active group
+    // subscription.
+    void UpdateVisibleGroup(const tabs::TabInterface& tab);
+
+    // Subscribes to group changes on `tab` and reconciles `tab`'s visible group
+    // once.
+    void OnAttached(tabs::TabInterface& tab);
+
+    // Unsubscribes from group changes until `OnAttached()`, clearing and
+    // reporting any previously visible group.
+    void OnDetached();
+
    private:
     // Called when the recently-audible state for the tab changed.
     void OnRecentlyAudibleStateChanged(bool was_recently_audible);
@@ -129,7 +142,8 @@ class TabsEventRouter : public favicon::FaviconDriverObserver,
     // Callback subscription to be notified as the "pinned" state changes.
     base::CallbackListSubscription pinned_state_subscription_;
 
-    // Callback subscription to be notified as the "group" state changes.
+    // Callback subscription to be notified as the "group" state changes. Empty
+    // while detached from the tracked tab list.
     base::CallbackListSubscription group_changed_subscription_;
 
     // Callback subscription to be notified as the "recently audible" state
@@ -141,6 +155,10 @@ class TabsEventRouter : public favicon::FaviconDriverObserver,
 
     // The most recent index we have associated with this tab.
     int last_known_index_ = -1;
+
+    // The most recent extension-visible group for this tab (nullopt when
+    // ungrouped or inside a hidden ephemeral group).
+    std::optional<tab_groups::TabGroupId> last_known_visible_group_;
 
     base::WeakPtrFactory<TabEntry> weak_factory_{this};
   };
@@ -170,6 +188,10 @@ class TabsEventRouter : public favicon::FaviconDriverObserver,
   // there's any changed property.
   void TabUpdated(TabEntry* entry,
                   std::set<std::string> changed_property_names);
+
+  // Re-evaluates the extension-visible group for each tab in a newly promoted
+  // group (e.g. when an ephemeral group becomes permanent).
+  void OnTabGroupPromoted(const tab_groups::TabGroupId& group_id);
 
   // Packages `changed_property_names` as a tab updated event for the tab
   // `contents` and dispatches the event to the extension.

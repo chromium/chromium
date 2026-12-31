@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
@@ -140,6 +141,9 @@ class TabGroupsEventRouter::PlatformDelegate
 
   // TabStripModelObserver:
   void OnTabGroupChanged(const TabGroupChange& change) override {
+    if (change.model->IsEphemeralTabGroup(change.group)) {
+      return;
+    }
     switch (change.type) {
       case TabGroupChange::kCreated: {
         owner_->DispatchGroupCreated(change.group);
@@ -171,6 +175,12 @@ class TabGroupsEventRouter::PlatformDelegate
     }
 
     return;
+  }
+
+  void OnTabGroupPromoted(const tab_groups::TabGroupId& group_id) override {
+    owner_->DispatchGroupCreated(group_id);
+    // Match normal group creation, which also emits an initial onUpdated event.
+    owner_->DispatchGroupUpdated(group_id);
   }
 
   // BrowserTabStripTrackerDelegate:

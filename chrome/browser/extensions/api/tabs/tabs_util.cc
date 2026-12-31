@@ -174,6 +174,8 @@ int MoveTabToWindow(ExtensionFunction* function,
       ExtensionTabUtil::GetEditableTabList(*target_browser);
   CHECK(tab_list);
   if (ExtensionTabUtil::SupportsTabGroups(target_browser)) {
+    // Compare raw groups rather than extension-visible groups so cross-window
+    // moves cannot split a hidden ephemeral group.
     std::optional<tab_groups::TabGroupId> next_tab_dst_group =
         GetTabGroupForTab(*tab_list, target_index);
 

@@ -246,12 +246,13 @@ std::optional<GURL> GetOptionsPageUrlToNavigate(const Extension* extension) {
   }
 }
 
-// Returns the browser that contains the tab group with `id` or null if none is
-// found.
+// Returns the browser that contains the visible tab group with `id` or null if
+// none is found.
 BrowserWindowInterface* FindBrowserWithGroup(const tab_groups::TabGroupId& id) {
   for (BrowserWindowInterface* const bwi : GetAllBrowserWindowInterfaces()) {
     TabListInterface* const tab_list = TabListInterface::From(bwi);
-    if (tab_list && tab_list->ContainsTabGroup(id)) {
+    if (tab_list && tab_list->ContainsTabGroup(id) &&
+        ExtensionTabUtil::IsTabGroupVisible(*bwi, id)) {
       return bwi;
     }
   }
@@ -390,9 +391,9 @@ api::tabs::Tab ExtensionTabUtil::CreateTabObject(
 
   tab_object.group_id = -1;
   if (tab_interface) {
-    std::optional<tab_groups::TabGroupId> group = tab_interface->GetGroup();
-    if (group.has_value()) {
-      tab_object.group_id = GetGroupId(group.value());
+    if (std::optional<tab_groups::TabGroupId> group =
+            GetVisibleTabGroup(*tab_interface)) {
+      tab_object.group_id = GetGroupId(*group);
     }
   }
 
@@ -763,6 +764,34 @@ bool ExtensionTabUtil::SupportsTabGroups(BrowserWindowInterface* browser) {
 }
 
 // static
+bool ExtensionTabUtil::IsTabGroupVisible(
+    const BrowserWindowInterface& browser,
+    const tab_groups::TabGroupId& group_id) {
+#if BUILDFLAG(IS_ANDROID)
+  return true;
+#else
+  const TabStripModel* tab_strip = browser.GetTabStripModel();
+  return !tab_strip || !tab_strip->IsEphemeralTabGroup(group_id);
+#endif
+}
+
+// static
+std::optional<tab_groups::TabGroupId> ExtensionTabUtil::GetVisibleTabGroup(
+    const tabs::TabInterface& tab) {
+  std::optional<tab_groups::TabGroupId> group = tab.GetGroup();
+  if (!group) {
+    return std::nullopt;
+  }
+#if !BUILDFLAG(IS_ANDROID)
+  const BrowserWindowInterface* browser = tab.GetBrowserWindowInterface();
+  if (browser && !IsTabGroupVisible(*browser, *group)) {
+    return std::nullopt;
+  }
+#endif
+  return group;
+}
+
+// static
 bool ExtensionTabUtil::GetGroupById(
     int group_id,
     content::BrowserContext* browser_context,
@@ -806,7 +835,8 @@ bool ExtensionTabUtil::GetGroupById(
       continue;
     }
     for (tab_groups::TabGroupId target_group : tab_list->ListTabGroups()) {
-      if (ExtensionTabUtil::GetGroupId(target_group) == group_id) {
+      if (IsTabGroupVisible(*target_browser, target_group) &&
+          ExtensionTabUtil::GetGroupId(target_group) == group_id) {
         if (out_window) {
           *out_window = target_window;
         }

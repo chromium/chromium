@@ -19,6 +19,10 @@ namespace resource_coordinator {
 class TabLifecycleUnitSource;
 }
 
+namespace tab_groups {
+class TabGroupId;
+}
+
 class GlobalBrowserCollection;
 
 namespace extensions {
@@ -50,6 +54,7 @@ class TabsEventRouterPlatformDelegate
   void OnBrowserCreated(BrowserWindowInterface* browser) override;
 
   // TabStripModelObserver:
+  void OnTabGroupPromoted(const tab_groups::TabGroupId& group_id) override;
   void OnSplitTabChanged(const SplitTabChange& change) override;
 
   // resource_coordinator::LifecycleUnitObserver:

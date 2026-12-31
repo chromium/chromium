@@ -88,6 +88,11 @@ void TabsEventRouterPlatformDelegate::OnBrowserCreated(
   }
 }
 
+void TabsEventRouterPlatformDelegate::OnTabGroupPromoted(
+    const tab_groups::TabGroupId& group_id) {
+  router_->OnTabGroupPromoted(group_id);
+}
+
 void TabsEventRouterPlatformDelegate::OnSplitTabChanged(
     const SplitTabChange& change) {
   // TODO(https://crbug.com/480192698): Move support for this event to the

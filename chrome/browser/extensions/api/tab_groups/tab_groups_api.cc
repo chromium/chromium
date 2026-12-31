@@ -73,6 +73,7 @@ bool IndexSupportsGroupMove(TabListInterface* tab_list,
     return false;
   }
 
+  // Check the raw group so moves cannot split a hidden ephemeral group.
   std::optional<tab_groups::TabGroupId> target_group = target_tab->GetGroup();
 
   // Get the group to the left of the target, if there is one.
@@ -176,6 +177,10 @@ ExtensionFunction::ResponseAction TabGroupsQueryFunction::Run() {
         }
 
         for (const tab_groups::TabGroupId& id : tab_list->ListTabGroups()) {
+          if (!ExtensionTabUtil::IsTabGroupVisible(*browser_window_interface,
+                                                   id)) {
+            continue;
+          }
           std::optional<tab_groups::TabGroupVisualData> visual_data =
               tab_list->GetTabGroupVisualData(id);
           if (!visual_data) {

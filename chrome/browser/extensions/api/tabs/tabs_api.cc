@@ -4,8 +4,11 @@
 
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 
+#include <optional>
+#include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -840,7 +843,8 @@ std::optional<ExtensionTabUtil::ScrubTabBehavior> TabsQueryFunction::MatchesTab(
 
   if (query_info_.group_id.has_value()) {
     std::optional<tab_groups::TabGroupId> group =
-        candidate_tab ? candidate_tab->GetGroup() : std::nullopt;
+        candidate_tab ? ExtensionTabUtil::GetVisibleTabGroup(*candidate_tab)
+                      : std::nullopt;
     if (query_info_.group_id.value() == -1) {
       if (group.has_value()) {
         return std::nullopt;
@@ -2080,8 +2084,9 @@ bool TabsMoveFunction::MoveTab(int tab_id,
   }
 #endif
 
-  TabListInterface* source_tab_list =
-      TabListInterface::From(source_window->GetBrowserWindowInterface());
+  BrowserWindowInterface* const move_browser =
+      source_window->GetBrowserWindowInterface();
+  TabListInterface* source_tab_list = TabListInterface::From(move_browser);
   if (!source_tab_list) {
     *error = ExtensionTabUtil::kTabStripNotEditableError;
     return false;
@@ -2093,6 +2098,26 @@ bool TabsMoveFunction::MoveTab(int tab_id,
   ::tabs::TabInterface* tab = source_tab_list->GetTab(tab_index);
   // We retrieved the tab index for the tab above, so it should always be valid.
   CHECK(tab);
+
+  if (*new_index != tab_index && !tab->IsPinned() &&
+      ExtensionTabUtil::SupportsTabGroups(move_browser)) {
+    // Match TabStripModel::GetGroupToAssign()'s neighbor lookup so moving a tab
+    // into the middle of a hidden (ephemeral) group does not silently absorb it
+    // into that group.
+    const int left_index = *new_index > tab_index ? *new_index : *new_index - 1;
+    const int right_index = left_index + 1;
+    if (left_index >= 0 && right_index < source_tab_list->GetTabCount()) {
+      const std::optional<tab_groups::TabGroupId> left_group =
+          source_tab_list->GetTab(left_index)->GetGroup();
+      if (left_group &&
+          left_group == source_tab_list->GetTab(right_index)->GetGroup() &&
+          left_group != tab->GetGroup() &&
+          !ExtensionTabUtil::IsTabGroupVisible(*move_browser, *left_group)) {
+        *error = tabs_constants::kInvalidTabIndexBreaksGroupContiguity;
+        return false;
+      }
+    }
+  }
 
   if (*new_index != tab_index) {
     source_tab_list->MoveTab(tab->GetHandle(), *new_index);
@@ -2499,6 +2524,12 @@ bool TabsUngroupFunction::UngroupTab(int tab_id, std::string* error) {
 
   ::tabs::TabInterface* tab = tab_list->GetTab(tab_index);
   CHECK(tab);
+  if (std::optional<tab_groups::TabGroupId> group = tab->GetGroup();
+      group && !ExtensionTabUtil::IsTabGroupVisible(*browser_window, *group)) {
+    // Treat tabs in hidden (ephemeral) groups as ungrouped so ungrouping is a
+    // no-op and does not exit focus mode.
+    return true;
+  }
   tabs.insert(tab->GetHandle());
 
   // Extend selection for any split tabs.
@@ -2567,6 +2598,7 @@ ExtensionFunction::ResponseAction TabsCreateSplitFunction::Run() {
       // Use the first tab to set the baseline state for validation.
       window = tab_window;
       pinned = tab->IsPinned();
+      // Compare the raw group so splits cannot span a hidden ephemeral group.
       group_id = tab->GetGroup();
       CHECK(window);
       if (!ExtensionTabUtil::IsTabStripEditable(*window->profile())) {
@@ -2583,7 +2615,23 @@ ExtensionFunction::ResponseAction TabsCreateSplitFunction::Run() {
             tabs_constants::kSplitWithTabsMatchingStateError,
             tabs_constants::kPinnedKey)));
       }
-      if (tab->GetGroup() != group_id) {
+      if (const std::optional<tab_groups::TabGroupId> tab_group =
+              tab->GetGroup();
+          tab_group != group_id) {
+        BrowserWindowInterface* const split_browser =
+            window->GetBrowserWindowInterface();
+        CHECK(split_browser);
+        const auto visible_group =
+            [split_browser](std::optional<tab_groups::TabGroupId> group) {
+              return group && ExtensionTabUtil::IsTabGroupVisible(
+                                  *split_browser, *group)
+                         ? group
+                         : std::nullopt;
+            };
+        if (visible_group(tab_group) == visible_group(group_id)) {
+          return RespondNow(
+              Error(tabs_constants::kSplitViewCreationFailedError));
+        }
         return RespondNow(Error(ErrorUtils::FormatErrorMessage(
             tabs_constants::kSplitWithTabsMatchingStateError,
             tabs_constants::kGroupIdKey)));

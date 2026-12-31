@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_EXTENSIONS_EXTENSION_TAB_UTIL_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,10 @@ namespace tab_groups {
 class TabGroupId;
 class TabGroupVisualData;
 }  // namespace tab_groups
+
+namespace tabs {
+class TabInterface;
+}  // namespace tabs
 
 namespace extensions {
 class ChromeExtensionFunctionDetails;
@@ -197,9 +202,21 @@ class ExtensionTabUtil {
   // Chrome Apps, etc.). Returns false if `browser` is null.
   static bool SupportsTabGroups(BrowserWindowInterface* browser);
 
-  // Gets the metadata for the group with ID `group_id`. Sets the `error` if not
-  // found. `out_window`, `out_id`, or `out_visual_data` may be nullptr and will
-  // not be set within the function if so.
+  // Returns false for ephemeral tab groups (such as non-group focus wrappers),
+  // which remain hidden from extensions until promoted. Always returns true on
+  // Android, where ephemeral tab groups do not exist.
+  static bool IsTabGroupVisible(const BrowserWindowInterface& browser,
+                                const tab_groups::TabGroupId& group_id);
+
+  // Returns `tab`'s group ID if visible to extensions, or std::nullopt if
+  // ungrouped or in a hidden (ephemeral) group.
+  static std::optional<tab_groups::TabGroupId> GetVisibleTabGroup(
+      const tabs::TabInterface& tab);
+
+  // Gets the metadata for the group with ID `group_id`. Hidden (ephemeral)
+  // groups count as not found. Sets the `error` if not found. `out_window`,
+  // `out_id`, or `out_visual_data` may be nullptr and will not be set within
+  // the function if so.
   static bool GetGroupById(int group_id,
                            content::BrowserContext* browser_context,
                            bool include_incognito,
@@ -225,6 +242,8 @@ class ExtensionTabUtil {
   // (see chrome/common/extensions/api/tab_groups.json) with information about
   // the state of a tab group for the given group `id`. Most group metadata is
   // derived from the `visual_data`, which specifies group color, title, etc.
+  // The single-argument overload returns std::nullopt if the group is not found
+  // or not visible to extensions.
   static api::tab_groups::TabGroup CreateTabGroupObject(
       const tab_groups::TabGroupId& id,
       const tab_groups::TabGroupVisualData& visual_data);

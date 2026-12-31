@@ -34,7 +34,9 @@
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/test_event_router_observer.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/error_utils.h"
 #include "extensions/common/extension_builder.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/range/range.h"
@@ -43,8 +45,14 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/extensions/api/tab_groups/tab_groups_event_router.h"
 #include "chrome/browser/extensions/api/tab_groups/tab_groups_event_router_factory.h"
+#include "chrome/browser/extensions/api/tabs/tabs_api.h"
+#include "chrome/browser/extensions/api/tabs/tabs_constants.h"
+#include "chrome/browser/extensions/api/tabs/tabs_windows_api.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
@@ -53,7 +61,13 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/common/extensions/api/tabs.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_visual_data.h"
+#include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/common/mojom/event_dispatcher.mojom-forward.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
@@ -966,6 +980,82 @@ class RemovalLockObserver : public TabStripModelObserver {
   base::ScopedClosureRunner lock_;
 };
 
+using api_test_utils::FunctionMode;
+using testing::ElementsAre;
+using testing::IsEmpty;
+using testing::UnorderedElementsAre;
+
+// Records tabGroups.*, tabs.onDetached/onAttached, and tabs.onUpdated groupId
+// events at dispatch time so callbacks never read destroyed WebContents.
+class GroupEventRecorder : public EventRouter::TestObserver {
+ public:
+  GroupEventRecorder(content::BrowserContext& context,
+                     const Extension& extension)
+      : context_(context), extension_(extension) {
+    TabsWindowsAPI::Get(
+        Profile::FromBrowserContext(&context)->GetOriginalProfile())
+        ->InitTabsEventRouter();
+    observation_.Observe(EventRouter::Get(&context));
+  }
+
+  void Clear() {
+    group_events_.clear();
+    tab_events_.clear();
+  }
+  const std::vector<std::string>& group_events() const { return group_events_; }
+  const std::vector<std::string>& tab_events() const { return tab_events_; }
+
+  // EventRouter::TestObserver:
+  void OnWillDispatchEvent(const Event& event) override {
+    if (event.event_name.starts_with("tabGroups.")) {
+      EXPECT_EQ(&context_.get(), event.restrict_to_browser_context);
+      const base::DictValue& d = event.args()[0].GetDict();
+      const auto* title = d.FindString("title");
+      const auto* color = d.FindString("color");
+      group_events_.push_back(base::StringPrintf(
+          "%s:%d:%s:%s", event.event_name.substr(10).c_str(),
+          d.FindInt("id").value_or(-1), title ? title->c_str() : "",
+          color ? color->c_str() : ""));
+    } else if (event.event_name == api::tabs::OnDetached::kEventName ||
+               event.event_name == api::tabs::OnAttached::kEventName) {
+      EXPECT_EQ(&context_.get(), event.restrict_to_browser_context);
+      const bool detached =
+          event.event_name == api::tabs::OnDetached::kEventName;
+      const char* key = detached ? "oldWindowId" : "newWindowId";
+      tab_events_.push_back(base::StringPrintf(
+          "%s:%d:%d", detached ? "detached" : "attached",
+          event.args()[0].GetInt(),
+          event.args()[1].GetDict().FindInt(key).value_or(-2)));
+    } else if (event.event_name == api::tabs::OnUpdated::kEventName &&
+               event.will_dispatch_callback) {
+      std::optional<base::ListValue> args;
+      mojom::EventFilteringInfoPtr info;
+      if (!event.will_dispatch_callback.Run(
+              &context_.get(), mojom::ContextType::kUnprivilegedExtension,
+              &extension_.get(), nullptr, args, info, nullptr) ||
+          !args || args->size() < 3u) {
+        return;
+      }
+      if (std::optional<int> group = (*args)[1].GetDict().FindInt("groupId")) {
+        EXPECT_EQ(&context_.get(), event.restrict_to_browser_context);
+        tab_events_.push_back(base::StringPrintf(
+            "updated:%d:%d:%d", (*args)[0].GetInt(), *group,
+            (*args)[2].GetDict().FindInt("windowId").value_or(-2)));
+      }
+    }
+  }
+  void OnDidDispatchEventToProcess(const Event& /*event*/,
+                                   int /*process_id*/) override {}
+
+ private:
+  const raw_ref<content::BrowserContext> context_;
+  const raw_ref<const Extension> extension_;
+  std::vector<std::string> group_events_;
+  std::vector<std::string> tab_events_;
+  base::ScopedObservation<EventRouter, EventRouter::TestObserver> observation_{
+      this};
+};
+
 class TabGroupsApiFocusModeBrowserTest : public TabGroupsApiBrowserTest {
  public:
   TabGroupsApiFocusModeBrowserTest() {
@@ -973,27 +1063,104 @@ class TabGroupsApiFocusModeBrowserTest : public TabGroupsApiBrowserTest {
         {features::kTabGroupsFocusing, features::kNonGroupFocus}, {});
   }
 
+  // TabGroupsApiBrowserTest:
+  void SetUpOnMainThread() override {
+    TabGroupsApiBrowserTest::SetUpOnMainThread();
+    // Disable rich animations so the UI does not hold a removal lock.
+    animations_disabled_ = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+        gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    extension_ = ExtensionBuilder("FocusModeExtension")
+                     .AddAPIPermissions({"tabGroups", "tabs"})
+                     .Build();
+  }
+
  protected:
+  TabStripModel* model() {
+    return browser_window_interface()->GetTabStripModel();
+  }
+  int TabIdAt(int index) {
+    return ExtensionTabUtil::GetTabId(
+        GetTabListInterface()->GetTab(index)->GetContents());
+  }
+  std::string NotFound(int id) {
+    return base::StringPrintf("No group with id: %d.", id);
+  }
+  std::string Updated(int tab, int group, int win) {
+    return base::StringPrintf("updated:%d:%d:%d", tab, group, win);
+  }
+
+  template <typename Fn>
+  scoped_refptr<Fn> MakeFn(const Extension* ext = nullptr) {
+    auto fn = base::MakeRefCounted<Fn>();
+    fn->set_extension(ext ? ext : extension_.get());
+    return fn;
+  }
+
+  template <typename Fn>
+  std::string RunError(const std::string& args,
+                       const Extension* ext = nullptr) {
+    return api_test_utils::RunFunctionAndReturnError(
+        MakeFn<Fn>(ext).get(), args, profile(), FunctionMode::kNone);
+  }
+
   std::string RunMoveAndReturnError(const Extension* extension,
                                     const std::string& args) {
-    auto fn = base::MakeRefCounted<TabGroupsMoveFunction>();
-    fn->set_extension(extension);
-    return api_test_utils::RunFunctionAndReturnError(
-        fn.get(), args, profile(), api_test_utils::FunctionMode::kNone);
+    return RunError<TabGroupsMoveFunction>(args, extension);
   }
+
+  template <typename Fn, typename Matcher>
+  void ExpectIds(const std::string& args,
+                 const Matcher& matcher,
+                 content::BrowserContext* ctx = nullptr,
+                 FunctionMode mode = FunctionMode::kNone) {
+    std::optional<base::Value> value =
+        api_test_utils::RunFunctionAndReturnSingleResult(
+            MakeFn<Fn>().get(), args, ctx ? ctx : profile(), mode);
+    ASSERT_TRUE(value && value->is_list());
+    std::vector<int> ids;
+    for (const base::Value& item : value->GetList()) {
+      ids.push_back(item.GetDict().FindInt("id").value_or(-2));
+    }
+    EXPECT_THAT(ids, matcher);
+  }
+
+  TabListInterface* AddTabs(BrowserWindowInterface* browser, int count) {
+    TabListInterface* list = TabListInterface::From(browser);
+    for (int i = 0; i < count; ++i) {
+      list->OpenTab(GURL("about:blank"), /*index=*/-1, /*foreground=*/i == 0);
+    }
+    return list;
+  }
+
+  void ExpectPromotion(const GroupEventRecorder& r,
+                       int id,
+                       const char* title,
+                       const char* color,
+                       int tab_a,
+                       int tab_b,
+                       int win) {
+    EXPECT_THAT(
+        r.group_events(),
+        ElementsAre(
+            base::StringPrintf("onCreated:%d:%s:%s", id, title, color),
+            base::StringPrintf("onUpdated:%d:%s:%s", id, title, color)));
+    EXPECT_THAT(r.tab_events(), UnorderedElementsAre(Updated(tab_a, id, win),
+                                                     Updated(tab_b, id, win)));
+  }
+
+  scoped_refptr<const Extension> extension_;
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+  gfx::AnimationTestApi::RenderModeResetter animations_disabled_;
 };
 
-// Verifies that chrome.tabGroups.move rejects ephemeral focus-selection groups
-// and promoted groups still holding a removal lock (including same-index
-// no-ops), and succeeds once the lock is released. https://crbug.com/599112975
+// Verifies that chrome.tabGroups.move treats ephemeral focus-selection groups
+// as not found, rejects promoted groups still holding a removal lock (including
+// same-index no-ops), and succeeds once the lock is released.
+// https://crbug.com/599112975
 IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
                        EphemeralAndLockedGroupMovesRejected) {
-  // Disable rich animations so the UI does not hold a removal lock.
-  auto animations_disabled = gfx::AnimationTestApi::SetRichAnimationRenderMode(
-      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
   scoped_refptr<const Extension> extension = CreateTabGroupsExtension();
   TabStripModel* model = browser_window_interface()->GetTabStripModel();
   const TabGroupId group = model->EnterFocusMode({1, 2});
@@ -1011,13 +1178,13 @@ IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
   const std::string cross_window_args =
       base::StringPrintf(R"([%d, {"windowId": %d, "index": -1}])", group_id,
                          ExtensionTabUtil::GetWindowId(browser2));
+  const std::string not_found = NotFound(group_id);
 
-  EXPECT_EQ("Failed to move group.",
+  EXPECT_EQ(not_found,
             RunMoveAndReturnError(extension.get(), cross_window_args));
-  EXPECT_EQ("Failed to move group.",
+  EXPECT_EQ(not_found,
             RunMoveAndReturnError(extension.get(), same_window_args));
-  EXPECT_EQ("Failed to move group.",
-            RunMoveAndReturnError(extension.get(), same_index_args));
+  EXPECT_EQ(not_found, RunMoveAndReturnError(extension.get(), same_index_args));
   ASSERT_EQ(group, model->GetFocusedGroup());
   ASSERT_TRUE(model->group_model()->ContainsTabGroup(group));
   EXPECT_EQ(gfx::Range(1, 3),
@@ -1053,6 +1220,289 @@ IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
   EXPECT_EQ(gfx::Range(0, 2),
             model->group_model()->GetTabGroup(group)->ListTabs());
   CloseAllTabs(TabListInterface::From(browser2));
+}
+
+// Verifies that ephemeral groups stay hidden from tab and tab-group APIs
+// (including while removal-locked), ungrouping them is a no-op, and raw-group
+// checks block moving tabs or groups into or splitting across their edges.
+IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
+                       EphemeralGroupHiddenFromApis) {
+  const TabGroupId regular = CreateTabGroup({1, 2});
+  const TabGroupId ephemeral = model()->EnterFocusMode({3, 4});
+  const int regular_id = ExtensionTabUtil::GetGroupId(regular);
+  const int ephemeral_id = ExtensionTabUtil::GetGroupId(ephemeral);
+  const int t0 = TabIdAt(0);
+  const int t3 = TabIdAt(3);
+
+  EXPECT_TRUE(ExtensionTabUtil::CreateTabGroupObject(regular).has_value());
+  EXPECT_FALSE(ExtensionTabUtil::CreateTabGroupObject(ephemeral).has_value());
+  ExpectIds<TabGroupsQueryFunction>("[{}]", ElementsAre(regular_id));
+  EXPECT_EQ(
+      NotFound(ephemeral_id),
+      RunError<TabGroupsGetFunction>(base::StringPrintf("[%d]", ephemeral_id)));
+  std::optional<base::Value> tab =
+      api_test_utils::RunFunctionAndReturnSingleResult(
+          MakeFn<TabsGetFunction>().get(), base::StringPrintf("[%d]", t3),
+          profile(), FunctionMode::kNone);
+  ASSERT_TRUE(tab && tab->is_dict());
+  EXPECT_EQ(-1, tab->GetDict().FindInt("groupId"));
+  ExpectIds<TabsQueryFunction>(R"([{"groupId": -1}])",
+                               ElementsAre(t0, t3, TabIdAt(4), TabIdAt(5)));
+  ExpectIds<TabsQueryFunction>(
+      base::StringPrintf(R"([{"groupId": %d}])", ephemeral_id), IsEmpty());
+  ExpectIds<TabsQueryFunction>(
+      base::StringPrintf(R"([{"groupId": %d}])", regular_id),
+      ElementsAre(TabIdAt(1), TabIdAt(2)));
+
+  EXPECT_EQ(
+      NotFound(ephemeral_id),
+      RunError<TabGroupsUpdateFunction>(base::StringPrintf(
+          R"([%d, {"title": "Edited", "collapsed": true}])", ephemeral_id)));
+  EXPECT_EQ(NotFound(ephemeral_id),
+            RunError<TabsGroupFunction>(base::StringPrintf(
+                R"([{"tabIds": [%d], "groupId": %d}])", t0, ephemeral_id)));
+  EXPECT_TRUE(api_test_utils::RunFunction(MakeFn<TabsUngroupFunction>().get(),
+                                          base::StringPrintf("[%d]", t3),
+                                          profile(), FunctionMode::kNone));
+  ASSERT_EQ(ephemeral, model()->GetFocusedGroup());
+  EXPECT_TRUE(model()->IsEphemeralTabGroup(ephemeral));
+  ASSERT_TRUE(model()->group_model()->ContainsTabGroup(ephemeral));
+  EXPECT_EQ(gfx::Range(3, 5),
+            model()->group_model()->GetTabGroup(ephemeral)->ListTabs());
+
+  // Same-window moves, cross-window moves, and group moves cannot land inside
+  // the hidden group, while reordering inside it still succeeds.
+  const int t4 = TabIdAt(4);
+  const int t5 = TabIdAt(5);
+  const int win = ExtensionTabUtil::GetWindowId(browser_window_interface());
+  EXPECT_EQ(tabs_constants::kInvalidTabIndexBreaksGroupContiguity,
+            RunError<TabsMoveFunction>(
+                base::StringPrintf(R"([%d, {"index": 4}])", t5)));
+  EXPECT_EQ(tabs_constants::kInvalidTabIndexBreaksGroupContiguity,
+            RunError<TabsMoveFunction>(
+                base::StringPrintf(R"([%d, {"index": 3}])", t0)));
+  EXPECT_EQ(
+      "Cannot move the group to an index that is in the middle of another "
+      "group.",
+      RunError<TabGroupsMoveFunction>(
+          base::StringPrintf(R"([%d, {"index": 2}])", regular_id)));
+  BrowserWindowInterface* other =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_NORMAL);
+  TabListInterface* other_list = AddTabs(other, 1);
+  const int other_tab =
+      ExtensionTabUtil::GetTabId(other_list->GetTab(0)->GetContents());
+  EXPECT_EQ(tabs_constants::kInvalidTabIndexBreaksGroupContiguity,
+            RunError<TabsMoveFunction>(base::StringPrintf(
+                R"([%d, {"windowId": %d, "index": 4}])", other_tab, win)));
+  EXPECT_EQ(1, other_list->GetTabCount());
+  CloseAllTabs(other_list);
+  // Splitting across a hidden-group edge fails generically when both tabs look
+  // ungrouped, and keeps the groupId-mismatch error against a visible group.
+  EXPECT_EQ(tabs_constants::kSplitViewCreationFailedError,
+            RunError<TabsCreateSplitFunction>(
+                base::StringPrintf("[[%d, %d]]", t4, t5)));
+  EXPECT_EQ(ErrorUtils::FormatErrorMessage(
+                tabs_constants::kSplitWithTabsMatchingStateError,
+                tabs_constants::kGroupIdKey),
+            RunError<TabsCreateSplitFunction>(
+                base::StringPrintf("[[%d, %d]]", TabIdAt(2), t3)));
+  EXPECT_TRUE(api_test_utils::RunFunction(
+      MakeFn<TabsMoveFunction>().get(),
+      base::StringPrintf(R"([%d, {"index": 4}])", t3), profile(),
+      FunctionMode::kNone));
+  EXPECT_EQ(gfx::Range(3, 5),
+            model()->group_model()->GetTabGroup(ephemeral)->ListTabs());
+
+  // Remains hidden while kept alive by a removal lock after exiting focus.
+  RemovalLockObserver observer(model());
+  model()->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+  ASSERT_TRUE(observer.lock());
+  EXPECT_FALSE(ExtensionTabUtil::CreateTabGroupObject(ephemeral).has_value());
+  observer.lock().RunAndReset();
+}
+
+// Verifies that hidden ephemeral groups stay silent across router startup,
+// edits, and exit, emit visible groupId updates on transitions with regular
+// groups, and emit normal creation and update events upon promotion.
+IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
+                       EphemeralGroupEventsAndPromotion) {
+  // Start TabsEventRouter while a hidden group already exists so TabEntry
+  // initializes its cached visible group as ungrouped.
+  TabGroupId ephemeral = model()->EnterFocusMode({1, 2});
+  GroupEventRecorder recorder(*profile(), *extension_);
+  const int win = ExtensionTabUtil::GetWindowId(browser_window_interface());
+  const int t0 = TabIdAt(0);
+  const int t2 = TabIdAt(2);
+  model()->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(), IsEmpty());
+
+  // Enter, edit visuals, and exit without promotion: no group events.
+  ephemeral = model()->EnterFocusMode({1, 2});
+  model()->ChangeTabGroupVisuals(
+      ephemeral, tab_groups::TabGroupVisualData(
+                     u"Hidden", tab_groups::TabGroupColorId::kBlue));
+  model()->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(), IsEmpty());
+
+  // Transitions between regular and ephemeral emit the visible groupId change.
+  const TabGroupId regular = CreateTabGroup({0});
+  const int regular_id = ExtensionTabUtil::GetGroupId(regular);
+  model()->EnterFocusMode({1, 2});
+  recorder.Clear();
+  model()->AddToExistingGroup({2}, regular);
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(), ElementsAre(Updated(t2, regular_id, win)));
+
+  recorder.Clear();
+  model()->EnterFocusMode({0});
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(), ElementsAre(Updated(t0, -1, win)));
+  model()->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+  model()->RemoveFromGroup(
+      model()->group_model()->GetTabGroup(regular)->ListTabs().ToIntVector());
+
+  // Promotion synthesizes onCreated + onUpdated with final visuals and tab
+  // updates; later ungrouping emits normal removal events.
+  const int p1 = TabIdAt(1);
+  const int p2 = TabIdAt(2);
+  ephemeral = model()->EnterFocusMode({1, 2});
+  const int id = ExtensionTabUtil::GetGroupId(ephemeral);
+  model()->ChangeTabGroupVisuals(
+      ephemeral, tab_groups::TabGroupVisualData(
+                     u"Saved", tab_groups::TabGroupColorId::kRed));
+  recorder.Clear();
+  model()->PromoteEphemeralTabGroup(ephemeral);
+  ExpectPromotion(recorder, id, "Saved", "red", p1, p2, win);
+
+  recorder.Clear();
+  model()->RemoveFromGroup({1, 2});
+  EXPECT_THAT(recorder.group_events(),
+              ElementsAre(base::StringPrintf("onRemoved:%d:Saved:red", id)));
+  EXPECT_THAT(recorder.tab_events(),
+              UnorderedElementsAre(Updated(p1, -1, win), Updated(p2, -1, win)));
+}
+
+// Verifies that cross-window moves between regular, ungrouped, and hidden
+// ephemeral groups emit a single groupId update at the right window boundary.
+IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
+                       CrossWindowMoveReconcilesVisibleGroup) {
+  GroupEventRecorder recorder(*profile(), *extension_);
+  BrowserWindowInterface* browser_a = browser_window_interface();
+  BrowserWindowInterface* browser_b =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_NORMAL);
+  TabListInterface* list_b = AddTabs(browser_b, 2);
+  TabStripModel* model_b = browser_b->GetTabStripModel();
+  const int win_a = ExtensionTabUtil::GetWindowId(browser_a);
+  const int win_b = ExtensionTabUtil::GetWindowId(browser_b);
+  const TabGroupId regular = model_b->AddToNewGroup({0});
+  const int regular_id = ExtensionTabUtil::GetGroupId(regular);
+
+  // Moving from an ephemeral group directly into a regular group stays silent
+  // on detach and emits one groupId update after onAttached with `win_b`.
+  model()->EnterFocusMode({3, 4});
+  const int t4 = TabIdAt(4);
+  recorder.Clear();
+  chrome::MoveTabsToExistingWindow(browser_a, browser_b, {4}, regular);
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(),
+              ElementsAre(base::StringPrintf("detached:%d:%d", t4, win_a),
+                          base::StringPrintf("attached:%d:%d", t4, win_b),
+                          Updated(t4, regular_id, win_b)));
+  model()->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+
+  // Moving directly into a hidden ephemeral group emits no groupId update.
+  const TabGroupId target_ephemeral = model_b->EnterFocusMode({2});
+  const int t3 = TabIdAt(3);
+  recorder.Clear();
+  chrome::MoveTabsToExistingWindow(browser_a, browser_b, {3}, target_ephemeral);
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(),
+              ElementsAre(base::StringPrintf("detached:%d:%d", t3, win_a),
+                          base::StringPrintf("attached:%d:%d", t3, win_b)));
+
+  // Moving from a regular group into a hidden group emits groupId: -1 before
+  // detach and stays silent after attach.
+  model()->AddToNewGroup({1, 2});
+  const int t2 = TabIdAt(2);
+  recorder.Clear();
+  chrome::MoveTabsToExistingWindow(browser_a, browser_b, {2}, target_ephemeral);
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(),
+              ElementsAre(Updated(t2, -1, win_a),
+                          base::StringPrintf("detached:%d:%d", t2, win_a),
+                          base::StringPrintf("attached:%d:%d", t2, win_b)));
+  model_b->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+  CloseAllTabs(list_b);
+}
+
+// Verifies that converting a popup to a tabbed browser resubscribes the
+// replacement TabModel so later whole-group moves emit groupId updates.
+IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
+                       PopupConvertedToTabRebindsGroupSubscription) {
+  GroupEventRecorder recorder(*profile(), *extension_);
+  BrowserWindowInterface* popup =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_POPUP);
+  content::WebContents* contents = AddTabs(popup, 1)->GetTab(0)->GetContents();
+  const int tab_id = ExtensionTabUtil::GetTabId(contents);
+
+  // Converting keeps the WebContents and tab ID while replacing the TabModel.
+  chrome::ConvertPopupToTabbedBrowser(popup);
+  BrowserWindowInterface* tabbed = tabs::TabInterface::GetFromContents(contents)
+                                       ->GetBrowserWindowInterface();
+  ASSERT_TRUE(tabbed);
+  // Spare tab keeps `tabbed` open during the whole-group move.
+  TabListInterface* tabbed_list = AddTabs(tabbed, 1);
+  recorder.Clear();
+  const TabGroupId group = tabbed->GetTabStripModel()->AddToNewGroup({0});
+  const int group_id = ExtensionTabUtil::GetGroupId(group);
+  const int win_tabbed = ExtensionTabUtil::GetWindowId(tabbed);
+  const int win_dest =
+      ExtensionTabUtil::GetWindowId(browser_window_interface());
+  EXPECT_THAT(recorder.tab_events(),
+              ElementsAre(Updated(tab_id, group_id, win_tabbed)));
+
+  recorder.Clear();
+  chrome::MoveGroupToExistingWindow(tabbed, browser_window_interface(), group);
+  EXPECT_THAT(
+      recorder.tab_events(),
+      ElementsAre(Updated(tab_id, -1, win_tabbed),
+                  base::StringPrintf("detached:%d:%d", tab_id, win_tabbed),
+                  base::StringPrintf("attached:%d:%d", tab_id, win_dest),
+                  Updated(tab_id, group_id, win_dest)));
+  CloseAllTabs(tabbed_list);
+}
+
+// Verifies that incognito ephemeral groups remain hidden from queries and
+// events until promoted.
+IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
+                       EphemeralGroupHiddenAndPromotedInIncognito) {
+  BrowserWindowInterface* incognito = CreateIncognitoBrowserWindow();
+  TabListInterface* list = AddTabs(incognito, 2);
+  Profile* otr = incognito->GetProfile();
+  TabStripModel* otr_model = incognito->GetTabStripModel();
+  GroupEventRecorder recorder(*otr, *extension_);
+
+  const TabGroupId ephemeral = otr_model->EnterFocusMode({0, 1});
+  const int id = ExtensionTabUtil::GetGroupId(ephemeral);
+  otr_model->ChangeTabGroupVisuals(
+      ephemeral, tab_groups::TabGroupVisualData(
+                     u"Secret", tab_groups::TabGroupColorId::kPurple));
+  ExpectIds<TabGroupsQueryFunction>("[{}]", IsEmpty(), otr,
+                                    FunctionMode::kIncognito);
+  EXPECT_THAT(recorder.group_events(), IsEmpty());
+  EXPECT_THAT(recorder.tab_events(), IsEmpty());
+
+  recorder.Clear();
+  otr_model->PromoteEphemeralTabGroup(ephemeral);
+  ExpectIds<TabGroupsQueryFunction>("[{}]", ElementsAre(id), otr,
+                                    FunctionMode::kIncognito);
+  ExpectPromotion(recorder, id, "Secret", "purple",
+                  ExtensionTabUtil::GetTabId(list->GetTab(0)->GetContents()),
+                  ExtensionTabUtil::GetTabId(list->GetTab(1)->GetContents()),
+                  ExtensionTabUtil::GetWindowId(incognito));
+  CloseAllTabs(list);
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 

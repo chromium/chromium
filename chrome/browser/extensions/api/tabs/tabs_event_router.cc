@@ -5,11 +5,16 @@
 #include "chrome/browser/extensions/api/tabs/tabs_event_router.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <set>
 #include <vector>
 
+#include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 #include "chrome/browser/extensions/api/tabs/tabs_constants.h"
@@ -28,6 +33,7 @@
 #include "extensions/browser/event_router.h"
 #include "extensions/common/event_args.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
+#include "ui/gfx/range/range.h"
 
 namespace extensions {
 
@@ -120,6 +126,8 @@ TabsEventRouter::TabEntry::TabEntry(TabsEventRouter& router,
   tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(&contents);
   CHECK(tab);
 
+  last_known_visible_group_ = ExtensionTabUtil::GetVisibleTabGroup(*tab);
+
   pinned_state_subscription_ =
       tab->RegisterPinnedStateChanged(base::BindRepeating(
           &TabEntry::OnPinnedStateChanged, weak_factory_.GetWeakPtr()));
@@ -209,10 +217,39 @@ void TabsEventRouter::TabEntry::OnPinnedStateChanged(tabs::TabInterface* tab,
   router_->TabUpdated(this, {kPinnedKey});
 }
 
+void TabsEventRouter::TabEntry::UpdateVisibleGroup(
+    const tabs::TabInterface& tab) {
+  CHECK(group_changed_subscription_);
+  const std::optional<tab_groups::TabGroupId> visible_group =
+      ExtensionTabUtil::GetVisibleTabGroup(tab);
+  if (visible_group == last_known_visible_group_) {
+    return;
+  }
+  last_known_visible_group_ = visible_group;
+  router_->TabUpdated(this, {kGroupIdKey});
+}
+
+void TabsEventRouter::TabEntry::OnAttached(tabs::TabInterface& tab) {
+  // Resubscribe after detach and in case a WebContents-only move (e.g.
+  // popup-to-tab conversion) replaced the underlying TabModel.
+  group_changed_subscription_ = tab.RegisterGroupChanged(base::BindRepeating(
+      &TabEntry::OnGroupChanged, weak_factory_.GetWeakPtr()));
+  UpdateVisibleGroup(tab);
+}
+
+void TabsEventRouter::TabEntry::OnDetached() {
+  group_changed_subscription_ = {};
+  if (!last_known_visible_group_) {
+    return;
+  }
+  last_known_visible_group_.reset();
+  router_->TabUpdated(this, {kGroupIdKey});
+}
+
 void TabsEventRouter::TabEntry::OnGroupChanged(
     tabs::TabInterface* tab,
     std::optional<tab_groups::TabGroupId> new_group) {
-  router_->TabUpdated(this, {kGroupIdKey});
+  UpdateVisibleGroup(*tab);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -306,6 +343,25 @@ void TabsEventRouter::TabUpdated(TabEntry* entry,
   CHECK(!changed_property_names.empty());
   DispatchTabUpdatedEvent(entry->web_contents(),
                           std::move(changed_property_names));
+}
+
+void TabsEventRouter::OnTabGroupPromoted(
+    const tab_groups::TabGroupId& group_id) {
+  for (TabListInterface* tab_list : tab_list_observations_.sources()) {
+    if (!tab_list->ContainsTabGroup(group_id)) {
+      continue;
+    }
+    const gfx::Range indices = tab_list->GetTabGroupTabIndices(group_id);
+    for (size_t i = indices.start(); i < indices.end(); ++i) {
+      tabs::TabInterface* tab = tab_list->GetTab(base::checked_cast<int>(i));
+      if (content::WebContents* contents = tab->GetContents()) {
+        if (TabEntry* entry = GetTabEntry(*contents)) {
+          entry->UpdateVisibleGroup(*tab);
+        }
+      }
+    }
+    return;
+  }
 }
 
 void TabsEventRouter::DispatchTabUpdatedEvent(
@@ -454,13 +510,11 @@ void TabsEventRouter::OnTabAdded(TabListInterface& tab_list,
                   api::tabs::OnAttached::kEventName, std::move(args),
                   EventRouter::UserGestureState::kUnknown);
 
-    // If the tab was part of a group, we also treat this as a groupId update.
-    // It's a shame this isn't handled as part of the group change callback --
-    // it seems like it should be (the tab can't have been part of a previous
-    // group if it's being added to this window).
-    if (tab->GetGroup().has_value()) {
-      DispatchTabUpdatedEvent(contents, {kGroupIdKey});
-    }
+    // On desktop, `AddTabRecursive` notifies `OnGroupChanged` before
+    // `SessionServiceBrowserHelper` updates the tab's window ID and before
+    // `onAttached` is sent above. Unsubscribe while detached and reconcile
+    // visible group membership once here.
+    tab_entry->OnAttached(*tab);
 
     return;
   }
@@ -522,19 +576,18 @@ void TabsEventRouter::OnTabRemoved(TabListInterface& tab_list,
   // Removing a tab shifts the tabs after it down by one; the tabs before it
   // keep their indices. The removed tab is already gone from `tab_list`, so
   // its last known index is where the shifted tabs start.
-  const TabEntry* removed_entry = GetTabEntry(*web_contents);
+  TabEntry* removed_entry = GetTabEntry(*web_contents);
   UpdateTabIndices(tab_list,
                    removed_entry ? removed_entry->last_known_index() : 0);
 
   if (TabRemoveReasonUtils::WillDeleteTab(removed_reason)) {
     DispatchTabRemovedEvent(*web_contents, tab_list.IsClosingAllTabs());
   } else {
-    // If the tab was part of a group, we also treat this as a groupId update.
-    // It's a shame this isn't handled as part of the group change callback --
-    // it seems like it should be, since the tab is being removed from the
-    // current group if it's being removed from the window.
-    if (tab->GetGroup().has_value()) {
-      DispatchTabUpdatedEvent(web_contents, {kGroupIdKey});
+    // `tab` is already detached from its tab list, so clear and report from the
+    // cached visible group (e.g. when a whole group detaches while keeping raw
+    // membership) and unsubscribe until re-attached.
+    if (removed_entry) {
+      removed_entry->OnDetached();
     }
     DispatchTabDetachedEvent(*web_contents);
   }
