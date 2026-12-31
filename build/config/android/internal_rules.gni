@@ -1891,6 +1891,7 @@ if (enable_java_templates) {
   #   build_config: Path to .build_config.json for the jar (contains classpath).
   #   script_name: Name of the script to generate.
   #   wrapper_script_args: List of extra arguments to pass to the executable.
+  #   jvm_args: List of extra JVM flags to pass to java.
   #   tiered_stop_at_level_one: Whether to pass --tiered-stop-at-level-one
   #
   template("java_binary_script") {
@@ -1931,6 +1932,9 @@ if (enable_java_templates) {
       if (defined(invoker.tiered_stop_at_level_one) &&
           invoker.tiered_stop_at_level_one) {
         args += [ "--tiered-stop-at-level-one" ]
+      }
+      if (defined(invoker.jvm_args)) {
+        args += [ "--jvm-args=${invoker.jvm_args}" ]
       }
       if (defined(invoker.extra_classpath_jars)) {
         _rebased_extra_classpath_jars =
@@ -5072,6 +5076,7 @@ if (enable_java_templates) {
       java_binary_script(_java_binary_script_target_name) {
         forward_variables_from(invoker,
                                [
+                                 "jvm_args",
                                  "tiered_stop_at_level_one",
                                  "main_class",
                                  "max_heap_size",

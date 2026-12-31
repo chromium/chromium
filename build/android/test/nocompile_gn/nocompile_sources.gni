@@ -7,6 +7,9 @@ default_locale_lint_test_nocompile_sources =
 
 new_api_lint_test_nocompile_sources = [ "../../java/test/NewApiLintTest.java" ]
 
+errorprone_test_nocompile_sources =
+    [ "../../java/test/NoRedundantFieldInitCheckIntTest.java" ]
+
 import_child_missing_symbol_test_nocompile_sources =
     [ "../../java/test/missing_symbol/ImportsSubB.java" ]
 

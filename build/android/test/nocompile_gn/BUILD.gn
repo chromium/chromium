@@ -5,6 +5,7 @@
 import("//build/android/test/missing_symbol_test.gni")
 import("//build/config/android/android_nocompile.gni")
 import("//build/config/android/rules.gni")
+import("//build_overrides/build.gni")
 import("nocompile_sources.gni")
 
 if (!disable_android_lint) {
@@ -13,7 +14,7 @@ if (!disable_android_lint) {
     _library_target_name = "${target_name}_test_java"
 
     android_library(_library_target_name) {
-      sources = [ "//tools/android/errorprone_plugin/test/src/org/chromium/tools/errorprone/plugin/Empty.java" ]
+      sources = [ "//build/android/java/test/Empty.java" ]
       not_needed(invoker, [ "sources" ])
       if (enable_android_nocompile_tests) {
         sources += invoker.sources
@@ -36,6 +37,16 @@ if (!disable_android_lint) {
 
   lint_test("new_api_lint_test") {
     sources = new_api_lint_test_nocompile_sources
+  }
+}
+
+if (build_with_chromium) {
+  android_library("errorprone_test_java") {
+    testonly = true
+    sources = [ "//build/android/java/test/Empty.java" ]
+    if (enable_android_nocompile_tests) {
+      sources += errorprone_test_nocompile_sources
+    }
   }
 }
 

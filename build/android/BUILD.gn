@@ -98,13 +98,28 @@ if (enable_java_templates) {
     }
 
     robolectric_binary("build_junit_tests") {
-      # Test has no JNI, so skip JNI Generator step.
       resources_package = "org.chromium.build"
       sources = [ "junit/src/org/chromium/build/AndroidAssetsTest.java" ]
+
+      # Required by error_prone_test_helpers to invoke javac internals
+      # in-process (https://errorprone.info/docs/installation).
+      jvm_args = [
+        "--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED",
+        "--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED",
+        "--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED",
+      ]
       deps = [
         ":junit_test_assets",
         ":junit_test_resources",
         "//third_party/junit",
+        "//tools/android/errorprone_plugin/test:errorprone_plugin_junit_tests",
       ]
     }
   }

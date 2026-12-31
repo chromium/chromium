@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/config/android/android_nocompile.gni")
+import("//build_overrides/build.gni")
 import("missing_symbol_test.gni")
 import("nocompile_gn/nocompile_sources.gni")
 
@@ -14,6 +15,10 @@ group("android_nocompile_tests") {
   # same target output directory and avoid running 'gn gen' for each
   # android_nocompile_test_suite().
   deps = [ ":android_lookup_dep_tests" ]
+
+  if (build_with_chromium) {
+    deps += [ ":android_errorprone_tests" ]
+  }
 
   if (!disable_android_lint) {
     deps += [ ":android_lint_tests" ]
@@ -40,6 +45,25 @@ if (!disable_android_lint) {
         nocompile_sources =
             rebase_path(new_api_lint_test_nocompile_sources, "", "nocompile_gn")
         expected_compile_output_regex = "Error:.*NewApi"
+      },
+    ]
+  }
+}
+
+if (build_with_chromium) {
+  android_nocompile_test_suite("android_errorprone_tests") {
+    # Smoke test that Error Prone and the Chromium plugin stay wired into GN
+    # builds. Individual checks are tested in
+    # //tools/android/errorprone_plugin/test:errorprone_plugin_junit_tests.
+    pydeps = [ "//build/android/gyp/errorprone.pydeps" ]
+    deps = [ "//tools/android/errorprone_plugin" ]
+
+    tests = [
+      {
+        target = "nocompile_gn:errorprone_test_java"
+        nocompile_sources =
+            rebase_path(errorprone_test_nocompile_sources, "", "nocompile_gn")
+        expected_compile_output_regex = "warning: .NoRedundantFieldInit"
       },
     ]
   }

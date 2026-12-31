@@ -2588,7 +2588,6 @@ if (_is_default_toolchain) {
     deps = [
       "features/android_library_factory/test:android_lookup_dep_tests",
       "//build/android/test:android_nocompile_tests",
-      "//tools/android/errorprone_plugin/test:errorprone_plugin_tests",
     ]
   }
 

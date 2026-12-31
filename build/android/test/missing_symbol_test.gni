@@ -17,8 +17,8 @@ template("missing_symbol_test") {
   # build before compiling (needed when a missing dep has only generated
   # sources and ClassLookupIndex must scan its built .javac.jar).
   copy(_helper_target_name) {
-    sources = [ "//tools/android/errorprone_plugin/test/src/org/chromium/tools/errorprone/plugin/Empty.java" ]
-    outputs = [ "$target_gen_dir/$_helper_target_name/org/chromium/tools/errorprone/plugin/Empty.java" ]
+    sources = [ "//build/android/java/test/Empty.java" ]
+    outputs = [ "$target_gen_dir/$_helper_target_name/test/Empty.java" ]
     deps = invoker.deps
   }
 

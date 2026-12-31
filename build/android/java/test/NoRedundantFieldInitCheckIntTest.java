@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.tools.errorprone.plugin;
+package test;
 
 /** |mBar| initialization should cause 'NoRedundantFieldInitCheck' errorprone warning. */
 public class NoRedundantFieldInitCheckIntTest {

@@ -1315,6 +1315,7 @@ if (!is_robolectric && enable_java_templates) {
   #     entrypoint.
   #   wrapper_script_name: Filename for the wrapper script (default=target_name)
   #   wrapper_script_args: List of additional arguments for the wrapper script.
+  #   jvm_args: List of additional JVM flags to pass to java.
   #
   # Example
   #   java_binary("foo") {

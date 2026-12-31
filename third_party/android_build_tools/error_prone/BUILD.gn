@@ -8,8 +8,31 @@ java_prebuilt("error_prone_java") {
   jar_path = "cipd/error_prone_core.jar"
 }
 
-# We use //tools/android/errorprone_plugin when build_with_chromium.
-if (!build_with_chromium) {
+java_prebuilt("nullaway_java") {
+  testonly = true
+  jar_path = "cipd/nullaway.jar"
+  deps = [ ":error_prone_java" ]
+}
+
+if (build_with_chromium) {
+  # Guarded on build_with_chromium because the test deps below may not exist in
+  # standalone checkouts.
+  java_prebuilt("error_prone_test_helpers_java") {
+    testonly = true
+    jar_path = "cipd/error_prone_test_helpers.jar"
+
+    # Needed because com_google_truth_truth_java and //third_party/junit set
+    # requires_android = true while :error_prone_java is host-only.
+    requires_robolectric = true
+    deps = [
+      ":error_prone_java",
+      "//third_party/android_deps:com_google_truth_truth_java",
+      "//third_party/hamcrest:hamcrest_java",
+      "//third_party/junit",
+    ]
+  }
+} else {
+  # We use //tools/android/errorprone_plugin when build_with_chromium.
   java_binary("error_prone") {
     # main_class and wrapper script are not actually used.
     # This target is referenced directly from java_library_impl().

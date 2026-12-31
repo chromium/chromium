@@ -101,6 +101,10 @@ def main(argv):
         help='JVM flag: -XX:TieredStopAtLevel=1.',
     )
     parser.add_argument(
+        '--jvm-args',
+        help='Extra JVM flags to pass to java.',
+    )
+    parser.add_argument(
         'extra_program_args',
         nargs='*',
         help='This captures all '
@@ -114,6 +118,8 @@ def main(argv):
         extra_flags.append('java_cmd.append("-enableassertions")')
     if args.tiered_stop_at_level_one:
         extra_flags.append('java_cmd.append("-XX:TieredStopAtLevel=1")')
+    for flag in action_helpers.parse_gn_list(args.jvm_args):
+        extra_flags.append(f'java_cmd.append({flag!r})')
 
     classpath = []
     for cp_arg in args.classpath:

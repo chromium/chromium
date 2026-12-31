@@ -20,6 +20,8 @@ _GN_SRC_REL_PATH = os.path.join('buildtools', 'linux64', 'gn')
 # Regex for determining whether compile failed because 'gn gen' needs to be run.
 _GN_GEN_REGEX = re.compile(r'Error: build.ninja not found')
 
+_ERRORPRONE_ARG_RE = re.compile(r'^\s*use_errorprone_java_compiler\s*=')
+
 
 def _raise_command_exception(args, returncode, output):
     """Raises an exception whose message describes a command failure.
@@ -82,7 +84,11 @@ def _copy_and_append_gn_args(src_args_path, dest_args_path, extra_args):
     """
     with open(src_args_path, encoding='utf-8') as f_in:
         with open(dest_args_path, 'w', encoding='utf-8') as f_out:
-            f_out.write(f_in.read())
+            for line in f_in:
+                # Drop explicit overrides so android_errorprone_tests exercises
+                # the default derived from android_static_analysis = "on".
+                if not _ERRORPRONE_ARG_RE.match(line):
+                    f_out.write(line)
             f_out.write('\n')
             f_out.write('\n'.join(extra_args))
 
