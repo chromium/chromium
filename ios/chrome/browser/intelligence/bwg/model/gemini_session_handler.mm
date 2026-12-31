@@ -510,7 +510,7 @@ bool ShouldNotifyActuationError(NSError* error,
                                           sessionID:(NSString*)sessionID
                                      conversationID:(NSString*)conversationID {
   RecordGeminiRegenerateButtonTapped(optionType);
-  [self.chatMessageHandler didInvalidatePendingTurn];
+  [self.chatMessageHandler didRetryLastRequest];
 }
 
 - (void)didRequestToDetachTabWithID:(NSString*)tabID {

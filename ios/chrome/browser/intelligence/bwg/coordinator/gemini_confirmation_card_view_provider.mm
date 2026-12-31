@@ -223,12 +223,16 @@ bool StringsEqualOrBothNil(NSString* first, NSString* second) {
       [_cardMetadataByView objectForKey:view];
   __weak __typeof(self) weakSelf = self;
   __weak ActuationTaskCardView* weakView = view;
-  [delegate geminiConfirmationCardViewProvider:self
-          didRequestActorConsentWithCompletion:^(BOOL granted) {
-            [weakSelf didCompleteConsentRequestForCardView:weakView
-                                                  metadata:metadata
-                                                   granted:granted];
-          }];
+  [delegate
+      geminiConfirmationCardViewProvider:self
+          didTapApproveForConversationID:metadata.conversationID
+                          sensitiveSites:metadata.sensitiveSites
+                              completion:^(BOOL approved) {
+                                [weakSelf
+                                    didCompleteApprovalForCardView:weakView
+                                                          metadata:metadata
+                                                          approved:approved];
+                              }];
 }
 
 - (void)taskCardView:(ActuationTaskCardView*)view
@@ -243,32 +247,29 @@ bool StringsEqualOrBothNil(NSString* first, NSString* second) {
 
 #pragma mark - Private
 
-// Starts the task described by `metadata` if the user `granted` their consent,
-// or lets them tap `cardView` again otherwise. Does nothing if `cardView` no
-// longer shows that task, e.g. because it was deallocated or reused.
-- (void)didCompleteConsentRequestForCardView:(ActuationTaskCardView*)cardView
-                                    metadata:(GeminiConfirmationCardMetadata*)
-                                                 metadata
-                                     granted:(BOOL)granted {
-  NSString* conversationID = metadata.conversationID;
+// Starts the task described by `metadata` if it was `approved`, or lets the
+// user tap `cardView` again otherwise. Does nothing if `cardView` no longer
+// shows that task, e.g. because it was deallocated or reused.
+- (void)didCompleteApprovalForCardView:(ActuationTaskCardView*)cardView
+                              metadata:(GeminiConfirmationCardMetadata*)metadata
+                              approved:(BOOL)approved {
   GeminiConfirmationCardMetadata* currentMetadata =
       [_cardMetadataByView objectForKey:cardView];
   const BOOL isSameCard =
       currentMetadata &&
-      StringsEqualOrBothNil(currentMetadata.conversationID, conversationID) &&
+      StringsEqualOrBothNil(currentMetadata.conversationID,
+                            metadata.conversationID) &&
       StringsEqualOrBothNil(currentMetadata.responseID, metadata.responseID);
   if (!isSameCard) {
     return;
   }
 
-  cardView.enabled = !granted;
-  if (!granted) {
+  cardView.enabled = !approved;
+  if (!approved) {
     return;
   }
 
   [_cardMetadataByView removeObjectForKey:cardView];
-  [self.delegate didConfirmTaskCardForConversationID:conversationID
-                                      sensitiveSites:metadata.sensitiveSites];
   ios::provider::UpdatePromptAction(
       gemini::InputType::kActuationConfirmationCard,
       l10n_util::GetNSString(

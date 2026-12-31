@@ -31,13 +31,13 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_inline_worklog_view_provider.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_web_modal_coordinator.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_session_metrics_manager.h"
-#import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_custom_ui_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_gateway_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_page_state_change_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_startup_configuration.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_task_approval_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_container_view_controller.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_view_controller.h"
@@ -308,7 +308,7 @@
     [customUIHandler addViewProvider:_inlineWorklogViewProvider];
     _confirmationCardViewProvider =
         [[GeminiConfirmationCardViewProvider alloc] init];
-    _confirmationCardViewProvider.delegate = gatewayManager.actuationHandler;
+    _confirmationCardViewProvider.delegate = gatewayManager.taskApprovalHandler;
     if (GeminiBrowserAgent* geminiBrowserAgent =
             GeminiBrowserAgent::FromBrowser(self.browser)) {
       _confirmationCardViewProvider.linkOpeningHandler =

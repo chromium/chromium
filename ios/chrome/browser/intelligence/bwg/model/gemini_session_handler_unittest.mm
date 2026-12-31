@@ -1366,9 +1366,9 @@ TEST_F(GeminiSessionHandlerTest,
   EXPECT_OCMOCK_VERIFY(mock_handler);
 }
 
-// Tests that turn completion, cancellation, regenerate, session/conversation
-// transitions, and dismissal invalidate pending per-turn state
-// on `chatMessageHandler`.
+// Tests that turn completion, cancellation, session/conversation transitions,
+// and dismissal invalidate pending per-turn state on `chatMessageHandler`, and
+// that regenerate reports `didRetryLastRequest`.
 TEST_F(GeminiSessionHandlerTest,
        TestTurnEndAndSessionChangesInvalidatePendingTurn) {
   id mock_handler = OCMStrictProtocolMock(@protocol(GeminiChatMessageHandler));
@@ -1385,7 +1385,7 @@ TEST_F(GeminiSessionHandlerTest,
                                       sessionID:GetClientID()
                                  conversationID:kTestServerID];
 
-  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  OCMExpect([mock_handler didRetryLastRequest]);
   [session_handler_ didRetryLastRequestWithRegenerateOptionType:
                         gemini::RegenerateOptionType::kNoChanges
                                                       sessionID:GetClientID()

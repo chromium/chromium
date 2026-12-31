@@ -31,7 +31,6 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_ui_state_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
-#import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_custom_ui_handler.h"
@@ -39,6 +38,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_snackbar_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_task_approval_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_container_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -572,9 +572,9 @@ TEST_F(GeminiContainerCoordinatorTest, TestStartWiresSessionSnackbarHandler) {
 
 // Tests that, with the actor flags enabled, `start` registers a provider for
 // the start-task confirmation card on non-Duo iPhones before the container is
-// shown, wires its delegate to the actuation handler, and clears its delegate
-// and unregisters it on `stop`, while leaving it unregistered on iPad and
-// iPhone Duo.
+// shown, wires its delegate to the task approval handler, and clears its
+// delegate and unregisters it on `stop`, while leaving it unregistered on iPad
+// and iPhone Duo.
 TEST_F(GeminiContainerCoordinatorTest,
        TestStartRegistersConfirmationCardProviderWhenActorEnabled) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -589,7 +589,7 @@ TEST_F(GeminiContainerCoordinatorTest,
 
   FakeGeminiBlockNode* card_block = MakeConfirmationCardBlock();
   __block GeminiCustomUIHandler* handler = nil;
-  __block GeminiActuationHandler* actuation_handler = nil;
+  __block GeminiTaskApprovalHandler* approval_handler = nil;
   __block BOOL card_claimed_when_shown = NO;
   OCMExpect([mock_container_handler
       showAssistantContainerWithContent:[OCMArg any]
@@ -602,8 +602,9 @@ TEST_F(GeminiContainerCoordinatorTest,
                                              GeminiContainerMediator>(delegate);
                                      handler = mediator.gatewayManager
                                                    .customUIHandler;
-                                     actuation_handler = mediator.gatewayManager
-                                                             .actuationHandler;
+                                     approval_handler =
+                                         mediator.gatewayManager
+                                             .taskApprovalHandler;
                                      card_claimed_when_shown = [handler
                                          providesCustomContentViewForBlockNode:
                                              card_block];
@@ -630,17 +631,17 @@ TEST_F(GeminiContainerCoordinatorTest,
                               reusingView:nil]);
     provider = base::apple::ObjCCastStrict<GeminiConfirmationCardViewProvider>(
         card_view.delegate);
-    ASSERT_TRUE(actuation_handler);
-    EXPECT_EQ(provider.delegate, actuation_handler);
+    ASSERT_TRUE(approval_handler);
+    EXPECT_EQ(provider.delegate, approval_handler);
   }
 
   [coordinator_ stop];
   EXPECT_FALSE([handler providesCustomContentViewForBlockNode:card_block]);
   if (provider) {
-    // `actuation_handler` is still retained locally, so `nil` verifies explicit
+    // `approval_handler` is still retained locally, so `nil` verifies explicit
     // teardown rather than weak-pointer zeroing on deallocation.
     EXPECT_EQ(provider.delegate, nil);
-    EXPECT_NE(actuation_handler, nil);
+    EXPECT_NE(approval_handler, nil);
   }
   [dispatcher stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
 }

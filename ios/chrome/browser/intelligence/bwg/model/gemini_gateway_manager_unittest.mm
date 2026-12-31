@@ -25,12 +25,13 @@
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_handler.h"
-#import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_custom_ui_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_page_state_change_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_handler.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_task_approval_handler.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -57,6 +58,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -71,8 +73,6 @@ void SetNavigationConfirmationCallback(
 namespace {
 
 NSString* const kTestTitle = @"Foo";
-NSString* const kTestChatMessage = @"Bar";
-NSString* const kTestSessionID = @"session_id";
 NSString* const kTestConversationID = @"conversation_id";
 
 // Builds a `FakeGeminiService` for testing.
@@ -174,26 +174,20 @@ class GeminiGatewayManagerTest : public PlatformTest {
         WebStateList::InsertionParams::AtIndex(0).Activate());
   }
 
-  // Sends a chat message and dispatches a create-task request through
-  // `handler`, returning whether task creation succeeded.
-  bool DispatchCreateTask(GeminiActuationHandler* handler) {
-    GeminiChatMessageRequest* chat_request =
-        [[GeminiChatMessageRequest alloc] initWithText:kTestChatMessage
-                                             sessionID:kTestSessionID
-                                        conversationID:kTestConversationID];
-    base::test::TestFuture<GeminiChatMessageResponse*> chat_future;
-    [handler handleChatMessageRequest:chat_request
-                           completion:base::CallbackToBlock(
-                                          chat_future.GetCallback())];
-    EXPECT_TRUE(chat_future.Wait());
+  // Sends a chat message and dispatches a create-task request through the
+  // handlers of `manager`, returning whether task creation succeeded.
+  bool DispatchCreateTask(GeminiGatewayManager* manager) {
+    [manager.taskApprovalHandler
+        didSendChatMessageWithInputType:gemini::InputType::kText];
 
     GeminiCreateTaskRequest* create_request =
         [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTitle
                                         conversationID:kTestConversationID];
     base::test::TestFuture<GeminiCreateTaskResponse*> create_future;
-    [handler dispatchCreateTaskRequest:create_request
-                       completionBlock:base::CallbackToBlock(
-                                           create_future.GetCallback())];
+    [manager.actuationHandler
+        dispatchCreateTaskRequest:create_request
+                  completionBlock:base::CallbackToBlock(
+                                      create_future.GetCallback())];
     GeminiCreateTaskResponse* response = create_future.Get();
     EXPECT_NE(nil, response);
 
@@ -237,6 +231,33 @@ TEST_F(GeminiGatewayManagerTest, AttachesCustomUIHandlerToGateway) {
   EXPECT_EQ(nil, manager.customUIHandler);
 }
 
+// Tests that the chat session and `actuationHandler` share the task approval
+// handler of the manager, and that `disconnect` dismisses any FRE it presented.
+TEST_F(GeminiGatewayManagerTest, SharesAndDisconnectsTaskApprovalHandler) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                                {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini actor is not supported on this form factor.";
+  }
+
+  SetUpActuationBrowser(base::BindOnce(&BuildFakeGeminiService));
+  GeminiGatewayManager* manager =
+      [[GeminiGatewayManager alloc] initWithBrowser:browser_.get()
+                                  viewStateDelegate:nil];
+  GeminiTaskApprovalHandler* approval_handler = manager.taskApprovalHandler;
+  ASSERT_NE(nil, approval_handler);
+  EXPECT_EQ(approval_handler,
+            static_cast<id>(manager.sessionHandler.chatMessageHandler));
+  EXPECT_EQ(manager.actuationHandler,
+            static_cast<id>(approval_handler.delegate));
+
+  OCMExpect([mock_gemini_handler_ stopGeminiActorFirstRun]);
+  [manager disconnect];
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+  EXPECT_EQ(nil, manager.taskApprovalHandler);
+}
+
 // Tests that `actuationHandler` forwards `GeminiService`'s policy checker when
 // actuation is allowed and stops active tasks if that checker flips to
 // disabled.
@@ -266,7 +287,7 @@ TEST_F(GeminiGatewayManagerTest,
       actor::ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, actor_service);
 
-  EXPECT_TRUE(DispatchCreateTask(manager.actuationHandler));
+  EXPECT_TRUE(DispatchCreateTask(manager));
   EXPECT_NE(std::nullopt, actor_service->GetActiveTaskState());
 
   policy_checker.SetCanActOnWeb(false);
@@ -303,7 +324,7 @@ TEST_F(GeminiGatewayManagerTest,
       actor::ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, actor_service);
 
-  EXPECT_FALSE(DispatchCreateTask(manager.actuationHandler));
+  EXPECT_FALSE(DispatchCreateTask(manager));
   EXPECT_EQ(std::nullopt, actor_service->GetActiveTaskState());
 
   [manager disconnect];
@@ -331,7 +352,7 @@ TEST_F(GeminiGatewayManagerTest,
       actor::ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, actor_service);
 
-  EXPECT_FALSE(DispatchCreateTask(manager.actuationHandler));
+  EXPECT_FALSE(DispatchCreateTask(manager));
   EXPECT_EQ(std::nullopt, actor_service->GetActiveTaskState());
 
   [manager disconnect];
@@ -358,7 +379,7 @@ TEST_F(GeminiGatewayManagerTest,
       actor::ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, actor_service);
 
-  EXPECT_FALSE(DispatchCreateTask(manager.actuationHandler));
+  EXPECT_FALSE(DispatchCreateTask(manager));
   EXPECT_EQ(std::nullopt, actor_service->GetActiveTaskState());
 
   [manager disconnect];
@@ -392,7 +413,7 @@ TEST_F(GeminiGatewayManagerTest,
       [[GeminiGatewayManager alloc] initWithBrowser:browser_.get()
                                   viewStateDelegate:nil];
   ASSERT_NE(nil, manager.actuationHandler);
-  ASSERT_TRUE(DispatchCreateTask(manager.actuationHandler));
+  ASSERT_TRUE(DispatchCreateTask(manager));
 
   __block bool provider_called = false;
   __block AuthenticationService* received_authentication_service = nullptr;

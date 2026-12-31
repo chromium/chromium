@@ -54,24 +54,21 @@ enum class FakeAnswer {
 
 }  // namespace
 
-// Delegate answering consent requests with `answer`.
+// Delegate answering approval requests with `answer`.
 @interface FakeGeminiConfirmationCardDelegate
     : NSObject <GeminiConfirmationCardDelegate>
 
-// Answer to consent requests.
+// Answer to approval requests.
 @property(nonatomic, assign) FakeAnswer answer;
 
-// Number of consent requests received.
-@property(nonatomic, assign) NSUInteger requestCount;
+// Conversation ID and sensitive sites of each approval request, in order.
+@property(nonatomic, copy) NSArray<NSArray*>* requests;
 
 // Conversation IDs of task plans reported as shown, in order.
 @property(nonatomic, copy) NSArray<NSString*>* shownPlanConversationIDs;
 
-// Conversation ID and sensitive sites of each confirmed card, in order.
-@property(nonatomic, copy) NSArray<NSArray*>* confirmations;
-
-// Answers the pending request with `granted`.
-- (void)answerPendingRequest:(BOOL)granted;
+// Answers the pending request with `approved`.
+- (void)answerPendingRequest:(BOOL)approved;
 
 @end
 
@@ -82,11 +79,11 @@ enum class FakeAnswer {
 
 #pragma mark - Public
 
-- (void)answerPendingRequest:(BOOL)granted {
+- (void)answerPendingRequest:(BOOL)approved {
   void (^completion)(BOOL) = _pendingCompletion;
   _pendingCompletion = nil;
   if (completion) {
-    completion(granted);
+    completion(approved);
   }
 }
 
@@ -102,8 +99,11 @@ enum class FakeAnswer {
 
 - (void)geminiConfirmationCardViewProvider:
             (GeminiConfirmationCardViewProvider*)provider
-      didRequestActorConsentWithCompletion:(void (^)(BOOL granted))completion {
-  ++self.requestCount;
+            didTapApproveForConversationID:(NSString*)conversationID
+                            sensitiveSites:(NSArray<NSString*>*)sensitiveSites
+                                completion:(void (^)(BOOL approved))completion {
+  NSArray* request = @[ conversationID ?: @"", sensitiveSites ];
+  self.requests = [(self.requests ?: @[]) arrayByAddingObject:request];
   switch (self.answer) {
     case FakeAnswer::kPending:
       _pendingCompletion = [completion copy];
@@ -115,14 +115,6 @@ enum class FakeAnswer {
       completion(NO);
       break;
   }
-}
-
-- (void)didConfirmTaskCardForConversationID:(NSString*)conversationID
-                             sensitiveSites:
-                                 (NSArray<NSString*>*)sensitiveSites {
-  NSArray* confirmation = @[ conversationID ?: @"", sensitiveSites ];
-  self.confirmations =
-      [(self.confirmations ?: @[]) arrayByAddingObject:confirmation];
 }
 
 @end
@@ -147,7 +139,7 @@ class GeminiConfirmationCardViewProviderTest : public PlatformTest {
     ios::provider::ResetGemini();
   }
 
-  // Returns a provider asking `delegate_` for the user's consent.
+  // Returns a provider asking `delegate_` for approval.
   GeminiConfirmationCardViewProvider* MakeProvider() {
     GeminiConfirmationCardViewProvider* provider =
         [[GeminiConfirmationCardViewProvider alloc] init];
@@ -445,28 +437,27 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
                   context:historical_context
               reusingView:nil];
 
-  EXPECT_EQ(nil, delegate_.confirmations);
+  EXPECT_EQ(nil, delegate_.requests);
   TapActionButton(card_view);
   // Second tap on the same card is a no-op and does not notify `delegate`.
   TapActionButton(card_view);
-  EXPECT_NSEQ((@[ @[ kConversationID, expected_sites ] ]),
-              delegate_.confirmations);
+  EXPECT_NSEQ((@[ @[ kConversationID, expected_sites ] ]), delegate_.requests);
 
   // Tapping `second_card_view` reports its own empty sensitive sites.
   TapActionButton(second_card_view);
   EXPECT_NSEQ(
       (@[ @[ kConversationID, expected_sites ], @[ kConversationID, @[] ] ]),
-      delegate_.confirmations);
+      delegate_.requests);
 }
 
-// Tests that tapping the card disables it and asks for the user's consent
-// before anything is sent, and sends the confirmation prompt once granted.
-TEST_F(GeminiConfirmationCardViewProviderTest, StartsTaskOnceConsentGranted) {
+// Tests that tapping the card disables it and asks `delegate` for approval
+// before anything is sent, and sends the confirmation prompt once approved.
+TEST_F(GeminiConfirmationCardViewProviderTest, StartsTaskOnceApproved) {
   delegate_.answer = FakeAnswer::kPending;
   ActuationTaskCardView* card_view = RequestCardView(nil);
 
   TapActionButton(card_view);
-  EXPECT_EQ(1u, delegate_.requestCount);
+  EXPECT_EQ(1u, delegate_.requests.count);
   EXPECT_FALSE(card_view.enabled);
   EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
 
@@ -497,10 +488,10 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
   EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
 }
 
-// Tests that denying consent sends nothing and does not notify `delegate`, and
-// that the card can be tapped again to start the task.
+// Tests that nothing is sent when the task is not approved, and that the card
+// can be tapped again to start it.
 TEST_F(GeminiConfirmationCardViewProviderTest,
-       KeepsCardEnabledWhenConsentDenied) {
+       KeepsCardEnabledWhenNotApproved) {
   delegate_.answer = FakeAnswer::kDeclined;
   context_.conversationID = kConversationID;
   context_.responseID = @"Foo";
@@ -511,15 +502,13 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
   EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
   RequestCardView(card_view);
   EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
-  EXPECT_EQ(nil, delegate_.confirmations);
 
   delegate_.answer = FakeAnswer::kAccepted;
   TapActionButton(card_view);
-  EXPECT_EQ(2u, delegate_.requestCount);
+  EXPECT_EQ(2u, delegate_.requests.count);
   EXPECT_NSEQ(l10n_util::GetNSString(
                   IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
               ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_EQ(1u, delegate_.confirmations.count);
 }
 
 // Tests that no task starts when the card's response is superseded while the

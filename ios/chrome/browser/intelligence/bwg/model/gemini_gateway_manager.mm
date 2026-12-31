@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_suggestion_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_picker_handler.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_task_approval_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_view_state_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -105,6 +106,13 @@
         GeminiServiceFactory::GetForProfile(profile);
     actor::EnterprisePolicyChecker* policy_checker =
         gemini_service ? gemini_service->GetActuationPolicyChecker() : nullptr;
+    _taskApprovalHandler = [[GeminiTaskApprovalHandler alloc]
+        initWithPrefService:profile->GetPrefs()
+               webStateList:webStateList];
+    _taskApprovalHandler.geminiHandler =
+        static_cast<id<GeminiCommands>>(dispatcher);
+    _sessionHandler.chatMessageHandler = _taskApprovalHandler;
+
     _actuationHandler = [[GeminiActuationHandler alloc]
          initWithActorService:actor::ActorServiceFactory::GetForProfile(profile)
                 policyChecker:policy_checker
@@ -114,11 +122,9 @@
                                   profile)
                     browserId:actor_browser_agent
                                   ? actor_browser_agent->browser_id()
-                                  : SessionID::InvalidValue()];
-    _actuationHandler.geminiHandler =
-        static_cast<id<GeminiCommands>>(dispatcher);
+                                  : SessionID::InvalidValue()
+          taskApprovalHandler:_taskApprovalHandler];
     _gateway.actuationHandler = _actuationHandler;
-    _sessionHandler.chatMessageHandler = _actuationHandler;
   }
 }
 
@@ -132,6 +138,8 @@
   _tabPickerHandler = nil;
   [_actuationHandler disconnect];
   _actuationHandler = nil;
+  [_taskApprovalHandler disconnect];
+  _taskApprovalHandler = nil;
   _suggestionHandler = nil;
   _customUIHandler = nil;
   _gateway = nil;

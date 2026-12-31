@@ -9,8 +9,8 @@
 
 @class GeminiConfirmationCardViewProvider;
 
-// Receives confirmation card lifecycle events and requests Actor consent when
-// needed.
+// Receives confirmation card lifecycle events and decides whether a task may
+// start.
 @protocol GeminiConfirmationCardDelegate <NSObject>
 
 // Called when a startable task plan is shown in `conversationID`. If the user
@@ -20,25 +20,21 @@
             (GeminiConfirmationCardViewProvider*)provider
           didShowTaskPlanForConversationID:(NSString*)conversationID;
 
-// TODO(crbug.com/565826307): Merge with `didConfirmTaskCardForConversationID:`
-// into one approval method in a follow-up CL.
+// Called when the user taps the card's start-task button in `conversationID`.
+// `sensitiveSites` holds the normalized host suffixes displayed under the
+// card's warning, or is empty if no warning was shown.
+//
 // Requests Actor consent if not yet granted, presenting the FRE and calling
-// `completion` with the result. Any non-accepted completion cancels the plan,
-// except when no FRE handler is available or the request is abandoned (new
-// chat, error, disconnect, or newer request). `completion` must be non-nil, may
-// run synchronously, and is dropped if the delegate is deallocated first.
+// `completion` with whether the task may start (so the caller sends the card's
+// message). Any non-accepted completion cancels the plan, except when no FRE
+// handler is available or the request is abandoned (new chat, retry, error,
+// disconnect, or newer request). `completion` must be non-nil, may run
+// synchronously, and is dropped if the delegate is deallocated first.
 - (void)geminiConfirmationCardViewProvider:
             (GeminiConfirmationCardViewProvider*)provider
-      didRequestActorConsentWithCompletion:(void (^)(BOOL granted))completion;
-
-// TODO(crbug.com/565826307): Merge with `didRequestActorConsentWithCompletion:`
-// in a follow-up CL.
-// Called when the user explicitly taps the Start Task button on a confirmation
-// card for `conversationID` and has consented. `sensitiveSites` holds the
-// normalized host suffixes displayed under the card's warning, or is empty if
-// no warning was shown.
-- (void)didConfirmTaskCardForConversationID:(NSString*)conversationID
-                             sensitiveSites:(NSArray<NSString*>*)sensitiveSites;
+            didTapApproveForConversationID:(NSString*)conversationID
+                            sensitiveSites:(NSArray<NSString*>*)sensitiveSites
+                                completion:(void (^)(BOOL approved))completion;
 
 @end
 

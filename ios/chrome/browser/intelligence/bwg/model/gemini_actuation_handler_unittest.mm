@@ -10,7 +10,6 @@
 #import <string>
 #import <vector>
 
-#import "base/debug/dump_without_crashing.h"
 #import "base/functional/callback_helpers.h"
 #import "base/ios/block_types.h"
 #import "base/test/run_until.h"
@@ -33,6 +32,7 @@
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_data_types.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_task_approval_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -125,9 +125,6 @@ void SetNavigationConfirmationCallback(
                      const url::Origin& destination_origin,
                      GeminiNavigationConfirmationCallback completion));
 void SetStopGeminiResponseCallback(void (^callback)(NSString* conversation_id));
-std::optional<gemini::InputType> GetLastUpdatePromptActionInputType();
-NSString* GetLastUpdatePromptActionPrompt();
-BOOL GetLastUpdatePromptActionShouldAutoSubmit();
 }  // namespace ios::provider
 
 namespace {
@@ -154,7 +151,6 @@ NSString* const kTakeoverMessage = @"Enter your payment details.";
 // Test task title and chat message constants.
 NSString* const kTestTaskTitle = @"Test Task";
 NSString* const kTestChatMessage = @"Start task";
-NSString* const kTestCancelMessage = @"Cancel";
 NSString* const kTestSessionID = @"session_id";
 NSString* const kTestConversationID = @"conversation_id";
 NSString* const kOtherConversationID = @"other_conversation";
@@ -203,6 +199,9 @@ class GeminiActuationHandlerTest : public PlatformTest {
         std::move(fake_web_state),
         WebStateList::InsertionParams::AtIndex(0).Activate());
     created_handlers_ = [NSPointerArray weakObjectsPointerArray];
+    approval_handler_ = [[GeminiTaskApprovalHandler alloc]
+        initWithPrefService:profile_->GetPrefs()
+               webStateList:browser_->GetWebStateList()];
   }
 
   ~GeminiActuationHandlerTest() override {
@@ -212,6 +211,7 @@ class GeminiActuationHandlerTest : public PlatformTest {
       [handler disconnect];
     }
     created_handlers_ = nil;
+    [approval_handler_ disconnect];
     ios::provider::ResetGemini();
     authentication_service_ = nullptr;
     actor_service_ = nullptr;
@@ -242,7 +242,8 @@ class GeminiActuationHandlerTest : public PlatformTest {
                  webStateList:browser_->GetWebStateList()
         authenticationService:authentication_service
                     browserId:ActorBrowserAgent::FromBrowser(browser_.get())
-                                  ->browser_id()];
+                                  ->browser_id()
+          taskApprovalHandler:approval_handler_];
     [created_handlers_ addPointer:(__bridge void*)handler];
     return handler;
   }
@@ -293,21 +294,25 @@ class GeminiActuationHandlerTest : public PlatformTest {
     return future.Get();
   }
 
-  // Simulates intercepting an outgoing user chat message on `handler`.
+  // Simulates intercepting an outgoing user chat message, and notifies
+  // `didSendChatMessageWithInputType:` with `input_type` if not consumed.
   GeminiChatMessageResponse* SendChatMessage(
-      GeminiActuationHandler* handler,
-      NSString* text = kTestChatMessage,
-      NSString* conversation_id = kTestConversationID) {
+      gemini::InputType input_type = gemini::InputType::kText) {
     GeminiChatMessageRequest* request =
-        [[GeminiChatMessageRequest alloc] initWithText:text
+        [[GeminiChatMessageRequest alloc] initWithText:kTestChatMessage
                                              sessionID:kTestSessionID
-                                        conversationID:conversation_id];
+                                        conversationID:kTestConversationID];
     __block GeminiChatMessageResponse* response = nil;
-    [handler handleChatMessageRequest:request
-                           completion:^(GeminiChatMessageResponse* result) {
-                             response = result;
-                           }];
+    [approval_handler_
+        handleChatMessageRequest:request
+                      completion:^(GeminiChatMessageResponse* result) {
+                        response = result;
+                      }];
     EXPECT_NE(nil, response);
+    if (!response.shouldConsume) {
+      [approval_handler_ didSendChatMessageWithInputType:input_type];
+    }
+
     return response;
   }
 
@@ -345,7 +350,7 @@ class GeminiActuationHandlerTest : public PlatformTest {
     base::ScopedClosureRunner remove_observer =
         AddTaskLifecycleObserver(observer);
 
-    SendChatMessage(handler);
+    SendChatMessage();
     GeminiCreateTaskRequest* request =
         [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                         conversationID:conversation_id];
@@ -358,6 +363,20 @@ class GeminiActuationHandlerTest : public PlatformTest {
       return actor::ActorTaskId();
     }
     return start_future.Get<0>();
+  }
+
+  // Starts a task from its card for `kTestConversationID`, which displays
+  // `sites`, and returns whether it was approved.
+  bool ApproveTaskPlan(NSArray<NSString*>* sites) {
+    __block bool was_approved = false;
+    [approval_handler_ geminiConfirmationCardViewProvider:nil
+                           didTapApproveForConversationID:kTestConversationID
+                                           sensitiveSites:sites
+                                               completion:^(BOOL approved) {
+                                                 was_approved = approved;
+                                               }];
+
+    return was_approved;
   }
 
   // Dispatches `CreateTask` on `handler` for `conversation_id` without
@@ -582,6 +601,8 @@ class GeminiActuationHandlerTest : public PlatformTest {
   std::unique_ptr<TestBrowser> browser_;
   raw_ptr<web::FakeWebState> fake_web_state_;
   NSPointerArray* created_handlers_;
+  // Approval handler given to every created handler.
+  GeminiTaskApprovalHandler* approval_handler_ = nil;
 };
 
 // Tests that a GeminiActuationHandler can be initialized.
@@ -607,7 +628,7 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationHandler* handler = CreateHandler();
 
   // Send a chat message while `fake_web_state_` (`kFakeWebStateID`) is active.
-  SendChatMessage(handler);
+  SendChatMessage();
 
   // Insert and activate a second tab before the server creates the task.
   auto other_web_state = std::make_unique<web::FakeWebState>(
@@ -651,7 +672,7 @@ TEST_F(GeminiActuationHandlerTest, CreateTask_FailsWhenRememberedTabClosed) {
   GeminiActuationHandler* handler = CreateHandler();
 
   // Send a chat message while `fake_web_state_` (`kFakeWebStateID`) is active.
-  SendChatMessage(handler);
+  SendChatMessage();
 
   // Insert a second tab and close the remembered tab before task creation.
   auto other_web_state = std::make_unique<web::FakeWebState>(
@@ -685,21 +706,13 @@ TEST_F(GeminiActuationHandlerTest, CreateTask_FailsWhenRememberedTabClosed) {
   EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 }
 
-// Tests that chat messages are not consumed when there is no task.
-TEST_F(GeminiActuationHandlerTest, HandleChatMessageRequest_NoTask) {
-  GeminiActuationHandler* handler = CreateHandler();
-  GeminiChatMessageResponse* response = SendChatMessage(handler);
-  ASSERT_NE(nil, response);
-  EXPECT_FALSE(response.shouldConsume);
-}
-
 // Tests that chat messages are not consumed while a task is active but has no
 // pending clarification request.
 TEST_F(GeminiActuationHandlerTest, HandleChatMessageRequest_ActiveTask) {
   GeminiActuationHandler* handler = CreateHandler();
   actor::ActorTaskId task_id = CreateTask(handler);
   ASSERT_FALSE(task_id.is_null());
-  GeminiChatMessageResponse* response = SendChatMessage(handler);
+  GeminiChatMessageResponse* response = SendChatMessage();
   ASSERT_NE(nil, response);
   EXPECT_FALSE(response.shouldConsume);
 }
@@ -2486,7 +2499,7 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsTask) {
   CreateTask(handler);
   ASSERT_TRUE(actor_service_->GetActiveTaskState().has_value());
 
-  [handler didStartNewChat];
+  [approval_handler_ didStartNewChat];
 
   // The task is forgotten right away, so the follow-up is rejected without
   // waiting for the posted stop. The answer itself is always posted.
@@ -2523,7 +2536,7 @@ TEST_F(GeminiActuationHandlerTest, NewChat_CancelsInFlightRequest) {
   [handler dispatchActuationRequest:request
                     completionBlock:GetCompletionBlock(future)];
 
-  [handler didStartNewChat];
+  [approval_handler_ didStartNewChat];
 
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
@@ -2548,7 +2561,7 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsPausedTask) {
   }));
   ASSERT_FALSE(future.IsReady());
 
-  [handler didStartNewChat];
+  [approval_handler_ didStartNewChat];
 
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
@@ -2561,9 +2574,9 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsPausedTask) {
 // new chat: no task is created until a chat message is sent in the new chat.
 TEST_F(GeminiActuationHandlerTest, NewChat_ForgetsRememberedTab) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
-  [handler didStartNewChat];
+  [approval_handler_ didStartNewChat];
 
   GeminiCreateTaskRequest* stale_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
@@ -2588,7 +2601,7 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsAllTasks) {
   ASSERT_FALSE(second_task_id.is_null());
   ASSERT_NE(first_task_id, second_task_id);
 
-  [handler didStartNewChat];
+  [approval_handler_ didStartNewChat];
 
   for (NSString* conversation_id in
        @[ kTestConversationID, second_conversation_id ]) {
@@ -2628,7 +2641,7 @@ TEST_F(GeminiActuationHandlerTest, NewChat_KeepsTaskOfNewChat) {
   [handler dispatchActuationRequest:old_request
                     completionBlock:GetCompletionBlock(old_future)];
 
-  [handler didStartNewChat];
+  [approval_handler_ didStartNewChat];
   actor::ActorTaskId new_task_id = CreateTask(handler);
   ASSERT_FALSE(new_task_id.is_null());
 
@@ -2680,7 +2693,7 @@ TEST_F(GeminiActuationHandlerTest,
   base::ScopedClosureRunner remove_observer =
       AddTaskLifecycleObserver(observer);
 
-  [handler didReceiveErrorForConversationID:kTestConversationID];
+  [approval_handler_ didReceiveErrorForConversationID:kTestConversationID];
 
   // The task is forgotten immediately, so follow-up requests are rejected.
   GeminiActuationRequest* followup_request =
@@ -2726,7 +2739,7 @@ TEST_F(GeminiActuationHandlerTest,
   base::ScopedClosureRunner remove_observer =
       AddTaskLifecycleObserver(observer);
 
-  [handler didReceiveErrorForConversationID:kTestConversationID];
+  [approval_handler_ didReceiveErrorForConversationID:kTestConversationID];
 
   GeminiActuationResponse* response = held_future.Get();
   ASSERT_NE(nil, response);
@@ -2755,7 +2768,7 @@ TEST_F(GeminiActuationHandlerTest,
   base::ScopedClosureRunner remove_observer =
       AddTaskLifecycleObserver(observer);
 
-  [handler didReceiveErrorForConversationID:first_conversation];
+  [approval_handler_ didReceiveErrorForConversationID:first_conversation];
 
   EXPECT_EQ(first_task_id, stop_future.Get());
   EXPECT_EQ(actor::ActorTaskState::kFailed, observer.finalState);
@@ -2792,7 +2805,8 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationHandler* handler = CreateHandler();
   CreateTask(handler, kTestConversationID);
 
-  [handler didReceiveErrorForConversationID:@"unknown_conversation_id"];
+  [approval_handler_
+      didReceiveErrorForConversationID:@"unknown_conversation_id"];
   actor::FlushCurrentSequence();
 
   EXPECT_EQ(actor::ActorTaskState::kInit, actor_service_->GetActiveTaskState());
@@ -2839,7 +2853,7 @@ TEST_F(GeminiActuationHandlerTest,
     base::ScopedClosureRunner remove_observer =
         AddTaskLifecycleObserver(observer);
 
-    [handler didReceiveErrorForConversationID:conversation_id];
+    [approval_handler_ didReceiveErrorForConversationID:conversation_id];
 
     ASSERT_TRUE(
         base::test::RunUntil([&]() { return stopped_ids.size() == 2u; }));
@@ -2859,7 +2873,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        ReceiveError_CancelsInFlightTaskReplacement) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
@@ -2871,7 +2885,7 @@ TEST_F(GeminiActuationHandlerTest,
                                          replacement_future)];
   ASSERT_FALSE(replacement_future.IsReady());
 
-  [handler didReceiveErrorForConversationID:kTestConversationID];
+  [approval_handler_ didReceiveErrorForConversationID:kTestConversationID];
 
   ASSERT_NE(nil, replacement_future.Get());
   EXPECT_FALSE(replacement_future.Get().success);
@@ -2895,8 +2909,8 @@ TEST_F(GeminiActuationHandlerTest, ReceiveError_DuplicateCallIsIdempotent) {
   base::ScopedClosureRunner remove_observer =
       AddTaskLifecycleObserver(observer);
 
-  [handler didReceiveErrorForConversationID:kTestConversationID];
-  [handler didReceiveErrorForConversationID:kTestConversationID];
+  [approval_handler_ didReceiveErrorForConversationID:kTestConversationID];
+  [approval_handler_ didReceiveErrorForConversationID:kTestConversationID];
 
   ASSERT_TRUE(base::test::RunUntil([&]() { return stop_count == 1; }));
   actor::FlushCurrentSequence();
@@ -3059,7 +3073,7 @@ TEST_F(GeminiActuationHandlerTest,
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   ASSERT_TRUE(DispatchCreateTaskRequest(
       handler,
       [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
@@ -3161,7 +3175,7 @@ TEST_F(GeminiActuationHandlerTest,
         completion(YES);
       });
 
-  SendChatMessage(handler);
+  SendChatMessage();
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
                                       conversationID:kTestConversationID];
@@ -3222,7 +3236,7 @@ TEST_F(GeminiActuationHandlerTest,
   // Default test provider (no callback registered) fails closed.
   {
     GeminiActuationHandler* handler = CreateHandler();
-    SendChatMessage(handler);
+    SendChatMessage();
     ASSERT_TRUE(DispatchCreateTaskRequest(
         handler,
         [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
@@ -3250,7 +3264,7 @@ TEST_F(GeminiActuationHandlerTest,
 
     GeminiActuationHandler* handler =
         CreateHandler(/*authentication_service=*/nullptr);
-    SendChatMessage(handler);
+    SendChatMessage();
     ASSERT_TRUE(DispatchCreateTaskRequest(
         handler,
         [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
@@ -3272,7 +3286,7 @@ TEST_F(GeminiActuationHandlerTest,
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   ASSERT_TRUE(DispatchCreateTaskRequest(
       handler,
       [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
@@ -3326,7 +3340,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_RejectsInvalidArguments) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
   EXPECT_FALSE(DispatchCreateTaskRequest(handler, nil));
 
@@ -3378,7 +3392,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_ImmediateSuccessCompletesAsynchronously) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   GeminiCreateTaskRequest* request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
@@ -3420,7 +3434,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_RoutesByConversationIDAndCleansUpOnStop) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
@@ -3485,7 +3499,7 @@ TEST_F(GeminiActuationHandlerTest,
 // task's `TaskSourceInfo`.
 TEST_F(GeminiActuationHandlerTest, DispatchCreateTaskRequest_SetsConversation) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
   base::test::TestFuture<actor::ActorTaskId, actor::TaskSourceInfo>
@@ -3524,7 +3538,7 @@ TEST_F(GeminiActuationHandlerTest, DispatchCreateTaskRequest_SetsConversation) {
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_ExternalStopClearsConversationMapping) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
   base::test::TestFuture<actor::ActorTaskId, actor::TaskSourceInfo>
@@ -3584,7 +3598,7 @@ TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_ReplacesExistingTaskForSameConversationID) {
   ActorTabHelper::CreateForWebState(fake_web_state_);
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
   std::vector<std::string> lifecycle_events;
@@ -3661,7 +3675,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_FailsOnTabOfAnotherConversation) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   ASSERT_TRUE(DispatchCreateTaskRequest(
       handler,
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
@@ -3709,7 +3723,7 @@ TEST_F(
     DispatchCreateTaskRequest_BackToBackForSameConversationKeepsLastRequest) {
   ActorTabHelper::CreateForWebState(fake_web_state_);
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
   base::ScopedClosureRunner remove_observer =
@@ -3753,7 +3767,7 @@ TEST_F(GeminiActuationHandlerTest,
   ActorTabHelper::CreateForWebState(fake_web_state_);
   ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(fake_web_state_);
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
@@ -3788,7 +3802,7 @@ TEST_F(
     GeminiActuationHandlerTest,
     DispatchCreateTaskRequest_DisconnectDuringReplacementInvokesCompletionWithNo) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
@@ -3820,7 +3834,7 @@ TEST_F(
   @autoreleasepool {
     GeminiActuationHandler* handler = CreateHandler();
     weak_handler = handler;
-    SendChatMessage(handler);
+    SendChatMessage();
     GeminiCreateTaskRequest* create_request =
         [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                         conversationID:kTestConversationID];
@@ -3843,7 +3857,7 @@ TEST_F(
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_TabClosedBeforeCreationStopsTaskAndAnswersNo) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
@@ -3885,7 +3899,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_TabClosedAfterActivationBeforeReplyAnswersNo) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
@@ -3919,7 +3933,7 @@ TEST_F(
     GeminiActuationHandlerTest,
     DispatchCreateTaskRequest_TabReplacedBeforeCreationStopsTaskAndAnswersNo) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
@@ -3962,7 +3976,7 @@ TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_SameTurnDoubleCreateSupersedesFirst) {
   ActorTabHelper::CreateForWebState(fake_web_state_);
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
   GeminiCreateTaskRequest* first_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:@"First"
@@ -3998,7 +4012,7 @@ TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_SupersededBeforeCreateReplyCancelsFirst) {
   ActorTabHelper::CreateForWebState(fake_web_state_);
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
 
   GeminiCreateTaskRequest* first_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:@"First"
@@ -4038,7 +4052,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_ShutdownDuringReplacementDropsCompletion) {
   GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
+  SendChatMessage();
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
@@ -4260,7 +4274,7 @@ TEST_F(GeminiActuationHandlerTest,
       RecordStopGeminiResponseCalls();
 
   ExpectTaskStopsAfter(task_id, ^{
-    [handler didStartNewChat];
+    [approval_handler_ didStartNewChat];
   });
 
   EXPECT_EQ(0u, stopped_conversations.count);
@@ -4363,7 +4377,7 @@ TEST_F(GeminiActuationHandlerTest,
   NSMutableArray<NSString*>* stopped_conversations =
       RecordStopGeminiResponseCalls();
 
-  SendChatMessage(handler);
+  SendChatMessage();
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
@@ -4380,8 +4394,8 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_EQ(0u, stopped_conversations.count);
 }
 
-// Fixture for testing how `GeminiActuationHandler` asks for the user's consent
-// to let Gemini act on their behalf.
+// Fixture for testing that `GeminiActuationHandler` only creates tasks once the
+// user consented to Gemini acting on their behalf.
 class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
  protected:
   void SetUp() override {
@@ -4389,8 +4403,8 @@ class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
     profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, false);
     mock_gemini_handler_ = OCMProtocolMock(@protocol(GeminiCommands));
     handler_ = CreateHandler();
-    handler_.geminiHandler = mock_gemini_handler_;
-    SendChatMessage(handler_);
+    approval_handler_.geminiHandler = mock_gemini_handler_;
+    SendChatMessage();
   }
 
   void TearDown() override {
@@ -4417,44 +4431,6 @@ class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
         });
   }
 
-  // Expects the FRE command to be invoked and stores its completion block in
-  // `captured_fre_completion_`.
-  void ExpectFREAndCaptureCompletion() {
-    void (^__strong* completion_ptr)(BOOL) = &captured_fre_completion_;
-    OCMExpect([mock_gemini_handler_
-                  startGeminiActorFirstRunWithCompletion:[OCMArg isNotNil]])
-        .andDo(^(NSInvocation* invocation) {
-          void (^__unsafe_unretained completion)(BOOL) = nil;
-          [invocation getArgument:&completion atIndex:2];
-          *completion_ptr = [completion copy];
-        });
-  }
-
-  // Requests actor consent and verifies that the Actor FRE presentation is
-  // pending without answering `future`.
-  void DispatchPendingFRERequest(base::test::TestFuture<bool>& future) {
-    ExpectFREAndCaptureCompletion();
-    [handler_ geminiConfirmationCardViewProvider:nil
-            didRequestActorConsentWithCompletion:base::CallbackToBlock(
-                                                     future.GetCallback())];
-    ASSERT_NE(nil, captured_fre_completion_);
-    ASSERT_FALSE(future.IsReady());
-  }
-
-  // Expects `stopGeminiActorFirstRun` and invokes `captured_fre_completion_`
-  // with NO, matching `SceneCoordinator` tearing down the FRE mediator.
-  void ExpectStopFRE() {
-    void (^__strong* completion_ptr)(BOOL) = &captured_fre_completion_;
-    OCMExpect([mock_gemini_handler_ stopGeminiActorFirstRun])
-        .andDo(^(NSInvocation* invocation) {
-          void (^completion)(BOOL) = *completion_ptr;
-          *completion_ptr = nil;
-          if (completion) {
-            completion(NO);
-          }
-        });
-  }
-
   // Records that the user consented to Gemini acting on their behalf.
   void GrantActorConsent() {
     profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, true);
@@ -4466,26 +4442,15 @@ class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
         startGeminiActorFirstRunWithCompletion:[OCMArg any]]);
   }
 
-  // Tells `handler_` that a startable task plan is shown in `conversation_id`.
-  void ShowTaskPlan(NSString* conversation_id = kTestConversationID) {
-    [handler_ geminiConfirmationCardViewProvider:nil
-                didShowTaskPlanForConversationID:conversation_id];
-  }
-
-  // Asks `handler_` for the user's consent and returns their answer, or
-  // `std::nullopt` while they have not answered.
-  std::optional<bool> RequestActorConsent() {
-    __block std::optional<bool> answer;
-    [handler_ geminiConfirmationCardViewProvider:nil
-            didRequestActorConsentWithCompletion:^(BOOL granted) {
-              answer = granted;
-            }];
-    return answer;
+  // Tells `handler_` that a startable task plan is shown in
+  // `kTestConversationID`.
+  void ShowTaskPlan() {
+    [approval_handler_ geminiConfirmationCardViewProvider:nil
+                         didShowTaskPlanForConversationID:kTestConversationID];
   }
 
   id mock_gemini_handler_ = nil;
   GeminiActuationHandler* handler_ = nil;
-  void (^captured_fre_completion_)(BOOL) = nil;
 };
 
 // Fixture for testing `GeminiActuationHandler` with the Gemini Actor FRE forced
@@ -4516,25 +4481,6 @@ TEST_F(GeminiActuationHandlerActorFRETest,
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
-// Tests that a task requested without the user's consent is reported, and that
-// one requested with it is not.
-TEST_F(GeminiActuationHandlerActorFRETest, ReportsTaskRequestedWithoutConsent) {
-  static int dump_count = 0;
-  dump_count = 0;
-  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
-  base::debug::SetDumpWithoutCrashingFunction([] { ++dump_count; });
-  base::ScopedClosureRunner reset_dump_function(base::BindOnce(
-      [] { base::debug::SetDumpWithoutCrashingFunction(nullptr); }));
-
-  EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
-  EXPECT_EQ(1, dump_count);
-
-  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
-  GrantActorConsent();
-  EXPECT_TRUE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
-  EXPECT_EQ(1, dump_count);
-}
-
 // Tests that answering a task plan in Gemini Live, which is not intercepted to
 // ask for the user's consent first, does not let the task start without it.
 TEST_F(GeminiActuationHandlerActorFRETest,
@@ -4543,7 +4489,8 @@ TEST_F(GeminiActuationHandlerActorFRETest,
       RecordStopGeminiResponseCalls();
   RejectFRE();
   ShowTaskPlan();
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kLivePrompt];
+  [approval_handler_
+      didSendChatMessageWithInputType:gemini::InputType::kLivePrompt];
 
   EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
@@ -4594,322 +4541,6 @@ TEST_F(GeminiActuationHandlerActorFRETest,
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
-// Tests that an SDK error with a nil conversation ID arriving while the Gemini
-// Actor FRE is pending stops the FRE and answers with NO without creating a
-// task.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       ErrorWhileFREPendingStopsActorFirstRun) {
-  base::test::TestFuture<bool> future;
-  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
-
-  ExpectStopFRE();
-  [handler_ didReceiveErrorForConversationID:nil];
-
-  EXPECT_FALSE(future.Get());
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that an SDK error with a non-empty conversation ID arriving while the
-// Gemini Actor FRE is pending stops the FRE and answers with NO without
-// creating a task.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       ErrorWithConversationIDWhileFREPendingStopsActorFirstRun) {
-  base::test::TestFuture<bool> future;
-  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
-
-  ExpectStopFRE();
-  [handler_ didReceiveErrorForConversationID:kTestConversationID];
-
-  EXPECT_FALSE(future.Get());
-  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that disconnecting while the Gemini Actor FRE is pending stops the FRE
-// and answers with NO without creating a task or cancelling the plan.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       DisconnectWhileFREPendingStopsActorFirstRun) {
-  base::test::TestFuture<bool> future;
-  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
-
-  ExpectStopFRE();
-  [handler_ disconnect];
-
-  EXPECT_FALSE(future.Get());
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that starting a new chat while the Gemini Actor FRE is pending stops
-// the FRE and answers with NO without creating a task.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       NewChatWhileFREPendingStopsActorFirstRun) {
-  base::test::TestFuture<bool> future;
-  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
-
-  ExpectStopFRE();
-  [handler_ didStartNewChat];
-
-  EXPECT_FALSE(future.Get());
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that asking for consent from the card grants consent right away,
-// without presenting the Gemini Actor FRE, to a user who already consented.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       RequestActorConsentSkipsFREWhenConsented) {
-  GrantActorConsent();
-  RejectFRE();
-
-  EXPECT_EQ(std::make_optional(true), RequestActorConsent());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that asking for consent from the card presents the Gemini Actor FRE
-// to a user who has not consented, and reports their answer.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       RequestActorConsentPresentsFREAndReportsAnswer) {
-  ExpectFREAndReply(/*accepted=*/true);
-  EXPECT_EQ(std::make_optional(true), RequestActorConsent());
-
-  ExpectFREAndReply(/*accepted=*/false);
-  EXPECT_EQ(std::make_optional(false), RequestActorConsent());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that asking for consent from the card presents the forced Gemini
-// Actor FRE to a user who already consented.
-TEST_F(GeminiActuationHandlerForcedActorFRETest,
-       RequestActorConsentPresentsForcedFRE) {
-  ExpectFREAndReply(/*accepted=*/false);
-
-  EXPECT_EQ(std::make_optional(false), RequestActorConsent());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that asking for consent from the card denies consent when the
-// Gemini Actor FRE cannot be presented, for lack of a `geminiHandler`.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       RequestActorConsentFailsWithoutGeminiHandler) {
-  handler_.geminiHandler = nil;
-
-  EXPECT_EQ(std::make_optional(false), RequestActorConsent());
-}
-
-// Tests that granting consent does not cancel the task plan, and that the user
-// is not asked again before the message starting its task.
-TEST_F(GeminiActuationHandlerActorFRETest, GrantingConsentKeepsTaskPlan) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/true);
-
-  EXPECT_EQ(std::make_optional(true), RequestActorConsent());
-  actor::FlushCurrentSequence();
-
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that declining consent cancels the task plan in the conversation, and
-// that the user is not asked again before the cancellation is sent.
-TEST_F(GeminiActuationHandlerActorFRETest, DecliningConsentCancelsTaskPlan) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/false);
-
-  EXPECT_EQ(std::make_optional(false), RequestActorConsent());
-  actor::FlushCurrentSequence();
-
-  EXPECT_NSEQ(kTestCancelMessage,
-              ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_EQ(std::make_optional(gemini::InputType::kText),
-            ios::provider::GetLastUpdatePromptActionInputType());
-  EXPECT_TRUE(ios::provider::GetLastUpdatePromptActionShouldAutoSubmit());
-  RejectFRE();
-  EXPECT_FALSE(SendChatMessage(handler_, kTestCancelMessage).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that the cancellation of a declined task plan is not sent once the user
-// is being asked for their consent again.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       DropsUnsentCancellationWhenAskingAgain) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/false);
-  ASSERT_EQ(std::make_optional(false), RequestActorConsent());
-
-  ExpectFREAndCaptureCompletion();
-  ASSERT_EQ(std::nullopt, RequestActorConsent());
-  actor::FlushCurrentSequence();
-
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that once the cancellation of a declined task plan is sent, messages
-// are sent without asking for consent until another plan is shown.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       AsksAgainForNextTaskPlanAfterDeclining) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/false);
-  ASSERT_TRUE(SendChatMessage(handler_).shouldConsume);
-  ASSERT_FALSE(SendChatMessage(handler_, kTestCancelMessage).shouldConsume);
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/false);
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that the user can cancel a task plan by typing it, without being asked
-// for their consent.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       SendsTypedCancellationWithoutAskingForConsent) {
-  ShowTaskPlan();
-  RejectFRE();
-
-  EXPECT_FALSE(SendChatMessage(handler_, @"cancel").shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that an SDK error dismissing the Gemini Actor FRE neither cancels the
-// task plan nor sends the message it was presented for, and that the user is
-// asked again before their next message.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       AsksAgainAfterErrorDismissesFREPresentedBeforeMessage) {
-  ShowTaskPlan();
-  ExpectFREAndCaptureCompletion();
-  ASSERT_TRUE(SendChatMessage(handler_).shouldConsume);
-
-  ExpectStopFRE();
-  [handler_ didReceiveErrorForConversationID:kTestConversationID];
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-
-  ExpectFREAndReply(/*accepted=*/true);
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that messages are sent without asking for consent as long as no task
-// plan was shown.
-TEST_F(GeminiActuationHandlerActorFRETest, SendsMessageBeforeAnyTaskPlan) {
-  RejectFRE();
-
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that once a task plan is shown to a user who has not consented, their
-// next message is consumed while the Gemini Actor FRE is presented, then sent
-// again once they answer, and that they are not asked for the next messages.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       AsksForConsentBeforeMessageFollowingTaskPlan) {
-  ShowTaskPlan();
-  ExpectFREAndCaptureCompletion();
-
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  ASSERT_NE(nil, captured_fre_completion_);
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-
-  captured_fre_completion_(YES);
-  actor::FlushCurrentSequence();
-
-  EXPECT_NSEQ(kTestChatMessage,
-              ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_EQ(std::make_optional(gemini::InputType::kText),
-            ios::provider::GetLastUpdatePromptActionInputType());
-  EXPECT_TRUE(ios::provider::GetLastUpdatePromptActionShouldAutoSubmit());
-  RejectFRE();
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that declining consent before a message cancels the task plan instead
-// of sending that message.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       DecliningBeforeMessageCancelsTaskPlanInstead) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/false);
-
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  actor::FlushCurrentSequence();
-
-  EXPECT_NSEQ(kTestCancelMessage,
-              ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that a user who already consented is not asked before the message
-// following a task plan.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       DoesNotAskBeforeMessageWhenConsented) {
-  GrantActorConsent();
-  RejectFRE();
-
-  ShowTaskPlan();
-
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that starting a new chat drops the task plan of the previous
-// conversation, so that the user is not asked before their next message.
-TEST_F(GeminiActuationHandlerActorFRETest, NewChatForgetsShownTaskPlan) {
-  ShowTaskPlan();
-  RejectFRE();
-
-  [handler_ didStartNewChat];
-
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that forcing the Gemini Actor FRE still asks before the message
-// following a task plan for a user who already consented, and does not loop on
-// the resent message once they accept.
-TEST_F(GeminiActuationHandlerForcedActorFRETest,
-       AsksForConsentBeforeMessageFollowingTaskPlanWhenFREForced) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/true);
-
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  actor::FlushCurrentSequence();
-
-  EXPECT_NSEQ(kTestChatMessage,
-              ios::provider::GetLastUpdatePromptActionPrompt());
-  RejectFRE();
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that a forced Gemini Actor FRE is presented once per task plan, whether
-// the user declines or accepts, and that accepting it lets the task start.
-TEST_F(GeminiActuationHandlerForcedActorFRETest,
-       AsksOncePerTaskPlanWhenFREForced) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/false);
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_FALSE(SendChatMessage(handler_, kTestCancelMessage).shouldConsume);
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/true);
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_TRUE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
 // Tests that declining a forced Gemini Actor FRE makes
 // `dispatchCreateTaskRequest:completionBlock:` refuse the task and stop the
 // response even when `kIOSGeminiActorConsent` is already true.
@@ -4920,7 +4551,7 @@ TEST_F(GeminiActuationHandlerForcedActorFRETest,
 
   ShowTaskPlan();
   ExpectFREAndReply(/*accepted=*/false);
-  ASSERT_EQ(std::make_optional(false), RequestActorConsent());
+  ASSERT_FALSE(ApproveTaskPlan(@[]));
 
   EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
@@ -4928,61 +4559,15 @@ TEST_F(GeminiActuationHandlerForcedActorFRETest,
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
-// Tests that messages pass through once consent is granted, even if the pending
-// FRE request was abandoned before completing.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       PassesMessageThroughWhenConsentGrantedBeforeNextMessage) {
-  ShowTaskPlan();
-  ExpectFREAndCaptureCompletion();
-  ASSERT_TRUE(SendChatMessage(handler_).shouldConsume);
-
-  GrantActorConsent();
-  ExpectStopFRE();
-  [handler_ didReceiveErrorForConversationID:kTestConversationID];
-  RejectFRE();
-
-  EXPECT_FALSE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that a pending task plan only gates messages and forced-FRE tasks in
-// the conversation that showed it.
+// Tests that accepting a forced Gemini Actor FRE lets the task start.
 TEST_F(GeminiActuationHandlerForcedActorFRETest,
-       ScopesShownTaskPlanToConversation) {
-  ShowTaskPlan(kTestConversationID);
-  ExpectFREAndCaptureCompletion();
-
-  EXPECT_FALSE(SendChatMessage(handler_, kTestChatMessage, kOtherConversationID)
-                   .shouldConsume);
-  EXPECT_FALSE(
-      SendChatMessage(handler_, kTestCancelMessage, kOtherConversationID)
-          .shouldConsume);
-  GeminiCreateTaskRequest* other_request =
-      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
-                                      conversationID:kOtherConversationID];
-  EXPECT_TRUE(DispatchCreateTaskRequest(handler_, other_request));
-  EXPECT_EQ(nil, captured_fre_completion_);
-
-  EXPECT_TRUE(SendChatMessage(handler_).shouldConsume);
-  EXPECT_NE(nil, captured_fre_completion_);
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that a stale FRE completion arriving after `didStartNewChat` sends
-// nothing in the new chat.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       IgnoresStaleFRECompletionAfterNewChat) {
+       CreatesTaskAfterAcceptingForcedFRE) {
   ShowTaskPlan();
-  ExpectFREAndCaptureCompletion();
-  ASSERT_TRUE(SendChatMessage(handler_).shouldConsume);
-  ASSERT_NE(nil, captured_fre_completion_);
+  ASSERT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
+  ExpectFREAndReply(/*accepted=*/true);
 
-  [handler_ didStartNewChat];
-
-  captured_fre_completion_(NO);
-  actor::FlushCurrentSequence();
-
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
+  ASSERT_TRUE(ApproveTaskPlan(@[]));
+  EXPECT_TRUE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
@@ -4994,65 +4579,10 @@ TEST_F(GeminiActuationHandlerActorFRETest,
   actor::FakeEnterprisePolicyChecker disabled_checker(/*can_act_on_web=*/false);
   GeminiActuationHandler* handler =
       CreateHandlerWithPolicyChecker(&disabled_checker);
-  SendChatMessage(handler);
+  SendChatMessage();
 
   EXPECT_FALSE(DispatchCreateTaskRequest(handler, CreateDefaultTaskRequest()));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
-}
-
-// Tests that a stale FRE completion arriving after `disconnect` reports `NO`.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       IgnoresStaleFRECompletionAfterDisconnect) {
-  base::test::TestFuture<bool> future;
-  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
-
-  [handler_ disconnect];
-  captured_fre_completion_(YES);
-
-  EXPECT_FALSE(future.Get());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that a queued message resend is cancelled if `didStartNewChat` or
-// `disconnect` runs before the posted task executes.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       CancelsQueuedResendOnNewChatAndDisconnect) {
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/true);
-  ASSERT_TRUE(SendChatMessage(handler_).shouldConsume);
-  [handler_ didStartNewChat];
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-
-  ShowTaskPlan();
-  ExpectFREAndReply(/*accepted=*/true);
-  ASSERT_TRUE(SendChatMessage(handler_).shouldConsume);
-  [handler_ disconnect];
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
-}
-
-// Tests that a second message arriving while the FRE is presented takes over
-// from the first one, which is not mistaken for the user declining.
-TEST_F(GeminiActuationHandlerActorFRETest,
-       SecondMessageWhileFREPendingReplacesFirst) {
-  ShowTaskPlan();
-  ExpectFREAndCaptureCompletion();
-  ASSERT_TRUE(SendChatMessage(handler_, @"Foo").shouldConsume);
-  void (^first_completion)(BOOL) = captured_fre_completion_;
-  ASSERT_NE(nil, first_completion);
-
-  ExpectFREAndCaptureCompletion();
-  EXPECT_TRUE(SendChatMessage(handler_, @"Bar").shouldConsume);
-  first_completion(NO);
-  actor::FlushCurrentSequence();
-  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
-
-  captured_fre_completion_(YES);
-  actor::FlushCurrentSequence();
-  EXPECT_NSEQ(@"Bar", ios::provider::GetLastUpdatePromptActionPrompt());
-  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
 // Tests that pending sensitive sites are consumed fail-closed when
@@ -5060,10 +4590,10 @@ TEST_F(GeminiActuationHandlerActorFRETest,
 // consent, so a subsequent consented task receives empty sites.
 TEST_F(GeminiActuationHandlerActorFRETest,
        SensitiveSitesConsumedWhenCreateTaskRefusedWithoutConsent) {
-  [handler_ didConfirmTaskCardForConversationID:kTestConversationID
-                                 sensitiveSites:@[ @"bofa.com" ]];
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::
-                                                kActuationConfirmationCard];
+  // The mock FRE accepts without storing the user's consent.
+  ExpectFREAndReply(/*accepted=*/true);
+  ASSERT_TRUE(ApproveTaskPlan(@[ @"bofa.com" ]));
+  SendChatMessage(gemini::InputType::kActuationConfirmationCard);
   RejectFRE();
   EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
 
@@ -5099,11 +4629,9 @@ class GeminiActuationHandlerSensitiveSitesTest
     GeminiActuationHandlerTest::TearDown();
   }
 
-  // Confirms a Start Task card with `sites` for `kTestConversationID`.
-  void ConfirmCard(NSArray<NSString*>* sites) {
-    [handler_ didConfirmTaskCardForConversationID:kTestConversationID
-                                   sensitiveSites:sites];
-  }
+  // Confirms a Start Task card with `sites` for `kTestConversationID`, and
+  // returns whether it was approved.
+  bool ConfirmCard(NSArray<NSString*>* sites) { return ApproveTaskPlan(sites); }
 
   // Sends a chat message with `input_type` and dispatches `CreateTask` for
   // `conversation_id`, returning the created task's
@@ -5111,8 +4639,7 @@ class GeminiActuationHandlerSensitiveSitesTest
   std::optional<SiteList> CreateTaskAndGetSensitiveSites(
       NSString* conversation_id,
       gemini::InputType input_type) {
-    SendChatMessage(handler_);
-    [handler_ didSendChatMessageWithInputType:input_type];
+    SendChatMessage(input_type);
     return DispatchCreateTaskAndGetSensitiveSites(conversation_id);
   }
 
@@ -5134,7 +4661,8 @@ class GeminiActuationHandlerSensitiveSitesTest
 // for the same conversation.
 TEST_F(GeminiActuationHandlerSensitiveSitesTest,
        ConfirmCardPipesSensitiveSitesToCreatedTaskOnce) {
-  ConfirmCard(@[ @"chase.com", @"", @"co.uk", @"myaccount.google.com" ]);
+  ASSERT_TRUE(
+      ConfirmCard(@[ @"chase.com", @"", @"co.uk", @"myaccount.google.com" ]));
   EXPECT_EQ(
       (SiteList{MakeHostSuffix("chase.com"),
                 MakeHostSuffix("myaccount.google.com")}),
@@ -5144,7 +4672,7 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
 
-  ConfirmCard(@[ @"bofa.com" ]);
+  ASSERT_TRUE(ConfirmCard(@[ @"bofa.com" ]));
   EXPECT_EQ(
       (SiteList{MakeHostSuffix("bofa.com")}),
       CreateTaskAndGetSensitiveSites(
@@ -5161,46 +4689,46 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
                             gemini::InputType::kActuationConfirmationCard));
 
   // Empty-only site arrays fail closed.
-  ConfirmCard(@[ @"" ]);
+  ASSERT_TRUE(ConfirmCard(@[ @"" ]));
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
 
   // Dropped auto-submit (no send notification after tap) fails closed.
-  ConfirmCard(@[ @"chase.com" ]);
-  SendChatMessage(handler_);
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
   EXPECT_EQ(SiteList{},
             DispatchCreateTaskAndGetSensitiveSites(kTestConversationID));
 
   // Typed or edited text (`kText`) after a card tap fails closed.
-  ConfirmCard(@[ @"chase.com" ]);
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID, gemini::InputType::kText));
 
   // Non-confirmation `kSuggestedReply` send after a card tap fails closed.
-  ConfirmCard(@[ @"chase.com" ]);
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
   EXPECT_EQ(SiteList{},
             CreateTaskAndGetSensitiveSites(kTestConversationID,
                                            gemini::InputType::kSuggestedReply));
 
   // A follow-up `kText` or `kActuationConfirmationCard` send after an
   // unconsumed confirmation clears pending sites.
-  ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::
-                                                kActuationConfirmationCard];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  [approval_handler_ didSendChatMessageWithInputType:
+                         gemini::InputType::kActuationConfirmationCard];
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID, gemini::InputType::kText));
 
-  ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::
-                                                kActuationConfirmationCard];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  [approval_handler_ didSendChatMessageWithInputType:
+                         gemini::InputType::kActuationConfirmationCard];
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
 
   // Live voice prompt clears pending sites fail-closed.
-  ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kLivePrompt];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  [approval_handler_
+      didSendChatMessageWithInputType:gemini::InputType::kLivePrompt];
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
@@ -5210,7 +4738,7 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
   // than being rejected for colliding on tab 0 with `kTestConversationID`'s
   // task.
   InsertOtherWebState(/*activate=*/true);
-  ConfirmCard(@[ @"chase.com" ]);
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kOtherConversationID,
                             gemini::InputType::kActuationConfirmationCard));
@@ -5225,23 +4753,23 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
 // sites fail-closed.
 TEST_F(GeminiActuationHandlerSensitiveSitesTest,
        LifecycleInvalidationClearsPendingSensitiveSites) {
-  ConfirmCard(@[ @"chase.com" ]);
-  ConfirmCard(@[]);
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  ASSERT_TRUE(ConfirmCard(@[]));
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
 
-  ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::
-                                                kActuationConfirmationCard];
-  [handler_ didStartNewChat];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  [approval_handler_ didSendChatMessageWithInputType:
+                         gemini::InputType::kActuationConfirmationCard];
+  [approval_handler_ didStartNewChat];
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
 
   // Turn invalidation before send clears pending sites.
-  ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didInvalidatePendingTurn];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  [approval_handler_ didInvalidatePendingTurn];
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
@@ -5249,10 +4777,10 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
   // Turn invalidation after send (e.g. expired card conversational reply)
   // clears pending sites without stopping an active task.
   ASSERT_TRUE(actor_service_->GetActiveTaskState().has_value());
-  ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::
-                                                kActuationConfirmationCard];
-  [handler_ didInvalidatePendingTurn];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  [approval_handler_ didSendChatMessageWithInputType:
+                         gemini::InputType::kActuationConfirmationCard];
+  [approval_handler_ didInvalidatePendingTurn];
   EXPECT_TRUE(actor_service_->GetActiveTaskState().has_value());
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
@@ -5260,26 +4788,22 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
 
   // A failing `CreateTask` (invalid/empty conversation ID) consumes pending
   // sites so they cannot leak into a subsequent valid `CreateTask`.
-  ConfirmCard(@[ @"chase.com" ]);
-  SendChatMessage(handler_);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::
-                                                kActuationConfirmationCard];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  SendChatMessage(gemini::InputType::kActuationConfirmationCard);
   EXPECT_EQ(std::nullopt, DispatchCreateTaskAndGetSensitiveSites(@""));
   EXPECT_EQ(SiteList{},
             DispatchCreateTaskAndGetSensitiveSites(kTestConversationID));
 
   // SDK errors before or after send clear pending sites fail-closed.
-  ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didReceiveErrorForConversationID:kTestConversationID];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  [approval_handler_ didReceiveErrorForConversationID:kTestConversationID];
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID,
                             gemini::InputType::kActuationConfirmationCard));
 
-  ConfirmCard(@[ @"chase.com" ]);
-  SendChatMessage(handler_);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::
-                                                kActuationConfirmationCard];
-  [handler_ didReceiveErrorForConversationID:nil];
+  ASSERT_TRUE(ConfirmCard(@[ @"chase.com" ]));
+  SendChatMessage(gemini::InputType::kActuationConfirmationCard);
+  [approval_handler_ didReceiveErrorForConversationID:nil];
   EXPECT_EQ(SiteList{},
             DispatchCreateTaskAndGetSensitiveSites(kTestConversationID));
 }

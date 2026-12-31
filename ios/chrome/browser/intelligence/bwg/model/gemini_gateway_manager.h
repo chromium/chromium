@@ -16,6 +16,7 @@ class Browser;
 @class GeminiSessionHandler;
 @class GeminiSuggestionHandler;
 @class GeminiTabPickerHandler;
+@class GeminiTaskApprovalHandler;
 @protocol BWGGatewayProtocol;
 @protocol GeminiViewStateDelegate;
 
@@ -38,6 +39,7 @@ class Browser;
     GeminiConsentProviderHandler* consentProviderHandler;
 @property(nonatomic, readonly) GeminiSuggestionHandler* suggestionHandler;
 @property(nonatomic, readonly) GeminiActuationHandler* actuationHandler;
+@property(nonatomic, readonly) GeminiTaskApprovalHandler* taskApprovalHandler;
 @property(nonatomic, readonly) GeminiCustomUIHandler* customUIHandler;
 
 // Initializes the manager and sets up gateway and handlers for the given

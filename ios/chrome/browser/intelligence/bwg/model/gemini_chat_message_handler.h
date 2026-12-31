@@ -38,10 +38,17 @@ enum class InputType;
 - (void)didStartNewChat;
 
 // Called when the current turn ends or the session/conversation changes (e.g.
-// response completed, response cancelled, request retried, new session created,
-// or conversation loaded). Implementers must drop any pending
-// per-turn state without stopping active tasks.
+// response completed, response cancelled, new session created, or conversation
+// loaded). Implementers must drop any pending per-turn state without stopping
+// active tasks.
 - (void)didInvalidatePendingTurn;
+
+// Called when the user asks for another response to their last message, which
+// replaces the previous one. Implementers must drop any pending per-turn state,
+// as well as any task plan shown in the replaced response. The message is then
+// sent again without `handleChatMessageRequest:completion:`, but with
+// `didSendChatMessageWithInputType:`.
+- (void)didRetryLastRequest;
 
 // Called when the Gemini SDK terminates a turn with an error. `conversationID`
 // may be nil or empty (e.g. first-turn failures or client response timeouts).
