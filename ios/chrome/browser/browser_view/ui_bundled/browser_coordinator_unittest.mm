@@ -18,6 +18,8 @@
 #import "components/sync/test/mock_sync_service.h"
 #import "components/test/ios/test_utils.h"
 #import "ios/chrome/browser/authentication/signin/reauth/coordinator/signin_reauth_coordinator.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_context_style.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller.h"
@@ -279,6 +281,55 @@ class BrowserCoordinatorTest : public PlatformTest {
     return composebox_mock;
   }
 
+  // Signs in a fake primary account, installs a strict
+  // `SigninReauthCoordinator` class mock, and presents it via
+  // `PrimaryAccountReauthCommands`. If `out_delegate` is non-null, captures the
+  // delegate assigned to the mock. Callers must stop mocking the returned mock.
+  SigninReauthCoordinator* PresentMockSigninReauthCoordinator(
+      BrowserCoordinator* browser_coordinator,
+      ProceduralBlock dismissal_completion,
+      __strong id<SigninReauthCoordinatorDelegate>* out_delegate = nullptr) {
+    FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+    FakeSystemIdentityManager* system_identity_manager =
+        FakeSystemIdentityManager::FromSystemIdentityManager(
+            GetApplicationContext()->GetSystemIdentityManager());
+    system_identity_manager->AddIdentity(identity);
+    AuthenticationServiceFactory::GetForProfile(GetProfile())
+        ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
+    CoreAccountInfo account =
+        IdentityManagerFactory::GetForProfile(GetProfile())
+            ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+
+    SigninReauthCoordinator* reauth_mock =
+        OCMStrictClassMock([SigninReauthCoordinator class]);
+    OCMExpect([((id)reauth_mock) alloc]).andReturn(reauth_mock);
+    OCMExpect([reauth_mock
+                  initWithBaseViewController:browser_coordinator.viewController
+                                     browser:browser_.get()
+                                     account:account
+                           reauthAccessPoint:signin_metrics::ReauthAccessPoint::
+                                                 kReauthInfoBar])
+        .ignoringNonObjectArgs()
+        .andReturn(reauth_mock);
+
+    __block id<SigninReauthCoordinatorDelegate> captured_delegate = nil;
+    OCMExpect(
+        [reauth_mock setDelegate:AssignValueToVariable(captured_delegate)]);
+    OCMExpect([reauth_mock start]);
+
+    id<PrimaryAccountReauthCommands> reauth_handler = HandlerForProtocol(
+        browser_->GetCommandDispatcher(), PrimaryAccountReauthCommands);
+    [reauth_handler
+        showPrimaryAccountReauthWithAccessPoint:
+            signin_metrics::ReauthAccessPoint::kReauthInfoBar
+                            dismissalCompletion:dismissal_completion];
+    EXPECT_OCMOCK_VERIFY((id)reauth_mock);
+    if (out_delegate) {
+      *out_delegate = captured_delegate;
+    }
+    return reauth_mock;
+  }
+
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
@@ -413,42 +464,15 @@ TEST_F(BrowserCoordinatorTest, NoCrashOnHideFindUIWithNoActiveWebState) {
 TEST_F(BrowserCoordinatorTest, TestPrimaryAccountReauthCompletion) {
   BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
   [browser_coordinator start];
-  id<PrimaryAccountReauthCommands> handler = HandlerForProtocol(
-      browser_->GetCommandDispatcher(), PrimaryAccountReauthCommands);
-  FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
-  FakeSystemIdentityManager* system_identity_manager =
-      FakeSystemIdentityManager::FromSystemIdentityManager(
-          GetApplicationContext()->GetSystemIdentityManager());
-  system_identity_manager->AddIdentity(identity);
-  AuthenticationServiceFactory::GetForProfile(GetProfile())
-      ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
-  CoreAccountInfo account =
-      IdentityManagerFactory::GetForProfile(GetProfile())
-          ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  SigninReauthCoordinator* reauth_mock =
-      OCMStrictClassMock([SigninReauthCoordinator class]);
-  OCMExpect([((id)reauth_mock) alloc]).andReturn(reauth_mock);
-  OCMExpect([reauth_mock
-                initWithBaseViewController:browser_coordinator.viewController
-                                   browser:browser_.get()
-                                   account:account
-                         reauthAccessPoint:signin_metrics::ReauthAccessPoint::
-                                               kReauthInfoBar])
-      .ignoringNonObjectArgs()
-      .andReturn(reauth_mock);
-
-  __block id<SigninReauthCoordinatorDelegate> delegate = nil;
-  OCMExpect([reauth_mock setDelegate:AssignValueToVariable(delegate)]);
-  OCMExpect([reauth_mock start]);
 
   __block bool completion_was_called = false;
-  [handler showPrimaryAccountReauthWithAccessPoint:
-               signin_metrics::ReauthAccessPoint::kReauthInfoBar
-                               dismissalCompletion:^() {
-                                 completion_was_called = true;
-                               }];
-
-  EXPECT_OCMOCK_VERIFY((id)reauth_mock);
+  id<SigninReauthCoordinatorDelegate> delegate = nil;
+  SigninReauthCoordinator* reauth_mock = PresentMockSigninReauthCoordinator(
+      browser_coordinator,
+      ^{
+        completion_was_called = true;
+      },
+      &delegate);
 
   OCMExpect([reauth_mock setDelegate:nil]);
   OCMExpect([reauth_mock stop]);
@@ -458,6 +482,7 @@ TEST_F(BrowserCoordinatorTest, TestPrimaryAccountReauthCompletion) {
   [browser_coordinator stop];
 
   EXPECT_OCMOCK_VERIFY((id)reauth_mock);
+  [(id)reauth_mock stopMocking];
 }
 
 // Tests that the completion callback for
@@ -484,6 +509,93 @@ TEST_F(BrowserCoordinatorTest, TestPrimaryAccountReauthCompletionSignedOut) {
   [browser_coordinator stop];
 
   EXPECT_OCMOCK_VERIFY((id)reauth_mock);
+}
+
+// Tests that `-clearPresentedStateWithCompletion:dismissOmnibox:` stops an
+// active `_signinCoordinator`.
+TEST_F(BrowserCoordinatorTest, TestClearPresentedStateStopsSigninCoordinator) {
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+
+  id<PrimaryAccountReauthCommands> reauth_handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PrimaryAccountReauthCommands);
+  SigninCoordinator* signin_mock =
+      OCMStrictClassMock([SigninCoordinator class]);
+  OCMExpect(
+      [((id)signin_mock)
+          addAccountCoordinatorWithBaseViewController:[OCMArg any]
+                                              browser:ios::OCM::AnyPointer<
+                                                          Browser>()
+                                         contextStyle:SigninContextStyle::
+                                                          kDefault
+                                          accessPoint:
+                                              signin_metrics::AccessPoint::
+                                                  kAccountConsistencyService
+                                       prefilledEmail:@"foo@example.com"
+                                 continuationProvider:
+                                     ChangeProfileContinuationProvider()])
+      .ignoringNonObjectArgs()
+      .andReturn(signin_mock);
+  OCMExpect([signin_mock setSigninCompletion:[OCMArg any]]);
+  OCMExpect([signin_mock start]);
+
+  [reauth_handler showAddAccountWithAccessPoint:signin_metrics::AccessPoint::
+                                                    kAccountConsistencyService
+                                 prefilledEmail:@"foo@example.com"];
+  EXPECT_OCMOCK_VERIFY((id)signin_mock);
+
+  id<BrowserCoordinatorCommands> browser_coordinator_handler =
+      HandlerForProtocol(browser_->GetCommandDispatcher(),
+                         BrowserCoordinatorCommands);
+  OCMExpect([signin_mock stop]).andDo(^(NSInvocation* invocation) {
+    // Re-enter `clearPresentedStateWithCompletion:dismissOmnibox:` while
+    // `-stop` is running to verify the coordinator is only stopped once.
+    [browser_coordinator_handler clearPresentedStateWithCompletion:nil
+                                                    dismissOmnibox:YES];
+  });
+  [browser_coordinator_handler clearPresentedStateWithCompletion:nil
+                                                  dismissOmnibox:YES];
+  EXPECT_OCMOCK_VERIFY((id)signin_mock);
+
+  [browser_coordinator stop];
+  EXPECT_OCMOCK_VERIFY((id)signin_mock);
+  [(id)signin_mock stopMocking];
+}
+
+// Tests that `-clearPresentedStateWithCompletion:dismissOmnibox:` stops an
+// active `_reauthCoordinator` and invokes its dismissal completion.
+TEST_F(BrowserCoordinatorTest, TestClearPresentedStateStopsReauthCoordinator) {
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+
+  __block int completion_count = 0;
+  SigninReauthCoordinator* reauth_mock =
+      PresentMockSigninReauthCoordinator(browser_coordinator, ^{
+        ++completion_count;
+      });
+  EXPECT_EQ(completion_count, 0);
+
+  id<BrowserCoordinatorCommands> browser_coordinator_handler =
+      HandlerForProtocol(browser_->GetCommandDispatcher(),
+                         BrowserCoordinatorCommands);
+  OCMExpect([reauth_mock setDelegate:nil]);
+  OCMExpect([reauth_mock stop]).andDo(^(NSInvocation* invocation) {
+    // Re-enter `clearPresentedStateWithCompletion:dismissOmnibox:` while
+    // `-stop` is running to verify the coordinator is only stopped once and
+    // the dismissal completion is not invoked prematurely.
+    [browser_coordinator_handler clearPresentedStateWithCompletion:nil
+                                                    dismissOmnibox:YES];
+    EXPECT_EQ(completion_count, 0);
+  });
+  [browser_coordinator_handler clearPresentedStateWithCompletion:nil
+                                                  dismissOmnibox:YES];
+  EXPECT_EQ(completion_count, 1);
+  EXPECT_OCMOCK_VERIFY((id)reauth_mock);
+
+  [browser_coordinator stop];
+  EXPECT_EQ(completion_count, 1);
+  EXPECT_OCMOCK_VERIFY((id)reauth_mock);
+  [(id)reauth_mock stopMocking];
 }
 
 // Tests that `ReaderModeCommands` blur overlay methods forward to

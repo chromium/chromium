@@ -713,17 +713,19 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 }
 
 - (void)stopSigninCoordinator {
-  [_signinCoordinator stop];
-  _signinCoordinator = nil;
+  [std::exchange(_signinCoordinator, nil) stop];
 }
 
 - (void)stopReauthCoordinator {
-  _reauthCoordinator.delegate = nil;
-  [_reauthCoordinator stop];
-  _reauthCoordinator = nil;
+  SigninReauthCoordinator* reauthCoordinator =
+      std::exchange(_reauthCoordinator, nil);
+  SyncPresenterCompletionCallback completion =
+      std::exchange(_reauthCoordinatorCompletion, nil);
+  reauthCoordinator.delegate = nil;
+  [reauthCoordinator stop];
 
-  if (_reauthCoordinatorCompletion) {
-    std::exchange(_reauthCoordinatorCompletion, nil)();
+  if (completion) {
+    completion();
   }
 }
 
@@ -1837,6 +1839,9 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   [self dismissSearchWhatYouSeePromo];
   [self dismissPriceTrackingPromo];
   [self dismissTabGroupsPromo];
+
+  [self stopSigninCoordinator];
+  [self stopReauthCoordinator];
 
   [self cancelCollaborationFlows];
   [self.NTPCoordinator clearPresentedState];
