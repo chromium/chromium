@@ -8964,3 +8964,6 @@ crbug.com/601993736 [ Debug Linux ] external/wpt/webdriver/tests/bidi/script/cal
 crbug.com/601993736 [ Android ] external/wpt/webdriver/tests/bidi/script/call_function/realm.py [ Failure Pass ]
 crbug.com/601998937 [ Linux ] external/wpt/webdriver/tests/classic/perform_actions/iframe.py [ Failure Pass ]
 crbug.com/601998937 [ Android ] external/wpt/webdriver/tests/classic/perform_actions/iframe.py [ Failure Pass ]
+crbug.com/602004499 [ Linux Release ] external/wpt/webdriver/tests/classic/release_actions/iframe.py [ Failure Pass ]
+crbug.com/602004499 [ Android ] external/wpt/webdriver/tests/classic/release_actions/iframe.py [ Failure Pass ]
+crbug.com/602003498 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/close/prompt_unload.py [ Failure Pass ]
