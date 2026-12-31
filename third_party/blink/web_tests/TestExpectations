@@ -8948,3 +8948,4 @@ crbug.com/601950878 [ Linux ] external/wpt/webdriver/tests/bidi/network/response
 crbug.com/601950878 [ Android ] external/wpt/webdriver/tests/bidi/network/response_completed/response_completed_cached.py [ Failure Pass ]
 crbug.com/601950647 [ Linux Release ] external/wpt/webdriver/tests/classic/element_click/user_prompts.py [ Failure Pass ]
 crbug.com/601950647 [ Android ] external/wpt/webdriver/tests/classic/element_click/user_prompts.py [ Failure Pass ]
+crbug.com/601960564 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/create/type.py [ Failure Pass ]
