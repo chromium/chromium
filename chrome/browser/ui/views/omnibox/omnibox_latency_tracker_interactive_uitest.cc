@@ -9,6 +9,7 @@
 
 #include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
@@ -61,12 +62,16 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/base/test/ui_controls.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/test/test_utils.h"
 #include "ui/events/event.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/focus/focus_manager.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -83,6 +88,26 @@ constexpr char kFullWebUIActivationToReadyOutcome[] =
 
 LocationBarView* GetLocationBarView(BrowserWindowInterface* browser) {
   return BrowserView::GetBrowserViewForBrowser(browser)->GetLocationBarView();
+}
+
+// Clicks an empty area near the bottom-left corner of the active tab container
+// to dismiss the omnibox popup and focus the page without hitting centered NTP
+// UI (such as the NTP customization promo, which opens the Customize Chrome
+// side panel and steals focus) or the bottom-right Customize Chrome button.
+void ClickPageBackground(BrowserWindowInterface* browser) {
+  views::View* tab_container =
+      BrowserView::GetBrowserViewForBrowser(browser)->GetViewByID(
+          VIEW_ID_TAB_CONTAINER);
+  ASSERT_TRUE(tab_container);
+  const gfx::Rect bounds = tab_container->GetLocalBounds();
+  const gfx::Point center = bounds.CenterPoint();
+  const gfx::Point target(std::min(bounds.x() + 20, center.x()),
+                          std::max(bounds.bottom() - 20, center.y()));
+  base::RunLoop loop;
+  ui_test_utils::MoveMouseToCenterWithOffsetAndClick(
+      tab_container, target - center, ui_controls::LEFT,
+      ui_controls::DOWN | ui_controls::UP, loop.QuitClosure());
+  loop.Run();
 }
 
 // Describes the state that the latency metrics depend on, for failures.
@@ -362,7 +387,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIStartupTest,
   WaitForPopupHandlerReady(browser());
   PageInputWaiter click_reached_page(
       browser()->GetTabStripModel()->GetActiveWebContents());
-  ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER);
+  ClickPageBackground(browser());
   // Wait for the click's mouse press to reach the page before opening the
   // second NTP, so it can't focus the page and close the second NTP's popup.
   click_reached_page.Wait();
@@ -454,7 +479,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIStartupTest,
   LocationBarView* location_bar = GetLocationBarView(browser());
   PageInputWaiter click_reached_page(
       browser()->GetTabStripModel()->GetActiveWebContents());
-  ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER);
+  ClickPageBackground(browser());
   click_reached_page.Wait();
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return !location_bar->GetOmniboxPopupView()->IsOpen(); }));
@@ -536,7 +561,7 @@ class OmniboxLatencyTrackerFullWebUIHandoffTest
     WaitForPopupHandlerReady(browser());
     PageInputWaiter click_reached_page(
         browser()->GetTabStripModel()->GetActiveWebContents());
-    ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER);
+    ClickPageBackground(browser());
     // The click's mouse press reaches the page once the browser has found its
     // target, and the page then takes the focus. Wait for that, so that it
     // can't blur the Views omnibox after it holds the focus below.
@@ -640,7 +665,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIHandoffTest,
   OmniboxLatencyTracker* tracker = OmniboxLatencyTracker::From(browser());
 
   // Act: the user clicks into the page.
-  ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER);
+  ClickPageBackground(browser());
 
   // Assert.
   ASSERT_FALSE(location_bar->omnibox_view()->HasFocus());
@@ -829,7 +854,7 @@ class OmniboxLatencyTrackerFullWebUITest
   // activation of it is still pending when the test shows another window.
   void SettleHarnessWindow() {
     WaitForPopupHandlerReady(browser());
-    ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER);
+    ClickPageBackground(browser());
     ASSERT_TRUE(base::test::RunUntil([&] {
       return !GetLocationBarView(browser())->GetOmniboxPopupView()->IsOpen();
     }));
