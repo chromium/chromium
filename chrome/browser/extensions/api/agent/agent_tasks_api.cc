@@ -290,8 +290,7 @@ void AddRequestedOrigins(agents::AgentService& service,
                          agents::Agent::Conversation::Permissions& target) {
   const bool auto_approve = service.GetAutoApprovePermissions();
   for (const url::Origin& origin : requested_origins) {
-    if (!auto_approve &&
-        service.IsOriginDisallowedForAgent(extension_id, origin)) {
+    if (!auto_approve && service.IsOriginDisallowed(origin)) {
       continue;
     }
     const bool inserted = target.allowed_origins.insert(origin).second;
@@ -1005,8 +1004,8 @@ AgentTasksQueryTaskPermissionsFunction::Run() {
           agent_api_utils::ParseOrigin(raw_origin);
       if (!origin.has_value()) {
         status.state = api::agent_tasks::PermissionQueryState::kBlocked;
-      } else if (!auto_approve && context.service->IsOriginDisallowedForAgent(
-                                      extension_id(), *origin)) {
+      } else if (!auto_approve &&
+                 context.service->IsOriginDisallowed(*origin)) {
         status.state = api::agent_tasks::PermissionQueryState::kBlocked;
       } else if (auto_approve ||
                  context.service->IsOriginAllowedByEnterprisePolicy(*origin) ||
