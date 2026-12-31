@@ -67,7 +67,7 @@ class Log : public Command {
 
  private:
   char what_;
-  const raw_ref<Vector<char>, DanglingUntriaged> where_;
+  const raw_ref<Vector<char>> where_;
 };
 
 class Recurse : public Command {

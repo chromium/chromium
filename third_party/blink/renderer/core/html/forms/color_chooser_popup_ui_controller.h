@@ -84,8 +84,8 @@ class CORE_EXPORT ColorChooserPopupUIController final
   void WriteColorSuggestionPickerDocument(SegmentedBuffer&);
 
   Member<ChromeClient> chrome_client_;
-  raw_ptr<PagePopup, DanglingUntriaged> popup_;
-  const raw_ref<Locale, DanglingUntriaged> locale_;
+  raw_ptr<PagePopup> popup_;
+  const raw_ref<Locale> locale_;
   HeapMojoRemote<mojom::blink::EyeDropperChooser> eye_dropper_chooser_;
 };
 
