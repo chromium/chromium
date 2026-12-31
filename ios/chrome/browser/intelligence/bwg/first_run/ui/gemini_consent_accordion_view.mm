@@ -111,6 +111,7 @@ const NSTimeInterval kAnimationDuration = 0.3;
       UIImageView* iconView = [[UIImageView alloc] initWithImage:row.icon];
       iconView.contentMode = UIViewContentModeScaleAspectFit;
       iconView.translatesAutoresizingMaskIntoConstraints = NO;
+      iconView.isAccessibilityElement = NO;
       [stackView addArrangedSubview:[self createContainerForView:iconView]];
     }
 

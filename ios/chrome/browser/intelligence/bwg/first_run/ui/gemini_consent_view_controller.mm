@@ -159,6 +159,7 @@ const CGFloat kHeaderIconSizeMultiplier = 0.55;
   iconView.image = _configuration.header.icon;
   iconView.contentMode = UIViewContentModeScaleAspectFit;
   iconView.translatesAutoresizingMaskIntoConstraints = NO;
+  iconView.isAccessibilityElement = NO;
 
   [iconContainer addSubview:iconView];
   [NSLayoutConstraint activateConstraints:@[
@@ -176,6 +177,7 @@ const CGFloat kHeaderIconSizeMultiplier = 0.55;
   titleLabel.numberOfLines = 0;
   titleLabel.textAlignment = NSTextAlignmentCenter;
   titleLabel.attributedText = _configuration.header.title;
+  titleLabel.accessibilityTraits |= UIAccessibilityTraitHeader;
   [verticalStack addArrangedSubview:titleLabel];
 
   return headerView;
