@@ -84,6 +84,7 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
   DCHECK(title);
   _collapsedTitleLabel.text = title;
   _expandedTitleLabel.text = title;
+  _chevronButton.accessibilityLabel = title;
   [self setNeedsLayout];
 }
 
@@ -178,6 +179,7 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
 - (void)applyCollapseChanges {
   _chevronButton.transform = _collapsed ? CGAffineTransformIdentity
                                         : CGAffineTransformMakeRotation(M_PI);
+  [self updateChevronAccessibility];
 
   _collapsedTitleLabel.alpha = _collapsed ? 1.0 : 0.0;
   _expandedTitleLabel.alpha = _collapsed ? 0.0 : 1.0;
@@ -257,7 +259,15 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
       PreferredFontForTextStyle(UIFontTextStyleSubheadline, UIFontWeightBold);
   label.textColor = [UIColor colorNamed:kTextPrimaryColor];
   label.translatesAutoresizingMaskIntoConstraints = NO;
+  label.accessibilityTraits |= UIAccessibilityTraitHeader;
   return label;
+}
+
+// Tells VoiceOver whether the chevron button expands or collapses the card.
+- (void)updateChevronAccessibility {
+  _chevronButton.accessibilityExpandedStatus =
+      self.collapsed ? UIAccessibilityExpandedStatusCollapsed
+                     : UIAccessibilityExpandedStatusExpanded;
 }
 
 // Synchronizes top-right chevron button visibility with title text truncation.
@@ -303,6 +313,7 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
   _headerImageView.contentMode = UIViewContentModeScaleAspectFit;
   _headerImageView.translatesAutoresizingMaskIntoConstraints = NO;
   _headerImageView.hidden = YES;
+  _headerImageView.isAccessibilityElement = NO;
 
   _collapsedTitleLabel = [self createTitleLabelWithNumberOfLines:3];
   _expandedTitleLabel = [self createTitleLabelWithNumberOfLines:0];
@@ -321,6 +332,7 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
   _chevronButton.tintColor = [UIColor colorNamed:kTextSecondaryColor];
   _chevronButton.translatesAutoresizingMaskIntoConstraints = NO;
   _chevronButton.hidden = YES;
+  [self updateChevronAccessibility];
   [_chevronButton addTarget:self
                      action:@selector(didTapChevronButton)
            forControlEvents:UIControlEventTouchUpInside];

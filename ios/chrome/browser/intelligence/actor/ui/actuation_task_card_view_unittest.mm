@@ -100,6 +100,56 @@ TEST_F(ActuationTaskCardViewTest, ShowsAttributedSubtitle) {
   EXPECT_TRUE(SubtitleTextView().hidden);
 }
 
+// Tests that VoiceOver announces the title as a heading, skips the decorative
+// header icon, and announces whether the chevron button expands or collapses
+// the card.
+TEST_F(ActuationTaskCardViewTest, Accessibility) {
+  ActuationTaskCardView* card_view =
+      [[ActuationTaskCardView alloc] initWithTitle:@"title"
+                                       buttonTitle:@"button_title"
+                                       collapsible:YES];
+  card_view.headerIcon = [[UIImage alloc] init];
+
+  NSArray<UILabel*>* labels =
+      chrome_test_util::FindViewsByClass<UILabel>(card_view);
+  NSUInteger title_count = 0;
+  for (UILabel* label in labels) {
+    if (![label.text isEqualToString:@"title"]) {
+      continue;
+    }
+    ++title_count;
+    EXPECT_TRUE(label.accessibilityTraits & UIAccessibilityTraitHeader);
+  }
+  EXPECT_GT(title_count, 0u);
+
+  UIImageView* header_icon = nil;
+  for (UIImageView* image_view in
+           chrome_test_util::FindViewsByClass<UIImageView>(card_view)) {
+    if (image_view.image == card_view.headerIcon) {
+      header_icon = image_view;
+    }
+  }
+  ASSERT_TRUE(header_icon);
+  EXPECT_FALSE(header_icon.isAccessibilityElement);
+
+  UIButton* chevron_button = nil;
+  for (UIButton* button in chrome_test_util::FindViewsByClass<UIButton>(
+           card_view)) {
+    if (![button.accessibilityIdentifier
+            isEqualToString:
+                kActuationTaskCardActionButtonAccessibilityIdentifier]) {
+      chevron_button = button;
+    }
+  }
+  ASSERT_TRUE(chevron_button);
+  EXPECT_NSEQ(@"title", chevron_button.accessibilityLabel);
+  EXPECT_EQ(UIAccessibilityExpandedStatusCollapsed,
+            chevron_button.accessibilityExpandedStatus);
+  card_view.collapsed = NO;
+  EXPECT_EQ(UIAccessibilityExpandedStatusExpanded,
+            chevron_button.accessibilityExpandedStatus);
+}
+
 // Tests that a tapped link goes to the delegate, without a long-press menu.
 TEST_F(ActuationTaskCardViewTest, ReportsTappedLink) {
   FakeLinkTaskCardViewDelegate* delegate =

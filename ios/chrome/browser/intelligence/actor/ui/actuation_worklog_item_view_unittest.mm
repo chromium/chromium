@@ -50,6 +50,32 @@ class ActuationWorklogItemViewTest : public PlatformTest {
   ActuationWorklogItemView* item_view_;
 };
 
+// Tests that VoiceOver announces the title of a collapsible item as a button
+// that expands or collapses the worklog, and not the title of other items.
+TEST_F(ActuationWorklogItemViewTest, CollapsibleTitleAccessibility) {
+  [item_view_
+      configureWithItem:[ActuationWorklogItem simpleItemWithTitle:@"Started"]];
+  UILabel* title = LabelContaining(@"Started");
+  ASSERT_TRUE(title);
+  EXPECT_FALSE(title.accessibilityTraits & UIAccessibilityTraitButton);
+  EXPECT_EQ(UIAccessibilityExpandedStatusUnsupported,
+            title.accessibilityExpandedStatus);
+
+  item_view_.collapsible = YES;
+  EXPECT_TRUE(title.accessibilityTraits & UIAccessibilityTraitButton);
+  EXPECT_EQ(UIAccessibilityExpandedStatusExpanded,
+            title.accessibilityExpandedStatus);
+
+  item_view_.collapsed = YES;
+  EXPECT_EQ(UIAccessibilityExpandedStatusCollapsed,
+            title.accessibilityExpandedStatus);
+
+  item_view_.collapsible = NO;
+  EXPECT_FALSE(title.accessibilityTraits & UIAccessibilityTraitButton);
+  EXPECT_EQ(UIAccessibilityExpandedStatusUnsupported,
+            title.accessibilityExpandedStatus);
+}
+
 // Tests that the text of a freeform item is rendered as Markdown.
 TEST_F(ActuationWorklogItemViewTest, RendersFreeformTextAsMarkdown) {
   [item_view_ configureWithItem:[ActuationWorklogItem

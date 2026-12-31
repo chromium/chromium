@@ -48,6 +48,7 @@ const CGFloat kChipIconSize = 18.0;
         icon ? [icon imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
              : nil;
     _iconView.hidden = icon == nil;
+    _iconView.isAccessibilityElement = NO;
 
     _label = [[UILabel alloc] init];
     _label.adjustsFontForContentSizeCategory = YES;

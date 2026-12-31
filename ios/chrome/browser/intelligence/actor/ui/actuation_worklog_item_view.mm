@@ -211,6 +211,7 @@ void SetLabelText(UILabel* label, NSString* text, bool is_markdown) {
   if (collapsible) {
     [self applyCaretTransformAnimated:NO];
   }
+  [self updateTitleAccessibility];
 }
 
 - (void)setCollapsed:(BOOL)collapsed {
@@ -220,6 +221,7 @@ void SetLabelText(UILabel* label, NSString* text, bool is_markdown) {
 - (void)setCollapsed:(BOOL)collapsed animated:(BOOL)animated {
   _collapsed = collapsed;
   [self applyCaretTransformAnimated:animated];
+  [self updateTitleAccessibility];
 }
 
 #pragma mark - Actions
@@ -255,6 +257,21 @@ void SetLabelText(UILabel* label, NSString* text, bool is_markdown) {
 }
 
 #pragma mark - Private
+
+// Tells VoiceOver that the title of a collapsible item is a button, and whether
+// it expands or collapses the worklog.
+- (void)updateTitleAccessibility {
+  if (!self.collapsible) {
+    _titleLabel.accessibilityTraits &= ~UIAccessibilityTraitButton;
+    _titleLabel.accessibilityExpandedStatus =
+        UIAccessibilityExpandedStatusUnsupported;
+    return;
+  }
+  _titleLabel.accessibilityTraits |= UIAccessibilityTraitButton;
+  _titleLabel.accessibilityExpandedStatus =
+      self.collapsed ? UIAccessibilityExpandedStatusCollapsed
+                     : UIAccessibilityExpandedStatusExpanded;
+}
 
 // Updates the connector line's shape path and dash phase alignment.
 - (void)updateConnectorPath {
@@ -313,6 +330,7 @@ void SetLabelText(UILabel* label, NSString* text, bool is_markdown) {
   _iconView.contentMode = UIViewContentModeScaleAspectFit;
   _iconView.translatesAutoresizingMaskIntoConstraints = NO;
   _iconView.tintColor = [UIColor colorNamed:kGrey600Color];
+  _iconView.isAccessibilityElement = NO;
   [_dotView addSubview:_iconView];
 
   _mainRowStack = [[UIStackView alloc] init];
@@ -338,6 +356,8 @@ void SetLabelText(UILabel* label, NSString* text, bool is_markdown) {
   _caretImageView.tintColor = [UIColor colorNamed:kTextSecondaryColor];
   _caretImageView.translatesAutoresizingMaskIntoConstraints = NO;
   _caretImageView.hidden = YES;
+  // The title tells whether the item is expanded.
+  _caretImageView.isAccessibilityElement = NO;
   [_caretImageView setContentHuggingPriority:UILayoutPriorityRequired
                                      forAxis:UILayoutConstraintAxisHorizontal];
 

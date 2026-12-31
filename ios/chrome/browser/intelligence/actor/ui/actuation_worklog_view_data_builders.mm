@@ -22,18 +22,16 @@ constexpr CGFloat kIconSize = 16.0;
 // Point size of the header button symbols.
 constexpr CGFloat kHeaderButtonPointSize = 14.0;
 
-// Accessibility label of the header pause button.
-// TODO(crbug.com/597865119): Localize the string.
-NSString* const kPauseButtonTitle = @"Pause";
-
 // Returns the header button pausing the task.
 IntelligenceHeaderItem* PauseHeaderItem() {
+  NSString* title = l10n_util::GetNSString(
+      IDS_IOS_ACTOR_HEADER_PAUSE_BUTTON_ACCESSIBILITY_LABEL);
   // The mocks use the stop symbol for the pause button.
   return [IntelligenceHeaderItem
            itemWithIdentifier:kActuationHeaderPauseItemIdentifier
                          icon:SymbolWithPointSize(SymbolStopFill,
                                                   kHeaderButtonPointSize)
-                        title:kPauseButtonTitle
+                        title:title
       accessibilityIdentifier:
           kActuationHeaderPauseButtonAccessibilityIdentifier];
 }

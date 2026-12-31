@@ -598,6 +598,7 @@ void CrossDissolveView(UIView* view) {
   _imageView = [[UIImageView alloc] initWithImage:DefaultLeadingLogo()];
   _imageView.contentMode = UIViewContentModeScaleAspectFit;
   _imageView.translatesAutoresizingMaskIntoConstraints = NO;
+  _imageView.isAccessibilityElement = NO;
   [_iconContainer addSubview:_imageView];
 
   LottieAnimationConfiguration* animationConfig =
