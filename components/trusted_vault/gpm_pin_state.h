@@ -52,6 +52,12 @@ struct HashedGpmPin {
   HashedGpmPin& operator=(HashedGpmPin&&) noexcept;
   ~HashedGpmPin();
 
+  // Returns true if `hash_difficulty` is a power of two within
+  // [`kMinScryptDifficulty`, `kMaxScryptDifficulty`].
+  static bool IsValidScryptDifficulty(int hash_difficulty);
+
+  HashedGpmPin Clone() const;
+
   crypto::ProcessBoundString scrypt_hash;
   std::vector<uint8_t> hash_salt;
   int hash_difficulty = 0;
@@ -72,6 +78,9 @@ struct GpmPinState {
   GpmPinState(GpmPinState&&) noexcept;
   GpmPinState& operator=(GpmPinState&&) noexcept;
   ~GpmPinState();
+
+  GpmPinState Clone() const;
+  bool IsLocked() const;
 
   HashedGpmPin hashed_pin;
   int failed_attempts = 0;

@@ -149,6 +149,7 @@ source_set("unit_tests") {
       "domain_state_handler_impl_unittest.cc",
       "download_keys_response_handler_unittest.cc",
       "gpm_pin_recovery_factor_impl_unittest.cc",
+      "gpm_pin_state_unittest.cc",
       "legacy_standalone_trusted_vault_storage_adapter_unittest.cc",
       "legacy_standalone_trusted_vault_storage_unittest.cc",
       "local_domains_storage_migration_unittest.cc",

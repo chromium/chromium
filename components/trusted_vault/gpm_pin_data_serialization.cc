@@ -5,7 +5,6 @@
 #include "components/trusted_vault/gpm_pin_data_serialization.h"
 
 #include <algorithm>
-#include <bit>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -21,12 +20,6 @@
 namespace trusted_vault {
 
 namespace {
-
-bool IsValidScryptDifficulty(int hash_difficulty) {
-  return hash_difficulty >= HashedGpmPin::kMinScryptDifficulty &&
-         hash_difficulty <= HashedGpmPin::kMaxScryptDifficulty &&
-         std::has_single_bit(static_cast<uint64_t>(hash_difficulty));
-}
 
 std::optional<GpmPinForm> ProtoToPinForm(
     trusted_vault_pb::GpmPinData::PinForm pin_form) {
@@ -59,7 +52,7 @@ std::optional<GpmPinState> ParseGpmPinDataFromProto(
   if (scrypt_hash.size() != HashedGpmPin::kScryptHashSize ||
       !pin_data.has_hash_salt() || pin_data.hash_salt().empty() ||
       !pin_data.has_hash_difficulty() ||
-      !IsValidScryptDifficulty(pin_data.hash_difficulty()) ||
+      !HashedGpmPin::IsValidScryptDifficulty(pin_data.hash_difficulty()) ||
       !pin_data.has_failed_attempts() || pin_data.failed_attempts() < 0) {
     return std::nullopt;
   }
@@ -78,7 +71,8 @@ trusted_vault_pb::GpmPinData SerializeGpmPinStateToProto(
     const GpmPinState& state) {
   CHECK_EQ(state.hashed_pin.scrypt_hash.size(), HashedGpmPin::kScryptHashSize);
   CHECK(!state.hashed_pin.hash_salt.empty());
-  CHECK(IsValidScryptDifficulty(state.hashed_pin.hash_difficulty));
+  CHECK(
+      HashedGpmPin::IsValidScryptDifficulty(state.hashed_pin.hash_difficulty));
   CHECK_GE(state.failed_attempts, 0);
 
   trusted_vault_pb::GpmPinData pin_data;

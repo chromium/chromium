@@ -18,16 +18,6 @@
 #include "google_apis/gaia/gaia_id.h"
 
 namespace trusted_vault {
-namespace {
-
-GpmPinState ClonePinState(const GpmPinState& state) {
-  return GpmPinState(
-      HashedGpmPin(state.hashed_pin.scrypt_hash, state.hashed_pin.hash_salt,
-                   state.hashed_pin.hash_difficulty, state.hashed_pin.pin_form),
-      state.failed_attempts);
-}
-
-}  // namespace
 
 FakeTrustedVaultGpmPinClient::FakeTrustedVaultGpmPinClient() = default;
 
@@ -65,7 +55,7 @@ void FakeTrustedVaultGpmPinClient::GetCachedPinState(
     result = base::unexpected(err_it->second);
   } else if (const auto it = cached_pin_states_.find(account_info.gaia);
              it != cached_pin_states_.end()) {
-    result = ClonePinState(it->second);
+    result = it->second.Clone();
   }
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
