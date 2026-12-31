@@ -710,16 +710,15 @@ TEST_F(TabAlertControllerTest, AgentActivityUpdatesAlertController) {
   EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentWorking);
 
   // Needs human input transitions to kAgentNeedsAttention.
-  ASSERT_TRUE(agent_service.SetTabStates(
-      kAgentId, "c1",
-      {{handle,
-        agents::Agent::Conversation::Task::TabState::kNeedsHumanInput}}));
+  ASSERT_TRUE(agent_service.SetAgentTabStates(
+      kAgentId, {{handle, agents::AgentTabStateRequest::kNeedsAttention}}));
   EXPECT_EQ(tab_alert_controller()->GetAlertToShow(),
             TabAlert::kAgentNeedsAttention);
 
-  // Stopping with `done_tabs` surfaces kAgentDone and clears via
-  // ClearTabDoneIndicator().
-  ASSERT_TRUE(agent_service.StopTask(kAgentId, "c1", {handle}));
+  // Stopping and setting kDone surfaces kAgentDone and clears via kIdle.
+  ASSERT_TRUE(agent_service.StopTask(kAgentId, "c1"));
+  ASSERT_TRUE(agent_service.SetAgentTabStates(
+      kAgentId, {{handle, agents::AgentTabStateRequest::kDone}}));
   EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentDone);
 
   // Active 1P sharing privacy indicator outranks post-task kAgentDone.
@@ -748,7 +747,8 @@ TEST_F(TabAlertControllerTest, AgentActivityUpdatesAlertController) {
   EXPECT_EQ(tab_alert_controller()->GetAllActiveAlerts(),
             (std::vector<TabAlert>{TabAlert::kAgentDone}));
 
-  agent_service.ClearTabDoneIndicator(handle);
+  ASSERT_TRUE(agent_service.SetAgentTabStates(
+      kAgentId, {{handle, agents::AgentTabStateRequest::kIdle}}));
   EXPECT_FALSE(tab_alert_controller()->GetAlertToShow().has_value());
 
   // Destroy TabAlertController before AgentTabController tears down.

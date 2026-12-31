@@ -817,12 +817,6 @@ bool AgentService::SetConversations(
                conversation.active_task) {
       replaced_task_ids.insert(conversation.id);
     }
-    if (!conversation.active_task && conversation.done_tabs.empty() &&
-        it != previous.end()) {
-      conversation.done_tabs = it->second->done_tabs;
-    } else if (conversation.active_task) {
-      conversation.done_tabs.clear();
-    }
     if (!conversation.active_task &&
         !conversation.last_task_allowed_origins.has_value() &&
         it != previous.end()) {
@@ -862,7 +856,6 @@ bool AgentService::SetConversations(
     std::vector<Agent::Conversation> previous_conversations =
         std::exchange(agent->conversations, std::move(conversations));
     PrunePausedActuationTabs();
-    SyncDoneTabSubscriptions();
     SyncActiveTaskTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
     if (pane_manager_) {
@@ -1008,7 +1001,6 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
   task.tab_states.clear();
   task.input_unlocked_tabs.clear();
   PruneAllowedOriginSources(task.permissions);
-  conversation->done_tabs.clear();
   // TODO(crbug.com/593046030): Revisit clearing `agent_done_tabs_` here so
   // Chrome does not encode indicator-lifecycle semantics once extensions own
   // clearing `done` end to end.
@@ -1021,7 +1013,6 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
   }
   conversation->last_task_allowed_origins.reset();
   conversation->active_task = std::move(task);
-  SyncDoneTabSubscriptions();
   if (agent_done_changed) {
     SyncAgentDoneTabSubscriptions();
   }
@@ -1435,30 +1426,11 @@ AgentService::ComputeTaskAllowedOriginsForPolicy(
 }
 
 bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
-                            std::string_view conversation_id,
-                            base::flat_set<tabs::TabHandle> done_tabs) {
+                            std::string_view conversation_id) {
   Agent::Conversation* conversation =
       GetMutableConversation(extension_id, conversation_id);
   if (!conversation || !conversation->active_task) {
     return false;
-  }
-  const Agent::Conversation::Permissions& permissions =
-      conversation->active_task->permissions;
-  for (tabs::TabHandle tab : done_tabs) {
-    if (tab == tabs::TabHandle::Null() ||
-        (!permissions.allowed_read_tabs.contains(tab) &&
-         !permissions.allowed_write_tabs.contains(tab))) {
-      return false;
-    }
-  }
-  base::flat_set<tabs::TabHandle> persisted_done_tabs;
-  for (tabs::TabHandle tab : done_tabs) {
-    // Skip tabs the user is already looking at.
-    if (tabs::TabInterface* live_tab = tab.Get();
-        live_tab && live_tab->IsActivated()) {
-      continue;
-    }
-    persisted_done_tabs.insert(tab);
   }
   // Copy `conversation_id` before potentially erasing the standalone entry from
   // `agent->conversations` (callers may pass a `std::string_view` pointing into
@@ -1476,10 +1448,8 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
     conversation->last_task_allowed_origins =
         ComputeTaskAllowedOrigins(*conversation->active_task);
     conversation->active_task.reset();
-    conversation->done_tabs = std::move(persisted_done_tabs);
   }
   PrunePausedActuationTabs();
-  SyncDoneTabSubscriptions();
   SyncActiveTaskTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
   if (pane_manager_) {
@@ -1553,17 +1523,6 @@ bool AgentService::RevokeTabFromTask(
   Agent::Conversation::Permissions updated = existing;
   updated.allowed_read_tabs.erase(tab);
   updated.allowed_write_tabs.erase(tab);
-  bool done_tabs_changed = false;
-  Agent* agent = GetMutableAgent(extension_id_copy);
-  CHECK(agent);
-  for (Agent::Conversation& entry : agent->conversations) {
-    if (entry.done_tabs.erase(tab) > 0) {
-      done_tabs_changed = true;
-    }
-  }
-  if (done_tabs_changed) {
-    SyncDoneTabSubscriptions();
-  }
   if (EraseAgentDoneTab(extension_id_copy, tab)) {
     SyncAgentDoneTabSubscriptions();
   }
@@ -1602,15 +1561,8 @@ bool AgentService::SetAgentTabStates(
   }
 
   bool changed = false;
-  bool legacy_done_changed = false;
   bool agent_done_changed = false;
   auto clear_done = [&](tabs::TabHandle tab) {
-    for (Agent::Conversation& conversation : agent->conversations) {
-      if (conversation.done_tabs.erase(tab) > 0) {
-        changed = true;
-        legacy_done_changed = true;
-      }
-    }
     if (EraseAgentDoneTab(extension_id, tab)) {
       changed = true;
       agent_done_changed = true;
@@ -1660,36 +1612,10 @@ bool AgentService::SetAgentTabStates(
     }
   }
 
-  if (legacy_done_changed) {
-    SyncDoneTabSubscriptions();
-  }
   if (agent_done_changed) {
     SyncAgentDoneTabSubscriptions();
   }
   if (changed) {
-    observers_.Notify(&Observer::OnAgentsChanged);
-  }
-  return true;
-}
-
-bool AgentService::SetTabStates(
-    const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
-    base::flat_map<tabs::TabHandle, Agent::Conversation::Task::TabState>
-        tab_states) {
-  Agent::Conversation* conversation =
-      GetMutableConversation(extension_id, conversation_id);
-  if (!conversation || !conversation->active_task) {
-    return false;
-  }
-  for (const auto& [tab, state] : tab_states) {
-    if (!IsTabActivityPermitted(conversation->active_task->permissions, tab,
-                                state)) {
-      return false;
-    }
-  }
-  if (conversation->active_task->tab_states != tab_states) {
-    conversation->active_task->tab_states = std::move(tab_states);
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;
@@ -1731,8 +1657,6 @@ TabIndicatorInfo AgentService::GetTabIndicatorInfo(tabs::TabHandle tab) const {
       TabActivityState candidate = TabActivityState::kIdle;
       if (conversation.active_task) {
         candidate = ResolveActiveTaskTabState(*conversation.active_task, tab);
-      } else if (conversation.done_tabs.contains(tab)) {
-        candidate = TabActivityState::kDone;
       }
       if (TabActivityStatePriority(candidate) >
           TabActivityStatePriority(info.state)) {
@@ -1753,24 +1677,6 @@ TabIndicatorInfo AgentService::GetTabIndicatorInfo(tabs::TabHandle tab) const {
     populate_agent(*winning_agent);
   }
   return info;
-}
-
-void AgentService::ClearTabDoneIndicator(tabs::TabHandle tab) {
-  if (tab == tabs::TabHandle::Null()) {
-    return;
-  }
-  bool changed = false;
-  for (Agent& agent : agents_) {
-    for (Agent::Conversation& conversation : agent.conversations) {
-      if (conversation.done_tabs.erase(tab) > 0) {
-        changed = true;
-      }
-    }
-  }
-  if (changed) {
-    SyncDoneTabSubscriptions();
-    observers_.Notify(&Observer::OnAgentsChanged);
-  }
 }
 
 bool AgentService::IsTabActuationPaused(tabs::TabHandle tab) const {
@@ -2771,7 +2677,6 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
     }
   }
   PrunePausedActuationTabs();
-  SyncDoneTabSubscriptions();
   SyncAgentDoneTabSubscriptions();
   SyncActiveTaskTabSubscriptions();
   SyncPersistedTabSubscriptions();
@@ -2985,54 +2890,6 @@ void AgentService::PrunePausedActuationTabs() {
   base::EraseIf(paused_actuation_tabs_, [this](tabs::TabHandle tab) {
     return !IsTabInAnyActiveTaskWriteSet(tab);
   });
-}
-
-void AgentService::SyncDoneTabSubscriptions() {
-  base::flat_set<tabs::TabHandle> active_done_tabs;
-  for (const Agent& agent : agents_) {
-    for (const Agent::Conversation& conversation : agent.conversations) {
-      for (tabs::TabHandle tab : conversation.done_tabs) {
-        if (tab != tabs::TabHandle::Null()) {
-          active_done_tabs.insert(tab);
-        }
-      }
-    }
-  }
-  base::EraseIf(done_tab_subscriptions_, [&](const auto& entry) {
-    return !active_done_tabs.contains(entry.first);
-  });
-  for (tabs::TabHandle tab : active_done_tabs) {
-    if (done_tab_subscriptions_.contains(tab)) {
-      continue;
-    }
-    tabs::TabInterface* live_tab = tab.Get();
-    if (!live_tab) {
-      continue;
-    }
-    done_tab_subscriptions_.emplace(
-        tab, DoneTabSubscriptions{
-                 .did_activate = live_tab->RegisterDidActivate(
-                     base::BindRepeating(&AgentService::OnDoneTabActivated,
-                                         base::Unretained(this), tab)),
-                 .will_detach = live_tab->RegisterWillDetach(
-                     base::BindRepeating(&AgentService::OnDoneTabWillDetach,
-                                         base::Unretained(this), tab)),
-             });
-  }
-}
-
-void AgentService::OnDoneTabActivated(tabs::TabHandle tab,
-                                      tabs::TabInterface* tab_ptr) {
-  ClearTabDoneIndicator(tab);
-}
-
-void AgentService::OnDoneTabWillDetach(
-    tabs::TabHandle tab,
-    tabs::TabInterface* tab_ptr,
-    tabs::TabInterface::DetachReason reason) {
-  if (reason == tabs::TabInterface::DetachReason::kDelete) {
-    ClearTabDoneIndicator(tab);
-  }
 }
 
 bool AgentService::EraseAgentDoneTab(
@@ -3391,7 +3248,6 @@ void AgentService::Shutdown() {
   permissions_managers_.clear();
   agent_created_tab_observers_.clear();
   agent_created_tabs_.clear();
-  done_tab_subscriptions_.clear();
   agent_done_tabs_.clear();
   agent_done_tab_subscriptions_.clear();
   active_task_tab_subscriptions_.clear();
@@ -3436,7 +3292,6 @@ void AgentService::OnExtensionUnloaded(
     agent_done_tabs_.erase(extension->id());
     PruneAgentCreatedTabObservers();
     PrunePausedActuationTabs();
-    SyncDoneTabSubscriptions();
     SyncAgentDoneTabSubscriptions();
     SyncActiveTaskTabSubscriptions();
     SyncPersistedTabSubscriptions();

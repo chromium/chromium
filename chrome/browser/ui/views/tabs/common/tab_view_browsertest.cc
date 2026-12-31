@@ -3993,10 +3993,8 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
   task.title = u"Task";
   task.permissions.allowed_read_tabs = {target_handle};
   ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(task)));
-  ASSERT_TRUE(service->SetTabStates(
-      kExtensionId, "c1",
-      {{target_handle,
-        agents::Agent::Conversation::Task::TabState::kReading}}));
+  ASSERT_TRUE(service->SetAgentTabStates(
+      kExtensionId, {{target_handle, agents::AgentTabStateRequest::kReading}}));
   EXPECT_TRUE(target_tab->HasAgentActivityEffect());
 
   tab_strip_model()->ActivateTabAt(1);

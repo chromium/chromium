@@ -388,18 +388,16 @@ TEST_F(AgentActuationOverlayViewTest,
   ASSERT_TRUE(web_contents_->ShouldIgnoreInputEventsForTesting());
 
   // Reading state hides the actuation overlay and releases input blocking.
-  ASSERT_TRUE(service_->SetTabStates(
-      kExtensionId, "c1",
-      {{tab, Agent::Conversation::Task::TabState::kReading}}));
+  ASSERT_TRUE(service_->SetAgentTabStates(
+      kExtensionId, {{tab, AgentTabStateRequest::kReading}}));
   EXPECT_EQ(TabActivityState::kReading, service_->GetTabActivityState(tab));
   EXPECT_FALSE(overlay_->GetVisible());
   EXPECT_FALSE(overlay_->is_pulsing_for_testing());
   EXPECT_FALSE(web_contents_->ShouldIgnoreInputEventsForTesting());
 
   // Agent-paused state also keeps the overlay hidden without blocking input.
-  ASSERT_TRUE(service_->SetTabStates(
-      kExtensionId, "c1",
-      {{tab, Agent::Conversation::Task::TabState::kPaused}}));
+  ASSERT_TRUE(service_->SetAgentTabStates(
+      kExtensionId, {{tab, AgentTabStateRequest::kPaused}}));
   EXPECT_EQ(TabActivityState::kPausedByAgent,
             service_->GetTabActivityState(tab));
   EXPECT_FALSE(overlay_->GetVisible());
@@ -407,9 +405,8 @@ TEST_F(AgentActuationOverlayViewTest,
   EXPECT_FALSE(web_contents_->ShouldIgnoreInputEventsForTesting());
 
   // Returning to working state re-shows the overlay and re-engages input block.
-  ASSERT_TRUE(service_->SetTabStates(
-      kExtensionId, "c1",
-      {{tab, Agent::Conversation::Task::TabState::kWorking}}));
+  ASSERT_TRUE(service_->SetAgentTabStates(
+      kExtensionId, {{tab, AgentTabStateRequest::kWorking}}));
   EXPECT_EQ(TabActivityState::kWorking, service_->GetTabActivityState(tab));
   EXPECT_TRUE(overlay_->GetVisible());
   EXPECT_TRUE(overlay_->is_pulsing_for_testing());

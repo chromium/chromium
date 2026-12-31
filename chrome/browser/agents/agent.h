@@ -62,7 +62,7 @@ enum class TabActivityState {
   kPausedByAgent,
   // An agent needs human input or attention on the tab.
   kNeedsHumanInput,
-  // An agent finished working on the tab (unseen by the user).
+  // An agent finished working on the tab.
   kDone,
 };
 
@@ -134,7 +134,7 @@ struct Agent {
     // task-scoped permissions.
     struct Task {
       // Agent-reported per-tab activity override set via
-      // `AgentService::SetTabStates()`.
+      // `AgentService::SetAgentTabStates()`.
       enum class TabState {
         kReading,
         kWorking,
@@ -154,7 +154,7 @@ struct Agent {
       std::u16string title;
       std::u16string description;
       Permissions permissions;
-      // Per-tab activity overrides set via `AgentService::SetTabStates()`.
+      // Per-tab activity overrides set via `AgentService::SetAgentTabStates()`.
       base::flat_map<tabs::TabHandle, TabState> tab_states;
       // Subset of `permissions.allowed_write_tabs` for which the agent has
       // temporarily unlocked Chrome's input-blocking scrim via
@@ -184,10 +184,6 @@ struct Agent {
     // Whether this completed (`kFinished`) or failed (`kFailed`) conversation
     // has not yet been seen by the user. Managed by `AgentService`.
     bool unseen = false;
-    // Tabs marked as done when this conversation's task stopped, cleared when
-    // the user activates or closes the tab or when a new task starts. Managed
-    // by `AgentService`.
-    base::flat_set<tabs::TabHandle> done_tabs;
     // Snapshot of the effective allowed origins (and their grant sources)
     // captured when this conversation's most recent task stopped via
     // `StopTask()`, cleared when a new task starts. Managed by `AgentService`.

@@ -86,23 +86,22 @@ TEST_F(AgentTabControllerTest, TracksActivityStateTransitions) {
 
   // Explicit agent-reported reading and paused overrides notify cleanly.
   EXPECT_CALL(callback, Run(TabActivityState::kReading));
-  ASSERT_TRUE(service.SetTabStates(
-      kExtensionId, "c1",
-      {{handle, Agent::Conversation::Task::TabState::kReading}}));
+  ASSERT_TRUE(service.SetAgentTabStates(
+      kExtensionId, {{handle, AgentTabStateRequest::kReading}}));
   EXPECT_EQ(TabActivityState::kReading, controller.activity_state());
   testing::Mock::VerifyAndClearExpectations(&callback);
 
   EXPECT_CALL(callback, Run(TabActivityState::kPausedByAgent));
-  ASSERT_TRUE(service.SetTabStates(
-      kExtensionId, "c1",
-      {{handle, Agent::Conversation::Task::TabState::kPaused}}));
+  ASSERT_TRUE(service.SetAgentTabStates(
+      kExtensionId, {{handle, AgentTabStateRequest::kPaused}}));
   EXPECT_EQ(TabActivityState::kPausedByAgent, controller.activity_state());
   testing::Mock::VerifyAndClearExpectations(&callback);
 
   // Clearing overrides returns to kWorking, and user pause/resume transitions
   // through kPausedByUser and back to kWorking.
   EXPECT_CALL(callback, Run(TabActivityState::kWorking));
-  ASSERT_TRUE(service.SetTabStates(kExtensionId, "c1", {}));
+  ASSERT_TRUE(service.SetAgentTabStates(
+      kExtensionId, {{handle, AgentTabStateRequest::kIdle}}));
   EXPECT_EQ(TabActivityState::kWorking, controller.activity_state());
   testing::Mock::VerifyAndClearExpectations(&callback);
 
@@ -176,12 +175,21 @@ TEST_F(AgentTabControllerTest, NotifiesOnIconChangeAndDoneStateTransitions) {
   testing::Mock::VerifyAndClearExpectations(&state_cb);
   testing::Mock::VerifyAndClearExpectations(&info_cb);
 
-  // Stopping with `done_tabs` notifies kDone, and clearing transitions back to
-  // kIdle.
+  // Stopping returns to kIdle; setting kDone via SetAgentTabStates notifies
+  // kDone, and setting kIdle transitions back to kIdle.
+  EXPECT_CALL(state_cb, Run(TabActivityState::kIdle));
+  EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::state,
+                                          TabActivityState::kIdle)));
+  ASSERT_TRUE(service.StopTask(kExtensionId, "c1"));
+  EXPECT_EQ(TabActivityState::kIdle, controller.activity_state());
+  testing::Mock::VerifyAndClearExpectations(&state_cb);
+  testing::Mock::VerifyAndClearExpectations(&info_cb);
+
   EXPECT_CALL(state_cb, Run(TabActivityState::kDone));
   EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::state,
                                           TabActivityState::kDone)));
-  ASSERT_TRUE(service.StopTask(kExtensionId, "c1", {handle}));
+  ASSERT_TRUE(service.SetAgentTabStates(
+      kExtensionId, {{handle, AgentTabStateRequest::kDone}}));
   EXPECT_EQ(TabActivityState::kDone, controller.activity_state());
   testing::Mock::VerifyAndClearExpectations(&state_cb);
   testing::Mock::VerifyAndClearExpectations(&info_cb);
@@ -189,7 +197,8 @@ TEST_F(AgentTabControllerTest, NotifiesOnIconChangeAndDoneStateTransitions) {
   EXPECT_CALL(state_cb, Run(TabActivityState::kIdle));
   EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::state,
                                           TabActivityState::kIdle)));
-  service.ClearTabDoneIndicator(handle);
+  ASSERT_TRUE(service.SetAgentTabStates(
+      kExtensionId, {{handle, AgentTabStateRequest::kIdle}}));
   EXPECT_EQ(TabActivityState::kIdle, controller.activity_state());
 }
 

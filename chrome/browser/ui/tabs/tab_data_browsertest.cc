@@ -585,8 +585,6 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
                        MapsAndDeduplicatesAgentTabActivityStates) {
-  using TabState = agents::Agent::Conversation::Task::TabState;
-
   tabs::TabInterface* const tab =
       browser()->GetTabStripModel()->GetTabAtIndex(0);
   ASSERT_NE(nullptr, tab);
@@ -630,32 +628,32 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   EXPECT_EQ(TabData::FromTabInterface(tab).agent_activity_state,
             AgentActivityState::kWorking);
 
-  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
-                                    {{tab_handle, TabState::kReading}}));
+  ASSERT_TRUE(service->SetAgentTabStates(
+      kExtensionId, {{tab_handle, agents::AgentTabStateRequest::kReading}}));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kViewing);
 
-  // SetTabStates(kPaused) while user-paused must not emit a duplicate
+  // SetAgentTabStates(kPaused) while user-paused must not emit a duplicate
   // notification; ResumeTabActuation transitions kPausedByUser ->
   // kPausedByAgent, keeping AgentActivityState::kPaused while updating
   // alert_state from kAgentNeedsAttention to kAgentWorking.
-  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
-                                    {{tab_handle, TabState::kWorking}}));
+  ASSERT_TRUE(service->SetAgentTabStates(
+      kExtensionId, {{tab_handle, agents::AgentTabStateRequest::kWorking}}));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kWorking);
   ASSERT_TRUE(service->PauseTabActuation(tab_handle));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kPaused);
   EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentNeedsAttention);
-  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
-                                    {{tab_handle, TabState::kPaused}}));
+  ASSERT_TRUE(service->SetAgentTabStates(
+      kExtensionId, {{tab_handle, agents::AgentTabStateRequest::kPaused}}));
   ASSERT_TRUE(service->ResumeTabActuation(tab_handle));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kPaused);
   EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
 
-  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
-                                    {{tab_handle, TabState::kWorking}}));
+  ASSERT_TRUE(service->SetAgentTabStates(
+      kExtensionId, {{tab_handle, agents::AgentTabStateRequest::kWorking}}));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kWorking);
 
