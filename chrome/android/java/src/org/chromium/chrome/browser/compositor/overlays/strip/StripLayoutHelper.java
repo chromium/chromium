@@ -69,6 +69,7 @@ import org.chromium.chrome.browser.compositor.layouts.components.CompositorButto
 import org.chromium.chrome.browser.compositor.layouts.components.CompositorButton.ButtonType;
 import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorButton;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutGroupTitle.StripLayoutGroupTitleDelegate;
+import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.ClosingState;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.StripLayoutViewOnAccessibilityFocusHandler;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.StripLayoutViewOnClickHandler;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.StripLayoutViewOnKeyboardFocusHandler;
@@ -342,12 +343,13 @@ public class StripLayoutHelper
 
                 @Override
                 public void willCloseTabGroup(TabGroupId tabGroupId, boolean isHiding) {
-                    onWillCloseView(StripLayoutUtils.findGroupTitle(mStripGroupTitles, tabGroupId));
+                    onWillCloseView(findGroupTitle(tabGroupId));
                 }
 
                 @Override
                 public void didRemoveTabGroup(
                         TabGroupId oldTabGroupId, @DidRemoveTabGroupReason int removalReason) {
+                    onWillCloseView(findGroupTitle(oldTabGroupId));
                     StripLayoutGroupTitle groupTitle = findGroupTitle(oldTabGroupId);
                     if (groupTitle == null || groupTitle.isDying()) {
                         clearClosingGroupTitleState(oldTabGroupId);
@@ -360,8 +362,6 @@ public class StripLayoutHelper
                     if (oldTabGroupId.equals(mLastSyncedGroupIdForIph)) {
                         dismissTabStripSyncIph();
                     }
-                    onWillCloseView(
-                            StripLayoutUtils.findGroupTitle(mStripGroupTitles, oldTabGroupId));
                 }
             };
 
@@ -1945,7 +1945,7 @@ public class StripLayoutHelper
         syncSplitTabVisualState(tabs);
         for (Tab tab : tabs) {
             StripLayoutTab stripTab = findTabById(tab.getId());
-            if (stripTab != null && (stripTab.willClose() || stripTab.isDying())) {
+            if (stripTab != null && stripTab.isClosing()) {
                 // Closing a split pane triggers unsplit before #multipleTabsClosed; let the
                 // imminent close animation shrink the closing pane and expand the partner together.
                 mUpdateHost.requestUpdate();
@@ -4044,8 +4044,8 @@ public class StripLayoutHelper
         // TODO(crbug.com/450076798): Unify closing tabs + closing group titles logic.
         // Set initial state before finishing animations, since ending an in-progress close
         // animation synchronously clears mClosingTabs and mClosingGroupTitles.
-        for (StripLayoutView view : mClosingTabs) view.setIsDying(true);
-        for (StripLayoutView view : mClosingGroupTitles) view.setIsDying(true);
+        for (StripLayoutView view : mClosingTabs) view.setClosingState(ClosingState.DYING);
+        for (StripLayoutView view : mClosingGroupTitles) view.setClosingState(ClosingState.DYING);
 
         mCloseAnimationsRequested = true;
         if (!mSelected) {
@@ -4528,7 +4528,7 @@ public class StripLayoutHelper
 
         // Ignore updates for closing group indicators. This prevents assertion errors from using
         // stale group properties.
-        if (groupTitle.willClose()) return;
+        if (groupTitle.isClosing()) return;
 
         // 1. Update indicator text and width.
         String titleText =
@@ -6588,11 +6588,12 @@ public class StripLayoutHelper
         return mTabStripDragHandler != null && mTabStripDragHandler.isViewDraggingInProgress();
     }
 
-    // TODO(crbug.com/503472587): Use the "isDying" state instead.
     private void onWillCloseView(@Nullable StripLayoutView view) {
         if (view == null) return;
 
-        view.setWillClose(/* willClose= */ true);
+        // #didRemoveTabGroup can be called on an already-dying group title; never downgrade DYING
+        // back to WILL_CLOSE.
+        if (!view.isDying()) view.setClosingState(ClosingState.WILL_CLOSE);
         if (view == mDelayedReorderView) resetDelayedReorderState();
         if (view == mReorderDelegate.getInteractingView()) stopReorderMode(false);
     }

@@ -106,6 +106,7 @@ import org.chromium.chrome.browser.compositor.layouts.components.CompositorButto
 import org.chromium.chrome.browser.compositor.layouts.components.CompositorButton.TooltipHandler;
 import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorButton;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutHelper.LeadingButtonDelegate;
+import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.ClosingState;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.StripLayoutViewOnClickHandler;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView.StripLayoutViewOnKeyboardFocusHandler;
 import org.chromium.chrome.browser.compositor.overlays.strip.TabStripIphController.IphType;
@@ -3409,6 +3410,12 @@ public class StripLayoutHelperTest {
         StripLayoutGroupTitle oldGroupTitle = (StripLayoutGroupTitle) viewsBefore[0];
 
         // Close the tabs and group.
+        mStripLayoutHelper
+                .getTabGroupObserverForTesting()
+                .willCloseTabGroup(TAB_GROUP_ID_1, /* isHiding= */ false);
+        assertTrue(oldGroupTitle.isClosing());
+        assertFalse(oldGroupTitle.isDying());
+
         List<Tab> closingTabs = new ArrayList<>();
         closingTabs.add(mModel.getTabAt(1));
         closingTabs.add(mModel.getTabAt(0));
@@ -7216,12 +7223,12 @@ public class StripLayoutHelperTest {
 
         // Dying strip tab (via long-press and secondary click, since getVirtualViews skips dying
         // tabs).
-        stripTabs[0].setIsDying(true);
+        stripTabs[0].setClosingState(ClosingState.DYING);
         mStripLayoutHelper.setTabAtPositionForTesting(stripTabs[0]);
         mStripLayoutHelper.onLongPress(LONG_PRESS_X, LONG_PRESS_Y);
         mStripLayoutHelper.click(
                 TIMESTAMP, LONG_PRESS_X, LONG_PRESS_Y, MotionEvent.BUTTON_SECONDARY, 0);
-        stripTabs[0].setIsDying(false);
+        stripTabs[0].setClosingState(ClosingState.NONE);
 
         // Closing model tab (via keyboard focus and long-press).
         when(mModel.getTabAt(1).isClosing()).thenReturn(true);
@@ -8090,7 +8097,7 @@ public class StripLayoutHelperTest {
         StripLayoutView[] views = mStripLayoutHelper.getStripLayoutViewsForTesting();
         StripLayoutGroupTitle groupTitle = (StripLayoutGroupTitle) views[0];
         groupTitle.setKeyboardFocused(true);
-        groupTitle.setIsDying(true);
+        groupTitle.setClosingState(ClosingState.DYING);
         assertFalse(
                 "Should not reorder a dying group title.",
                 mStripLayoutHelper.moveSelectedStripView(/* toLeft= */ true));
@@ -8958,7 +8965,7 @@ public class StripLayoutHelperTest {
         // Unsplit triggered while a pane is closing skips immediate resize animation so the close
         // animation shrinks the closing pane from half-width instead of snapping to full width.
         float splitHalfWidth = stripTabs[1].getWidth();
-        stripTabs[1].setWillClose(true);
+        stripTabs[1].setClosingState(ClosingState.WILL_CLOSE);
         when(tab1.getSplitTabId()).thenReturn(null);
         when(tab2.getSplitTabId()).thenReturn(null);
         when(mModel.getSplitTabData(splitId)).thenReturn(null);
@@ -8969,7 +8976,7 @@ public class StripLayoutHelperTest {
         assertNull(stripTabs[2].getSplitTabId());
         assertEquals(splitHalfWidth, stripTabs[1].getWidth(), EPSILON);
         assertEquals(splitHalfWidth, stripTabs[2].getWidth(), EPSILON);
-        stripTabs[1].setWillClose(false);
+        stripTabs[1].setClosingState(ClosingState.NONE);
 
         // Normal unsplit restores full tab widths and inner divider.
         splitData = addSplitTabs(tab1, tab2, splitId);

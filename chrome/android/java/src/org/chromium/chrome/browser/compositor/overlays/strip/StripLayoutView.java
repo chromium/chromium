@@ -10,12 +10,16 @@ import android.graphics.RectF;
 import android.util.FloatProperty;
 import android.view.MotionEvent;
 
+import androidx.annotation.IntDef;
+
 import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
 import org.chromium.ui.base.LocalizationUtils;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 
 /**
@@ -25,6 +29,20 @@ import java.util.List;
  */
 @NullMarked
 public abstract class StripLayoutView implements VirtualView {
+
+    /** Closing lifecycle states for a {@link StripLayoutView}. */
+    @IntDef({ClosingState.NONE, ClosingState.WILL_CLOSE, ClosingState.DYING})
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface ClosingState {
+        /** View is open and not closing. */
+        int NONE = 0;
+
+        /** The backing tab or group will close due to an incoming TabModel update. */
+        int WILL_CLOSE = 1;
+
+        /** The backing tab or group has left TabModel and the view is queued for removal. */
+        int DYING = 2;
+    }
 
     /** Handler for click actions on VirtualViews. */
     public interface StripLayoutViewOnClickHandler {
@@ -138,8 +156,7 @@ public abstract class StripLayoutView implements VirtualView {
     private boolean mIsForegrounded;
     private boolean mIsDraggedOffStrip;
     private boolean mIsNonDragReordering;
-    private boolean mWillClose;
-    private boolean mIsDying;
+    private @ClosingState int mClosingState = ClosingState.NONE;
 
     // A11y variables.
     private String mAccessibilityDescription = "";
@@ -399,29 +416,29 @@ public abstract class StripLayoutView implements VirtualView {
         return mIsNonDragReordering;
     }
 
-    /** Marks that the view will be closed due to an incoming TabModel update. */
-    public void setWillClose(boolean willClose) {
-        mWillClose = willClose;
-    }
-
-    /** Returns whether or not the view will be closed due to an incoming TabModel update. */
-    public boolean willClose() {
-        return mWillClose;
+    /**
+     * Sets the closing lifecycle state of this view.
+     *
+     * @param closingState The {@link ClosingState} to apply.
+     */
+    public void setClosingState(@ClosingState int closingState) {
+        mClosingState = closingState;
     }
 
     /**
-     * Mark this view as in the process of dying. This lets us track which views are closed after
-     * animations.
-     *
-     * @param isDying Whether or not the view is dying.
+     * Returns whether this view is in any closing state ({@link ClosingState#WILL_CLOSE} or {@link
+     * ClosingState#DYING}).
      */
-    public void setIsDying(boolean isDying) {
-        mIsDying = isDying;
+    public boolean isClosing() {
+        return mClosingState != ClosingState.NONE;
     }
 
-    /** Returns whether or not the view is dying. */
+    /**
+     * Returns whether this view is in {@link ClosingState#DYING} (as opposed to {@link
+     * #isClosing()}, which also includes {@link ClosingState#WILL_CLOSE}).
+     */
     public boolean isDying() {
-        return mIsDying;
+        return mClosingState == ClosingState.DYING;
     }
 
     /**
