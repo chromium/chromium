@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: A line whose only content is a forced line break and which gets the block overflow ellipsis only has the root inline box's strut</title>
+<link rel="author" title="Christian Biesinger" href="mailto:cbiesinger@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14963">
+<link rel="help" href="https://www.w3.org/TR/CSS2/visuren.html#phantom-line-box">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="A line box whose only content is a forced line break, and which gets the block overflow ellipsis, contains a strut styled according to the root inline box; the inline boxes open on that line don't contribute to its height. The start of an inline box with non-zero margin, border or padding is content on the line, so such a line is sized as usual.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.clamp {
+    font: 20px/20px Ahem;
+    width: 10ch;
+    line-clamp: 2;
+}
+.big {
+    font-size: 40px;
+    line-height: 40px;
+}
+</style>
+<div class="clamp" id="plain">Line one<br><span class="big"><br>more text</span></div>
+<div class="clamp" id="padding">Line one<br><span class="big" style="padding-left: 10px"><br>more text</span></div>
+<div class="clamp" id="border">Line one<br><span class="big" style="border-left: 2px solid"><br>more text</span></div>
+<div class="clamp" id="margin">Line one<br><span class="big" style="margin-left: 10px"><br>more text</span></div>
+<script>
+setup({ explicit_done: true });
+document.fonts.ready.then(() => {
+    test(() => {
+        assert_equals(document.getElementById("plain").getBoundingClientRect().height, 40);
+    }, "The inline box open on a line with only a forced line break doesn't contribute to its height");
+
+    for (const id of ["padding", "border", "margin"]) {
+        test(() => {
+            assert_equals(document.getElementById(id).getBoundingClientRect().height, 60);
+        }, `A line with a forced line break and the start of an inline box with ${id} is sized as usual`);
+    }
+    done();
+});
+</script>

@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] The inline box open on a line with only a forced line break doesn't contribute to its height
+  assert_equals: expected 40 but got 140
+[FAIL] A line with a forced line break and the start of an inline box with padding is sized as usual
+  assert_equals: expected 60 but got 140
+[FAIL] A line with a forced line break and the start of an inline box with border is sized as usual
+  assert_equals: expected 60 but got 140
+[FAIL] A line with a forced line break and the start of an inline box with margin is sized as usual
+  assert_equals: expected 60 but got 140
+Harness: the test ran to completion.
+

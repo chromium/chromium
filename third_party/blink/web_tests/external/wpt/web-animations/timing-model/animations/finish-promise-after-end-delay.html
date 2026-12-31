@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Finish notification steps run when playing forwards through a positive end delay</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations/#updating-the-finished-state">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<body>
+<div id="log"></div>
+<script>
+'use strict';
+
+/*
+ * This test lives in a separate file from updating-the-finished-state.html
+ * because other animations may schedule frames that are fulfilled even after
+ * their tests are completed and the animations are torn down, causing this
+ * test to always pass even when it would fail in isolation.
+ */
+
+promise_test(async t => {
+  const animation = createDiv(t).animate(
+      { opacity: [0, 1] }, { duration: 1000, endDelay: 50 });
+  await animation.ready;
+
+  // Seek close to the end of the active interval so that the animation enters
+  // its end delay, during which its effect is neither current nor in effect,
+  // and then reaches its end time well within the timeout below.
+  animation.currentTime = 950;
+
+  const waitForFinished = new Promise((resolve, reject) => {
+    const timeout = step_timeout(() => {
+      reject('timeout');
+    }, 1000);
+    animation.finished.then(() => {
+      clearTimeout(timeout);
+      resolve('resolved finished');
+    }, () => {
+      clearTimeout(timeout);
+      reject('rejected finished');
+    });
+  });
+
+  await waitForFinished;
+  assert_time_equals_literal(animation.currentTime, 1050,
+                             'Animation should finish at its end time');
+}, 'Finish notification steps run when playing forwards through a positive end delay');
+
+</script>
+</body>
