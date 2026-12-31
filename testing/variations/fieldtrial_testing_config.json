@@ -6614,6 +6614,24 @@
             ]
         }
     ],
+    "ConsistencySigninFormSheet": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledSwipeDisabled",
+                    "params": {
+                        "consistency_signin_form_sheet_allow_swipe_to_dismiss": "false"
+                    },
+                    "enable_features": [
+                        "ConsistencySigninFormSheet"
+                    ]
+                }
+            ]
+        }
+    ],
     "ConsistentLogoDoodleHeight": [
         {
             "platforms": [
