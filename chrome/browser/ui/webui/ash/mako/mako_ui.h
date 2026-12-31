@@ -8,7 +8,6 @@
 #include "chrome/browser/ui/webui/ash/lobster/lobster_page_handler.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "chrome/browser/ui/webui/top_chrome/untrusted_top_chrome_web_ui_controller.h"
-#include "third_party/skia/include/core/SkRegion.h"
 
 namespace ash {
 
@@ -50,7 +49,6 @@ class MakoUntrustedUI : public UntrustedTopChromeWebUIController {
  private:
   WEB_UI_CONTROLLER_TYPE_DECL();
 
-  std::optional<SkRegion> draggable_region_;
   std::unique_ptr<LobsterPageHandler> lobster_page_handler_;
 };
 
