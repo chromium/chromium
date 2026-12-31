@@ -10,6 +10,8 @@
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_controller.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_view.h"
 
+@protocol FullscreenCommands;
+
 // Fake OverscrollActionsControllerDelegate used for testing.
 // The delegate saves the last triggered action, and provide a view to be used
 // as a parent to the OverscrollActionsView.
@@ -32,6 +34,9 @@
 
 // Number of toolbar snapshot requests made by the controller.
 @property(nonatomic, readonly) NSUInteger toolbarSnapshotRequestCount;
+
+// The fullscreen handler returned to the controller. Defaults to nil.
+@property(nonatomic, weak) id<FullscreenCommands> fullscreenHandler;
 
 @end
 

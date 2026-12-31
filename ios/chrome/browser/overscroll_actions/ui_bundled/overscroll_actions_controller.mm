@@ -16,6 +16,7 @@
 #import "base/notreached.h"
 #import "base/time/time.h"
 #import "build/blink_buildflags.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_gesture_recognizer.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_view.h"
@@ -958,7 +959,8 @@ UIEdgeInsets TopContentInset(UIScrollView* scrollView, CGFloat topInset) {
   _ignoreScrollForDisabledFullscreen = NO;
 }
 
-// Creates a ScopedFullscreenDisabler.
+// Creates a `ScopedFullscreenDisabler` to prevent the overscroll pull and
+// bounce animation from triggering fullscreen transitions.
 - (std::unique_ptr<ScopedFullscreenDisabler>)createFullscreenDisabler {
   id<FullscreenCommands> fullscreenHandler =
       [self.delegate fullscreenHandlerForOverscrollActionsController:self];
@@ -966,8 +968,10 @@ UIEdgeInsets TopContentInset(UIScrollView* scrollView, CGFloat topInset) {
     return nullptr;
   }
 
-  return std::make_unique<ScopedFullscreenDisabler>(fullscreenHandler,
-                                                    /*animated=*/NO);
+  return std::make_unique<ScopedFullscreenDisabler>(
+      fullscreenHandler,
+      FullscreenModeTransitionTrigger::kDisabledByOverscrollActions,
+      /*animated=*/false);
 }
 
 #pragma mark - Bounce dynamic

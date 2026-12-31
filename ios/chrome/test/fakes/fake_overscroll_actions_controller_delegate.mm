@@ -59,7 +59,7 @@
 
 - (id<FullscreenCommands>)fullscreenHandlerForOverscrollActionsController:
     (OverscrollActionsController*)controller {
-  return nil;
+  return self.fullscreenHandler;
 }
 
 @end
