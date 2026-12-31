@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/compiler_specific.h"
-#include "base/containers/extend.h"
 #include "base/containers/span.h"
 
 namespace chrome_pdf {
@@ -36,7 +35,12 @@ int PDFiumMemBufferFileWrite::WriteBlockImpl(FPDF_FILEWRITE* this_file_write,
 }
 
 int PDFiumMemBufferFileWrite::DoWriteBlock(base::span<const uint8_t> data) {
-  base::Extend(buffer_, data);
+  // Use append_range() rather than base::Extend(), which currently reserves
+  // exactly the new size on every call. PDFium writes many 32 KiB chunks, so
+  // exact-size reserve() reallocates and copies the whole buffer on each chunk.
+  // TODO(crbug.com/581378141): Switch back to base::Extend() once it grows
+  // geometrically.
+  buffer_.append_range(data);
   return 1;
 }
 
