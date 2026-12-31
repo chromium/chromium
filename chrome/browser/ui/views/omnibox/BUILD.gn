@@ -161,6 +161,7 @@ source_set("impl") {
     "//chrome/browser/ui/send_tab_to_self",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views:theme_copying_widget",
+    "//chrome/browser/ui/views/frame",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:contents_web_view",
     "//chrome/browser/ui/views/frame:top_container_view",

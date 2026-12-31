@@ -726,7 +726,6 @@ source_set("browser_view_header") {
     ":browser_widget",
     ":contents_container_view",
     ":contents_web_view",
-    ":frame",
     ":shadow_overlay_view",
     "//base",
     "//chrome/browser/ui:browser_window_header",
@@ -1521,6 +1520,7 @@ source_set("system_menu_model_delegate_impl") {
   sources = [ "system_menu_model_delegate.cc" ]
   public_deps = [ ":system_menu_model_delegate" ]
   deps = [
+    ":frame",
     "//base",
     "//build:buildflag_header_h",
     "//chrome/app:command_ids",
@@ -3357,6 +3357,7 @@ source_set("browser_root_view_impl") {
   public_deps = [ ":browser_root_view" ]
   deps = [
     ":browser_widget",
+    ":frame",
     "//build:buildflag_header_h",
     "//chrome/browser:defaults",
     "//chrome/browser/autocomplete",

@@ -1152,6 +1152,7 @@ if (!is_android) {
       "//chrome/browser/ui/lens",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
       "//chrome/browser/ui/tabs:tabs_public",
+      "//chrome/browser/ui/views/frame",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/test/base:browser_test_waiters",
       "//components/google/core/common",

@@ -35,7 +35,6 @@
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
 #include "chrome/browser/ui/views/frame/layout/browser_view_layout_params.h"
 #include "chrome/browser/ui/views/frame/shadow_overlay_view.h"
-#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/common/buildflags.h"
 #include "components/apps/link_capturing/intent_picker_info.h"
 #include "components/enterprise/buildflags/buildflags.h"

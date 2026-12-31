@@ -166,6 +166,7 @@ source_set("interactive_ui_tests") {
     ":groups",
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/views/frame",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/test/base:in_process_browser_test",
     "//chrome/test/interaction",

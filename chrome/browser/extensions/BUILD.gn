@@ -3464,6 +3464,7 @@ source_set("interactive_ui_tests") {
     deps += [
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui/views/frame",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/window_feature_controller",
     ]
