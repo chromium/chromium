@@ -8939,3 +8939,9 @@ crbug.com/601450078 [ Debug Mac26-arm64 ] external/wpt/html/semantics/embedded-c
 
 # Gardener 2026-12-30
 crbug.com/601619061 http/tests/inspector-protocol/network/disabled-cache-navigation.js [ Failure Pass ]
+
+# Gardener 2026-12-31
+crbug.com/601929540 [ Linux Release ] external/wpt/webdriver/tests/classic/perform_actions/user_prompts.py [ Failure Pass ]
+crbug.com/601929540 [ Android ] external/wpt/webdriver/tests/classic/perform_actions/user_prompts.py [ Failure Pass ]
+crbug.com/601929509 [ Android ] external/wpt/webdriver/tests/bidi/input/perform_actions/key_tentative.py [ Failure Pass ]
+crbug.com/601929736 [ Android ] external/wpt/webdriver/tests/bidi/script/evaluate/user_activation.py [ Failure Pass ]
