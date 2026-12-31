@@ -184,7 +184,7 @@ IN_PROC_BROWSER_TEST_F(ContentSettingBubbleModelMediaStreamTest,
   PageSpecificContentSettings::GetForFrame(web_contents->GetPrimaryMainFrame())
       ->OnMediaStreamPermissionSet(
           permissions::PermissionUtil::GetCanonicalOrigin(
-              ContentSettingsType::MEDIASTREAM_MIC,
+              *browser()->GetProfile(), ContentSettingsType::MEDIASTREAM_MIC,
               web_contents->GetPrimaryMainFrame()
                   ->GetLastCommittedOrigin()
                   .GetURL(),

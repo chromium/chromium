@@ -393,7 +393,7 @@ void PermissionManager::RequestPermissionsInternal(
             blink::PermissionDescriptorToPermissionType(
                 request_description.permissions[i]));
     const GURL canonical_requesting_origin = PermissionUtil::GetCanonicalOrigin(
-        permission, requesting_origin, embedding_origin);
+        *browser_context_, permission, requesting_origin, embedding_origin);
 
     auto response_callback = std::make_unique<PermissionResponseCallback>(
         weak_this, request_local_id, i);
@@ -470,9 +470,10 @@ void PermissionManager::ResetPermission(PermissionType permission,
   if (!context) {
     return;
   }
-  context->ResetPermission(PermissionUtil::GetCanonicalOrigin(
-                               type, requesting_origin, embedding_origin),
-                           embedding_origin.DeprecatedGetOriginAsURL());
+  context->ResetPermission(
+      PermissionUtil::GetCanonicalOrigin(*browser_context_, type,
+                                         requesting_origin, embedding_origin),
+      embedding_origin.DeprecatedGetOriginAsURL());
 }
 
 PermissionManager::ContentSettingsTypeSubscription::
@@ -846,8 +847,9 @@ void PermissionManager::OnPermissionChanged(
           rfh ? GetEmbeddingOrigin(rfh, subscription->requesting_origin)
               : subscription->embedding_origin;
       const GURL canonical_requesting_origin =
-          PermissionUtil::GetCanonicalOrigin(
-              content_type, subscription->requesting_origin, embedding_origin);
+          PermissionUtil::GetCanonicalOrigin(*browser_context_, content_type,
+                                             subscription->requesting_origin,
+                                             embedding_origin);
 
       if (!primary_pattern.Matches(canonical_requesting_origin) ||
           !secondary_pattern.Matches(embedding_origin)) {
@@ -896,8 +898,8 @@ void PermissionManager::OnPermissionChanged(
     }
 
     const GURL canonical_requesting_origin = PermissionUtil::GetCanonicalOrigin(
-        subscription->content_settings_type, subscription->requesting_origin,
-        subscription->embedding_origin);
+        *browser_context_, subscription->content_settings_type,
+        subscription->requesting_origin, subscription->embedding_origin);
     if (!primary_pattern.Matches(canonical_requesting_origin) ||
         !secondary_pattern.Matches(subscription->embedding_origin)) {
       continue;
@@ -989,7 +991,8 @@ content::PermissionResult PermissionManager::GetPermissionStatusInternal(
   }
 
   GURL canonical_requesting_origin = PermissionUtil::GetCanonicalOrigin(
-      content_settings_type, requesting_origin, embedding_origin);
+      *browser_context_, content_settings_type, requesting_origin,
+      embedding_origin);
   content::PermissionResult result = context->GetPermissionStatus(
       permission_descriptor, render_frame_host,
       canonical_requesting_origin.DeprecatedGetOriginAsURL(),

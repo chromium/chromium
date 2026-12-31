@@ -17,13 +17,19 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
+#include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
+#include "base/metrics/field_trial.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"  // nogncheck
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"            // nogncheck
 #include "chrome/browser/ui/hats/mock_hats_service.h"               // nogncheck
@@ -31,6 +37,8 @@
 #include "chrome/browser/ui/page_info/chrome_page_info_delegate.h"  // nogncheck
 #include "chrome/browser/ui/views/chrome_layout_provider.h"         // nogncheck
 #include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
@@ -42,6 +50,12 @@
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/default_search_manager.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_data_util.h"
+#include "components/search_engines/template_url_service.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/tabs/public/tab_interface.h"  // nogncheck
 #include "components/unified_consent/pref_names.h"
 #include "components/variations/scoped_variations_ids_provider.h"
@@ -53,6 +67,7 @@
 #include "extensions/browser/mime_handler/mock_mime_handler_stream_delegate.h"
 #include "extensions/browser/mime_handler/stream_container.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -72,11 +87,29 @@ class ChromePermissionsClientTest : public ChromeRenderViewHostTestHarness {
     TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
         profile(),
         base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
+    // The initial default search engine depends on the country, and the tests
+    // expect the built-in Google engine.
+    TemplateURLService& template_url_service =
+        *TemplateURLServiceFactory::GetForProfile(profile());
+    template_url_service.SetUserSelectedDefaultSearchProvider(
+        template_url_service.Add(std::make_unique<TemplateURL>(
+            *TemplateURLDataFromPrepopulatedEngine(
+                TemplateURLPrepopulateData::google))));
 #endif
     permissions::PermissionRequestManager::CreateForWebContents(web_contents());
   }
 
 #if !BUILDFLAG(IS_ANDROID)
+ protected:
+  // Returns the host of Google Search pages, which Chrome's Search surfaces
+  // share permissions with. It's the Google search host override, if that's
+  // enabled, since the default search engine is the built-in Google engine.
+  std::string GetGoogleSearchHost() {
+    return std::string(TemplateURLServiceFactory::GetForProfile(profile())
+                           ->GenerateSearchURLForDefaultSearchProvider(u"test")
+                           .host());
+  }
+
  private:
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
@@ -306,34 +339,34 @@ TEST_F(ChromePermissionsClientTest, GetCanonicalOriginOverrideWebUI) {
 
   // NTP embedder + NTP requester -> Overridden to DSE (Google) origin:
   std::optional<GURL> ntp_override =
-      client->GetCanonicalOriginOverride(ntp_url, newtab_url);
+      client->GetCanonicalOriginOverride(*profile(), ntp_url, newtab_url);
   EXPECT_TRUE(ntp_override.has_value());
-  EXPECT_EQ(ntp_override->host(), "www.google.com");
+  EXPECT_EQ(ntp_override->host(), GetGoogleSearchHost());
 
   // Omnibox popup embedder + requester -> Overridden to DSE (Google) origin:
   std::optional<GURL> omnibox_override =
-      client->GetCanonicalOriginOverride(omnibox_url, omnibox_url);
+      client->GetCanonicalOriginOverride(*profile(), omnibox_url, omnibox_url);
   EXPECT_TRUE(omnibox_override.has_value());
-  EXPECT_EQ(omnibox_override->host(), "www.google.com");
+  EXPECT_EQ(omnibox_override->host(), GetGoogleSearchHost());
 
   // Omnibox everywhere embedder + requester -> Overridden to DSE (Google)
   // origin:
   GURL omnibox_everywhere_url(chrome::kChromeUIOmniboxEverywhereURL);
   std::optional<GURL> everywhere_override = client->GetCanonicalOriginOverride(
-      omnibox_everywhere_url, omnibox_everywhere_url);
+      *profile(), omnibox_everywhere_url, omnibox_everywhere_url);
   EXPECT_TRUE(everywhere_override.has_value());
-  EXPECT_EQ(everywhere_override->host(), "www.google.com");
+  EXPECT_EQ(everywhere_override->host(), GetGoogleSearchHost());
 
   // Contextual tasks embedder + requester -> Overridden to DSE (Google) origin:
   std::optional<GURL> contextual_override = client->GetCanonicalOriginOverride(
-      contextual_tasks_url, contextual_tasks_url);
+      *profile(), contextual_tasks_url, contextual_tasks_url);
   EXPECT_TRUE(contextual_override.has_value());
-  EXPECT_EQ(contextual_override->host(), "www.google.com");
+  EXPECT_EQ(contextual_override->host(), GetGoogleSearchHost());
 
   // Unmatched requester:
   GURL other_url("about:blank");
   std::optional<GURL> other_override =
-      client->GetCanonicalOriginOverride(other_url, newtab_url);
+      client->GetCanonicalOriginOverride(*profile(), other_url, newtab_url);
   EXPECT_EQ(other_override, other_url);
 }
 
@@ -357,24 +390,159 @@ TEST_F(ChromePermissionsClientTest,
 
   // NTP subpath embedder + NTP subpath requester -> Overridden to DSE (Google)
   // origin:
-  std::optional<GURL> ntp_override =
-      client->GetCanonicalOriginOverride(ntp_subpath, newtab_subpath);
+  std::optional<GURL> ntp_override = client->GetCanonicalOriginOverride(
+      *profile(), ntp_subpath, newtab_subpath);
   EXPECT_TRUE(ntp_override.has_value());
-  EXPECT_EQ(ntp_override->host(), "www.google.com");
+  EXPECT_EQ(ntp_override->host(), GetGoogleSearchHost());
 
   // Omnibox popup subpath embedder + requester -> Overridden to DSE (Google)
   // origin:
-  std::optional<GURL> omnibox_override =
-      client->GetCanonicalOriginOverride(omnibox_subpath, omnibox_subpath);
+  std::optional<GURL> omnibox_override = client->GetCanonicalOriginOverride(
+      *profile(), omnibox_subpath, omnibox_subpath);
   EXPECT_TRUE(omnibox_override.has_value());
-  EXPECT_EQ(omnibox_override->host(), "www.google.com");
+  EXPECT_EQ(omnibox_override->host(), GetGoogleSearchHost());
 
   // Contextual tasks subpath embedder + requester -> Overridden to DSE (Google)
   // origin:
   std::optional<GURL> contextual_override = client->GetCanonicalOriginOverride(
-      contextual_tasks_subpath, contextual_tasks_subpath);
+      *profile(), contextual_tasks_subpath, contextual_tasks_subpath);
   EXPECT_TRUE(contextual_override.has_value());
-  EXPECT_EQ(contextual_override->host(), "www.google.com");
+  EXPECT_EQ(contextual_override->host(), GetGoogleSearchHost());
+}
+
+namespace {
+
+// Enables the Google search host override on alt.google.com.
+void EnableGoogleSearchHostOverride(
+    base::test::ScopedFeatureList& feature_list) {
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+}
+
+// Returns whether the trial for the override has been activated.
+bool IsGoogleSearchHostOverrideTrialActive() {
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  CHECK(trial);
+  return base::FieldTrialList::IsTrialActive(trial->trial_name());
+}
+
+}  // namespace
+
+// Checks that Chrome's Search surfaces use the Google search host override as
+// their canonical origin while it's enabled.
+TEST_F(ChromePermissionsClientTest,
+       GetCanonicalOriginOverrideWebUIWithGoogleSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list);
+  auto* client = ChromePermissionsClient::GetInstance();
+  const GURL expected("https://alt.google.com/");
+
+  for (const GURL& url : {chrome::ChromeUINewTabPageURLAsGURL(),
+                          GURL(chrome::kChromeUIOmniboxPopupURL),
+                          GURL(chrome::kChromeUIOmniboxEverywhereURL),
+                          GURL(chrome::kChromeUIContextualTasksURL)}) {
+    EXPECT_EQ(client->GetCanonicalOriginOverride(*profile(), url, url),
+              expected)
+        << url;
+  }
+
+  content::OverrideLastCommittedOrigin(
+      web_contents()->GetPrimaryMainFrame(),
+      url::Origin::Create(GURL(chrome::kChromeUIOmniboxEverywhereURL)));
+  EXPECT_TRUE(client->IsPrivilegedInternalWebUI(
+      web_contents(), expected, /*already_overrode_requester=*/true));
+  EXPECT_FALSE(client->IsPrivilegedInternalWebUI(
+      web_contents(), GURL("https://www.google.com/"),
+      /*already_overrode_requester=*/true));
+}
+
+// Checks that Chrome's Search surfaces keep www.google.com as their canonical
+// origin when policy sets Google as the default search engine, since Search
+// pages stay on www.google.com then.
+TEST_F(ChromePermissionsClientTest,
+       GetCanonicalOriginOverrideIgnoresGoogleSearchHostOverrideForPolicy) {
+  // DefaultSearchPolicyHandler sets Google without a prepopulate ID.
+  std::unique_ptr<TemplateURLData> google_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  google_data->prepopulate_id = 0;
+  google_data->policy_origin =
+      TemplateURLData::PolicyOrigin::kDefaultSearchProvider;
+  base::DictValue google = TemplateURLDataToDictionary(*google_data);
+  google.Set(DefaultSearchManager::kDisabledByPolicy, false);
+  profile()->GetTestingPrefService()->SetManagedPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+      std::move(google));
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list);
+  auto* client = ChromePermissionsClient::GetInstance();
+  const GURL expected("https://www.google.com/");
+
+  for (const GURL& url : {chrome::ChromeUINewTabPageURLAsGURL(),
+                          GURL(chrome::kChromeUIOmniboxPopupURL),
+                          GURL(chrome::kChromeUIOmniboxEverywhereURL),
+                          GURL(chrome::kChromeUIContextualTasksURL)}) {
+    EXPECT_EQ(client->GetCanonicalOriginOverride(*profile(), url, url),
+              expected)
+        << url;
+  }
+  EXPECT_FALSE(IsGoogleSearchHostOverrideTrialActive());
+}
+
+// Checks that Chrome's Search surfaces keep www.google.com as their canonical
+// origin, without activating the trial, when the default search engine isn't
+// Google.
+TEST_F(
+    ChromePermissionsClientTest,
+    GetCanonicalOriginOverrideIgnoresGoogleSearchHostOverrideForOtherEngine) {
+  TemplateURLData data;
+  data.SetShortName(u"custom");
+  data.SetKeyword(u"custom");
+  data.SetURL("https://custom.com/search?q={searchTerms}");
+  profile()->GetTestingPrefService()->SetUserPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+      TemplateURLDataToDictionary(data));
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list);
+  auto* client = ChromePermissionsClient::GetInstance();
+  const GURL expected("https://www.google.com/");
+
+  for (const GURL& url : {chrome::ChromeUINewTabPageURLAsGURL(),
+                          GURL(chrome::kChromeUIOmniboxPopupURL),
+                          GURL(chrome::kChromeUIOmniboxEverywhereURL),
+                          GURL(chrome::kChromeUIContextualTasksURL)}) {
+    EXPECT_EQ(client->GetCanonicalOriginOverride(*profile(), url, url),
+              expected)
+        << url;
+  }
+  EXPECT_FALSE(IsGoogleSearchHostOverrideTrialActive());
+}
+
+// Checks that an off-the-record profile follows the default search engine of
+// its original profile, since TemplateURLService is shared with it.
+TEST_F(ChromePermissionsClientTest,
+       GetCanonicalOriginOverrideWithGoogleSearchHostOverrideOffTheRecord) {
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list);
+  auto* client = ChromePermissionsClient::GetInstance();
+  Profile& otr_profile =
+      *profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  const GURL ntp_url = chrome::ChromeUINewTabPageURLAsGURL();
+
+  EXPECT_EQ(client->GetCanonicalOriginOverride(otr_profile, ntp_url, ntp_url),
+            GURL("https://alt.google.com/"));
+
+  TemplateURLData data;
+  data.SetShortName(u"custom");
+  data.SetKeyword(u"custom");
+  data.SetURL("https://custom.com/search?q={searchTerms}");
+  profile()->GetTestingPrefService()->SetUserPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+      TemplateURLDataToDictionary(data));
+  EXPECT_EQ(client->GetCanonicalOriginOverride(otr_profile, ntp_url, ntp_url),
+            GURL("https://www.google.com/"));
 }
 
 // Test that GURL is converted to origin so that way subpaths are ignored
@@ -437,7 +605,7 @@ TEST_F(ChromePermissionsClientTest, AllowEmbeddedPermissionPromptForSurface) {
 
   GURL omnibox_everywhere_url(chrome::kChromeUIOmniboxEverywhereURL);
   std::optional<GURL> google_url = client->GetCanonicalOriginOverride(
-      omnibox_everywhere_url, omnibox_everywhere_url);
+      *profile(), omnibox_everywhere_url, omnibox_everywhere_url);
   ASSERT_TRUE(google_url.has_value());
 
   // Verify that surfaces return true by default when the flag is enabled.
@@ -502,12 +670,13 @@ TEST_F(ChromePermissionsClientTest,
         {}, {extensions_features::kApiContextualTasksPrivate,
              contextual_tasks::kContextualTasksRearchitecture});
 
-    EXPECT_EQ(client->GetCanonicalOriginOverride(contextual_tasks_ext_url,
-                                                 google_search_url),
+    EXPECT_EQ(client->GetCanonicalOriginOverride(
+                  *profile(), contextual_tasks_ext_url, google_search_url),
               contextual_tasks_ext_url);
-    EXPECT_EQ(client->GetCanonicalOriginOverride(contextual_tasks_ext_url,
-                                                 contextual_tasks_webui_url),
-              contextual_tasks_ext_url);
+    EXPECT_EQ(
+        client->GetCanonicalOriginOverride(*profile(), contextual_tasks_ext_url,
+                                           contextual_tasks_webui_url),
+        contextual_tasks_ext_url);
   }
 
   // When only one feature is enabled, no delegation occurs.
@@ -517,8 +686,8 @@ TEST_F(ChromePermissionsClientTest,
         {extensions_features::kApiContextualTasksPrivate},
         {contextual_tasks::kContextualTasksRearchitecture});
 
-    EXPECT_EQ(client->GetCanonicalOriginOverride(contextual_tasks_ext_url,
-                                                 google_search_url),
+    EXPECT_EQ(client->GetCanonicalOriginOverride(
+                  *profile(), contextual_tasks_ext_url, google_search_url),
               contextual_tasks_ext_url);
   }
 
@@ -533,22 +702,22 @@ TEST_F(ChromePermissionsClientTest,
     // Contextual tasks extension embedded in Google Search -> Returns nullopt
     // to allow standard permission delegation to the embedding origin
     // (https://www.google.com):
-    EXPECT_EQ(client->GetCanonicalOriginOverride(contextual_tasks_ext_url,
-                                                 google_search_url),
+    EXPECT_EQ(client->GetCanonicalOriginOverride(
+                  *profile(), contextual_tasks_ext_url, google_search_url),
               std::nullopt);
 
     // Contextual tasks extension embedded in Contextual Tasks WebUI ->
     // Overridden to DSE (Google) origin:
     std::optional<GURL> webui_override = client->GetCanonicalOriginOverride(
-        contextual_tasks_ext_url, contextual_tasks_webui_url);
+        *profile(), contextual_tasks_ext_url, contextual_tasks_webui_url);
     ASSERT_TRUE(webui_override.has_value());
-    EXPECT_EQ(webui_override->host(), "www.google.com");
+    EXPECT_EQ(webui_override->host(), GetGoogleSearchHost());
 
     // Other extensions embedded in Google Search -> Returns requesting origin
     // (no delegation):
-    EXPECT_EQ(
-        client->GetCanonicalOriginOverride(other_ext_url, google_search_url),
-        other_ext_url);
+    EXPECT_EQ(client->GetCanonicalOriginOverride(*profile(), other_ext_url,
+                                                 google_search_url),
+              other_ext_url);
   }
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)

@@ -115,6 +115,7 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
   bool CanBypassEmbeddingOriginCheck(const GURL& requesting_origin,
                                      const GURL& embedding_origin) override;
   std::optional<GURL> GetCanonicalOriginOverride(
+      content::BrowserContext& browser_context,
       const GURL& requesting_origin,
       const GURL& embedding_origin) override;
 #if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
@@ -190,7 +191,7 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
   bool IsPrivilegedInternalWebUIForUIRouting(
       const url::Origin& embedding_origin);
   url::Origin GetEmbeddingOrigin(content::WebContents* web_contents);
-  url::Origin GetGoogleURLOrigin();
+  url::Origin GetGoogleURLOrigin(content::BrowserContext& browser_context);
   friend base::NoDestructor<ChromePermissionsClient>;
 
   ChromePermissionsClient() = default;

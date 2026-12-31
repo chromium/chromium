@@ -179,7 +179,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxAimPopupInteractiveTest,
   const GURL popup_url =
       popup->GetPrimaryMainFrame()->GetLastCommittedOrigin().GetURL();
   const GURL url = permissions::PermissionUtil::GetCanonicalOrigin(
-      ContentSettingsType::MEDIASTREAM_MIC, popup_url, popup_url);
+      *browser()->GetProfile(), ContentSettingsType::MEDIASTREAM_MIC, popup_url,
+      popup_url);
   HostContentSettingsMap* user_settings_map =
       HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
   ASSERT_NE(CONTENT_SETTING_ALLOW,

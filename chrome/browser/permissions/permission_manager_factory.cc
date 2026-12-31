@@ -19,6 +19,7 @@
 #include "chrome/browser/nfc/chrome_nfc_permission_context_delegate.h"
 #include "chrome/browser/notifications/notification_permission_context.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
 #include "chrome/browser/storage/persistent_storage_permission_context.h"
 #include "chrome/browser/storage_access_api/storage_access_grant_permission_context.h"
@@ -240,6 +241,9 @@ PermissionManagerFactory::PermissionManagerFactory()
               .WithAshInternals(ProfileSelection::kOwnInstance)
               .Build()) {
   DependsOn(HostContentSettingsMapFactory::GetInstance());
+  // ChromePermissionsClient::GetCanonicalOriginOverride() checks the default
+  // search engine.
+  DependsOn(TemplateURLServiceFactory::GetInstance());
 }
 
 PermissionManagerFactory::~PermissionManagerFactory() = default;

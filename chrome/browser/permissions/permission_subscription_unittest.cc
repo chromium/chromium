@@ -1000,7 +1000,7 @@ TEST_P(PermissionSubscriptionGeolocationTest,
   const GURL webui_url(chrome::kChromeUIContextualTasksURL);
   std::optional<GURL> delegated_origin =
       ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
-          webui_url, webui_url);
+          *profile(), webui_url, webui_url);
   ASSERT_TRUE(delegated_origin.has_value());
   ASSERT_NE(*delegated_origin, webui_url);
 
@@ -1059,7 +1059,7 @@ TEST_F(PermissionSubscriptionTest,
   const GURL webui_url(chrome::kChromeUIContextualTasksURL);
   std::optional<GURL> delegated_origin =
       ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
-          webui_url, webui_url);
+          *profile(), webui_url, webui_url);
   ASSERT_TRUE(delegated_origin.has_value());
   ASSERT_NE(*delegated_origin, webui_url);
 
@@ -1100,7 +1100,7 @@ TEST_P(PermissionSubscriptionGeolocationTest,
   const GURL webui_url(chrome::kChromeUIContextualTasksURL);
   std::optional<GURL> delegated_origin =
       ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
-          webui_url, webui_url);
+          *profile(), webui_url, webui_url);
   ASSERT_TRUE(delegated_origin.has_value());
   ASSERT_NE(*delegated_origin, webui_url);
 

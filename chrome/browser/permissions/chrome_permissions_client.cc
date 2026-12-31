@@ -40,6 +40,7 @@
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/pwc/privileged_web_contents.h"
 #include "chrome/browser/search/search.h"
+#include "chrome/browser/search_engines/google_search_host_override.h"
 #include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
 #include "chrome/browser/serial/serial_chooser_context.h"
 #include "chrome/browser/serial/serial_chooser_context_factory.h"
@@ -744,6 +745,7 @@ bool ChromePermissionsClient::CanBypassEmbeddingOriginCheck(
 }
 
 std::optional<GURL> ChromePermissionsClient::GetCanonicalOriginOverride(
+    content::BrowserContext& browser_context,
     const GURL& requesting_origin,
     const GURL& embedding_origin) {
   // TODO(crbug.com/532219239): This function should get url::Origin instead of
@@ -761,8 +763,7 @@ std::optional<GURL> ChromePermissionsClient::GetCanonicalOriginOverride(
       search::IsNewTabPageOrigin(embedder)) {
     if (search::IsNewTabPageOrigin(requester) ||
         search::IsNewTabOrigin(requester)) {
-      return GURL(UIThreadSearchTermsData().GoogleBaseURLValue())
-          .DeprecatedGetOriginAsURL();
+      return GetGoogleURLOrigin(browser_context).GetURL();
     }
     return requesting_origin;
   }
@@ -783,8 +784,7 @@ std::optional<GURL> ChromePermissionsClient::GetCanonicalOriginOverride(
   // stored under and shared with the DSE.
   if (embedder == GetContextualTasksOrigin() &&
       (embedder == requester || requester_is_delegatable_extension)) {
-    return GURL(UIThreadSearchTermsData().GoogleBaseURLValue())
-        .DeprecatedGetOriginAsURL();
+    return GetGoogleURLOrigin(browser_context).GetURL();
   }
 
   // Omnibox:
@@ -792,8 +792,7 @@ std::optional<GURL> ChromePermissionsClient::GetCanonicalOriginOverride(
   // stored under and shared with the DSE.
   if (requester == embedder && (requester == GetOmniboxPopupOrigin() ||
                                 requester == GetOmniboxEverywhereOrigin())) {
-    return GURL(UIThreadSearchTermsData().GoogleBaseURLValue())
-        .DeprecatedGetOriginAsURL();
+    return GetGoogleURLOrigin(browser_context).GetURL();
   }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -907,7 +906,8 @@ bool ChromePermissionsClient::IsFromNewTabPage(
   if (already_overrode_requester &&
       ChromePermissionsClient::AllowEmbeddedPermissionPromptForSurface(
           web_contents)) {
-    return requesting_origin == GetGoogleURLOrigin();
+    return requesting_origin ==
+           GetGoogleURLOrigin(*content::GetUserBrowserContext(*web_contents));
   }
   // Since the embedder is from the new tab page at this point, a page
   // is definitely from new tab page if the requester is of new tab or new tab
@@ -935,7 +935,8 @@ bool ChromePermissionsClient::IsPrivilegedInternalWebUI(
   if (already_overrode_requester &&
       ChromePermissionsClient::AllowEmbeddedPermissionPromptForSurface(
           web_contents)) {
-    return requesting_origin == GetGoogleURLOrigin();
+    return requesting_origin ==
+           GetGoogleURLOrigin(*content::GetUserBrowserContext(*web_contents));
   }
   return embedding_origin == requesting_origin;
 }
@@ -1162,7 +1163,16 @@ url::Origin ChromePermissionsClient::GetEmbeddingOrigin(
   return web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
 }
 
-url::Origin ChromePermissionsClient::GetGoogleURLOrigin() {
-  return url::Origin::Create(
-      GURL(UIThreadSearchTermsData().GoogleBaseURLValue()));
+url::Origin ChromePermissionsClient::GetGoogleURLOrigin(
+    content::BrowserContext& browser_context) {
+  const GURL google_url(UIThreadSearchTermsData().GoogleBaseURLValue());
+  // TODO(crbug.com/601259301): Apply the override on Android once it's
+  // audited.
+  if constexpr (BUILDFLAG(IS_ANDROID)) {
+    return url::Origin::Create(google_url);
+  }
+  // Share permissions with Google Search pages, which load on the Google
+  // search host override if the default search engine uses it.
+  return url::Origin::Create(ApplyGoogleSearchHostOverrideForProfile(
+      *Profile::FromBrowserContext(&browser_context), google_url));
 }

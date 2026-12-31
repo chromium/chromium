@@ -233,6 +233,7 @@ class PermissionsClient {
   // `CanBypassEmbeddingOriginCheck` since `embedding_origin` outside of
   // `WebContents` is expected to follow the new tab -> new tab page hierarchy.
   virtual std::optional<GURL> GetCanonicalOriginOverride(
+      content::BrowserContext& browser_context,
       const GURL& requesting_origin,
       const GURL& embedding_origin);
 

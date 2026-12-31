@@ -29,6 +29,7 @@
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/embedder_support/switches.h"
+#include "components/google/core/common/google_util.h"
 #include "components/permissions/permissions_client.h"
 #include "components/permissions/test/mock_permission_prompt_factory.h"
 #include "components/permissions/test/permission_request_observer.h"
@@ -887,13 +888,15 @@ IN_PROC_BROWSER_TEST_P(PermissionsSecurityModelNtpInteractiveUITest,
                                    content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
   content::PermissionController* permission_controller =
       browser()->GetProfile()->GetPermissionController();
+  const url::Origin google_origin =
+      url::Origin::Create(google_util::ApplyGoogleSearchHostOverride(
+          GURL(UIThreadSearchTermsData().GoogleBaseURLValue())));
   EXPECT_EQ(permission_controller
                 ->GetPermissionResultForOriginWithoutContext(
                     blink::mojom::PermissionDescriptor::New(
                         blink::mojom::PermissionName::AUDIO_CAPTURE,
                         /*extensions=*/nullptr),
-                    url::Origin::Create(
-                        GURL(UIThreadSearchTermsData().GoogleBaseURLValue())))
+                    google_origin)
                 .status,
             blink::mojom::PermissionStatus::ASK);
 
@@ -913,8 +916,7 @@ IN_PROC_BROWSER_TEST_P(PermissionsSecurityModelNtpInteractiveUITest,
                     blink::mojom::PermissionDescriptor::New(
                         blink::mojom::PermissionName::AUDIO_CAPTURE,
                         /*extensions=*/nullptr),
-                    url::Origin::Create(
-                        GURL(UIThreadSearchTermsData().GoogleBaseURLValue())))
+                    google_origin)
                 .status,
             blink::mojom::PermissionStatus::GRANTED);
 
@@ -959,8 +961,9 @@ IN_PROC_BROWSER_TEST_P(PermissionsSecurityModelNtpInteractiveUITest,
                             content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
 
   // Mic request from an NTP will be changed to DSE origin.
-  EXPECT_TRUE(
-      bubble_factory->RequestOriginSeen(GURL("https://www.google.com")));
+  const GURL dse_origin = google_util::ApplyGoogleSearchHostOverride(
+      GURL("https://www.google.com"));
+  EXPECT_TRUE(bubble_factory->RequestOriginSeen(dse_origin));
   bubble_factory->set_response_type(
       permissions::PermissionRequestManager::AutoResponseType::NONE);
 
@@ -971,8 +974,7 @@ IN_PROC_BROWSER_TEST_P(PermissionsSecurityModelNtpInteractiveUITest,
       content_settings::PageSpecificContentSettings::GetForFrame(main_rfh);
 
   // Media stream origin on NTP should equal to DSE.
-  EXPECT_EQ(page_content_settings->media_stream_access_origin(),
-            GURL("https://www.google.com"));
+  EXPECT_EQ(page_content_settings->media_stream_access_origin(), dse_origin);
 }
 
 // Test that a permission prompt bubble will be shown on NTP despite the empty

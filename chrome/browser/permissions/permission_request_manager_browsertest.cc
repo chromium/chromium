@@ -523,7 +523,8 @@ IN_PROC_BROWSER_TEST_F(PermissionRequestManagerOmniboxEverywhereBrowserTest,
   // Request mic permission from the surface.
   GURL omnibox_url(chrome::kChromeUIOmniboxEverywhereURL);
   GURL canonical_origin = permissions::PermissionUtil::GetCanonicalOrigin(
-      ContentSettingsType::MEDIASTREAM_MIC, omnibox_url, omnibox_url);
+      *browser()->GetProfile(), ContentSettingsType::MEDIASTREAM_MIC,
+      omnibox_url, omnibox_url);
   auto request = std::make_unique<permissions::MockPermissionRequest>(
       canonical_origin, permissions::RequestType::kMicStream,
       /*embedded_permission_element_initiated=*/true);
@@ -563,7 +564,8 @@ IN_PROC_BROWSER_TEST_F(PermissionRequestManagerOmniboxEverywhereBrowserTest,
 
   // Request mic permission from the surface.
   GURL canonical_origin = permissions::PermissionUtil::GetCanonicalOrigin(
-      ContentSettingsType::MEDIASTREAM_MIC, kOmniboxUrl, kOmniboxUrl);
+      *browser()->GetProfile(), ContentSettingsType::MEDIASTREAM_MIC,
+      kOmniboxUrl, kOmniboxUrl);
   auto request = std::make_unique<permissions::MockPermissionRequest>(
       canonical_origin, permissions::RequestType::kMicStream,
       /*embedded_permission_element_initiated=*/true);
@@ -600,7 +602,8 @@ IN_PROC_BROWSER_TEST_F(PermissionRequestManagerOmniboxEverywhereBrowserTest,
       permissions::PermissionRequestManager::FromWebContents(web_contents);
 
   GURL canonical_origin = permissions::PermissionUtil::GetCanonicalOrigin(
-      ContentSettingsType::MEDIASTREAM_MIC, ntp_url, ntp_url);
+      *browser()->GetProfile(), ContentSettingsType::MEDIASTREAM_MIC, ntp_url,
+      ntp_url);
   auto request = std::make_unique<permissions::MockPermissionRequest>(
       canonical_origin, permissions::RequestType::kMicStream,
       permissions::PermissionRequestGestureType::GESTURE);

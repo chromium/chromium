@@ -19,6 +19,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "net/dns/mock_host_resolver.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include <string_view>
@@ -37,6 +38,7 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/guest_view/browser/guest_view_base.h"
 #include "components/guest_view/browser/guest_view_manager_delegate.h"
 #include "components/guest_view/browser/test_guest_view_manager.h"
@@ -55,6 +57,7 @@
 #include "chrome/browser/permissions/chrome_permissions_client.h"
 #include "chrome/browser/plugins/plugin_utils.h"
 #include "chrome/common/chrome_paths.h"
+#include "components/google/core/common/google_util.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/common/constants.h"
@@ -359,8 +362,36 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
       default_ai_url.DeprecatedGetOriginAsURL()));
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
-                       WatchPositionRevocationFollowsDelegatedDseOrigin) {
+// Runs with and without the Google search host override, which moves the AI
+// page and so the delegated DSE origin.
+class ContextualTasksPermissionDelegationWatchPositionBrowserTest
+    : public ContextualTasksPermissionDelegationBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ContextualTasksPermissionDelegationWatchPositionBrowserTest() {
+    if (GetParam()) {
+      feature_list_.InitAndEnableFeatureWithParameters(
+          google_util::kGoogleSearchHostOverride,
+          {{google_util::kGoogleSearchHostOverrideHostname.name,
+            "alt.google.com"}});
+    } else {
+      feature_list_.InitAndDisableFeature(
+          google_util::kGoogleSearchHostOverride);
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ContextualTasksPermissionDelegationWatchPositionBrowserTest,
+    testing::Bool());
+
+IN_PROC_BROWSER_TEST_P(
+    ContextualTasksPermissionDelegationWatchPositionBrowserTest,
+    WatchPositionRevocationFollowsDelegatedDseOrigin) {
   GURL default_ai_url;
   guest_view::GuestViewBase* guest =
       NavigateToContextualTasksWithDefaultGuest(&default_ai_url);
@@ -803,16 +834,19 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionPermissionDelegationBrowserTest,
   // Contextual tasks extension embedded in Google Search -> Delegates to
   // embedding origin (returns nullopt):
   EXPECT_EQ(ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
-                contextual_tasks_ext_url, google_search_url),
+                *browser()->GetProfile(), contextual_tasks_ext_url,
+                google_search_url),
             std::nullopt);
 
   // Contextual tasks extension embedded in Contextual Tasks WebUI ->
   // Overridden to DSE (Google) origin:
   std::optional<GURL> webui_override =
       ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
-          contextual_tasks_ext_url, contextual_tasks_webui_url);
+          *browser()->GetProfile(), contextual_tasks_ext_url,
+          contextual_tasks_webui_url);
   ASSERT_TRUE(webui_override.has_value());
-  EXPECT_EQ(webui_override->host(), "www.google.com");
+  EXPECT_EQ(*webui_override, google_util::ApplyGoogleSearchHostOverride(
+                                 GURL("https://www.google.com/")));
 }
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)

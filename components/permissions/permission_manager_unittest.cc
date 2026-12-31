@@ -786,18 +786,21 @@ TEST_F(PermissionManagerTest, GetCanonicalOrigin) {
   GURL requesting("https://requesting.example.com");
   GURL embedding("https://embedding.example.com");
 
-  EXPECT_EQ(embedding,
-            permissions::PermissionUtil::GetCanonicalOrigin(
-                ContentSettingsType::COOKIES, requesting, embedding));
+  EXPECT_EQ(embedding, permissions::PermissionUtil::GetCanonicalOrigin(
+                           *browser_context(), ContentSettingsType::COOKIES,
+                           requesting, embedding));
   EXPECT_EQ(requesting,
             permissions::PermissionUtil::GetCanonicalOrigin(
-                ContentSettingsType::NOTIFICATIONS, requesting, embedding));
+                *browser_context(), ContentSettingsType::NOTIFICATIONS,
+                requesting, embedding));
   EXPECT_EQ(requesting,
             permissions::PermissionUtil::GetCanonicalOrigin(
-                ContentSettingsType::STORAGE_ACCESS, requesting, embedding));
+                *browser_context(), ContentSettingsType::STORAGE_ACCESS,
+                requesting, embedding));
   EXPECT_EQ(
       requesting,
       permissions::PermissionUtil::GetCanonicalOrigin(
+          *browser_context(),
           ContentSettingsType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON,
           requesting, embedding));
 }

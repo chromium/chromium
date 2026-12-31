@@ -26,6 +26,7 @@
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/user_browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
@@ -104,6 +105,7 @@ void UpdatePageSpecificContentSettings(
 
   content_settings->OnMediaStreamPermissionSet(
       permissions::PermissionUtil::GetCanonicalOrigin(
+          *content::GetUserBrowserContext(*web_contents),
           ContentSettingsType::MEDIASTREAM_CAMERA, request.security_origin,
           embedding_origin),
       microphone_camera_state);

@@ -156,6 +156,7 @@ bool PermissionsClient::CanBypassEmbeddingOriginCheck(
 }
 
 std::optional<GURL> PermissionsClient::GetCanonicalOriginOverride(
+    content::BrowserContext& browser_context,
     const GURL& requesting_origin,
     const GURL& embedding_origin) {
   return std::nullopt;

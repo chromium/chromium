@@ -24,6 +24,7 @@ enum class PermissionType;
 }
 
 namespace content {
+class BrowserContext;
 class RenderFrameHost;
 class RenderProcessHost;
 }  // namespace content
@@ -186,7 +187,8 @@ class PermissionUtil {
   // GetPermissionStatus, take the actual origin and do the canonicalization
   // internally. You only need to call this directly if you do something else
   // with the origin, such as display it in the UI.
-  static GURL GetCanonicalOrigin(ContentSettingsType permission,
+  static GURL GetCanonicalOrigin(content::BrowserContext& browser_context,
+                                 ContentSettingsType permission,
                                  const GURL& requesting_origin,
                                  const GURL& embedding_origin);
 

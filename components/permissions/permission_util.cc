@@ -728,12 +728,14 @@ bool PermissionUtil::IsPermissionBlockedInPartition(
   }
 }
 
-GURL PermissionUtil::GetCanonicalOrigin(ContentSettingsType permission,
-                                        const GURL& requesting_origin,
-                                        const GURL& embedding_origin) {
+GURL PermissionUtil::GetCanonicalOrigin(
+    content::BrowserContext& browser_context,
+    ContentSettingsType permission,
+    const GURL& requesting_origin,
+    const GURL& embedding_origin) {
   std::optional<GURL> override_origin =
-      PermissionsClient::Get()->GetCanonicalOriginOverride(requesting_origin,
-                                                           embedding_origin);
+      PermissionsClient::Get()->GetCanonicalOriginOverride(
+          browser_context, requesting_origin, embedding_origin);
   if (override_origin) {
     return override_origin.value();
   }

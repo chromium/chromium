@@ -138,34 +138,41 @@ TEST_P(PermissionManagerTest, GetCanonicalOriginSearch) {
   const GURL webui_ntp = chrome::ChromeUINewTabPageURLAsGURL();
 
   // "Normal" URLs are not affected by GetCanonicalOrigin.
-  EXPECT_EQ(google_com, permissions::PermissionUtil::GetCanonicalOrigin(
-                            content_settings::GeolocationContentSettingsType(),
-                            google_com, google_com));
-  EXPECT_EQ(google_de, permissions::PermissionUtil::GetCanonicalOrigin(
-                           content_settings::GeolocationContentSettingsType(),
-                           google_de, google_de));
-  EXPECT_EQ(other_url, permissions::PermissionUtil::GetCanonicalOrigin(
-                           content_settings::GeolocationContentSettingsType(),
-                           other_url, other_url));
-  EXPECT_EQ(google_base, permissions::PermissionUtil::GetCanonicalOrigin(
-                             content_settings::GeolocationContentSettingsType(),
-                             google_base, google_base));
+  EXPECT_EQ(google_com,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), content_settings::GeolocationContentSettingsType(),
+                google_com, google_com));
+  EXPECT_EQ(google_de,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), content_settings::GeolocationContentSettingsType(),
+                google_de, google_de));
+  EXPECT_EQ(other_url,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), content_settings::GeolocationContentSettingsType(),
+                other_url, other_url));
+  EXPECT_EQ(google_base,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), content_settings::GeolocationContentSettingsType(),
+                google_base, google_base));
 
   // The WebUI NTP URL gets mapped to the Google base URL.
-  EXPECT_EQ(google_base, permissions::PermissionUtil::GetCanonicalOrigin(
-                             content_settings::GeolocationContentSettingsType(),
-                             webui_ntp, top_level_ntp));
+  EXPECT_EQ(google_base,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), content_settings::GeolocationContentSettingsType(),
+                webui_ntp, top_level_ntp));
 
   // chrome-search://remote-ntp and other URLs are not affected.
-  EXPECT_EQ(remote_ntp, permissions::PermissionUtil::GetCanonicalOrigin(
-                            content_settings::GeolocationContentSettingsType(),
-                            remote_ntp, top_level_ntp));
-  EXPECT_EQ(google_com, permissions::PermissionUtil::GetCanonicalOrigin(
-                            content_settings::GeolocationContentSettingsType(),
-                            google_com, top_level_ntp));
+  EXPECT_EQ(remote_ntp,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), content_settings::GeolocationContentSettingsType(),
+                remote_ntp, top_level_ntp));
+  EXPECT_EQ(google_com,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), content_settings::GeolocationContentSettingsType(),
+                google_com, top_level_ntp));
   EXPECT_EQ(other_chrome_search,
             permissions::PermissionUtil::GetCanonicalOrigin(
-                content_settings::GeolocationContentSettingsType(),
+                *profile(), content_settings::GeolocationContentSettingsType(),
                 other_chrome_search, top_level_ntp));
 }
 
@@ -177,17 +184,18 @@ TEST_P(PermissionManagerTest, GetCanonicalOriginPermissionDelegation) {
   // and, if they're enabled, extensions.
   EXPECT_EQ(embedding_origin,
             permissions::PermissionUtil::GetCanonicalOrigin(
-                content_settings::GeolocationContentSettingsType(),
+                *profile(), content_settings::GeolocationContentSettingsType(),
                 requesting_origin, embedding_origin));
-  EXPECT_EQ(requesting_origin, permissions::PermissionUtil::GetCanonicalOrigin(
-                                   ContentSettingsType::NOTIFICATIONS,
-                                   requesting_origin, embedding_origin));
+  EXPECT_EQ(requesting_origin,
+            permissions::PermissionUtil::GetCanonicalOrigin(
+                *profile(), ContentSettingsType::NOTIFICATIONS,
+                requesting_origin, embedding_origin));
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   const GURL extensions_requesting_origin(
       "chrome-extension://abcdefghijklmnopqrstuvxyz");
   EXPECT_EQ(extensions_requesting_origin,
             permissions::PermissionUtil::GetCanonicalOrigin(
-                content_settings::GeolocationContentSettingsType(),
+                *profile(), content_settings::GeolocationContentSettingsType(),
                 extensions_requesting_origin, embedding_origin));
 #endif
 }
