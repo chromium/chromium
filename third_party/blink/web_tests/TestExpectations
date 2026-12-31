@@ -8917,3 +8917,8 @@ crbug.com/597114595 http/tests/inspector-protocol/sxg/sxg-disable-cache.js [ Fai
 crbug.com/595725368 http/tests/inspector-protocol/fetch/service-worker-interception-is-not-persistent.js [ Failure Pass ]
 crbug.com/601435037 http/tests/inspector-protocol/fetch/service-worker-interception.js [ Failure Pass ]
 crbug.com/601450078 [ Debug Mac26-arm64 ] external/wpt/html/semantics/embedded-content/the-video-element/resize-during-playback.html [ Failure Pass Timeout ]
+
+# Gardener 2026-12-31
+crbug.com/594177477 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/user_prompt_opened/user_prompt_opened.py [ Failure Pass ]
+crbug.com/595906135 [ Android ] external/wpt/webdriver/tests/bidi/browser/create_user_context/unhandled_prompt_behavior.py [ Failure Pass ]
+crbug.com/593589816 [ Android ] external/wpt/webdriver/tests/bidi/network/before_request_sent/before_request_sent.py [ Failure Pass ]
