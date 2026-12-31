@@ -304,8 +304,8 @@ void SurfaceEmbedWebPlugin::DidChangeDataAttribute(
   frame_sink_id_ = viz::FrameSinkId();
   sent_visual_properties_.reset();
   sent_last_is_visible_.reset();
-  ReleaseCrashedLayer();
   container_->SetCcLayer(nullptr);
+  ReleaseCrashedLayer();
   container_->ScheduleAnimation();
 
   if (!contents_id_.is_empty()) {
@@ -519,10 +519,12 @@ void SurfaceEmbedWebPlugin::UpdateLocalSurfaceIdFromChild(
 void SurfaceEmbedWebPlugin::ChildProcessGone() {
   paint_holding_helper_.ClearPaintHolding(layer_.get());
   frame_sink_id_ = viz::FrameSinkId();
-  crashed_layer_ = cc::PictureLayer::Create(this);
-  crashed_layer_->SetMasksToBounds(true);
-  crashed_layer_->SetIsDrawable(true);
-  container_->SetCcLayer(crashed_layer_.get());
+  auto new_crashed_layer = cc::PictureLayer::Create(this);
+  new_crashed_layer->SetMasksToBounds(true);
+  new_crashed_layer->SetIsDrawable(true);
+  container_->SetCcLayer(new_crashed_layer.get());
+  ReleaseCrashedLayer();
+  crashed_layer_ = std::move(new_crashed_layer);
   container_->ScheduleAnimation();
 }
 
