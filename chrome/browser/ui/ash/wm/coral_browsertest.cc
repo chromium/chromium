@@ -61,6 +61,7 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "ui/aura/test/window_destroyed_waiter.h"
 #include "ui/aura/window.h"
+#include "ui/views/controls/label.h"
 #include "url/url_constants.h"
 
 namespace ash {

@@ -244,6 +244,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
     "//chrome/browser/ui/views/frame:vertical_tab_strip_region_view",
     "//chrome/browser/ui/views/interaction",
+    "//chrome/browser/ui/views/tabs:tab",
     "//chrome/browser/ui/views/tabs:tab_style_views",
     "//chrome/browser/ui/views/tabs/groups",
     "//chrome/browser/ui/views/tabs/horizontal",

@@ -69,6 +69,7 @@
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/test/test_views.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
 namespace user_education {

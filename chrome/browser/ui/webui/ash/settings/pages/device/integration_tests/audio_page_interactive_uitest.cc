@@ -28,6 +28,7 @@
 #include "ui/base/interaction/interaction_sequence.h"
 #include "ui/base/interaction/state_observer.h"
 #include "ui/events/event_constants.h"
+#include "ui/views/controls/button/button.h"
 
 namespace ash {
 

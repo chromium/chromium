@@ -63,6 +63,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/codec/jpeg_codec.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/test/button_test_api.h"
 
 namespace ash::video_conference {

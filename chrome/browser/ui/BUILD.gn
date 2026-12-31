@@ -885,6 +885,7 @@ if (!is_android) {
       "//chrome/browser/ui/web_applications",
       "//chrome/browser/ui/web_applications:launch_utils",
       "//chrome/browser/ui/webui",
+      "//chrome/browser/ui/webui/tab_search:mojo_bindings",
       "//chrome/browser/ui/window_feature_controller",
       "//chrome/browser/ui/zoom",
       "//chrome/browser/upgrade_detector",

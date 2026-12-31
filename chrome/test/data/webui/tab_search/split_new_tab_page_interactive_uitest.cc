@@ -10,6 +10,7 @@
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "net/dns/mock_host_resolver.h"
+#include "ui/views/controls/button/image_button.h"
 #include "ui/views/view_class_properties.h"
 
 namespace {

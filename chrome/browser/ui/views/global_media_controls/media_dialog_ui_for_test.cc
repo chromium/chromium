@@ -19,6 +19,7 @@
 #include "components/global_media_controls/public/media_item_manager_observer.h"
 #include "components/global_media_controls/public/views/media_item_ui_updated_view.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/test/widget_test.h"
 
 namespace {
