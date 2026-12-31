@@ -370,6 +370,71 @@ class MojomTsGeneratorTest(unittest.TestCase):
       ['PageCallbackRouter', 'PageRemote', 'PagePendingReceiver'],
     )
 
+  def test_imports_for_nested_containers_and_responses(self):
+    imported_mod = mojom.Module('imported.mojom', mojom_namespace='imported')
+    imported_mod.namespace = 'imported'
+    arr_remote_iface = _AddInterface(imported_mod, 'ArrRemote')
+    struct_recv_iface = _AddInterface(imported_mod, 'StructRecv')
+    map_assoc_remote_iface = _AddInterface(imported_mod, 'MapAssocRemote')
+    resp_union_recv_iface = _AddInterface(imported_mod, 'RespUnionRecv')
+    unused_iface = _AddInterface(imported_mod, 'Unused')
+
+    # Identically named interface in a second module must not collide by `==`.
+    other_mod = mojom.Module('other.mojom', mojom_namespace='other')
+    other_mod.namespace = 'other'
+    other_arr_remote_iface = _AddInterface(other_mod, 'ArrRemote')
+    self.assertEqual(arr_remote_iface, other_arr_remote_iface)
+
+    module = mojom.Module('main.mojom', mojom_namespace='main')
+    module.namespace = 'main'
+
+    holder = module.AddStruct('Holder')
+    holder.name = 'Holder'
+    holder.AddField('recv', mojom.PendingReceiver(struct_recv_iface))
+
+    resp_union = module.AddUnion('RespUnion')
+    resp_union.name = 'RespUnion'
+    resp_union.AddField(
+      'assoc_recv', mojom.PendingAssociatedReceiver(resp_union_recv_iface)
+    )
+
+    caller = _AddInterface(module, 'Caller')
+    method = _AddMethod(
+      caller,
+      'DoWork',
+      [
+        mojom.Array(mojom.PendingRemote(arr_remote_iface)),
+        holder,
+        mojom.HashMap(
+          mojom.STRING, mojom.PendingAssociatedRemote(map_assoc_remote_iface)
+        ),
+      ],
+    )
+    method.AddResponseParameter('result', resp_union)
+
+    generator = mojom_ts_generator.Generator(module)
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(arr_remote_iface)],
+      ['ArrRemoteRemote'],
+    )
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(other_arr_remote_iface)],
+      [],
+    )
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(struct_recv_iface)],
+      ['StructRecvPendingReceiver'],
+    )
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(map_assoc_remote_iface)],
+      ['MapAssocRemoteRemote'],
+    )
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(resp_union_recv_iface)],
+      ['RespUnionRecvPendingReceiver'],
+    )
+    self.assertEqual(generator._GetImportsForKind(unused_iface), [])
+
 
 if __name__ == '__main__':
   unittest.main()

@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 """Generates TypeScript source files from a mojom.Module."""
 
+import functools
 import mojom.generate.generator as generator
 import mojom.generate.module as mojom
 import mojom.generate.pack as pack
@@ -117,52 +118,54 @@ _kind_to_lite_js_type = {
   mojom.NULLABLE_STRING: "mojo.internal.String",
 }
 
-_js_reserved_keywords = [
-  'arguments',
-  'await',
-  'break',
-  'case',
-  'catch',
-  'class',
-  'const',
-  'continue',
-  'debugger',
-  'default',
-  'delete',
-  'do',
-  'else',
-  'enum',
-  'export',
-  'extends',
-  'finally',
-  'for',
-  'function',
-  'if',
-  'implements',
-  'import',
-  'in',
-  'instanceof',
-  'interface',
-  'let',
-  'new',
-  'package',
-  'private',
-  'protected',
-  'public',
-  'return',
-  'static',
-  'super',
-  'switch',
-  'this',
-  'throw',
-  'try',
-  'typeof',
-  'var',
-  'void',
-  'while',
-  'with',
-  'yield',
-]
+_js_reserved_keywords = frozenset(
+  (
+    'arguments',
+    'await',
+    'break',
+    'case',
+    'catch',
+    'class',
+    'const',
+    'continue',
+    'debugger',
+    'default',
+    'delete',
+    'do',
+    'else',
+    'enum',
+    'export',
+    'extends',
+    'finally',
+    'for',
+    'function',
+    'if',
+    'implements',
+    'import',
+    'in',
+    'instanceof',
+    'interface',
+    'let',
+    'new',
+    'package',
+    'private',
+    'protected',
+    'public',
+    'return',
+    'static',
+    'super',
+    'switch',
+    'this',
+    'throw',
+    'try',
+    'typeof',
+    'var',
+    'void',
+    'while',
+    'with',
+    'yield',
+  )
+)
 
 _CHROME_SCHEME_PREFIX = 'chrome:'
 _SHARED_MODULE_PREFIX = '//resources/mojo'
@@ -257,10 +260,10 @@ class Generator(generator.Generator):
       "structs": self.module.structs + self._GetStructsFromMethods(),
       "unions": self.module.unions,
       "generate_struct_deserializers": self.js_generate_struct_deserializers,
-      "typemapped_structs": self._TypeMappedStructs(),
+      "typemapped_structs": self._typemapped_structs,
       "typemap_imports": self._TypeMapImports(),
       "converter_imports": self._ConverterImports(),
-      "webui_factory": self._FindWebUiFactory(),
+      "webui_factory": self._webui_factory,
       "mojo_browser_proxy_import": self._GetMojoBrowserProxyImportPath(),
     }
 
@@ -356,7 +359,6 @@ class Generator(generator.Generator):
     )
 
   def _TypescriptType(self, kind, maybe_nullable=False):
-    typemap = self._TypeMappedStructs()  # noqa: F841
 
     def recurse_nullable(kind):
       return self._TypescriptType(kind, maybe_nullable=True)
@@ -449,6 +451,48 @@ class Generator(generator.Generator):
       qualifier += kind.parent_kind.name + '.'
     return (qualifier + kind.name).replace('.', '_')
 
+  @functools.cached_property
+  def _interface_import_usage(self):
+    # Key visited kinds and needed interfaces by `id()` rather than relying on
+    # `__eq__`/`__hash__`, because `Interface.__eq__()` ignores the module
+    # (interfaces with the same name and methods in different modules compare
+    # equal).
+    needed_remotes = set()
+    needed_receivers = set()
+    visited = set()
+
+    def visit(kind):
+      kid = id(kind)
+      if kid in visited:
+        return
+      visited.add(kid)
+      if mojom.IsPendingRemoteKind(kind) or mojom.IsPendingAssociatedRemoteKind(
+        kind
+      ):
+        needed_remotes.add(id(kind.kind))
+      elif mojom.IsPendingReceiverKind(
+        kind
+      ) or mojom.IsPendingAssociatedReceiverKind(kind):
+        needed_receivers.add(id(kind.kind))
+      elif mojom.IsArrayKind(kind):
+        visit(kind.kind)
+      elif mojom.IsStructKind(kind) or mojom.IsUnionKind(kind):
+        for field in kind.fields:
+          visit(field.kind)
+      elif mojom.IsMapKind(kind):
+        visit(kind.key_kind)
+        visit(kind.value_kind)
+
+    for interface in self.module.interfaces:
+      for method in interface.methods:
+        for param in method.parameters:
+          visit(param.kind)
+        if method.response_parameters is not None:
+          for param in method.response_parameters:
+            visit(param.kind)
+
+    return (needed_remotes, needed_receivers)
+
   # In a mojom file, there will be a list of imports
   #
   # For each of the files listed in the imports, each type of mojo
@@ -469,31 +513,6 @@ class Generator(generator.Generator):
 
       return ImportInfo(name + suffix, qualified_name + suffix)
 
-    # This will evaluate to see if any of the interfaces in the imports
-    # are used in any method parameters of the interfaces of the mojom
-    # file.
-    #
-    # If it finds the interface as a remote and/or a receiver, it will
-    # update the relevant key in the dictionary
-    def find_interface_imports(kind_to_check, interfaces):
-      imported_receiver = False
-      imported_remote = False
-      visited_remotes = set()
-      visited_receivers = set()
-      for interface in interfaces:
-        for method in interface.methods:
-          if imported_remote and imported_receiver:
-            return (imported_remote, imported_receiver)
-          if not imported_remote:
-            imported_remote = mojom.MethodNeedsRemoteKind(
-              method, kind_to_check, visited_remotes
-            )
-          if not imported_receiver:
-            imported_receiver = mojom.MethodNeedsReceiverKind(
-              method, kind_to_check, visited_receivers
-            )
-      return (imported_remote, imported_receiver)
-
     if (
       mojom.IsEnumKind(kind)
       or mojom.IsStructKind(kind)
@@ -511,7 +530,7 @@ class Generator(generator.Generator):
       # proxies, when a factory is present we know we explicitly need the core
       # interface, remote, and receiver or callback router classes.
       imports = []
-      webui_factory = self._FindWebUiFactory()
+      webui_factory = self._webui_factory
       # An imported interface can have the same name as the factory's handler
       # or router in this module, so compare the kinds. `is` because
       # `Interface.__eq__()` ignores the module: interfaces with the same name
@@ -532,12 +551,10 @@ class Generator(generator.Generator):
         imports.append(make_import(kind.name, 'Remote'))
         imports.append(make_import(kind.name, 'PendingReceiver'))
       else:
-        (imported_remote, imported_receiver) = find_interface_imports(
-          kind, self.module.interfaces
-        )
-        if imported_receiver:
+        needed_remotes, needed_receivers = self._interface_import_usage
+        if id(kind) in needed_receivers:
           imports.append(make_import(kind.name, 'PendingReceiver'))
-        if imported_remote:
+        if id(kind) in needed_remotes:
           imports.append(make_import(kind.name, 'Remote'))
       return imports
 
@@ -782,7 +799,8 @@ class Generator(generator.Generator):
       return 'ui/webui/resources/mojo/mojo_browser_proxy.js'
     return self._ResolveImportPath('//resources/mojo/mojo_browser_proxy.js')
 
-  def _FindWebUiFactory(self):
+  @functools.cached_property
+  def _webui_factory(self):
 
     def get_ts_identifier(kind, suffix=''):
       name = kind.name
@@ -864,7 +882,8 @@ class Generator(generator.Generator):
   def _IsPrimitiveKind(self, kind):
     return kind in mojom.PRIMITIVES
 
-  def _TypeMappedStructs(self):
+  @functools.cached_property
+  def _typemapped_structs(self):
     if len(self.typemap) == 0:
       return {}
 
@@ -881,7 +900,7 @@ class Generator(generator.Generator):
   #   }
   def _TypeMapImports(self):
     imports = {}
-    typemaps = self._TypeMappedStructs()
+    typemaps = self._typemapped_structs
 
     for typemap in typemaps.values():
       type_import = typemap['type_import']
@@ -946,7 +965,7 @@ class Generator(generator.Generator):
 
     # Now we create the list of imports, based on the struct deps.
     imports = {}
-    for struct in self._TypeMappedStructs():
+    for struct in self._typemapped_structs:
       for field in struct.fields:
         if needs_import(field.kind):
           qualified = field.kind.qualified_name

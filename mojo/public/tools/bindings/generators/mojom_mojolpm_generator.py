@@ -541,7 +541,7 @@ class Generator(CppGenerator):
     return True
 
   def _EnumHasDuplicateValues(self, kind):
-    values = dict()
+    values = set()
     i = 0
     for field in kind.fields:
       value = None
@@ -558,11 +558,11 @@ class Generator(CppGenerator):
         # If there is no provided value, then the value is simply the next one
         value = i
 
-      assert value != None  # noqa: E711
+      assert value is not None
       # If the value appears in the enum already, then it's a duplicate.
-      if value in values.values():
+      if value in values:
         return True
-      values[field.name] = value
+      values.add(value)
       i = value + 1
 
     return False

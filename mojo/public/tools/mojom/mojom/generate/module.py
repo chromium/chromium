@@ -364,43 +364,45 @@ NULLABLE_SHAREDBUFFER = ReferenceKind('?h:s', True)
 NULLABLE_PLATFORMHANDLE = ReferenceKind('?h:p', True)
 
 # Collection of all Primitive types
-PRIMITIVES = (
-  BOOL,
-  INT8,
-  INT16,
-  INT32,
-  INT64,
-  UINT8,
-  UINT16,
-  UINT32,
-  UINT64,
-  FLOAT,
-  DOUBLE,
-  NULLABLE_BOOL,
-  NULLABLE_INT8,
-  NULLABLE_INT16,
-  NULLABLE_INT32,
-  NULLABLE_INT64,
-  NULLABLE_UINT8,
-  NULLABLE_UINT16,
-  NULLABLE_UINT32,
-  NULLABLE_UINT64,
-  NULLABLE_FLOAT,
-  NULLABLE_DOUBLE,
-  STRING,
-  HANDLE,
-  DCPIPE,
-  DPPIPE,
-  MSGPIPE,
-  SHAREDBUFFER,
-  PLATFORMHANDLE,
-  NULLABLE_STRING,
-  NULLABLE_HANDLE,
-  NULLABLE_DCPIPE,
-  NULLABLE_DPPIPE,
-  NULLABLE_MSGPIPE,
-  NULLABLE_SHAREDBUFFER,
-  NULLABLE_PLATFORMHANDLE,
+PRIMITIVES = frozenset(
+  (
+    BOOL,
+    INT8,
+    INT16,
+    INT32,
+    INT64,
+    UINT8,
+    UINT16,
+    UINT32,
+    UINT64,
+    FLOAT,
+    DOUBLE,
+    NULLABLE_BOOL,
+    NULLABLE_INT8,
+    NULLABLE_INT16,
+    NULLABLE_INT32,
+    NULLABLE_INT64,
+    NULLABLE_UINT8,
+    NULLABLE_UINT16,
+    NULLABLE_UINT32,
+    NULLABLE_UINT64,
+    NULLABLE_FLOAT,
+    NULLABLE_DOUBLE,
+    STRING,
+    HANDLE,
+    DCPIPE,
+    DPPIPE,
+    MSGPIPE,
+    SHAREDBUFFER,
+    PLATFORMHANDLE,
+    NULLABLE_STRING,
+    NULLABLE_HANDLE,
+    NULLABLE_DCPIPE,
+    NULLABLE_DPPIPE,
+    NULLABLE_MSGPIPE,
+    NULLABLE_SHAREDBUFFER,
+    NULLABLE_PLATFORMHANDLE,
+  )
 )
 
 ATTRIBUTE_ALLOWED_CONTEXT = 'AllowedContext'
@@ -1953,42 +1955,6 @@ def _AnyMethodParameterRecursive(method, predicate, visited_kinds=None):
 def MethodPassesAssociatedKinds(method, visited_kinds=None):
   return _AnyMethodParameterRecursive(
     method, IsAssociatedKind, visited_kinds=visited_kinds
-  )
-
-
-def MethodNeedsRemoteKind(method, kind_to_check, visited_kinds=None):
-
-  def needs_remote_import(reference_kind):
-    return (
-      (
-        IsPendingRemoteKind(reference_kind)
-        or IsPendingAssociatedRemoteKind(reference_kind)
-      )
-      # Compare the nested `reference_kind.kind` with `is`, because
-      # `Interface.__eq__()` ignores the module.
-      and kind_to_check is reference_kind.kind
-    )
-
-  return _AnyMethodParameterRecursive(
-    method, needs_remote_import, visited_kinds=visited_kinds
-  )
-
-
-def MethodNeedsReceiverKind(method, kind_to_check, visited_kinds=None):
-
-  def needs_receiver_import(reference_kind):
-    return (
-      (
-        IsPendingReceiverKind(reference_kind)
-        or IsPendingAssociatedReceiverKind(reference_kind)
-      )
-      # Compare the nested `reference_kind.kind` with `is`, because
-      # `Interface.__eq__()` ignores the module.
-      and kind_to_check is reference_kind.kind
-    )
-
-  return _AnyMethodParameterRecursive(
-    method, needs_receiver_import, visited_kinds=visited_kinds
   )
 
 
