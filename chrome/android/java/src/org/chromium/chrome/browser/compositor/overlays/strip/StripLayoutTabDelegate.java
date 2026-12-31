@@ -187,20 +187,8 @@ public class StripLayoutTabDelegate {
      * @param isMultiSelected Whether the tab is part of a multi-selection.
      */
     public void setIsTabMultiSelected(StripLayoutTab tab, boolean isMultiSelected) {
-        setIsTabMultiSelected(tab, isMultiSelected, isMultiSelected);
-    }
-
-    /**
-     * Sets the multi-selection state for a given tab.
-     *
-     * @param tab The {@link StripLayoutTab} to modify.
-     * @param isMultiSelected Whether the tab is part of a multi-selection.
-     * @param animate Whether to animate the resulting opacity changes.
-     */
-    public void setIsTabMultiSelected(
-            StripLayoutTab tab, boolean isMultiSelected, boolean animate) {
         tab.setIsMultiSelected(isMultiSelected);
-        updateTabVisualState(tab, animate);
+        updateTabVisualState(tab, /* animate= */ false);
     }
 
     /**
@@ -234,26 +222,6 @@ public class StripLayoutTabDelegate {
         return tab.getContainerOpacity() == TAB_OPACITY_VISIBLE;
     }
 
-    /** Updates a tab's visibility based on its internal state. */
-    public static void updateTabVisibility(StripLayoutTab tab) {
-        // TODO(crbug.com/436663313): Stop exposing this method, and handle solely in
-        //  #updateTabVisualState.
-        setTabVisibility(tab, tab.shouldBeVisible());
-    }
-
-    /**
-     * Sets the visibility of the tab's background container directly.
-     *
-     * @param tab The {@link StripLayoutTab} to modify.
-     * @param isVisible Whether the container should be visible.
-     */
-    public static void setTabVisibility(StripLayoutTab tab, boolean isVisible) {
-        // TODO(crbug.com/436663313): Stop exposing this method, and handle solely in
-        //  #updateTabVisualState.
-        float containerOpacity = isVisible ? TAB_OPACITY_VISIBLE : TAB_OPACITY_HIDDEN;
-        tab.setContainerOpacity(containerOpacity);
-    }
-
     /**
      * Updates the hover state of a tab's close button based on the pointer's coordinates.
      *
@@ -276,19 +244,20 @@ public class StripLayoutTabDelegate {
         tab.setVisualState(visualState);
         // 1. Update Container Opacity.
         boolean shouldBeOpaque = visualState != VisualState.NORMAL;
+        float targetOpacity = shouldBeOpaque ? TAB_OPACITY_VISIBLE : TAB_OPACITY_HIDDEN;
 
-        if (animate) {
-            float targetOpacity = shouldBeOpaque ? TAB_OPACITY_VISIBLE : TAB_OPACITY_HIDDEN;
-            CompositorAnimator.ofFloatProperty(
+        if (animate && tab.getContainerOpacity() != targetOpacity) {
+            tab.startContainerOpacityAnimation(
+                    CompositorAnimator.ofFloatProperty(
                             mUpdateHost.getAnimationHandler(),
                             tab,
                             StripLayoutTab.OPACITY,
                             tab.getContainerOpacity(),
                             targetOpacity,
-                            ANIM_HOVERED_TAB_CONTAINER_FADE_MS)
-                    .start();
+                            ANIM_HOVERED_TAB_CONTAINER_FADE_MS));
         } else {
-            setTabVisibility(tab, shouldBeOpaque);
+            tab.cancelContainerOpacityAnimation();
+            tab.setContainerOpacity(targetOpacity);
         }
 
         // 2. Update the "folio" lifted effect.

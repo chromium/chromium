@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil.FOLIO_FOOT_LENGTH_DP;
 
@@ -38,6 +39,7 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutUpdateHost;
 import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorButton;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutGroupTitle.StripLayoutGroupTitleDelegate;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTabDelegate.VisualState;
+import org.chromium.chrome.browser.layouts.animation.CompositorAnimationHandler;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
 import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
@@ -437,18 +439,51 @@ public class StripLayoutTabTest {
                 0.0001f);
     }
 
+    private StripLayoutTabDelegate createTabDelegate(CompositorAnimationHandler animationHandler) {
+        LayoutUpdateHost updateHost = mock(LayoutUpdateHost.class);
+        when(updateHost.getAnimationHandler()).thenReturn(animationHandler);
+        return new StripLayoutTabDelegate(updateHost);
+    }
+
     @Test
-    public void testIsActivated() {
-        assertFalse(mNormalTab.getIsActivated());
-        assertFalse(mNormalTab.shouldBeVisible());
+    public void testContainerOpacity_unhoverCancelsInFlightHoverFade() {
+        CompositorAnimationHandler animationHandler = new CompositorAnimationHandler(() -> {});
+        StripLayoutTabDelegate delegate = createTabDelegate(animationHandler);
 
-        mNormalTab.setIsActivated(true);
-        assertTrue(mNormalTab.getIsActivated());
-        assertTrue(mNormalTab.shouldBeVisible());
+        delegate.setIsTabHovered(mNormalTab, /* isHovered= */ true);
+        assertEquals(0f, mNormalTab.getContainerOpacity(), /* delta= */ 0f);
 
-        mNormalTab.setIsActivated(false);
-        assertFalse(mNormalTab.getIsActivated());
-        assertFalse(mNormalTab.shouldBeVisible());
+        delegate.setIsTabHovered(mNormalTab, /* isHovered= */ false);
+        assertTrue(animationHandler.pushUpdate());
+        mNormalTab.finishAnimations();
+        assertEquals(0f, mNormalTab.getContainerOpacity(), /* delta= */ 0.001f);
+    }
+
+    @Test
+    public void testContainerOpacity_finishAnimationsCompletesHoverFade() {
+        CompositorAnimationHandler animationHandler = new CompositorAnimationHandler(() -> {});
+        StripLayoutTabDelegate delegate = createTabDelegate(animationHandler);
+
+        delegate.setIsTabHovered(mNormalTab, /* isHovered= */ true);
+        assertEquals(0f, mNormalTab.getContainerOpacity(), /* delta= */ 0f);
+
+        mNormalTab.finishAnimations();
+        assertTrue(animationHandler.pushUpdate());
+        assertEquals(1f, mNormalTab.getContainerOpacity(), /* delta= */ 0.001f);
+    }
+
+    @Test
+    public void testContainerOpacity_multiSelectIsInstant() {
+        CompositorAnimationHandler animationHandler = new CompositorAnimationHandler(() -> {});
+        StripLayoutTabDelegate delegate = createTabDelegate(animationHandler);
+
+        delegate.setIsTabMultiSelected(mNormalTab, /* isMultiSelected= */ true);
+        assertTrue(animationHandler.pushUpdate());
+        assertEquals(1f, mNormalTab.getContainerOpacity(), /* delta= */ 0.001f);
+
+        delegate.setIsTabMultiSelected(mNormalTab, /* isMultiSelected= */ false);
+        assertTrue(animationHandler.pushUpdate());
+        assertEquals(0f, mNormalTab.getContainerOpacity(), /* delta= */ 0.001f);
     }
 
     @Test

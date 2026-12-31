@@ -221,6 +221,7 @@ public class StripLayoutTab extends StripLayoutView {
     private boolean mForceHideEndDivider;
     private float mBottomMargin;
     private float mContainerOpacity;
+    private @Nullable CompositorAnimator mContainerOpacityAnimator;
     private @TabAlert int mAlertState;
     private float mAlertIndicatorOverlayRotation;
     private boolean mIsUnderlined;
@@ -860,21 +861,40 @@ public class StripLayoutTab extends StripLayoutView {
         return mSplitViewPosition;
     }
 
-    /** Returns {@code true} if the tab should be visible. */
-    public boolean shouldBeVisible() {
-        return mIsActivated || mIsPlaceholder || mIsMultiSelected || getIsNonDragReordering();
-    }
-
     /**
      * @param opacity The fraction (from 0.f to 1.f) of how opaque the tab container should be.
      */
-    public void setContainerOpacity(float opacity) {
+    void setContainerOpacity(float opacity) {
         mContainerOpacity = opacity;
     }
 
     /** Returns the fraction (from 0.f to 1.f) of how opaque the tab container should be. */
     public float getContainerOpacity() {
         return mContainerOpacity;
+    }
+
+    /** Cancels any running container opacity animation, tracks {@code animator}, and starts it. */
+    void startContainerOpacityAnimation(CompositorAnimator animator) {
+        cancelContainerOpacityAnimation();
+        mContainerOpacityAnimator = animator;
+        animator.addListener(
+                new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (mContainerOpacityAnimator == animation) {
+                            mContainerOpacityAnimator = null;
+                        }
+                    }
+                });
+        animator.start();
+    }
+
+    /** Cancels any running container opacity animation without snapping to its end value. */
+    void cancelContainerOpacityAnimation() {
+        if (mContainerOpacityAnimator != null) {
+            mContainerOpacityAnimator.cancel();
+            mContainerOpacityAnimator = null;
+        }
     }
 
     /** Returns how far to vertically offset the tab content. */
@@ -1196,6 +1216,7 @@ public class StripLayoutTab extends StripLayoutView {
 
     void finishAnimations() {
         if (mButtonOpacityAnimator != null) mButtonOpacityAnimator.end();
+        if (mContainerOpacityAnimator != null) mContainerOpacityAnimator.end();
     }
 
     // TODO(dtrainor): Don't animate this if we're activating or deactivating this tab.

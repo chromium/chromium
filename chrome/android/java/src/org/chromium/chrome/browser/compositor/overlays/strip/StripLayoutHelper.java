@@ -2301,12 +2301,9 @@ public class StripLayoutHelper
         finishAnimationsAndCloseDyingTabs();
         computeAndUpdateTabWidth(false, false);
 
-        // 3. Scroll the strip to bring the active tab to view and ensure that the active tab
-        // container is visible.
+        // 3. Scroll the strip to bring the active tab to view.
         if (mActiveTabIndexOnStartup != TabModel.INVALID_TAB_INDEX) {
             bringActiveTabToVisibleArea(LayoutManagerImpl.time(), /* animate= */ false);
-            StripLayoutTabDelegate.setTabVisibility(
-                    mStripTabs[mActiveTabIndexOnStartup], /* isVisible= */ true);
         }
 
         // 4. Mark that the placeholder strip layout is ready and request a visual update.
@@ -2476,18 +2473,14 @@ public class StripLayoutHelper
         }
     }
 
-    private void updateTabContainersAndDividers() {
+    private void updateTabDividers() {
         StripLayoutView[] viewsOnStrip = StripLayoutUtils.getViewsOnStrip(mStripViews);
         for (int i = 0; i < viewsOnStrip.length; ++i) {
             if (!(viewsOnStrip[i] instanceof StripLayoutTab currTab)) continue;
 
-            // 1. Set container visibility. Handled in a separate animation for hovered tabs.
-            if (!currTab.getIsHovered()) {
-                StripLayoutTabDelegate.updateTabVisibility(currTab);
-            }
             boolean currContainerHidden = StripLayoutTabDelegate.isTabHidden(currTab);
 
-            // 2. Set start divider visibility.
+            // 1. Set start divider visibility.
             if (i > 0 && viewsOnStrip[i - 1] instanceof StripLayoutTab prevTab) {
                 boolean prevContainerHidden = StripLayoutTabDelegate.isTabHidden(prevTab);
                 boolean prevTabHasMargin = prevTab.getTrailingMargin() > 0;
@@ -2502,7 +2495,7 @@ public class StripLayoutHelper
                 currTab.setStartDividerVisible(/* visible= */ false);
             }
 
-            // 3. Set end divider visibility. May be forced hidden for group reorder.
+            // 2. Set end divider visibility. May be forced hidden for group reorder.
             if (currTab.shouldForceHideEndDivider()) {
                 currTab.setEndDividerVisible(/* visible= */ false);
             } else {
@@ -4894,10 +4887,6 @@ public class StripLayoutHelper
                         isPinned,
                         alertState);
 
-        if (isActiveTab(id)) {
-            StripLayoutTabDelegate.setTabVisibility(tab, /* isVisible= */ true);
-        }
-
         Tab modelTab = getTabById(id);
         if (modelTab != null) {
             syncSplitTabPosition(tab, modelTab);
@@ -5219,7 +5208,7 @@ public class StripLayoutHelper
         updateCloseButtons();
 
         // 7. Show dividers between inactive tabs.
-        updateTabContainersAndDividers();
+        updateTabDividers();
 
         // 8. Update the touchable rect.
         updateTouchableRect();
