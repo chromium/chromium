@@ -32,6 +32,7 @@
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/common/extensions/api/omnibox.h"
 #include "chrome/common/extensions/api/omnibox/omnibox_handler.h"
+#include "components/omnibox/browser/featured_agent_frecency.h"
 #include "components/omnibox/browser/omnibox_input_watcher.h"
 #include "components/omnibox/browser/omnibox_suggestions_watcher.h"
 #include "components/search_engines/template_url.h"
@@ -322,6 +323,7 @@ OmniboxAPI::OmniboxAPI(content::BrowserContext* context)
     : profile_(Profile::FromBrowserContext(context)),
       url_service_(TemplateURLServiceFactory::GetForProfile(profile_)) {
   extension_registry_observation_.Observe(ExtensionRegistry::Get(profile_));
+  extension_prefs_observation_.Observe(ExtensionPrefs::Get(profile_));
   if (url_service_) {
     template_url_subscription_ =
         url_service_->RegisterOnLoadedCallback(base::BindOnce(
@@ -334,6 +336,7 @@ OmniboxAPI::OmniboxAPI(content::BrowserContext* context)
 void OmniboxAPI::Shutdown() {
   template_url_subscription_ = {};
   permissions_manager_observation_.Reset();
+  extension_prefs_observation_.Reset();
 }
 
 OmniboxAPI::~OmniboxAPI() = default;
@@ -385,6 +388,23 @@ void OmniboxAPI::OnExtensionUnloaded(content::BrowserContext* browser_context,
       }
     }
   }
+}
+
+void OmniboxAPI::OnExtensionPrefsDeleted(const ExtensionId& extension_id) {
+  // Covers both normal uninstalls (ExtensionRegistrar::UninstallExtension()
+  // deletes ExtensionPrefs synchronously) and removals that skip
+  // OnExtensionUninstalled() (e.g., ExtensionGarbageCollector pruning an
+  // unpacked extension deleted on disk while Chrome was closed). Remove
+  // unconditionally, without checking feature flags or manifest keys, so
+  // stored usage is still dropped after a flag is disabled or an extension
+  // removes its "agent" or "omnibox" key before uninstall. Absent entries do
+  // not dirty prefs.
+  ::omnibox::RemoveFeaturedAgentExtensionUsage(*profile_->GetPrefs(),
+                                               extension_id);
+}
+
+void OmniboxAPI::OnExtensionPrefsWillBeDestroyed(ExtensionPrefs* prefs) {
+  extension_prefs_observation_.Reset();
 }
 
 void OmniboxAPI::OnExtensionPermissionsUpdated(

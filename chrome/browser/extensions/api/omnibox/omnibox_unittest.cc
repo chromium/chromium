@@ -28,11 +28,19 @@
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
+#include "base/time/time.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/omnibox/browser/featured_agent_frecency.h"
+#include "components/omnibox/browser/omnibox_pref_names.h"
+#include "components/omnibox/common/omnibox_features.h"
+#include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/extension_icon_manager.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/common/extension.h"
@@ -444,6 +452,60 @@ TEST_P(OmniboxApiIconTest, AgentExtensionIconColor) {
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(OmniboxApiIconTest);
+
+// Verifies unloading an extension keeps its stored featured agent usage, while
+// deleting its ExtensionPrefs (on uninstall or garbage collection) clears the
+// entry even when the ranking feature is disabled.
+TEST(ExtensionOmniboxTest, UninstallRemovesFeaturedAgentUsage) {
+  base::test::ScopedFeatureList features;
+  features.InitAndDisableFeature(::omnibox::kFeaturedAgentFrecencyRanking);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  ASSERT_TRUE(OmniboxAPI::Get(&profile));
+  ExtensionRegistry* registry = ExtensionRegistry::Get(&profile);
+  PrefService* prefs = profile.GetPrefs();
+
+  // Include "omnibox" to exercise the keyword branch of OnExtensionUnloaded(),
+  // and omit "agent" (and skip registering) to verify cleanup keys only on ID.
+  scoped_refptr<const Extension> extension =
+      ExtensionBuilder("Omnibox Ext")
+          .SetManifestVersion(3)
+          .SetID(std::string(32, 'a'))
+          .SetManifestKey("omnibox", base::DictValue().Set("keyword", "alpha"))
+          .Build();
+
+  constexpr base::Time kT0 =
+      base::Time::FromSecondsSinceUnixEpoch(1'700'000'000);
+  TemplateURLData data;
+  data.SetShortName(u"Agent");
+  data.SetKeyword(u"@alpha");
+  data.SetURL("chrome-extension://" + extension->id() + "/?q={searchTerms}");
+  const TemplateURL turl(data, TemplateURL::OMNIBOX_API_EXTENSION,
+                         extension->id(), kT0,
+                         /*wants_to_be_default_engine=*/false,
+                         /*is_agent_extension=*/true);
+  ::omnibox::RecordFeaturedAgentUsageForTesting(*prefs, turl, kT0);
+
+  // Unloading (disable, update, crash, shutdown) preserves the stored score.
+  for (UnloadedExtensionReason reason :
+       {UnloadedExtensionReason::DISABLE, UnloadedExtensionReason::UPDATE,
+        UnloadedExtensionReason::TERMINATE,
+        UnloadedExtensionReason::PROFILE_SHUTDOWN}) {
+    registry->TriggerOnUnloaded(extension.get(), reason);
+    EXPECT_DOUBLE_EQ(
+        ::omnibox::GetFeaturedAgentFrecencyScore(*prefs, turl, kT0), 1.0);
+  }
+
+  // ExtensionPrefs::OnExtensionUninstalled() fires OnExtensionPrefsDeleted()
+  // for both normal uninstalls and garbage-collected unpacked extensions.
+  ExtensionPrefs::Get(&profile)->OnExtensionUninstalled(
+      extension->id(), mojom::ManifestLocation::kUnpacked,
+      /*external_uninstall=*/false);
+  EXPECT_FALSE(prefs->GetDict(::omnibox::kFeaturedAgentUsage)
+                   .contains("extension:" + extension->id()));
+  EXPECT_DOUBLE_EQ(::omnibox::GetFeaturedAgentFrecencyScore(*prefs, turl, kT0),
+                   0.0);
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace extensions

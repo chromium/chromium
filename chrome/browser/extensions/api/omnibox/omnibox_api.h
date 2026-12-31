@@ -18,6 +18,7 @@
 #include "extensions/browser/browser_context_keyed_api_factory.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_icon_manager.h"
+#include "extensions/browser/extension_prefs_observer.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/browser/permissions_manager.h"
@@ -41,6 +42,8 @@ class Image;
 }
 
 namespace extensions {
+
+class ExtensionPrefs;
 
 // Event router class for events related to the omnibox API.
 class ExtensionOmniboxEventRouter {
@@ -125,6 +128,7 @@ class OmniboxSendSuggestionsFunction : public ExtensionFunction {
 
 class OmniboxAPI : public BrowserContextKeyedAPI,
                    public ExtensionRegistryObserver,
+                   public ExtensionPrefsObserver,
                    public PermissionsManager::Observer {
  public:
   explicit OmniboxAPI(content::BrowserContext* context);
@@ -165,6 +169,10 @@ class OmniboxAPI : public BrowserContextKeyedAPI,
                            const Extension* extension,
                            UnloadedExtensionReason reason) override;
 
+  // ExtensionPrefsObserver:
+  void OnExtensionPrefsDeleted(const ExtensionId& extension_id) override;
+  void OnExtensionPrefsWillBeDestroyed(ExtensionPrefs* prefs) override;
+
   // PermissionsManager::Observer:
   void OnExtensionPermissionsUpdated(
       const Extension& extension,
@@ -188,6 +196,11 @@ class OmniboxAPI : public BrowserContextKeyedAPI,
   // Listen to extension load, unloaded notifications.
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
       extension_registry_observation_{this};
+
+  // Listen to extension pref deletion (on uninstall and when
+  // ExtensionGarbageCollector prunes unpacked extensions removed on disk).
+  base::ScopedObservation<ExtensionPrefs, ExtensionPrefsObserver>
+      extension_prefs_observation_{this};
 
   // Permissions observer to listen to `omnibox.directInput` permission changes.
   base::ScopedObservation<extensions::PermissionsManager,
