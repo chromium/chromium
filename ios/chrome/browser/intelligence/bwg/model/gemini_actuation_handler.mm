@@ -13,14 +13,18 @@
 
 #import "base/base64.h"
 #import "base/check.h"
+#import "base/debug/crash_logging.h"
+#import "base/debug/dump_without_crashing.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/bind_post_task.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -126,6 +130,11 @@ struct PendingConfirmedSensitiveSites {
   // typed messages, or edited prefills fail closed.
   bool awaiting_send = true;
 };
+
+// Returns the message that makes Gemini drop the task plan it is waiting on.
+NSString* CancelPlanPrompt() {
+  return l10n_util::GetNSString(IDS_IOS_GEMINI_CONFIRMATION_CARD_CANCEL_PROMPT);
+}
 
 // Returns `message` without leading and trailing whitespace, or nil when
 // `message` is nil.
@@ -662,14 +671,25 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // card's confirmation send (`kActuationConfirmationCard`) fires, is consumed
   // once on task creation, and is cleared fail-closed on any other send, new
   // chat, disconnect, or creation failure.
+  // TODO(crbug.com/565826307): Move to `GeminiTaskApprovalHandler`.
   std::optional<PendingConfirmedSensitiveSites> _pendingSensitiveSites;
 
   // The `AuthenticationService` used to authenticate Origin Critic navigation
   // confirmation requests.
   raw_ptr<AuthenticationService> _authenticationService;
 
+  // TODO(crbug.com/565826307): Move to `GeminiTaskApprovalHandler`.
   // Identifier of the active `WebState` when the user last sent a chat message.
   web::WebStateID _lastPromptedWebStateID;
+
+  // TODO(crbug.com/565826307): Move to `GeminiTaskApprovalHandler`.
+  // Non-empty conversation ID with a task plan awaiting consent, or nil.
+  NSString* _conversationIDAwaitingConsent;
+
+  // TODO(crbug.com/565826307): Move to `GeminiTaskApprovalHandler`.
+  // Identifies the latest consent request so stale answers and queued messages
+  // are ignored.
+  NSUInteger _consentRequestID;
 }
 
 #pragma mark - Public
@@ -710,7 +730,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kShutdown];
     _actorService = nullptr;
   }
-  [self.geminiHandler stopGeminiActorFirstRun];
+  [self abandonConsentRequest];
+  _conversationIDAwaitingConsent = nil;
   self.geminiHandler = nil;
   _policyChecker.reset();
   _webStateList = nullptr;
@@ -733,12 +754,49 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (void)handleChatMessageRequest:(GeminiChatMessageRequest*)request
                       completion:(void (^)(GeminiChatMessageResponse* response))
                                      completion {
+  CHECK(completion);
   web::WebState* activeWebState =
       _webStateList ? _webStateList->GetActiveWebState() : nullptr;
   _lastPromptedWebStateID = activeWebState
                                 ? activeWebState->GetUniqueIdentifier()
                                 : web::WebStateID();
-  completion([[GeminiChatMessageResponse alloc] initWithShouldConsume:NO]);
+  if ([self hasActorConsent]) {
+    // Clear if consent was granted since the plan was shown.
+    _conversationIDAwaitingConsent = nil;
+  }
+
+  NSString* text = [request.text copy];
+  const BOOL isPlanWaiting =
+      text.length > 0 &&
+      [_conversationIDAwaitingConsent isEqualToString:request.conversationID];
+  BOOL shouldAskForConsent = NO;
+  if (isPlanWaiting) {
+    // Match the cancellation text directly, since auto-submit may wait for page
+    // context and another message can be sent first.
+    const BOOL isCancellation =
+        [text caseInsensitiveCompare:CancelPlanPrompt()] == NSOrderedSame;
+    if (isCancellation) {
+      // Untracked if the cancel reply is cut short; task creation still refuses
+      // without consent.
+      _conversationIDAwaitingConsent = nil;
+    } else {
+      shouldAskForConsent = YES;
+    }
+  }
+
+  completion([[GeminiChatMessageResponse alloc]
+      initWithShouldConsume:shouldAskForConsent]);
+  if (!shouldAskForConsent) {
+    return;
+  }
+
+  // Consume and resend after consent; if declined, drop it and cancel the plan.
+  // Only the text is resent: images and files attached to the message are lost,
+  // as `request` does not carry them.
+  __weak __typeof(self) weakSelf = self;
+  [self requestActorConsentWithCompletion:^(BOOL granted) {
+    [weakSelf postChatMessage:text ifGranted:granted];
+  }];
 }
 
 - (void)didSendChatMessageWithInputType:(gemini::InputType)inputType {
@@ -751,7 +809,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // the only way to change conversation: the Gemini UI offers none while a task
 // runs.
 - (void)didStartNewChat {
-  [self.geminiHandler stopGeminiActorFirstRun];
+  [self abandonConsentRequest];
+  _conversationIDAwaitingConsent = nil;
   [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::
                                    kUserStartedNewChat];
   // Rejects the task creations of the previous conversation. None can arrive
@@ -771,7 +830,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // leave tasks orphaned in actuation mode.
 - (void)didReceiveErrorForConversationID:(NSString*)conversationID {
   _pendingSensitiveSites.reset();
-  [self.geminiHandler stopGeminiActorFirstRun];
+  [self abandonConsentRequest];
   // `_actorService` is null after `-disconnect` or when constructed without
   // one.
   if (!_actorService) {
@@ -789,6 +848,22 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 }
 
 #pragma mark - GeminiConfirmationCardDelegate
+
+- (void)geminiConfirmationCardViewProvider:
+            (GeminiConfirmationCardViewProvider*)provider
+          didShowTaskPlanForConversationID:(NSString*)conversationID {
+  if (!_prefService || conversationID.length == 0 || [self hasActorConsent]) {
+    return;
+  }
+
+  _conversationIDAwaitingConsent = [conversationID copy];
+}
+
+- (void)geminiConfirmationCardViewProvider:
+            (GeminiConfirmationCardViewProvider*)provider
+      didRequestActorConsentWithCompletion:(void (^)(BOOL granted))completion {
+  [self requestActorConsentWithCompletion:completion];
+}
 
 - (void)didConfirmTaskCardForConversationID:(NSString*)conversationID
                              sensitiveSites:
@@ -822,8 +897,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   completionBlock = MakeAsyncCompletion(completionBlock);
 
   // Consume any pending confirmation up front so it cannot be stolen by a
-  // concurrent request or leak into a later task if this request fails or FRE
-  // is declined.
+  // concurrent request or leak into a later task if this request fails or
+  // consent is missing.
   NSString* conversationID = request.conversationID;
   std::vector<actor::HostSuffix> preapprovedSensitiveSites =
       [self takePendingSensitiveSitesForConversationID:conversationID];
@@ -837,34 +912,38 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  const bool shouldSkipFRE = !ShouldForceGeminiActorFRE() &&
-                             gemini::DidUserConsentToGeminiActor(_prefService);
-  if (shouldSkipFRE) {
-    [self handleCreateTaskRequest:request
-        preapprovedSensitiveSites:std::move(preapprovedSensitiveSites)
-                  completionBlock:completionBlock];
-    return;
-  }
-
-  id<GeminiCommands> geminiHandler = self.geminiHandler;
-  if (!geminiHandler) {
+  // Defense in depth: refuse tasks and stop the response without consent.
+  const bool isPlanAwaitingConsent =
+      [_conversationIDAwaitingConsent isEqualToString:conversationID];
+  const bool hasConsentPref = gemini::DidUserConsentToGeminiActor(_prefService);
+  const bool isMissingConsent = isPlanAwaitingConsent || !hasConsentPref;
+  if (isMissingConsent) {
+    ios::provider::StopGeminiResponse(conversationID);
     AnswerCreateTask(completionBlock, NO);
+    // Reported without crashing, as Gemini decides when to request a task. For
+    // instance, a plan answered in Gemini Live is not intercepted to ask first.
+    // TODO(crbug.com/601834427): Stop reporting once Gemini Live asks for
+    // consent first.
+    SCOPED_CRASH_KEY_BOOL("GeminiActor", "plan_awaiting_consent",
+                          isPlanAwaitingConsent);
+    SCOPED_CRASH_KEY_BOOL("GeminiActor", "consent_pref", hasConsentPref);
+    SCOPED_CRASH_KEY_BOOL("GeminiActor", "forced_fre",
+                          ShouldForceGeminiActorFRE());
+    base::debug::DumpWithoutCrashing();
     return;
   }
 
-  __weak __typeof(self) weakSelf = self;
-  [geminiHandler startGeminiActorFirstRunWithCompletion:^(BOOL granted) {
-    // Make sure that when the handler is deallocated, the task creation request
-    // would still be answered.
-    if (!weakSelf || !granted) {
-      AnswerCreateTask(completionBlock, NO);
-      return;
-    }
+  // The new task replaces any existing one for the same conversation.
+  actor::ActorTaskId priorTaskID =
+      [self taskIDForConversationID:conversationID];
+  if (!priorTaskID.is_null()) {
+    [self stopTaskWithID:priorTaskID
+                  reason:actor::ActorTaskStoppedReason::kModelError];
+  }
 
-    [weakSelf handleCreateTaskRequest:request
-            preapprovedSensitiveSites:preapprovedSensitiveSites
-                      completionBlock:completionBlock];
-  }];
+  [self createTaskForRequest:request
+      preapprovedSensitiveSites:std::move(preapprovedSensitiveSites)
+                completionBlock:completionBlock];
 }
 
 - (void)dispatchActuationRequest:(GeminiActuationRequest*)request
@@ -1026,28 +1105,100 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   return std::move(pendingSites->sensitive_sites);
 }
 
-// Creates a task for `request` with `preapprovedSensitiveSites`, replacing any
-// existing task for the same conversation, without presenting the FRE consent
-// screen.
-- (void)handleCreateTaskRequest:(GeminiCreateTaskRequest*)request
-      preapprovedSensitiveSites:
-          (std::vector<actor::HostSuffix>)preapprovedSensitiveSites
-                completionBlock:(CreateTaskCompletionBlock)completionBlock {
-  if (!_webStateList || !_actorService || !_policyChecker) {
-    AnswerCreateTask(completionBlock, NO);
+// Returns whether the user has consented to browser actuation without forcing
+// the consent screen.
+- (BOOL)hasActorConsent {
+  return _prefService && !ShouldForceGeminiActorFRE() &&
+         gemini::DidUserConsentToGeminiActor(_prefService);
+}
+
+// Requests Actor consent if not yet granted and invokes `completion` with the
+// result. `completion` must be non-nil, may run synchronously, and is dropped
+// if the handler is deallocated first.
+- (void)requestActorConsentWithCompletion:(void (^)(BOOL granted))completion {
+  CHECK(completion);
+  if ([self hasActorConsent]) {
+    _conversationIDAwaitingConsent = nil;
+    completion(YES);
     return;
   }
 
-  actor::ActorTaskId priorTaskID =
-      [self taskIDForConversationID:request.conversationID];
-  if (!priorTaskID.is_null()) {
-    [self stopTaskWithID:priorTaskID
-                  reason:actor::ActorTaskStoppedReason::kModelError];
+  id<GeminiCommands> geminiHandler = self.geminiHandler;
+  if (!geminiHandler) {
+    completion(NO);
+    return;
   }
 
-  [self createTaskForRequest:request
-      preapprovedSensitiveSites:std::move(preapprovedSensitiveSites)
-                completionBlock:completionBlock];
+  const NSUInteger requestID = ++_consentRequestID;
+  __weak __typeof(self) weakSelf = self;
+  [geminiHandler startGeminiActorFirstRunWithCompletion:^(BOOL granted) {
+    [weakSelf didCompleteConsentRequestWithID:requestID
+                                      granted:granted
+                                   completion:completion];
+  }];
+}
+
+// Invokes `completion` with `granted` and cancels the plan when not granted.
+// Stale requests invoke `completion` with NO without cancelling. `completion`
+// must be non-nil.
+- (void)didCompleteConsentRequestWithID:(NSUInteger)requestID
+                                granted:(BOOL)granted
+                             completion:(void (^)(BOOL granted))completion {
+  CHECK(completion);
+  if (requestID != _consentRequestID) {
+    completion(NO);
+    return;
+  }
+
+  if (granted) {
+    _conversationIDAwaitingConsent = nil;
+  } else {
+    // TODO(crbug.com/601830198): Keep the plan if the FRE could not be shown,
+    // which is reported like the user declining it.
+    [self postChatMessage:CancelPlanPrompt()];
+  }
+  completion(granted);
+}
+
+// Dismisses any shown FRE and invalidates pending consent requests and queued
+// messages without cancelling the plan.
+- (void)abandonConsentRequest {
+  // Bump the ID before stopping, since dismissal invokes the FRE completion.
+  ++_consentRequestID;
+  [self.geminiHandler stopGeminiActorFirstRun];
+}
+
+// Posts `text` to Gemini unless the current consent request is invalidated.
+// Posted so it runs after the current message interception returns.
+- (void)postChatMessage:(NSString*)text {
+  const NSUInteger requestID = _consentRequestID;
+  __weak __typeof(self) weakSelf = self;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(^{
+        [weakSelf sendChatMessage:text forConsentRequestWithID:requestID];
+      }));
+}
+
+// Posts `text` to Gemini when `granted` is YES.
+- (void)postChatMessage:(NSString*)text ifGranted:(BOOL)granted {
+  if (!granted) {
+    return;
+  }
+
+  [self postChatMessage:text];
+}
+
+// Sends `text` if `requestID` is still the latest consent request.
+- (void)sendChatMessage:(NSString*)text
+    forConsentRequestWithID:(NSUInteger)requestID {
+  if (requestID != _consentRequestID) {
+    return;
+  }
+
+  // TODO(crbug.com/565826307): Send the cancellation with its own input type,
+  // so that it is not recorded as a prompt typed by the user.
+  ios::provider::UpdatePromptAction(gemini::InputType::kText, text,
+                                    /*should_auto_submit=*/true);
 }
 
 // Creates an actor task for `request` with `preapprovedSensitiveSites`,

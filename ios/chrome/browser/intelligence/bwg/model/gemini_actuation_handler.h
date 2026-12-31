@@ -23,7 +23,8 @@ class EnterprisePolicyChecker;
 }  // namespace actor
 
 // The handler for Gemini actuations, bridging to the Actor orchestration layer.
-// Also handles user chat messages, which may answer a pending task request.
+// Also handles user chat messages and prompts for Actor consent before a task
+// starts when not yet consented.
 // `GeminiActuationDelegate` completion blocks always run asynchronously, never
 // while the call is on the stack.
 @interface GeminiActuationHandler : NSObject <GeminiActuationDelegate,

@@ -76,15 +76,22 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
       .browserActuationConfirmationCard;
 }
 
+// Returns whether `first` and `second` are equal strings or both nil.
+bool StringsEqualOrBothNil(NSString* first, NSString* second) {
+  return first == second || [first isEqualToString:second];
+}
+
 }  // namespace
 
 // Metadata displayed on a single enabled confirmation card view.
 @interface GeminiConfirmationCardMetadata : NSObject
 
 @property(nonatomic, readonly, copy) NSString* conversationID;
+@property(nonatomic, readonly, copy) NSString* responseID;
 @property(nonatomic, readonly, copy) NSArray<NSString*>* sensitiveSites;
 
 - (instancetype)initWithConversationID:(NSString*)conversationID
+                            responseID:(NSString*)responseID
                         sensitiveSites:(NSArray<NSString*>*)sensitiveSites
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
@@ -94,10 +101,12 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
 @implementation GeminiConfirmationCardMetadata
 
 - (instancetype)initWithConversationID:(NSString*)conversationID
+                            responseID:(NSString*)responseID
                         sensitiveSites:(NSArray<NSString*>*)sensitiveSites {
   self = [super init];
   if (self) {
     _conversationID = [conversationID copy];
+    _responseID = [responseID copy];
     _sensitiveSites = [sensitiveSites copy];
   }
   return self;
@@ -109,11 +118,14 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
 @end
 
 @implementation GeminiConfirmationCardViewProvider {
-  // Maps each enabled `ActuationTaskCardView` to the conversation ID and
-  // displayed sensitive sites rendered on that card. Weak keys avoid retaining
+  // Maps each enabled `ActuationTaskCardView` to the conversation ID, response
+  // ID and displayed sensitive sites of that card. Weak keys avoid retaining
   // recycled or deallocated views.
   NSMapTable<ActuationTaskCardView*, GeminiConfirmationCardMetadata*>*
       _cardMetadataByView;
+  // Response ID of the last task plan reported to `delegate`. A plan is
+  // reported once, as its view is still updated after the user answered it.
+  NSString* _lastReportedResponseID;
 }
 
 #pragma mark - NSObject
@@ -171,14 +183,26 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
   cardView.enabled = context.responseState == GeminiResponseState::kDone &&
                      context.latestResponse;
   if (cardView.enabled) {
+    NSString* conversationID = context.conversationID;
+    NSString* responseID = context.responseID;
     NSArray<NSString*>* sensitiveSites = card.sensitiveSites;
     NSArray<NSString*>* displayedSensitiveSites =
         sensitiveSites.count > 0 ? sensitiveSites : @[];
     [_cardMetadataByView
         setObject:[[GeminiConfirmationCardMetadata alloc]
-                      initWithConversationID:context.conversationID
+                      initWithConversationID:conversationID
+                                  responseID:responseID
                               sensitiveSites:displayedSensitiveSites]
            forKey:cardView];
+    // Without both IDs, a plan cannot be scoped or deduplicated across renders.
+    const BOOL isNewPlan =
+        conversationID.length > 0 && responseID.length > 0 &&
+        ![responseID isEqualToString:_lastReportedResponseID];
+    if (isNewPlan) {
+      _lastReportedResponseID = [responseID copy];
+      [self.delegate geminiConfirmationCardViewProvider:self
+                       didShowTaskPlanForConversationID:conversationID];
+    }
   } else {
     [_cardMetadataByView removeObjectForKey:cardView];
   }
@@ -189,21 +213,22 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
 #pragma mark - ActuationTaskCardViewDelegate
 
 - (void)taskCardViewDidTapActionButton:(ActuationTaskCardView*)view {
-  if (!view.enabled) {
+  id<GeminiConfirmationCardDelegate> delegate = self.delegate;
+  if (!view.enabled || !delegate) {
     return;
   }
 
   view.enabled = NO;
   GeminiConfirmationCardMetadata* metadata =
       [_cardMetadataByView objectForKey:view];
-  [_cardMetadataByView removeObjectForKey:view];
-  [self.delegate didConfirmTaskCardForConversationID:metadata.conversationID
-                                      sensitiveSites:metadata.sensitiveSites];
-  ios::provider::UpdatePromptAction(
-      gemini::InputType::kActuationConfirmationCard,
-      l10n_util::GetNSString(
-          IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
-      /*should_auto_submit=*/true);
+  __weak __typeof(self) weakSelf = self;
+  __weak ActuationTaskCardView* weakView = view;
+  [delegate geminiConfirmationCardViewProvider:self
+          didRequestActorConsentWithCompletion:^(BOOL granted) {
+            [weakSelf didCompleteConsentRequestForCardView:weakView
+                                                  metadata:metadata
+                                                   granted:granted];
+          }];
 }
 
 - (void)taskCardView:(ActuationTaskCardView*)view
@@ -214,6 +239,41 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
 - (void)taskCardView:(ActuationTaskCardView*)view
     didTapLinkWithURL:(NSURL*)URL {
   [self.linkOpeningHandler openURLInNewTab:URL.absoluteString];
+}
+
+#pragma mark - Private
+
+// Starts the task described by `metadata` if the user `granted` their consent,
+// or lets them tap `cardView` again otherwise. Does nothing if `cardView` no
+// longer shows that task, e.g. because it was deallocated or reused.
+- (void)didCompleteConsentRequestForCardView:(ActuationTaskCardView*)cardView
+                                    metadata:(GeminiConfirmationCardMetadata*)
+                                                 metadata
+                                     granted:(BOOL)granted {
+  NSString* conversationID = metadata.conversationID;
+  GeminiConfirmationCardMetadata* currentMetadata =
+      [_cardMetadataByView objectForKey:cardView];
+  const BOOL isSameCard =
+      currentMetadata &&
+      StringsEqualOrBothNil(currentMetadata.conversationID, conversationID) &&
+      StringsEqualOrBothNil(currentMetadata.responseID, metadata.responseID);
+  if (!isSameCard) {
+    return;
+  }
+
+  cardView.enabled = !granted;
+  if (!granted) {
+    return;
+  }
+
+  [_cardMetadataByView removeObjectForKey:cardView];
+  [self.delegate didConfirmTaskCardForConversationID:conversationID
+                                      sensitiveSites:metadata.sensitiveSites];
+  ios::provider::UpdatePromptAction(
+      gemini::InputType::kActuationConfirmationCard,
+      l10n_util::GetNSString(
+          IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
+      /*should_auto_submit=*/true);
 }
 
 @end

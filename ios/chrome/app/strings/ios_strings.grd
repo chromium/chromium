@@ -3610,13 +3610,16 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_APPROVE_PLAN_BUTTON" desc="Label of the button on the card Gemini shows in the chat before it starts a browsing task on the user's behalf. Tapping it approves Gemini's plan for the task. [iOS only]">
         Approve plan
       </message>
+      <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_CANCEL_PROMPT" desc="Text sent as the user's message to Gemini when they decline to let Gemini browse on their behalf, so that Gemini drops the plan it was waiting to start. Shown in the chat as a message from the user. The translation must stay in sync with the 'Cancel' button next to 'Start task' in the Gemini web app. [iOS only]" meaning="Message telling Gemini to cancel the plan it proposed.">
+        Cancel
+      </message>
       <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_DISCLAIMER" desc="Small print on the card Gemini shows in the chat before it starts a browsing task on the user's behalf, above the button that approves Gemini's plan for the task. [iOS only]">
         Gemini chooses which sites to use to complete the task, and may share your personal info. You are responsible for Gemini’s actions during tasks.
       </message>
       <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_SENSITIVE_SITES_WARNING" desc="Warning on the card Gemini shows in the chat before it starts a browsing task on the user's behalf, shown when the planned task visits sites that may hold sensitive information, such as banking or health sites. [iOS only]">
         Includes a site that may have sensitive info
       </message>
-      <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT" desc="Text sent as the user's message to Gemini when they tap the button that approves Gemini's plan on the card Gemini shows before it starts a browsing task on the user's behalf. Not shown on the button. The translation must match the 'Start task' button of the Gemini web app exactly since the server only recognizes those translations. [iOS only]">
+      <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT" desc="Text sent as the user's message to Gemini when they tap the button that approves Gemini's plan on the card Gemini shows before it starts a browsing task on the user's behalf. Not shown on the button. The translation must stay in sync with the 'Start task' button of the Gemini web app. [iOS only]">
         Start task
       </message>
       <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_TITLE" desc="Title of the card Gemini shows in the chat before it starts a browsing task on the user's behalf, above Gemini's plan for the task and the button to approve it. 'Auto browse' is the feature where Gemini browses websites on the user's behalf. [iOS only]">

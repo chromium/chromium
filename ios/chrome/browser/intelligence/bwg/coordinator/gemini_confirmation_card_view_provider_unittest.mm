@@ -42,19 +42,118 @@ BOOL GetLastUpdatePromptActionShouldAutoSubmit();
 
 namespace {
 
+// How `FakeGeminiConfirmationCardDelegate` answers requests.
+enum class FakeAnswer {
+  // Keeps the request pending until `answerPendingRequest:`.
+  kPending,
+  // Accepts the request right away.
+  kAccepted,
+  // Declines the request right away.
+  kDeclined,
+};
+
+}  // namespace
+
+// Delegate answering consent requests with `answer`.
+@interface FakeGeminiConfirmationCardDelegate
+    : NSObject <GeminiConfirmationCardDelegate>
+
+// Answer to consent requests.
+@property(nonatomic, assign) FakeAnswer answer;
+
+// Number of consent requests received.
+@property(nonatomic, assign) NSUInteger requestCount;
+
+// Conversation IDs of task plans reported as shown, in order.
+@property(nonatomic, copy) NSArray<NSString*>* shownPlanConversationIDs;
+
+// Conversation ID and sensitive sites of each confirmed card, in order.
+@property(nonatomic, copy) NSArray<NSArray*>* confirmations;
+
+// Answers the pending request with `granted`.
+- (void)answerPendingRequest:(BOOL)granted;
+
+@end
+
+@implementation FakeGeminiConfirmationCardDelegate {
+  // Completion of the pending request, if any.
+  void (^_pendingCompletion)(BOOL);
+}
+
+#pragma mark - Public
+
+- (void)answerPendingRequest:(BOOL)granted {
+  void (^completion)(BOOL) = _pendingCompletion;
+  _pendingCompletion = nil;
+  if (completion) {
+    completion(granted);
+  }
+}
+
+#pragma mark - GeminiConfirmationCardDelegate
+
+- (void)geminiConfirmationCardViewProvider:
+            (GeminiConfirmationCardViewProvider*)provider
+          didShowTaskPlanForConversationID:(NSString*)conversationID {
+  self.shownPlanConversationIDs =
+      [(self.shownPlanConversationIDs ?: @[]) arrayByAddingObject:conversationID
+                                                                      ?: @""];
+}
+
+- (void)geminiConfirmationCardViewProvider:
+            (GeminiConfirmationCardViewProvider*)provider
+      didRequestActorConsentWithCompletion:(void (^)(BOOL granted))completion {
+  ++self.requestCount;
+  switch (self.answer) {
+    case FakeAnswer::kPending:
+      _pendingCompletion = [completion copy];
+      break;
+    case FakeAnswer::kAccepted:
+      completion(YES);
+      break;
+    case FakeAnswer::kDeclined:
+      completion(NO);
+      break;
+  }
+}
+
+- (void)didConfirmTaskCardForConversationID:(NSString*)conversationID
+                             sensitiveSites:
+                                 (NSArray<NSString*>*)sensitiveSites {
+  NSArray* confirmation = @[ conversationID ?: @"", sensitiveSites ];
+  self.confirmations =
+      [(self.confirmations ?: @[]) arrayByAddingObject:confirmation];
+}
+
+@end
+
+namespace {
+
 NSString* const kTask = @"Book a table for two";
+NSString* const kConversationID = @"conv_1";
 
 class GeminiConfirmationCardViewProviderTest : public PlatformTest {
  protected:
   GeminiConfirmationCardViewProviderTest() {
     ios::provider::ResetGemini();
-    provider_ = [[GeminiConfirmationCardViewProvider alloc] init];
+    delegate_ = [[FakeGeminiConfirmationCardDelegate alloc] init];
+    delegate_.answer = FakeAnswer::kAccepted;
+    provider_ = MakeProvider();
     block_ = MakeCardBlock();
     context_ = [[FakeGeminiBlockContext alloc] init];
   }
 
   ~GeminiConfirmationCardViewProviderTest() override {
     ios::provider::ResetGemini();
+  }
+
+  // Returns a provider asking `delegate_` for the user's consent.
+  GeminiConfirmationCardViewProvider* MakeProvider() {
+    GeminiConfirmationCardViewProvider* provider =
+        [[GeminiConfirmationCardViewProvider alloc] init];
+    provider.delegate = delegate_;
+
+    return provider;
   }
 
   // Returns a block node carrying a confirmation card for `kTask`.
@@ -95,6 +194,7 @@ class GeminiConfirmationCardViewProviderTest : public PlatformTest {
                                        }]];
   }
 
+  FakeGeminiConfirmationCardDelegate* delegate_;
   GeminiConfirmationCardViewProvider* provider_;
   FakeGeminiBlockNode* block_;
   FakeGeminiBlockContext* context_;
@@ -297,7 +397,7 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
   EXPECT_TRUE(second_card.enabled);
 
   ios::provider::ResetGemini();
-  provider_ = [[GeminiConfirmationCardViewProvider alloc] init];
+  provider_ = MakeProvider();
   EXPECT_EQ(second_card, RequestCardView(second_card));
   TapActionButton(second_card);
   EXPECT_NSEQ(l10n_util::GetNSString(
@@ -311,15 +411,11 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
 // disabled or tapped a second time.
 TEST_F(GeminiConfirmationCardViewProviderTest,
        NotifiesDelegateOnlyOnExplicitTapWithPerCardMetadata) {
-  id mock_delegate =
-      OCMStrictProtocolMock(@protocol(GeminiConfirmationCardDelegate));
-  provider_.delegate = mock_delegate;
-
   // Tapping a streaming (disabled) card does not notify `delegate`.
   NSArray<NSString*>* expected_sites =
       @[ @"chase.com", @"myaccount.google.com" ];
   block_.browserActuationConfirmationCard.sensitiveSites = expected_sites;
-  context_.conversationID = @"conv_1";
+  context_.conversationID = kConversationID;
   context_.responseState = GeminiResponseState::kStreaming;
   context_.latestResponse = YES;
   ActuationTaskCardView* card_view = RequestCardView(nil);
@@ -349,19 +445,175 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
                   context:historical_context
               reusingView:nil];
 
-  OCMExpect([mock_delegate didConfirmTaskCardForConversationID:@"conv_1"
-                                                sensitiveSites:expected_sites]);
+  EXPECT_EQ(nil, delegate_.confirmations);
   TapActionButton(card_view);
   // Second tap on the same card is a no-op and does not notify `delegate`.
   TapActionButton(card_view);
+  EXPECT_NSEQ((@[ @[ kConversationID, expected_sites ] ]),
+              delegate_.confirmations);
 
   // Tapping `second_card_view` reports its own empty sensitive sites.
-  OCMExpect([mock_delegate didConfirmTaskCardForConversationID:@"conv_1"
-                                                sensitiveSites:@[]]);
-
   TapActionButton(second_card_view);
+  EXPECT_NSEQ(
+      (@[ @[ kConversationID, expected_sites ], @[ kConversationID, @[] ] ]),
+      delegate_.confirmations);
+}
 
-  EXPECT_OCMOCK_VERIFY(mock_delegate);
+// Tests that tapping the card disables it and asks for the user's consent
+// before anything is sent, and sends the confirmation prompt once granted.
+TEST_F(GeminiConfirmationCardViewProviderTest, StartsTaskOnceConsentGranted) {
+  delegate_.answer = FakeAnswer::kPending;
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+
+  TapActionButton(card_view);
+  EXPECT_EQ(1u, delegate_.requestCount);
+  EXPECT_FALSE(card_view.enabled);
+  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
+
+  [delegate_ answerPendingRequest:YES];
+  EXPECT_FALSE(card_view.enabled);
+  EXPECT_NSEQ(l10n_util::GetNSString(
+                  IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
+              ios::provider::GetLastUpdatePromptActionPrompt());
+}
+
+// Tests that reusing a card view for a different response while consent is
+// pending re-enables it for the new response and ignores the stale consent
+// completion from the earlier card.
+TEST_F(GeminiConfirmationCardViewProviderTest,
+       IgnoresStaleConsentCompletionWhenViewReusedForNewResponse) {
+  delegate_.answer = FakeAnswer::kPending;
+  context_.responseID = @"Foo";
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+
+  TapActionButton(card_view);
+  EXPECT_FALSE(card_view.enabled);
+
+  context_.responseID = @"Bar";
+  EXPECT_TRUE(RequestCardView(card_view).enabled);
+
+  [delegate_ answerPendingRequest:YES];
+  EXPECT_TRUE(card_view.enabled);
+  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
+}
+
+// Tests that denying consent sends nothing and does not notify `delegate`, and
+// that the card can be tapped again to start the task.
+TEST_F(GeminiConfirmationCardViewProviderTest,
+       KeepsCardEnabledWhenConsentDenied) {
+  delegate_.answer = FakeAnswer::kDeclined;
+  context_.conversationID = kConversationID;
+  context_.responseID = @"Foo";
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+
+  TapActionButton(card_view);
+  EXPECT_TRUE(card_view.enabled);
+  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
+  RequestCardView(card_view);
+  EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
+  EXPECT_EQ(nil, delegate_.confirmations);
+
+  delegate_.answer = FakeAnswer::kAccepted;
+  TapActionButton(card_view);
+  EXPECT_EQ(2u, delegate_.requestCount);
+  EXPECT_NSEQ(l10n_util::GetNSString(
+                  IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
+              ios::provider::GetLastUpdatePromptActionPrompt());
+  EXPECT_EQ(1u, delegate_.confirmations.count);
+}
+
+// Tests that no task starts when the card's response is superseded while the
+// user is asked for their consent.
+TEST_F(GeminiConfirmationCardViewProviderTest,
+       DoesNotStartTaskOfSupersededCard) {
+  delegate_.answer = FakeAnswer::kPending;
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+  TapActionButton(card_view);
+
+  context_.latestResponse = NO;
+  RequestCardView(card_view);
+  [delegate_ answerPendingRequest:YES];
+
+  EXPECT_FALSE(card_view.enabled);
+  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
+}
+
+// Tests that `delegate` is told once that a task plan is shown, when
+// its card can start the task, and not while the card is still streaming, when
+// it is updated, or once it is superseded.
+TEST_F(GeminiConfirmationCardViewProviderTest, ReportsShownTaskPlanOnce) {
+  context_.conversationID = kConversationID;
+  context_.responseID = @"Foo";
+  context_.responseState = GeminiResponseState::kStreaming;
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+  EXPECT_EQ(nil, delegate_.shownPlanConversationIDs);
+
+  context_.responseState = GeminiResponseState::kDone;
+  RequestCardView(card_view);
+  RequestCardView(card_view);
+  EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
+
+  context_.latestResponse = NO;
+  RequestCardView(card_view);
+  EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
+}
+
+// Tests that `delegate` is told once per response ID even if the view
+// is recreated or re-rendered after confirming the card, and is told again for
+// a newer response.
+TEST_F(GeminiConfirmationCardViewProviderTest,
+       ReportsShownTaskPlanOncePerResponseID) {
+  context_.conversationID = kConversationID;
+  context_.responseID = @"Foo";
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+  EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
+
+  // Recreating the view for the same response does not report again.
+  ActuationTaskCardView* recreated_card_view = RequestCardView(nil);
+  EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
+
+  // Confirming the card removes its per-view metadata; re-rendering the same
+  // response before `latestResponse` flips must not re-report the plan.
+  TapActionButton(recreated_card_view);
+  RequestCardView(recreated_card_view);
+  EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
+
+  // A new plan response reports once.
+  context_.responseID = @"Bar";
+  RequestCardView(card_view);
+  EXPECT_NSEQ((@[ kConversationID, kConversationID ]),
+              delegate_.shownPlanConversationIDs);
+}
+
+// Tests that `delegate` is not told that a task plan is shown until both its
+// conversation ID and response ID are known.
+TEST_F(GeminiConfirmationCardViewProviderTest,
+       ReportsShownTaskPlanOnceIDsAreKnown) {
+  context_.conversationID = nil;
+  context_.responseID = nil;
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+  RequestCardView(card_view);
+  EXPECT_EQ(nil, delegate_.shownPlanConversationIDs);
+
+  context_.responseID = @"Foo";
+  RequestCardView(card_view);
+  EXPECT_EQ(nil, delegate_.shownPlanConversationIDs);
+
+  context_.conversationID = kConversationID;
+  RequestCardView(card_view);
+  EXPECT_NSEQ(@[ kConversationID ], delegate_.shownPlanConversationIDs);
+}
+
+// Tests that tapping the card starts no task without a delegate.
+TEST_F(GeminiConfirmationCardViewProviderTest,
+       DoesNotStartTaskWithoutDelegate) {
+  provider_.delegate = nil;
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+
+  TapActionButton(card_view);
+
+  EXPECT_TRUE(card_view.enabled);
+  EXPECT_EQ(nil, ios::provider::GetLastUpdatePromptActionPrompt());
 }
 
 }  // namespace

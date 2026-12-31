@@ -12,17 +12,16 @@
 @protocol BWGLinkOpeningDelegate;
 @protocol GeminiConfirmationCardDelegate;
 
-// Renders the confirmation card Gemini shows before it starts a browsing task
-// on the user's behalf. When the card's button is tapped, it sends a message
-// in their conversation that triggers the start of the task. Vended views may
-// outlive the provider.
+// Renders the confirmation card Gemini shows before starting a browsing task.
+// When tapped, sends the start-task message once the user has consented. Vended
+// views may outlive the provider.
 @interface GeminiConfirmationCardViewProvider
     : NSObject <GeminiCustomUIViewProvider>
 
 // Opens the links in the card's subtitle.
 @property(nonatomic, weak) id<BWGLinkOpeningDelegate> linkOpeningHandler;
 
-// Receives confirmation events when the user taps the card's Start Task button.
+// Receives confirmation events and gates starting a task on consent.
 @property(nonatomic, weak) id<GeminiConfirmationCardDelegate> delegate;
 
 @end

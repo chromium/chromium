@@ -645,6 +645,45 @@ TEST_F(GeminiContainerCoordinatorTest,
   [dispatcher stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
 }
 
+// Tests that, on supported form factors with actor enabled, tapping the
+// registered confirmation card asks for the user's consent.
+TEST_F(GeminiContainerCoordinatorTest,
+       TestTappingConfirmationCardAsksForConsent) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kPageActionMenu, kActorTools, kGeminiActor}, {});
+
+  const bool is_unsupported_form_factor =
+      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
+      IsDuoDevice();
+  if (is_unsupported_form_factor) {
+    GTEST_SKIP() << "Gemini actor is not supported on this form factor.";
+  }
+
+  id<AssistantContainerCommands> mock_container_handler =
+      OCMProtocolMock(@protocol(AssistantContainerCommands));
+  GeminiContainerMediator* mediator =
+      StartCoordinatorWithContainerHandler(mock_container_handler).mediator;
+  ASSERT_TRUE(mediator);
+
+  FakeGeminiBlockContext* context = [[FakeGeminiBlockContext alloc] init];
+  UIView* card_view = [mediator.gatewayManager.customUIHandler
+      customContentViewForBlockNode:MakeConfirmationCardBlock()
+                            context:context
+                        reusingView:nil];
+  ASSERT_TRUE(card_view);
+
+  OCMExpect([mock_gemini_handler_
+      startGeminiActorFirstRunWithCompletion:[OCMArg isNotNil]]);
+  [chrome_test_util::FindViewById<UIButton>(
+      card_view, kActuationTaskCardActionButtonAccessibilityIdentifier)
+      sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+  [browser_->GetCommandDispatcher()
+      stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
+}
+
 // Tests that, with the actor disabled, the start-task confirmation card is
 // not claimed.
 TEST_F(GeminiContainerCoordinatorTest,

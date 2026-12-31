@@ -905,9 +905,9 @@ inline constexpr char kFetchDeviceAuthorizationKeysDescription[] =
 
 inline constexpr char kForceGeminiActorFREName[] = "Force Gemini Actor FRE";
 inline constexpr char kForceGeminiActorFREDescription[] =
-    "When enabled, always presents the Gemini Actor FRE before starting a "
-    "task, overriding the user's stored consent state. For debugging and "
-    "testing.";
+    "When enabled, presents the Gemini Actor FRE for every task plan, even if "
+    "the user already consented. Their stored consent is not changed. "
+    "Requires the Gemini Actor flag. For debugging and testing.";
 
 inline constexpr char kForceStartupSigninPromoName[] =
     "Display the startup sign-in promo";
