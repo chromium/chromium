@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dynamically inserting content before the ::first-letter</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-letter-application">
+<link rel="match" href="first-letter-insert-before-001-ref.html">
+<style>
+div::first-letter { color: green; font-size: 2em }
+</style>
+<div class="target"><span>A</span></div>
+<div class="target" style="display: flow-root"><span>A</span></div>
+<div class="target" style="display: inline-block"><span>A</span></div>
+<div><ruby><rb class="target"><span>A</span></rb></ruby></div>
+<script>
+document.body.offsetHeight;
+for (let target of document.querySelectorAll(".target")) {
+  let span = document.createElement("span");
+  span.textContent = "B";
+  target.prepend(span);
+}
+</script>

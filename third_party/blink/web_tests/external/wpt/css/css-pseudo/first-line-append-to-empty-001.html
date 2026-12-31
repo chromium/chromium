@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dynamically appending content to an empty block with ::first-line</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-line-pseudo">
+<link rel="match" href="first-line-append-to-empty-001-ref.html">
+<style>
+div::first-line { color: green; font-size: 2em }
+</style>
+<div></div>
+<div style="display: flow-root"></div>
+<div style="display: inline-block"></div>
+<script>
+document.body.offsetHeight;
+for (let target of document.querySelectorAll("div")) {
+  let span = document.createElement("span");
+  span.textContent = "A";
+  target.append(span);
+}
+</script>

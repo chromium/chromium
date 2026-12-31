@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Whitespace between ruby boxes dynamically becoming non-whitespace</title>
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/#box-fixup">
+<link rel="match" href="ruby-whitespace-dynamic-001-ref.html">
+<div><rb>X</rb> <rb>Y</rb><rt>annotation</rt></div>
+<div><ruby><rb>X</rb><rt>x</rt> <rb>Y</rb><rt>annotation</rt></ruby></div>
+<script>
+document.body.offsetHeight;
+document.querySelector("div").childNodes[1].data = " A ";
+document.querySelector("ruby").childNodes[2].data = "AAA";
+</script>
