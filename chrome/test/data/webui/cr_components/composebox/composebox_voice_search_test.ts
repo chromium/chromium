@@ -627,7 +627,7 @@ suite('ComposeboxVoiceSearch', () => {
         assertTrue(!!idleCall);
 
         // Fire the idle callback.
-        const callback = idleCall[0] as Function;
+        const callback = idleCall[0] as () => void;
         callback();
         await microtasksFinished();
 
@@ -671,7 +671,7 @@ suite('ComposeboxVoiceSearch', () => {
         assertTrue(!!idleCall);
 
         // Fire the idle callback.
-        const callback = idleCall[0] as Function;
+        const callback = idleCall[0] as () => void;
         callback();
         await microtasksFinished();
 

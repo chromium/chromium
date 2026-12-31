@@ -223,7 +223,7 @@ export async function areMatchesShowing(
 }
 
 export async function uploadFileAndVerify(
-    testProxy: ComposeboxTestElement, token: Object, file: File) {
+    testProxy: ComposeboxTestElement, token: string, file: File) {
   // Assert no files.
   assertFalse(!!$$<HTMLElement>(testProxy.element, '#carousel'));
 

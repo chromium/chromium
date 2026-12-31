@@ -305,7 +305,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
           'composeboxImageFileTypes': 'image/*',
         });
         testSupport.createComposeboxElement(testProxy);
-        const token = {low: BigInt(1), high: BigInt(2)};
+        const token = testSupport.generateZeroId();
         const file = new File(['foo'], 'foo.jpg', {type: 'image/jpeg'});
         await testSupport.uploadFileAndVerify(testProxy, token, file);
       });

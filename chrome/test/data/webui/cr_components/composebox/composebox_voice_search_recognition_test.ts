@@ -727,7 +727,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
       const timerCall = [...windowProxy.getArgs('setTimeout')].reverse().find(
           (call: [unknown, number]) => call[1] === delayMs);
       assertTrue(!!timerCall);
-      (timerCall[0] as Function)();
+      (timerCall[0] as () => void)();
     }
 
     function getDisplayedTranscript(): string {
