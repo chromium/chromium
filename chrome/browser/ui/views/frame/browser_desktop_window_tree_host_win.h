@@ -21,6 +21,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_win.h"
 
@@ -28,6 +29,10 @@ class BrowserWidget;
 class BrowserView;
 class BrowserWindowPropertyManager;
 class VirtualDesktopHelper;
+
+namespace tabs {
+class VerticalTabStripStateController;
+}  // namespace tabs
 
 namespace views {
 class DesktopNativeWidgetAura;
@@ -91,6 +96,9 @@ class BrowserDesktopWindowTreeHostWin
   // agents::AgentService::Observer:
   void OnAgentsChanged() override;
 
+  void OnVerticalTabStripModeChanged(
+      tabs::VerticalTabStripStateController* controller);
+
   // Invalidates the cached native system menu (deferring until any active menu
   // loop exits so Win32 never loses a tracked HMENU).
   void InvalidateSystemMenu();
@@ -122,6 +130,8 @@ class BrowserDesktopWindowTreeHostWin
       profile_observation_{this};
   base::ScopedObservation<agents::AgentService, agents::AgentService::Observer>
       agent_service_observation_{this};
+  PrefChangeRegistrar pref_change_registrar_;
+  base::CallbackListSubscription vertical_tab_strip_subscription_;
   base::CallbackListSubscription glic_enabling_subscription_;
 
   // The badged window icon, which this window created and owns. Empty while

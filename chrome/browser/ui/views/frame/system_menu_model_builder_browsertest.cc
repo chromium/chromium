@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -12,6 +14,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -36,6 +39,7 @@
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -366,6 +370,16 @@ class SystemMenuModelBuilderAgentsTest : public InProcessBrowserTest {
     scoped_feature_list_.InitAndEnableFeature(features::kAgents);
   }
 
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    SetEntryPointPosition(agents::prefs::EntryPointPosition::kTabStrip);
+  }
+
+  void SetEntryPointPosition(agents::prefs::EntryPointPosition position) {
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        agents::prefs::kAgentsEntryPointPosition, static_cast<int>(position));
+  }
+
   agents::AgentService* agent_service() {
     return agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
   }
@@ -417,26 +431,26 @@ IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderAgentsTest, SingleAgentTogglePin) {
       menu->GetLabelAt(*index),
       l10n_util::GetStringFUTF16(IDS_SYSTEM_MENU_UNPIN_AGENT, u"Agent Alpha"));
 
-  auto* toolbar_agents =
-      browser_view->toolbar()->agent_buttons_container_for_testing();
-  ASSERT_TRUE(toolbar_agents);
-  EXPECT_TRUE(HasVisibleAgentButton(toolbar_agents, kAgentIdA));
-  EXPECT_TRUE(toolbar_agents->GetVisible());
+  auto* tabstrip_agents =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  ASSERT_TRUE(tabstrip_agents);
+  EXPECT_TRUE(HasVisibleAgentButton(tabstrip_agents, kAgentIdA));
+  EXPECT_TRUE(tabstrip_agents->GetVisible());
 
-  // Activating unpins the agent and hides it in the toolbar.
+  // Activating unpins the agent and hides it in the tab strip.
   menu->ActivatedAt(*index);
   EXPECT_FALSE(agents::prefs::IsAgentPinned(prefs, kAgentIdA));
-  EXPECT_FALSE(HasVisibleAgentButton(toolbar_agents, kAgentIdA));
-  EXPECT_FALSE(toolbar_agents->GetVisible());
+  EXPECT_FALSE(HasVisibleAgentButton(tabstrip_agents, kAgentIdA));
+  EXPECT_FALSE(tabstrip_agents->GetVisible());
   EXPECT_EQ(
       menu->GetLabelAt(*index),
       l10n_util::GetStringFUTF16(IDS_SYSTEM_MENU_PIN_AGENT, u"Agent Alpha"));
 
-  // Activating again re-pins the agent and restores it in the toolbar.
+  // Activating again re-pins the agent and restores it in the tab strip.
   menu->ActivatedAt(*index);
   EXPECT_TRUE(agents::prefs::IsAgentPinned(prefs, kAgentIdA));
-  EXPECT_TRUE(HasVisibleAgentButton(toolbar_agents, kAgentIdA));
-  EXPECT_TRUE(toolbar_agents->GetVisible());
+  EXPECT_TRUE(HasVisibleAgentButton(tabstrip_agents, kAgentIdA));
+  EXPECT_TRUE(tabstrip_agents->GetVisible());
   EXPECT_EQ(
       menu->GetLabelAt(*index),
       l10n_util::GetStringFUTF16(IDS_SYSTEM_MENU_UNPIN_AGENT, u"Agent Alpha"));
@@ -488,19 +502,19 @@ IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderAgentsTest,
   EXPECT_FALSE(submenu->IsEnabledAt(3));  // Pin all disabled when all pinned.
   EXPECT_TRUE(submenu->IsEnabledAt(4));   // Unpin all enabled.
 
-  auto* toolbar_agents =
-      browser_view->toolbar()->agent_buttons_container_for_testing();
-  ASSERT_TRUE(toolbar_agents);
-  EXPECT_TRUE(HasVisibleAgentButton(toolbar_agents, kAgentIdA));
-  EXPECT_TRUE(HasVisibleAgentButton(toolbar_agents, kAgentIdB));
+  auto* tabstrip_agents =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  ASSERT_TRUE(tabstrip_agents);
+  EXPECT_TRUE(HasVisibleAgentButton(tabstrip_agents, kAgentIdA));
+  EXPECT_TRUE(HasVisibleAgentButton(tabstrip_agents, kAgentIdB));
 
   // Unpinning one agent hides only its button while keeping the Manage agents
   // submenu label stable.
   submenu->ActivatedAt(0);
   EXPECT_FALSE(agents::prefs::IsAgentPinned(prefs, kAgentIdA));
   EXPECT_TRUE(agents::prefs::IsAgentPinned(prefs, kAgentIdB));
-  EXPECT_FALSE(HasVisibleAgentButton(toolbar_agents, kAgentIdA));
-  EXPECT_TRUE(HasVisibleAgentButton(toolbar_agents, kAgentIdB));
+  EXPECT_FALSE(HasVisibleAgentButton(tabstrip_agents, kAgentIdA));
+  EXPECT_TRUE(HasVisibleAgentButton(tabstrip_agents, kAgentIdB));
   EXPECT_EQ(menu->GetLabelAt(*submenu_index),
             l10n_util::GetStringUTF16(IDS_SYSTEM_MENU_MANAGE_AGENTS));
   EXPECT_EQ(
@@ -509,30 +523,24 @@ IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderAgentsTest,
   EXPECT_TRUE(submenu->IsEnabledAt(3));
   EXPECT_TRUE(submenu->IsEnabledAt(4));
 
-  // Unpin all hides all agents in the toolbar and leaves Gemini's pin pref
+  // Unpin all hides all agents in the tab strip and leaves Gemini's pin pref
   // untouched when Gemini is disabled.
   prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
   submenu->ActivatedAt(4);
   EXPECT_TRUE(prefs->GetBoolean(glic::prefs::kGlicPinnedToTabstrip));
   EXPECT_FALSE(agents::prefs::IsAgentPinned(prefs, kAgentIdA));
   EXPECT_FALSE(agents::prefs::IsAgentPinned(prefs, kAgentIdB));
-  EXPECT_FALSE(toolbar_agents->GetVisible());
+  EXPECT_FALSE(tabstrip_agents->GetVisible());
   EXPECT_TRUE(submenu->IsEnabledAt(3));
   EXPECT_FALSE(submenu->IsEnabledAt(4));
 
-  // Switching to tab strip position and clicking Pin all restores both buttons
-  // in the tab strip container without modifying Gemini's pin pref.
+  // Clicking Pin all restores both buttons in the tab strip container without
+  // modifying Gemini's pin pref.
   prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, false);
-  prefs->SetInteger(
-      agents::prefs::kAgentsEntryPointPosition,
-      static_cast<int>(agents::prefs::EntryPointPosition::kTabStrip));
   submenu->ActivatedAt(3);
   EXPECT_FALSE(prefs->GetBoolean(glic::prefs::kGlicPinnedToTabstrip));
   EXPECT_TRUE(agents::prefs::IsAgentPinned(prefs, kAgentIdA));
   EXPECT_TRUE(agents::prefs::IsAgentPinned(prefs, kAgentIdB));
-  auto* tabstrip_agents =
-      browser_view->GetTabStripAgentToolbarButtonsContainer();
-  ASSERT_TRUE(tabstrip_agents);
   EXPECT_TRUE(tabstrip_agents->GetVisible());
   EXPECT_TRUE(HasVisibleAgentButton(tabstrip_agents, kAgentIdA));
   EXPECT_TRUE(HasVisibleAgentButton(tabstrip_agents, kAgentIdB));
@@ -540,6 +548,131 @@ IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderAgentsTest,
             l10n_util::GetStringUTF16(IDS_SYSTEM_MENU_MANAGE_AGENTS));
   EXPECT_FALSE(submenu->IsEnabledAt(3));
   EXPECT_TRUE(submenu->IsEnabledAt(4));
+}
+
+IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderAgentsTest,
+                       HiddenWhenAgentsInToolbarOrVerticalTabs) {
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  ASSERT_TRUE(agent_service());
+  agent_service()->SetAgentsForTesting({MakeAgent(kAgentIdA, u"Agent Alpha"),
+                                        MakeAgent(kAgentIdB, u"Agent Beta")});
+
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+
+  // When agents are placed in the toolbar and Gemini is disabled, neither the
+  // Manage agents submenu nor individual agent items appear in the tab strip
+  // system menu.
+  prefs->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  for (const auto position :
+       {agents::prefs::EntryPointPosition::kRightOfOmnibox,
+        agents::prefs::EntryPointPosition::kLeftOfOmnibox}) {
+    SetEntryPointPosition(position);
+    ui::MenuModel* menu = browser_view->browser_widget()->GetSystemMenuModel();
+    EXPECT_FALSE(FindCommandIndex(menu, IDC_AGENTS_PIN_SUBMENU).has_value());
+    EXPECT_FALSE(
+        FindCommandIndex(menu, IDC_AGENTS_TOGGLE_PIN_FIRST).has_value());
+    EXPECT_FALSE(ContainsCommand(menu, IDC_GLIC_TOGGLE_PIN, std::nullopt));
+  }
+
+  // When agents are in the toolbar and Gemini is enabled, the system menu falls
+  // back to the standalone Pin/Unpin Gemini item.
+  prefs->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
+  SetEntryPointPosition(agents::prefs::EntryPointPosition::kRightOfOmnibox);
+  {
+    ui::MenuModel* menu = browser_view->browser_widget()->GetSystemMenuModel();
+    EXPECT_FALSE(FindCommandIndex(menu, IDC_AGENTS_PIN_SUBMENU).has_value());
+    EXPECT_FALSE(
+        FindCommandIndex(menu, IDC_AGENTS_TOGGLE_PIN_FIRST).has_value());
+    EXPECT_TRUE(ContainsCommand(menu, IDC_GLIC_TOGGLE_PIN, IDS_GLIC_UNPIN));
+  }
+
+  // Switching to the tab strip exposes the Manage agents submenu.
+  SetEntryPointPosition(agents::prefs::EntryPointPosition::kTabStrip);
+  {
+    ui::MenuModel* menu = browser_view->browser_widget()->GetSystemMenuModel();
+    EXPECT_TRUE(FindCommandIndex(menu, IDC_AGENTS_PIN_SUBMENU).has_value());
+  }
+
+  // In vertical tabs, agents fall back to the toolbar even when the entry point
+  // position pref is kTabStrip, so the system menu omits the Manage agents
+  // submenu and falls back to standalone Pin/Unpin Gemini.
+  auto* vertical_tab_controller =
+      tabs::VerticalTabStripStateController::From(browser());
+  ASSERT_TRUE(vertical_tab_controller);
+  vertical_tab_controller->SetVerticalTabsEnabled(true);
+  ASSERT_TRUE(vertical_tab_controller->ShouldDisplayVerticalTabs());
+  {
+    ui::MenuModel* menu = browser_view->browser_widget()->GetSystemMenuModel();
+    EXPECT_FALSE(FindCommandIndex(menu, IDC_AGENTS_PIN_SUBMENU).has_value());
+    EXPECT_FALSE(
+        FindCommandIndex(menu, IDC_AGENTS_TOGGLE_PIN_FIRST).has_value());
+    EXPECT_TRUE(ContainsCommand(menu, IDC_GLIC_TOGGLE_PIN, IDS_GLIC_UNPIN));
+  }
+
+  // Switching back to horizontal tabs restores the Manage agents submenu.
+  vertical_tab_controller->SetVerticalTabsEnabled(false);
+  ASSERT_FALSE(vertical_tab_controller->ShouldDisplayVerticalTabs());
+  {
+    ui::MenuModel* menu = browser_view->browser_widget()->GetSystemMenuModel();
+    EXPECT_TRUE(FindCommandIndex(menu, IDC_AGENTS_PIN_SUBMENU).has_value());
+  }
+}
+
+class SystemMenuModelBuilderAgentsFollowGlicInTabStripTest
+    : public SystemMenuModelBuilderAgentsTest {
+ public:
+  SystemMenuModelBuilderAgentsFollowGlicInTabStripTest() {
+    glic_tab_strip_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        {features::kGlicHorizontalTabToolbarButton,
+         features::kGlicHorizontalTabToolbarButtonWhitespace});
+  }
+
+ private:
+  base::test::ScopedFeatureList glic_tab_strip_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderAgentsFollowGlicInTabStripTest,
+                       FollowGlicFollowsTabStripVisibility) {
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
+  ASSERT_TRUE(agent_service());
+  agent_service()->SetAgentsForTesting({MakeAgent(kAgentIdA, u"Agent Alpha"),
+                                        MakeAgent(kAgentIdB, u"Agent Beta")});
+
+  SetEntryPointPosition(agents::prefs::EntryPointPosition::kFollowGlic);
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_TRUE(browser_view->toolbar()->ShouldShowAgentsInTabStrip());
+  {
+    ui::MenuModel* menu = browser_view->browser_widget()->GetSystemMenuModel();
+    EXPECT_TRUE(FindCommandIndex(menu, IDC_AGENTS_PIN_SUBMENU).has_value());
+  }
+
+  // In vertical tabs, kFollowGlic moves agents to the toolbar, so the system
+  // menu hides Manage agents and falls back to standalone Pin/Unpin Gemini.
+  auto* vertical_tab_controller =
+      tabs::VerticalTabStripStateController::From(browser());
+  ASSERT_TRUE(vertical_tab_controller);
+  vertical_tab_controller->SetVerticalTabsEnabled(true);
+  ASSERT_FALSE(browser_view->toolbar()->ShouldShowAgentsInTabStrip());
+  {
+    ui::MenuModel* menu = browser_view->browser_widget()->GetSystemMenuModel();
+    EXPECT_FALSE(FindCommandIndex(menu, IDC_AGENTS_PIN_SUBMENU).has_value());
+    EXPECT_FALSE(
+        FindCommandIndex(menu, IDC_AGENTS_TOGGLE_PIN_FIRST).has_value());
+    EXPECT_TRUE(ContainsCommand(menu, IDC_GLIC_TOGGLE_PIN, IDS_GLIC_UNPIN));
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderAgentsTest,

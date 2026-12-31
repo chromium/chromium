@@ -18,16 +18,19 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/win/windows_version.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view_win.h"
@@ -246,15 +249,28 @@ BrowserDesktopWindowTreeHostWin::BrowserDesktopWindowTreeHostWin(
   profile_observation_.Observe(
       &g_browser_process->profile_manager()->GetProfileAttributesStorage());
   if (UsesNativeSystemMenu() && browser_view_->GetIsNormalType()) {
+    Profile* profile = browser_view_->browser()->GetProfile();
     if (agents::AgentService* agent_service =
-            agents::AgentServiceFactory::GetForProfile(
-                browser_view_->browser()->GetProfile())) {
+            agents::AgentServiceFactory::GetForProfile(profile)) {
       agent_service_observation_.Observe(agent_service);
+    }
+    pref_change_registrar_.Init(profile->GetPrefs());
+    pref_change_registrar_.Add(
+        agents::prefs::kAgentsEntryPointPosition,
+        base::BindRepeating(
+            &BrowserDesktopWindowTreeHostWin::InvalidateSystemMenu,
+            base::Unretained(this)));
+    if (auto* vertical_tab_controller =
+            tabs::VerticalTabStripStateController::From(
+                browser_view_->browser())) {
+      vertical_tab_strip_subscription_ =
+          vertical_tab_controller->RegisterOnModeChanged(base::BindRepeating(
+              &BrowserDesktopWindowTreeHostWin::OnVerticalTabStripModeChanged,
+              base::Unretained(this)));
     }
     if (glic::GlicEnabling::IsEnabledByGlobalCriteria()) {
       if (auto* glic_service =
-              glic::GlicKeyedServiceFactory::GetGlicKeyedService(
-                  browser_view_->browser()->GetProfile())) {
+              glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile)) {
         glic_enabling_subscription_ =
             glic_service->enabling().RegisterAllowedChanged(base::BindRepeating(
                 &BrowserDesktopWindowTreeHostWin::InvalidateSystemMenu,
@@ -579,6 +595,8 @@ bool BrowserDesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent()
 }
 
 void BrowserDesktopWindowTreeHostWin::ClientDestroyedWidget() {
+  vertical_tab_strip_subscription_ = {};
+  pref_change_registrar_.Reset();
   glic_enabling_subscription_ = {};
   agent_service_observation_.Reset();
   profile_observation_.Reset();
@@ -696,6 +714,11 @@ void BrowserDesktopWindowTreeHostWin::ShowViewsSystemMenuAtDefaultLocation() {
 }
 
 void BrowserDesktopWindowTreeHostWin::OnAgentsChanged() {
+  InvalidateSystemMenu();
+}
+
+void BrowserDesktopWindowTreeHostWin::OnVerticalTabStripModeChanged(
+    tabs::VerticalTabStripStateController* controller) {
   InvalidateSystemMenu();
 }
 

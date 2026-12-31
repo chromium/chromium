@@ -28,6 +28,8 @@
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
@@ -390,8 +392,13 @@ bool SystemMenuModelBuilder::TryExecuteCommand(int command_id) {
 void SystemMenuModelBuilder::AppendAgentsPinMenu(ui::SimpleMenuModel* model) {
   Profile* profile = browser()->GetProfile();
   const bool has_glic = glic::GlicEnabling::IsEnabledForProfile(profile);
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  const bool agents_in_tab_strip =
+      browser_view && browser_view->toolbar() &&
+      browser_view->toolbar()->ShouldShowAgentsInTabStrip();
   const agents::AgentService* agent_service =
-      agents::AgentServiceFactory::GetForProfile(profile);
+      agents_in_tab_strip ? agents::AgentServiceFactory::GetForProfile(profile)
+                          : nullptr;
   const std::vector<agents::Agent>* agents =
       agent_service ? &agent_service->agents() : nullptr;
 

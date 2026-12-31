@@ -1288,6 +1288,7 @@ if (is_win) {
       "//base",
       "//chrome/browser/agents",
       "//chrome/browser/profiles:profile_util",
+      "//components/prefs",
       "//ui/base/mojom:ui_base_types",
       "//ui/views",
     ]
@@ -1307,12 +1308,15 @@ if (is_win) {
       "//base",
       "//chrome/browser:browser_process",
       "//chrome/browser/agents",
+      "//chrome/browser/agents:prefs",
       "//chrome/browser/glic",
       "//chrome/browser/lifetime",
+      "//chrome/browser/profiles:profile",
       "//chrome/browser/profiles:profile_manager",
       "//chrome/browser/profiles:profile_util",
       "//chrome/browser/themes",
       "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/tabs",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/tabs:tab_strip",
       "//chrome/browser/win",
@@ -2190,6 +2194,7 @@ source_set("system_menu_model_builder_impl") {
   sources = [ "system_menu_model_builder.cc" ]
   public_deps = [ ":system_menu_model_builder" ]
   deps = [
+    ":browser_view_header",
     ":system_menu_model_delegate",
     "//base",
     "//chrome/app:command_ids",
@@ -2206,6 +2211,7 @@ source_set("system_menu_model_builder_impl") {
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:features",
     "//chrome/browser/ui/toolbar",
+    "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/web_applications",
     "//chrome/common:chrome_features",
     "//chrome/common:constants",

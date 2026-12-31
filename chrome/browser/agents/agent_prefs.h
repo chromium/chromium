@@ -120,7 +120,7 @@ inline constexpr char kAgentsAlwaysAllowedOrigins[] =
 inline constexpr char kAgentsAlwaysDisallowedOrigins[] =
     "agents.always_disallowed_origins";
 
-// List preference storing extension IDs of 3P agents explicitly unpinned by the
+// List preference storing extension IDs of agents explicitly unpinned by the
 // user. Agents not in this list are pinned by default.
 inline constexpr char kAgentsUnpinnedExtensionIds[] =
     "agents.unpinned_extension_ids";

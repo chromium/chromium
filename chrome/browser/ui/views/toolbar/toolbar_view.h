@@ -203,6 +203,9 @@ class ToolbarView : public views::AccessiblePaneView,
       const {
     return agent_buttons_container_;
   }
+  // Returns whether installed agent buttons are currently hosted in the
+  // horizontal tab strip rather than the toolbar.
+  bool ShouldShowAgentsInTabStrip() const;
   LocationBar* location_bar() const { return location_bar_; }
   CustomTabBarView* custom_tab_bar() { return custom_tab_bar_; }
   BatterySaverButton* battery_saver_button() const {
@@ -399,7 +402,6 @@ class ToolbarView : public views::AccessiblePaneView,
   // exclusive, transfers active side-panel state when their location flips, and
   // updates omnibox-relative positioning and flyout arrow alignment.
   void UpdateAgentButtonsVisibility();
-  bool ShouldShowAgentsInTabStrip() const;
   void SetGlicSecondaryButtonShowState(bool show);
   void UpdateGlicActorButtonContainerBorders();
 
