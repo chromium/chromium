@@ -25,113 +25,45 @@ void BindCallbackAdapter(
   callback.Run(std::move(handle), args...);
 }
 
-template <typename... BinderArgs>
-class InterfaceBinder {
- public:
-  virtual ~InterfaceBinder() {}
-
-  // Asks the InterfaceBinder to bind an implementation of the specified
-  // interface to the receiver passed via |handle|. If the InterfaceBinder binds
-  // an implementation it must take ownership of the receiver handle.
-  virtual void BindInterface(const std::string& interface_name,
-                             mojo::ScopedMessagePipeHandle handle,
-                             BinderArgs... args) = 0;
-};
-
 template <typename Interface, typename... BinderArgs>
-class CallbackBinder : public InterfaceBinder<BinderArgs...> {
- public:
-  using BindCallback =
-      base::RepeatingCallback<void(mojo::PendingReceiver<Interface>,
-                                   BinderArgs...)>;
-
-  CallbackBinder(const BindCallback& callback,
-                 const scoped_refptr<base::SequencedTaskRunner>& task_runner)
-      : callback_(callback), task_runner_(task_runner) {}
-
-  CallbackBinder(const CallbackBinder&) = delete;
-  CallbackBinder& operator=(const CallbackBinder&) = delete;
-
-  ~CallbackBinder() override = default;
-
- private:
-  // InterfaceBinder:
-  void BindInterface(const std::string& interface_name,
-                     mojo::ScopedMessagePipeHandle handle,
-                     BinderArgs... args) override {
-    mojo::PendingReceiver<Interface> receiver(std::move(handle));
-    if (task_runner_) {
-      task_runner_->PostTask(
-          FROM_HERE, base::BindOnce(&CallbackBinder::RunCallback, callback_,
-                                    std::move(receiver), args...));
-    } else {
-      RunCallback(callback_, std::move(receiver), args...);
-    }
-  }
-
-  static void RunCallback(const BindCallback& callback,
-                          mojo::PendingReceiver<Interface> receiver,
-                          BinderArgs... args) {
-    callback.Run(std::move(receiver), args...);
-  }
-
-  static void RunBindReceiverCallback(
-      const base::RepeatingCallback<void(mojo::PendingReceiver<Interface>,
-                                         BinderArgs...)>& callback,
-      mojo::PendingReceiver<Interface> receiver,
-      BinderArgs... args) {
-    callback.Run(std::move(receiver), args...);
-  }
-
-  const BindCallback callback_;
-  scoped_refptr<base::SequencedTaskRunner> task_runner_;
-};
+void BindPendingReceiverAdapter(
+    const base::RepeatingCallback<void(mojo::PendingReceiver<Interface>,
+                                       BinderArgs...)>& callback,
+    const std::string& interface_name,
+    mojo::ScopedMessagePipeHandle handle,
+    BinderArgs... args) {
+  callback.Run(mojo::PendingReceiver<Interface>(std::move(handle)), args...);
+}
 
 template <typename... BinderArgs>
-class GenericCallbackBinder : public InterfaceBinder<BinderArgs...> {
+class GenericCallbackBinder {
  public:
   using BindCallback = base::RepeatingCallback<
       void(const std::string&, mojo::ScopedMessagePipeHandle, BinderArgs...)>;
 
   GenericCallbackBinder(
-      const BindCallback& callback,
+      BindCallback callback,
       const scoped_refptr<base::SequencedTaskRunner>& task_runner)
-      : callback_(callback), task_runner_(task_runner) {}
-  GenericCallbackBinder(
-      const base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle,
-                                         BinderArgs...)>& callback,
-      const scoped_refptr<base::SequencedTaskRunner>& task_runner)
-      : callback_(
-            base::BindRepeating(&BindCallbackAdapter<BinderArgs...>, callback)),
-        task_runner_(task_runner) {}
+      : callback_(std::move(callback)), task_runner_(task_runner) {}
 
   GenericCallbackBinder(const GenericCallbackBinder&) = delete;
   GenericCallbackBinder& operator=(const GenericCallbackBinder&) = delete;
 
-  ~GenericCallbackBinder() override {}
+  ~GenericCallbackBinder() = default;
 
- private:
-  // InterfaceBinder:
   void BindInterface(const std::string& interface_name,
                      mojo::ScopedMessagePipeHandle handle,
-                     BinderArgs... args) override {
+                     BinderArgs... args) const {
     if (task_runner_) {
-      task_runner_->PostTask(
-          FROM_HERE,
-          base::BindOnce(&GenericCallbackBinder::RunCallback, callback_,
-                         interface_name, std::move(handle), args...));
+      task_runner_->PostTask(FROM_HERE,
+                             base::BindOnce(callback_, interface_name,
+                                            std::move(handle), args...));
       return;
     }
-    RunCallback(callback_, interface_name, std::move(handle), args...);
+    callback_.Run(interface_name, std::move(handle), args...);
   }
 
-  static void RunCallback(const BindCallback& callback,
-                          const std::string& interface_name,
-                          mojo::ScopedMessagePipeHandle handle,
-                          BinderArgs... args) {
-    callback.Run(interface_name, std::move(handle), args...);
-  }
-
+ private:
   const BindCallback callback_;
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
 };

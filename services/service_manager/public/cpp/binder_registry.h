@@ -7,10 +7,12 @@
 
 #include <functional>
 #include <map>
-#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
@@ -42,27 +44,31 @@ class BinderRegistryWithArgs {
       const base::RepeatingCallback<void(mojo::PendingReceiver<Interface>,
                                          BinderArgs...)>& callback,
       const scoped_refptr<base::SequencedTaskRunner>& task_runner = nullptr) {
-    SetInterfaceBinder(
+    AddInterface(
         Interface::Name_,
-        std::make_unique<CallbackBinder<Interface, BinderArgs...>>(
-            callback, task_runner));
+        base::BindRepeating(
+            &BindPendingReceiverAdapter<Interface, BinderArgs...>, callback),
+        task_runner);
   }
   void AddInterface(
       std::string_view interface_name,
       const base::RepeatingCallback<void(mojo::ScopedMessagePipeHandle,
                                          BinderArgs...)>& callback,
       const scoped_refptr<base::SequencedTaskRunner>& task_runner = nullptr) {
-    SetInterfaceBinder(interface_name,
-                       std::make_unique<GenericCallbackBinder<BinderArgs...>>(
-                           callback, task_runner));
+    AddInterface(
+        interface_name,
+        base::BindRepeating(&BindCallbackAdapter<BinderArgs...>, callback),
+        task_runner);
   }
   void AddInterface(
       std::string_view interface_name,
-      const Binder& callback,
+      Binder callback,
       const scoped_refptr<base::SequencedTaskRunner>& task_runner = nullptr) {
-    SetInterfaceBinder(interface_name,
-                       std::make_unique<GenericCallbackBinder<BinderArgs...>>(
-                           callback, task_runner));
+    std::string key(interface_name);
+    // Extract instead of erasing so any replaced binder is destroyed after the
+    // new one is inserted, in case its destructor re-enters this registry.
+    auto old = binders_.extract(key);
+    binders_.try_emplace(std::move(key), std::move(callback), task_runner);
   }
 
   // Removes the specified interface from the registry. This has no effect on
@@ -81,21 +87,17 @@ class BinderRegistryWithArgs {
   // Removes all the binders from the registry.
   void clear() { binders_.clear(); }
 
-  // Returns true if an InterfaceBinder is registered for |interface_name|.
+  // Returns true if a binder is registered for |interface_name|.
   bool CanBindInterface(std::string_view interface_name) const {
-    auto it = binders_.find(interface_name);
-    return it != binders_.end();
+    return binders_.contains(interface_name);
   }
 
   // Completes binding the request for |interface_name| on |interface_pipe|, by
-  // invoking the corresponding InterfaceBinder.
+  // invoking the corresponding binder.
   void BindInterface(std::string_view interface_name,
                      mojo::ScopedMessagePipeHandle interface_pipe,
                      BinderArgs... args) {
-    auto it = binders_.find(interface_name);
-    if (it != binders_.end()) {
-      it->second->BindInterface(it->first, std::move(interface_pipe), args...);
-    } else {
+    if (!TryBindInterface(interface_name, &interface_pipe, args...)) {
 #if DCHECK_IS_ON()
       // While it would not be correct to assert that this never happens (e.g.
       // a compromised process may request invalid interfaces), we do want to
@@ -120,11 +122,12 @@ class BinderRegistryWithArgs {
   bool TryBindInterface(std::string_view interface_name,
                         mojo::ScopedMessagePipeHandle* interface_pipe,
                         BinderArgs... args) {
-    bool can_bind = CanBindInterface(interface_name);
-    if (can_bind) {
-      BindInterface(interface_name, std::move(*interface_pipe), args...);
+    auto it = binders_.find(interface_name);
+    if (it == binders_.end()) {
+      return false;
     }
-    return can_bind;
+    it->second.BindInterface(it->first, std::move(*interface_pipe), args...);
+    return true;
   }
 
   base::WeakPtr<BinderRegistryWithArgs> GetWeakPtr() {
@@ -139,16 +142,7 @@ class BinderRegistryWithArgs {
 
  private:
   using InterfaceNameToBinderMap =
-      std::map<std::string,
-               std::unique_ptr<InterfaceBinder<BinderArgs...>>,
-               std::less<>>;
-
-  // Adds |binder| to the internal map.
-  void SetInterfaceBinder(
-      std::string_view interface_name,
-      std::unique_ptr<InterfaceBinder<BinderArgs...>> binder) {
-    binders_.insert_or_assign(std::string(interface_name), std::move(binder));
-  }
+      std::map<std::string, GenericCallbackBinder<BinderArgs...>, std::less<>>;
 
   InterfaceNameToBinderMap binders_;
 
