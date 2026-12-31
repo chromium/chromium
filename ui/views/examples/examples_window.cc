@@ -173,9 +173,8 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
     layout->SetFlexForView(tabbed_pane_, 1);
     CreateSidePanel(std::move(examples));
 
-    // The status area keeps its height when it's empty, so that showing a
-    // status doesn't lay out the examples again.
     status_label_ = AddChildView(std::make_unique<Label>());
+    status_label_->SetVisible(false);
     tabbed_pane_->SetListener(this);
 
     // TabbedPane selects the first tab when it's added, before the listener is
@@ -189,11 +188,12 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
   // Sets the status area (at the bottom of the window) to |status|.
   void SetStatus(std::string_view status) {
     status_label_->SetText(base::UTF8ToUTF16(status));
+    status_label_->SetVisible(!status.empty());
   }
 
   void TabSelectedAt(int index) override {
     DestroyExample(selected_index_);
-    status_label_->SetText(u"");
+    status_label_->SetVisible(false);
     selected_index_ = base::checked_cast<size_t>(index);
     RealizeExample(selected_index_);
   }
