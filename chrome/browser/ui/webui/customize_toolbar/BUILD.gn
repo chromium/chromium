@@ -14,6 +14,37 @@ mojom("mojo_bindings") {
     "//url/mojom:url_mojom_gurl",
   ]
   webui_module_path = "/"
+
+  cpp_typemaps = [
+    {
+      types = [
+        {
+          mojom = "side_panel.customize_chrome.mojom.AgentEntryPointPosition"
+          cpp = "::agents::prefs::EntryPointPosition"
+        },
+        {
+          mojom = "side_panel.customize_chrome.mojom.AgentLeftClickAction"
+          cpp = "::agents::prefs::LeftClickAction"
+        },
+        {
+          mojom = "side_panel.customize_chrome.mojom.AgentHoverBehavior"
+          cpp = "::agents::prefs::HoverBehavior"
+        },
+        {
+          mojom = "side_panel.customize_chrome.mojom.AgentTabIndicatorStyle"
+          cpp = "::agents::prefs::TabIndicatorStyle"
+        },
+        {
+          mojom = "side_panel.customize_chrome.mojom.AgentFlyoutContent"
+          cpp = "::agents::prefs::FlyoutContent"
+        },
+      ]
+      traits_headers = [ "customize_toolbar_mojom_traits.h" ]
+      traits_sources = [ "customize_toolbar_mojom_traits.cc" ]
+      traits_public_deps = [ "//chrome/browser/agents:prefs" ]
+      traits_deps = [ "//base" ]
+    },
+  ]
 }
 
 if (!is_android) {
@@ -22,13 +53,13 @@ if (!is_android) {
     public = [ "customize_toolbar_handler.h" ]
     public_deps = [
       ":mojo_bindings",
+      "//chrome/browser/agents:prefs",
       "//content/public/browser",
       "//mojo/public/cpp/bindings",
     ]
     deps = [
       "//chrome/app/vector_icons",
       "//chrome/browser/agents",
-      "//chrome/browser/agents:prefs",
       "//chrome/browser/glic",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui:browser_actions",

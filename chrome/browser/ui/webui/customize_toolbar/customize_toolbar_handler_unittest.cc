@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/customize_toolbar/customize_toolbar_handler.h"
 
+#include <initializer_list>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -92,6 +93,15 @@ class MockPinnedToolbarActionsModel : public PinnedToolbarActionsModel {
   MOCK_METHOD(void, AddObserver, (PinnedToolbarActionsModel::Observer*));
   MOCK_METHOD(void, RemoveObserver, (PinnedToolbarActionsModel::Observer*));
 };
+
+template <typename MojomEnum, typename CppEnum>
+void ExpectEnumRoundTrip(std::initializer_list<CppEnum> values) {
+  for (CppEnum value : values) {
+    CppEnum out;
+    ASSERT_TRUE(mojo::test::SerializeAndDeserialize<MojomEnum>(value, out));
+    EXPECT_EQ(value, out);
+  }
+}
 
 }  // namespace
 
@@ -428,16 +438,8 @@ class CustomizeToolbarHandlerAgentsTest : public CustomizeToolbarHandlerTest {
 
 TEST_F(CustomizeToolbarHandlerAgentsTest,
        GetSetAndResetAgentSettingsAndIsCustomized) {
-  using MojoPosition =
-      side_panel::customize_chrome::mojom::AgentEntryPointPosition;
-  using MojoClick = side_panel::customize_chrome::mojom::AgentLeftClickAction;
   using MojoSidePanel =
       side_panel::customize_chrome::mojom::AgentSidePanelPosition;
-  using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
-  using MojoTabIndicator =
-      side_panel::customize_chrome::mojom::AgentTabIndicatorStyle;
-  using MojoFlyoutContent =
-      side_panel::customize_chrome::mojom::AgentFlyoutContent;
 
   ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
       .WillByDefault([this]() {
@@ -465,13 +467,16 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
     EXPECT_CALL(cb, Run(_)).WillOnce(MoveArg(&settings));
     handler().GetAgentSettings(cb.Get());
     ASSERT_TRUE(settings);
-    EXPECT_EQ(MojoPosition::kRightOfOmnibox, settings->entry_point_position);
-    EXPECT_EQ(MojoClick::kOpenFlyout, settings->left_click_action);
+    EXPECT_EQ(agents::prefs::EntryPointPosition::kRightOfOmnibox,
+              settings->entry_point_position);
+    EXPECT_EQ(agents::prefs::LeftClickAction::kOpenFlyout,
+              settings->left_click_action);
     EXPECT_EQ(MojoSidePanel::kLeft, settings->side_panel_position);
-    EXPECT_EQ(MojoHover::kOff, settings->hover_behavior);
+    EXPECT_EQ(agents::prefs::HoverBehavior::kOff, settings->hover_behavior);
     EXPECT_EQ(base::Milliseconds(300), settings->hover_delay);
-    EXPECT_EQ(MojoTabIndicator::kRightOfTab, settings->tab_indicator_style);
-    EXPECT_EQ(MojoFlyoutContent::kChrome, settings->flyout_content);
+    EXPECT_EQ(agents::prefs::TabIndicatorStyle::kRightOfTab,
+              settings->tab_indicator_style);
+    EXPECT_EQ(agents::prefs::FlyoutContent::kChrome, settings->flyout_content);
     EXPECT_FALSE(settings->show_notification_center_button);
     EXPECT_TRUE(settings->show_actuation_overlay);
   }
@@ -493,7 +498,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   // are ignored and a stored kFollowGlic pref falls back to the default.
   {
     ASSERT_FALSE(glic::GlicEnabling::IsProfileEligible(profile()));
-    handler().SetAgentEntryPointPosition(MojoPosition::kFollowGlic);
+    handler().SetAgentEntryPointPosition(
+        agents::prefs::EntryPointPosition::kFollowGlic);
     expect_agents_customized(false);
     EXPECT_EQ(agents::prefs::kDefaultEntryPointPosition,
               agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
@@ -510,7 +516,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
     handler().GetAgentSettings(cb.Get());
     ASSERT_TRUE(settings);
     EXPECT_FALSE(settings->follow_glic_position_supported);
-    EXPECT_EQ(MojoPosition::kRightOfOmnibox, settings->entry_point_position);
+    EXPECT_EQ(agents::prefs::EntryPointPosition::kRightOfOmnibox,
+              settings->entry_point_position);
     profile()->GetPrefs()->ClearPref(agents::prefs::kAgentsEntryPointPosition);
   }
 
@@ -518,7 +525,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   {
     glic::GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_glic;
     ASSERT_TRUE(glic::GlicEnabling::IsProfileEligible(profile()));
-    handler().SetAgentEntryPointPosition(MojoPosition::kFollowGlic);
+    handler().SetAgentEntryPointPosition(
+        agents::prefs::EntryPointPosition::kFollowGlic);
     expect_agents_customized(true);
     EXPECT_EQ(agents::prefs::EntryPointPosition::kFollowGlic,
               agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
@@ -528,12 +536,14 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
     handler().GetAgentSettings(cb.Get());
     ASSERT_TRUE(settings);
     EXPECT_TRUE(settings->follow_glic_position_supported);
-    EXPECT_EQ(MojoPosition::kFollowGlic, settings->entry_point_position);
+    EXPECT_EQ(agents::prefs::EntryPointPosition::kFollowGlic,
+              settings->entry_point_position);
     handler().ResetAgentSettingsToDefault();
     expect_agents_customized(false);
   }
 
-  handler().SetAgentEntryPointPosition(MojoPosition::kTabStrip);
+  handler().SetAgentEntryPointPosition(
+      agents::prefs::EntryPointPosition::kTabStrip);
   expect_agents_customized(true);
   expect_toolbar_customized(false);
   // Resetting Toolbar leaves agent settings intact.
@@ -546,7 +556,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
-  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTab);
+  handler().SetAgentLeftClickAction(
+      agents::prefs::LeftClickAction::kChatAboutCurrentTab);
   expect_agents_customized(true);
   EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTab,
             agents::prefs::GetLeftClickAction(profile()->GetPrefs()));
@@ -560,21 +571,24 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   expect_agents_customized(false);
   EXPECT_FALSE(agents::prefs::IsSidePanelRightAligned(profile()->GetPrefs()));
 
-  handler().SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
+  handler().SetAgentHoverBehavior(
+      agents::prefs::HoverBehavior::kOpenFlyoutPermanent);
   expect_agents_customized(true);
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
   // Without vertical tabs or kTabStripUnification, kAroundTab is unsupported:
   // writes are ignored and a stored kAroundTab pref falls back to kRightOfTab.
-  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundTab);
+  handler().SetAgentTabIndicatorStyle(
+      agents::prefs::TabIndicatorStyle::kAroundTab);
   expect_agents_customized(false);
   EXPECT_EQ(agents::prefs::TabIndicatorStyle::kRightOfTab,
             agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
 
   // Enabling vertical tabs unlocks kAroundTab and persists changes cleanly.
   profile()->GetPrefs()->SetBoolean(prefs::kVerticalTabsEnabled, true);
-  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundTab);
+  handler().SetAgentTabIndicatorStyle(
+      agents::prefs::TabIndicatorStyle::kAroundTab);
   expect_agents_customized(true);
   EXPECT_EQ(agents::prefs::TabIndicatorStyle::kAroundTab,
             agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
@@ -583,14 +597,15 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
-  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kLeftOfFavicon);
+  handler().SetAgentTabIndicatorStyle(
+      agents::prefs::TabIndicatorStyle::kLeftOfFavicon);
   expect_agents_customized(true);
   EXPECT_EQ(agents::prefs::TabIndicatorStyle::kLeftOfFavicon,
             agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
-  handler().SetAgentFlyoutContent(MojoFlyoutContent::kAgent);
+  handler().SetAgentFlyoutContent(agents::prefs::FlyoutContent::kAgent);
   expect_agents_customized(true);
   EXPECT_EQ(agents::prefs::FlyoutContent::kAgent,
             agents::prefs::GetFlyoutContent(profile()->GetPrefs()));
@@ -635,13 +650,17 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
 
   // Update all nine settings together and verify coalesced
   // ResetAgentSettingsToDefault().
-  handler().SetAgentEntryPointPosition(MojoPosition::kTabStrip);
-  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTab);
+  handler().SetAgentEntryPointPosition(
+      agents::prefs::EntryPointPosition::kTabStrip);
+  handler().SetAgentLeftClickAction(
+      agents::prefs::LeftClickAction::kChatAboutCurrentTab);
   handler().SetAgentSidePanelPosition(MojoSidePanel::kRight);
-  handler().SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
+  handler().SetAgentHoverBehavior(
+      agents::prefs::HoverBehavior::kOpenFlyoutPermanent);
   handler().SetAgentHoverDelay(base::Milliseconds(1500));  // 500ms -> 1000ms.
-  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundFavicon);
-  handler().SetAgentFlyoutContent(MojoFlyoutContent::kAgent);
+  handler().SetAgentTabIndicatorStyle(
+      agents::prefs::TabIndicatorStyle::kAroundFavicon);
+  handler().SetAgentFlyoutContent(agents::prefs::FlyoutContent::kAgent);
   handler().SetAgentShowNotificationCenterButton(true);
   handler().SetAgentShowActuationOverlay(false);
   mock_page_.FlushForTesting();
@@ -662,14 +681,18 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   EXPECT_FALSE(
       agents::prefs::ShouldShowActuationOverlay(profile()->GetPrefs()));
   ASSERT_TRUE(last_notified);
-  EXPECT_EQ(MojoPosition::kTabStrip, last_notified->entry_point_position);
-  EXPECT_EQ(MojoClick::kChatAboutCurrentTab, last_notified->left_click_action);
+  EXPECT_EQ(agents::prefs::EntryPointPosition::kTabStrip,
+            last_notified->entry_point_position);
+  EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTab,
+            last_notified->left_click_action);
   EXPECT_EQ(MojoSidePanel::kRight, last_notified->side_panel_position);
-  EXPECT_EQ(MojoHover::kOpenFlyoutPermanent, last_notified->hover_behavior);
+  EXPECT_EQ(agents::prefs::HoverBehavior::kOpenFlyoutPermanent,
+            last_notified->hover_behavior);
   EXPECT_EQ(base::Milliseconds(1000), last_notified->hover_delay);
-  EXPECT_EQ(MojoTabIndicator::kAroundFavicon,
+  EXPECT_EQ(agents::prefs::TabIndicatorStyle::kAroundFavicon,
             last_notified->tab_indicator_style);
-  EXPECT_EQ(MojoFlyoutContent::kAgent, last_notified->flyout_content);
+  EXPECT_EQ(agents::prefs::FlyoutContent::kAgent,
+            last_notified->flyout_content);
   EXPECT_TRUE(last_notified->show_notification_center_button);
   EXPECT_FALSE(last_notified->show_actuation_overlay);
 
@@ -697,14 +720,18 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   EXPECT_EQ(agents::prefs::kDefaultShowActuationOverlay,
             agents::prefs::ShouldShowActuationOverlay(profile()->GetPrefs()));
   ASSERT_TRUE(last_notified);
-  EXPECT_EQ(MojoPosition::kRightOfOmnibox, last_notified->entry_point_position);
-  EXPECT_EQ(MojoClick::kOpenFlyout, last_notified->left_click_action);
+  EXPECT_EQ(agents::prefs::EntryPointPosition::kRightOfOmnibox,
+            last_notified->entry_point_position);
+  EXPECT_EQ(agents::prefs::LeftClickAction::kOpenFlyout,
+            last_notified->left_click_action);
   EXPECT_EQ(MojoSidePanel::kLeft, last_notified->side_panel_position);
-  EXPECT_EQ(MojoHover::kOff, last_notified->hover_behavior);
+  EXPECT_EQ(agents::prefs::HoverBehavior::kOff, last_notified->hover_behavior);
   EXPECT_EQ(base::Milliseconds(agents::prefs::kDefaultHoverDelayMs),
             last_notified->hover_delay);
-  EXPECT_EQ(MojoTabIndicator::kRightOfTab, last_notified->tab_indicator_style);
-  EXPECT_EQ(MojoFlyoutContent::kChrome, last_notified->flyout_content);
+  EXPECT_EQ(agents::prefs::TabIndicatorStyle::kRightOfTab,
+            last_notified->tab_indicator_style);
+  EXPECT_EQ(agents::prefs::FlyoutContent::kChrome,
+            last_notified->flyout_content);
   EXPECT_FALSE(last_notified->show_notification_center_button);
   EXPECT_TRUE(last_notified->show_actuation_overlay);
   expect_agents_customized(false);
@@ -732,16 +759,8 @@ TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
        DisabledFeatureIgnoresPrefsAndRejectsMojoCalls) {
   using MojoHandler =
       side_panel::customize_chrome::mojom::CustomizeToolbarHandler;
-  using MojoPosition =
-      side_panel::customize_chrome::mojom::AgentEntryPointPosition;
-  using MojoClick = side_panel::customize_chrome::mojom::AgentLeftClickAction;
   using MojoSidePanel =
       side_panel::customize_chrome::mojom::AgentSidePanelPosition;
-  using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
-  using MojoTabIndicator =
-      side_panel::customize_chrome::mojom::AgentTabIndicatorStyle;
-  using MojoFlyoutContent =
-      side_panel::customize_chrome::mojom::AgentFlyoutContent;
 
   ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
       .WillByDefault([this]() {
@@ -789,27 +808,58 @@ TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
   expect_bad_message(
       base::BindOnce([](MojoHandler* h) { h->ResetAgentSettingsToDefault(); }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
-    h->SetAgentEntryPointPosition(MojoPosition::kLeftOfOmnibox);
+    h->SetAgentEntryPointPosition(
+        agents::prefs::EntryPointPosition::kLeftOfOmnibox);
   }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
-    h->SetAgentLeftClickAction(MojoClick::kNewFullScreenChat);
+    h->SetAgentLeftClickAction(
+        agents::prefs::LeftClickAction::kNewFullScreenChat);
   }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
     h->SetAgentSidePanelPosition(MojoSidePanel::kRight);
   }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
-    h->SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
+    h->SetAgentHoverBehavior(
+        agents::prefs::HoverBehavior::kOpenFlyoutPermanent);
   }));
   expect_bad_message(base::BindOnce(
       [](MojoHandler* h) { h->SetAgentHoverDelay(base::Milliseconds(500)); }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
-    h->SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundFavicon);
+    h->SetAgentTabIndicatorStyle(
+        agents::prefs::TabIndicatorStyle::kAroundFavicon);
   }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
-    h->SetAgentFlyoutContent(MojoFlyoutContent::kAgent);
+    h->SetAgentFlyoutContent(agents::prefs::FlyoutContent::kAgent);
   }));
   expect_bad_message(base::BindOnce(
       [](MojoHandler* h) { h->SetAgentShowNotificationCenterButton(true); }));
   expect_bad_message(base::BindOnce(
       [](MojoHandler* h) { h->SetAgentShowActuationOverlay(false); }));
+}
+
+TEST(CustomizeToolbarMojomTraitsTest, RoundTripAgentEnums) {
+  ExpectEnumRoundTrip<
+      side_panel::customize_chrome::mojom::AgentEntryPointPosition>(
+      {agents::prefs::EntryPointPosition::kLeftOfOmnibox,
+       agents::prefs::EntryPointPosition::kRightOfOmnibox,
+       agents::prefs::EntryPointPosition::kTabStrip,
+       agents::prefs::EntryPointPosition::kFollowGlic});
+  ExpectEnumRoundTrip<
+      side_panel::customize_chrome::mojom::AgentLeftClickAction>(
+      {agents::prefs::LeftClickAction::kOpenFlyout,
+       agents::prefs::LeftClickAction::kNewFullScreenChat,
+       agents::prefs::LeftClickAction::kChatAboutCurrentTab});
+  ExpectEnumRoundTrip<side_panel::customize_chrome::mojom::AgentHoverBehavior>(
+      {agents::prefs::HoverBehavior::kOff,
+       agents::prefs::HoverBehavior::kOpenFlyoutNotPersistent,
+       agents::prefs::HoverBehavior::kOpenFlyoutPermanent});
+  ExpectEnumRoundTrip<
+      side_panel::customize_chrome::mojom::AgentTabIndicatorStyle>(
+      {agents::prefs::TabIndicatorStyle::kRightOfTab,
+       agents::prefs::TabIndicatorStyle::kLeftOfFavicon,
+       agents::prefs::TabIndicatorStyle::kAroundFavicon,
+       agents::prefs::TabIndicatorStyle::kAroundTab});
+  ExpectEnumRoundTrip<side_panel::customize_chrome::mojom::AgentFlyoutContent>(
+      {agents::prefs::FlyoutContent::kChrome,
+       agents::prefs::FlyoutContent::kAgent});
 }

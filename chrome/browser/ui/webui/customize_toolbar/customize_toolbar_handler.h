@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/webui/customize_toolbar/customize_toolbar.mojom.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -51,23 +52,16 @@ class CustomizeToolbarHandler
   void GetIsAgentsCustomized(GetIsAgentsCustomizedCallback callback) override;
   void ResetAgentSettingsToDefault() override;
   void SetAgentEntryPointPosition(
-      side_panel::customize_chrome::mojom::AgentEntryPointPosition position)
-      override;
-  void SetAgentLeftClickAction(
-      side_panel::customize_chrome::mojom::AgentLeftClickAction action)
-      override;
+      agents::prefs::EntryPointPosition position) override;
+  void SetAgentLeftClickAction(agents::prefs::LeftClickAction action) override;
   void SetAgentSidePanelPosition(
       side_panel::customize_chrome::mojom::AgentSidePanelPosition position)
       override;
-  void SetAgentHoverBehavior(
-      side_panel::customize_chrome::mojom::AgentHoverBehavior behavior)
-      override;
+  void SetAgentHoverBehavior(agents::prefs::HoverBehavior behavior) override;
   void SetAgentHoverDelay(base::TimeDelta delay) override;
   void SetAgentTabIndicatorStyle(
-      side_panel::customize_chrome::mojom::AgentTabIndicatorStyle style)
-      override;
-  void SetAgentFlyoutContent(
-      side_panel::customize_chrome::mojom::AgentFlyoutContent content) override;
+      agents::prefs::TabIndicatorStyle style) override;
+  void SetAgentFlyoutContent(agents::prefs::FlyoutContent content) override;
   void SetAgentShowNotificationCenterButton(bool show) override;
   void SetAgentShowActuationOverlay(bool show) override;
 

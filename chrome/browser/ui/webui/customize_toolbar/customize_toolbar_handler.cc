@@ -217,68 +217,6 @@ std::optional<actions::ActionId> ChromeActionForMojoAction(
   }
 }
 
-side_panel::customize_chrome::mojom::AgentEntryPointPosition
-ToMojoEntryPointPosition(agents::prefs::EntryPointPosition position) {
-  using MojoPosition =
-      side_panel::customize_chrome::mojom::AgentEntryPointPosition;
-  switch (position) {
-    case agents::prefs::EntryPointPosition::kLeftOfOmnibox:
-      return MojoPosition::kLeftOfOmnibox;
-    case agents::prefs::EntryPointPosition::kRightOfOmnibox:
-      return MojoPosition::kRightOfOmnibox;
-    case agents::prefs::EntryPointPosition::kTabStrip:
-      return MojoPosition::kTabStrip;
-    case agents::prefs::EntryPointPosition::kFollowGlic:
-      return MojoPosition::kFollowGlic;
-  }
-  NOTREACHED();
-}
-
-agents::prefs::EntryPointPosition FromMojoEntryPointPosition(
-    side_panel::customize_chrome::mojom::AgentEntryPointPosition position) {
-  using MojoPosition =
-      side_panel::customize_chrome::mojom::AgentEntryPointPosition;
-  switch (position) {
-    case MojoPosition::kLeftOfOmnibox:
-      return agents::prefs::EntryPointPosition::kLeftOfOmnibox;
-    case MojoPosition::kRightOfOmnibox:
-      return agents::prefs::EntryPointPosition::kRightOfOmnibox;
-    case MojoPosition::kTabStrip:
-      return agents::prefs::EntryPointPosition::kTabStrip;
-    case MojoPosition::kFollowGlic:
-      return agents::prefs::EntryPointPosition::kFollowGlic;
-  }
-  NOTREACHED();
-}
-
-side_panel::customize_chrome::mojom::AgentLeftClickAction ToMojoLeftClickAction(
-    agents::prefs::LeftClickAction action) {
-  using MojoAction = side_panel::customize_chrome::mojom::AgentLeftClickAction;
-  switch (action) {
-    case agents::prefs::LeftClickAction::kOpenFlyout:
-      return MojoAction::kOpenFlyout;
-    case agents::prefs::LeftClickAction::kNewFullScreenChat:
-      return MojoAction::kNewFullScreenChat;
-    case agents::prefs::LeftClickAction::kChatAboutCurrentTab:
-      return MojoAction::kChatAboutCurrentTab;
-  }
-  NOTREACHED();
-}
-
-agents::prefs::LeftClickAction FromMojoLeftClickAction(
-    side_panel::customize_chrome::mojom::AgentLeftClickAction action) {
-  using MojoAction = side_panel::customize_chrome::mojom::AgentLeftClickAction;
-  switch (action) {
-    case MojoAction::kOpenFlyout:
-      return agents::prefs::LeftClickAction::kOpenFlyout;
-    case MojoAction::kNewFullScreenChat:
-      return agents::prefs::LeftClickAction::kNewFullScreenChat;
-    case MojoAction::kChatAboutCurrentTab:
-      return agents::prefs::LeftClickAction::kChatAboutCurrentTab;
-  }
-  NOTREACHED();
-}
-
 side_panel::customize_chrome::mojom::AgentSidePanelPosition
 ToMojoSidePanelPosition(bool right_aligned) {
   using MojoSidePanelPosition =
@@ -296,90 +234,6 @@ bool FromMojoSidePanelPosition(
       return false;
     case MojoSidePanelPosition::kRight:
       return true;
-  }
-  NOTREACHED();
-}
-
-side_panel::customize_chrome::mojom::AgentHoverBehavior ToMojoHoverBehavior(
-    agents::prefs::HoverBehavior behavior) {
-  using MojoBehavior = side_panel::customize_chrome::mojom::AgentHoverBehavior;
-  switch (behavior) {
-    case agents::prefs::HoverBehavior::kOff:
-      return MojoBehavior::kOff;
-    case agents::prefs::HoverBehavior::kOpenFlyoutNotPersistent:
-      return MojoBehavior::kOpenFlyoutNotPersistent;
-    case agents::prefs::HoverBehavior::kOpenFlyoutPermanent:
-      return MojoBehavior::kOpenFlyoutPermanent;
-  }
-  NOTREACHED();
-}
-
-agents::prefs::HoverBehavior FromMojoHoverBehavior(
-    side_panel::customize_chrome::mojom::AgentHoverBehavior behavior) {
-  using MojoBehavior = side_panel::customize_chrome::mojom::AgentHoverBehavior;
-  switch (behavior) {
-    case MojoBehavior::kOff:
-      return agents::prefs::HoverBehavior::kOff;
-    case MojoBehavior::kOpenFlyoutNotPersistent:
-      return agents::prefs::HoverBehavior::kOpenFlyoutNotPersistent;
-    case MojoBehavior::kOpenFlyoutPermanent:
-      return agents::prefs::HoverBehavior::kOpenFlyoutPermanent;
-  }
-  NOTREACHED();
-}
-
-side_panel::customize_chrome::mojom::AgentTabIndicatorStyle
-ToMojoTabIndicatorStyle(agents::prefs::TabIndicatorStyle style) {
-  using MojoStyle = side_panel::customize_chrome::mojom::AgentTabIndicatorStyle;
-  switch (style) {
-    case agents::prefs::TabIndicatorStyle::kRightOfTab:
-      return MojoStyle::kRightOfTab;
-    case agents::prefs::TabIndicatorStyle::kLeftOfFavicon:
-      return MojoStyle::kLeftOfFavicon;
-    case agents::prefs::TabIndicatorStyle::kAroundFavicon:
-      return MojoStyle::kAroundFavicon;
-    case agents::prefs::TabIndicatorStyle::kAroundTab:
-      return MojoStyle::kAroundTab;
-  }
-  NOTREACHED();
-}
-
-side_panel::customize_chrome::mojom::AgentFlyoutContent ToMojoFlyoutContent(
-    agents::prefs::FlyoutContent content) {
-  using MojoContent = side_panel::customize_chrome::mojom::AgentFlyoutContent;
-  switch (content) {
-    case agents::prefs::FlyoutContent::kChrome:
-      return MojoContent::kChrome;
-    case agents::prefs::FlyoutContent::kAgent:
-      return MojoContent::kAgent;
-  }
-  NOTREACHED();
-}
-
-agents::prefs::TabIndicatorStyle FromMojoTabIndicatorStyle(
-    side_panel::customize_chrome::mojom::AgentTabIndicatorStyle style) {
-  using MojoStyle = side_panel::customize_chrome::mojom::AgentTabIndicatorStyle;
-  switch (style) {
-    case MojoStyle::kRightOfTab:
-      return agents::prefs::TabIndicatorStyle::kRightOfTab;
-    case MojoStyle::kLeftOfFavicon:
-      return agents::prefs::TabIndicatorStyle::kLeftOfFavicon;
-    case MojoStyle::kAroundFavicon:
-      return agents::prefs::TabIndicatorStyle::kAroundFavicon;
-    case MojoStyle::kAroundTab:
-      return agents::prefs::TabIndicatorStyle::kAroundTab;
-  }
-  NOTREACHED();
-}
-
-agents::prefs::FlyoutContent FromMojoFlyoutContent(
-    side_panel::customize_chrome::mojom::AgentFlyoutContent content) {
-  using MojoContent = side_panel::customize_chrome::mojom::AgentFlyoutContent;
-  switch (content) {
-    case MojoContent::kChrome:
-      return agents::prefs::FlyoutContent::kChrome;
-    case MojoContent::kAgent:
-      return agents::prefs::FlyoutContent::kAgent;
   }
   NOTREACHED();
 }
@@ -732,30 +586,28 @@ void CustomizeToolbarHandler::ResetAgentSettingsToDefault() {
 }
 
 void CustomizeToolbarHandler::SetAgentEntryPointPosition(
-    side_panel::customize_chrome::mojom::AgentEntryPointPosition position) {
+    agents::prefs::EntryPointPosition position) {
   if (!IsAgentsEnabled()) {
     receiver_.ReportBadMessage("Agents are not enabled for this profile.");
     return;
   }
-  const agents::prefs::EntryPointPosition pref_position =
-      FromMojoEntryPointPosition(position);
-  if (pref_position == agents::prefs::EntryPointPosition::kFollowGlic &&
+  if (position == agents::prefs::EntryPointPosition::kFollowGlic &&
       !IsFollowGlicPositionSupported()) {
     return;
   }
   prefs()->SetInteger(agents::prefs::kAgentsEntryPointPosition,
-                      static_cast<int>(pref_position));
+                      static_cast<int>(position));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
 void CustomizeToolbarHandler::SetAgentLeftClickAction(
-    side_panel::customize_chrome::mojom::AgentLeftClickAction action) {
+    agents::prefs::LeftClickAction action) {
   if (!IsAgentsEnabled()) {
     receiver_.ReportBadMessage("Agents are not enabled for this profile.");
     return;
   }
   prefs()->SetInteger(agents::prefs::kAgentsLeftClickAction,
-                      static_cast<int>(FromMojoLeftClickAction(action)));
+                      static_cast<int>(action));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
@@ -771,13 +623,13 @@ void CustomizeToolbarHandler::SetAgentSidePanelPosition(
 }
 
 void CustomizeToolbarHandler::SetAgentHoverBehavior(
-    side_panel::customize_chrome::mojom::AgentHoverBehavior behavior) {
+    agents::prefs::HoverBehavior behavior) {
   if (!IsAgentsEnabled()) {
     receiver_.ReportBadMessage("Agents are not enabled for this profile.");
     return;
   }
   prefs()->SetInteger(agents::prefs::kAgentsHoverBehavior,
-                      static_cast<int>(FromMojoHoverBehavior(behavior)));
+                      static_cast<int>(behavior));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
@@ -795,30 +647,28 @@ void CustomizeToolbarHandler::SetAgentHoverDelay(base::TimeDelta delay) {
 }
 
 void CustomizeToolbarHandler::SetAgentTabIndicatorStyle(
-    side_panel::customize_chrome::mojom::AgentTabIndicatorStyle style) {
+    agents::prefs::TabIndicatorStyle style) {
   if (!IsAgentsEnabled()) {
     receiver_.ReportBadMessage("Agents are not enabled for this profile.");
     return;
   }
-  const agents::prefs::TabIndicatorStyle pref_style =
-      FromMojoTabIndicatorStyle(style);
-  if (pref_style == agents::prefs::TabIndicatorStyle::kAroundTab &&
+  if (style == agents::prefs::TabIndicatorStyle::kAroundTab &&
       !IsAroundTabIndicatorSupported()) {
     return;
   }
   prefs()->SetInteger(agents::prefs::kAgentsTabIndicatorStyle,
-                      static_cast<int>(pref_style));
+                      static_cast<int>(style));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
 void CustomizeToolbarHandler::SetAgentFlyoutContent(
-    side_panel::customize_chrome::mojom::AgentFlyoutContent content) {
+    agents::prefs::FlyoutContent content) {
   if (!IsAgentsEnabled()) {
     receiver_.ReportBadMessage("Agents are not enabled for this profile.");
     return;
   }
   prefs()->SetInteger(agents::prefs::kAgentsFlyoutContent,
-                      static_cast<int>(FromMojoFlyoutContent(content)));
+                      static_cast<int>(content));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
@@ -936,14 +786,13 @@ CustomizeToolbarHandler::BuildAgentSettings() const {
     indicator_style = agents::prefs::kDefaultTabIndicatorStyle;
   }
   return side_panel::customize_chrome::mojom::AgentSettings::New(
-      ToMojoEntryPointPosition(entry_point_position), follow_glic_supported,
-      ToMojoLeftClickAction(agents::prefs::GetLeftClickAction(pref_service)),
+      entry_point_position, follow_glic_supported,
+      agents::prefs::GetLeftClickAction(pref_service),
       ToMojoSidePanelPosition(
           agents::prefs::IsSidePanelRightAligned(pref_service)),
-      ToMojoHoverBehavior(agents::prefs::GetHoverBehavior(pref_service)),
-      agents::prefs::GetHoverDelay(pref_service),
-      ToMojoTabIndicatorStyle(indicator_style), around_tab_supported,
-      ToMojoFlyoutContent(agents::prefs::GetFlyoutContent(pref_service)),
+      agents::prefs::GetHoverBehavior(pref_service),
+      agents::prefs::GetHoverDelay(pref_service), indicator_style,
+      around_tab_supported, agents::prefs::GetFlyoutContent(pref_service),
       agents::prefs::ShouldShowNotificationCenterButton(pref_service),
       agents::prefs::ShouldShowActuationOverlay(pref_service));
 }
