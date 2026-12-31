@@ -1140,9 +1140,9 @@ class TemplateURL {
 
   // Resets the keyword if IsGoogleSearchURLWithReplaceableKeyword() or |force|.
   // The |force| parameter is useful when the existing keyword is known to be
-  // a placeholder.  The resulting keyword is generated using GenerateKeyword(),
-  // from the Google base URL for Google engines with replaceable keywords and
-  // from GenerateSearchURL() otherwise.
+  // a placeholder. Derives the keyword from GenerateSearchURL(), or from the
+  // Google base URL if the search URL host is overridden by
+  // GoogleSearchHostOverride.
   void ResetKeywordIfNecessary(const SearchTermsData& search_terms_data,
                                bool force);
 

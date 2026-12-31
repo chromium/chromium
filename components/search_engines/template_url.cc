@@ -2626,18 +2626,27 @@ void TemplateURL::SetPrepopulateId(int id) {
 void TemplateURL::ResetKeywordIfNecessary(
     const SearchTermsData& search_terms_data,
     bool force) {
-  const bool has_replaceable_google_keyword =
-      IsGoogleSearchURLWithReplaceableKeyword(search_terms_data);
-  if (has_replaceable_google_keyword || force) {
-    DCHECK_NE(OMNIBOX_API_EXTENSION, type_);
-    // Google's keyword follows the Google base URL, which can differ from the
-    // host of its search URL (see google_util::GetGoogleSearchHostOverride()).
-    const GURL url = has_replaceable_google_keyword
-                         ? GURL(search_terms_data.GoogleBaseURLValue())
-                         : GenerateSearchURL(search_terms_data);
-    if (url.is_valid()) {
-      active_data().SetKeyword(GenerateKeyword(url));
-    }
+  const bool should_reset_keyword =
+      force || IsGoogleSearchURLWithReplaceableKeyword(search_terms_data);
+  if (!should_reset_keyword) {
+    return;
+  }
+
+  DCHECK_NE(OMNIBOX_API_EXTENSION, type_);
+  const GURL url(GenerateSearchURL(search_terms_data));
+  if (!url.is_valid()) {
+    return;
+  }
+  if (url_ref().GetOverriddenGoogleBaseURLHost(search_terms_data).empty()) {
+    active_data().SetKeyword(GenerateKeyword(url));
+    return;
+  }
+
+  // Google's keyword follows the Google base URL rather than the search host
+  // override.
+  const GURL base_url(search_terms_data.GoogleBaseURLValue());
+  if (base_url.is_valid()) {
+    active_data().SetKeyword(GenerateKeyword(base_url));
   }
 }
 

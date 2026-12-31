@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <array>
+#include <memory>
 #include <string>
 
 #include "base/base64.h"
@@ -14,6 +15,7 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/i18n/case_conversion.h"
+#include "base/metrics/field_trial.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -402,6 +404,156 @@ TEST_F(TemplateURLTest, GoogleSearchHostOverrideOnlyAffectsBuiltInGoogle) {
   EXPECT_FALSE(built_in_google.ExtractSearchTermsFromURL(
       GURL("https://www.google.com/search?q=foo"), search_terms_data_,
       &search_terms));
+}
+
+TEST_F(TemplateURLTest, ResetKeywordIfNecessaryWithoutSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(google_util::kGoogleSearchHostOverride);
+
+  // When {google:baseURL} is outside the host position, the keyword is derived
+  // from the generated search URL host rather than the Google base URL.
+  TemplateURLData query_param_data;
+  query_param_data.SetKeyword(u"google.com");
+  query_param_data.SetURL(
+      "https://example.com/search?q={searchTerms}&ref={google:baseURL}");
+  TemplateURL query_param_turl(query_param_data);
+  ASSERT_TRUE(query_param_turl.IsGoogleSearchURLWithReplaceableKeyword(
+      search_terms_data_));
+  query_param_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/false);
+  EXPECT_EQ(u"example.com", query_param_turl.keyword());
+
+  // When the search URL cannot be generated (e.g. missing {searchTerms}), the
+  // keyword stays unchanged.
+  TemplateURLData ungeneratable_data;
+  ungeneratable_data.SetKeyword(u"google.co.uk");
+  ungeneratable_data.SetURL("{google:baseURL}search");
+  TemplateURL ungeneratable_turl(ungeneratable_data);
+  ASSERT_TRUE(ungeneratable_turl.IsGoogleSearchURLWithReplaceableKeyword(
+      search_terms_data_));
+  ungeneratable_turl.ResetKeywordIfNecessary(search_terms_data_,
+                                             /*force=*/false);
+  EXPECT_EQ(u"google.co.uk", ungeneratable_turl.keyword());
+  ungeneratable_turl.ResetKeywordIfNecessary(search_terms_data_,
+                                             /*force=*/true);
+  EXPECT_EQ(u"google.co.uk", ungeneratable_turl.keyword());
+}
+
+TEST_F(TemplateURLTest, ResetKeywordIfNecessaryWithSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  ASSERT_TRUE(trial);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Non-Google engines, policy-set Google engines, and edited built-in Google
+  // engines without {google:baseURL} do not activate the field trial.
+  {
+    TemplateURLData custom_data;
+    custom_data.SetKeyword(u"google.co.uk");
+    custom_data.SetURL("{google:baseURL}search?q={searchTerms}");
+    TemplateURL custom_turl(custom_data);
+    custom_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/false);
+    EXPECT_EQ(u"google.com", custom_turl.keyword());
+    custom_turl.set_keyword(u"placeholder");
+    custom_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/true);
+    EXPECT_EQ(u"google.com", custom_turl.keyword());
+  }
+  {
+    TemplateURLData policy_data;
+    policy_data.prepopulate_id = TemplateURLPrepopulateData::google.id;
+    policy_data.policy_origin = PolicyOrigin::kDefaultSearchProvider;
+    policy_data.SetKeyword(u"google.co.uk");
+    policy_data.SetURL("{google:baseURL}search?q={searchTerms}");
+    TemplateURL policy_turl(policy_data);
+    policy_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/false);
+    EXPECT_EQ(u"google.com", policy_turl.keyword());
+    policy_turl.set_keyword(u"placeholder");
+    policy_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/true);
+    EXPECT_EQ(u"google.com", policy_turl.keyword());
+  }
+  {
+    TemplateURLData edited_data;
+    edited_data.prepopulate_id = TemplateURLPrepopulateData::google.id;
+    edited_data.SetKeyword(u"placeholder");
+    edited_data.SetURL("https://example.com/search?q={searchTerms}");
+    TemplateURL edited_turl(edited_data);
+    edited_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/true);
+    EXPECT_EQ(u"example.com", edited_turl.keyword());
+  }
+  {
+    TemplateURLData suggest_base_data;
+    suggest_base_data.prepopulate_id = TemplateURLPrepopulateData::google.id;
+    suggest_base_data.SetKeyword(u"google.com");
+    suggest_base_data.SetURL(
+        "https://alt.google.com/search?q={searchTerms}&s="
+        "{google:baseSuggestURL}");
+    TemplateURL suggest_base_turl(suggest_base_data);
+    suggest_base_turl.ResetKeywordIfNecessary(search_terms_data_,
+                                              /*force=*/false);
+    EXPECT_EQ(u"alt.google.com", suggest_base_turl.keyword());
+    suggest_base_turl.set_keyword(u"placeholder");
+    suggest_base_turl.ResetKeywordIfNecessary(search_terms_data_,
+                                              /*force=*/true);
+    EXPECT_EQ(u"alt.google.com", suggest_base_turl.keyword());
+  }
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Forced reset on the built-in Google engine with a non-Google placeholder
+  // keyword resets to the Google base URL keyword, not the override host.
+  std::unique_ptr<TemplateURLData> google_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  google_data->SetKeyword(u"placeholder");
+  TemplateURL google_turl(*google_data);
+  google_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/true);
+  EXPECT_EQ(u"google.com", google_turl.keyword());
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Updating the Google base URL updates the keyword accordingly.
+  search_terms_data_.set_google_base_url("https://www.google.co.uk/");
+  google_turl.InvalidateCachedValues();
+  google_turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/false);
+  EXPECT_EQ(u"google.co.uk", google_turl.keyword());
+
+  // Built-in Google engine with {google:baseURL} outside the host position
+  // still derives its keyword from the generated search URL host, even if the
+  // literal host matches the override host.
+  {
+    TemplateURLData query_param_data;
+    query_param_data.prepopulate_id = TemplateURLPrepopulateData::google.id;
+    query_param_data.SetKeyword(u"google.com");
+    query_param_data.SetURL(
+        "https://example.com/search?q={searchTerms}&ref={google:baseURL}");
+    TemplateURL query_param_turl(query_param_data);
+    query_param_turl.ResetKeywordIfNecessary(search_terms_data_,
+                                             /*force=*/false);
+    EXPECT_EQ(u"example.com", query_param_turl.keyword());
+  }
+  {
+    TemplateURLData literal_override_host_data;
+    literal_override_host_data.prepopulate_id =
+        TemplateURLPrepopulateData::google.id;
+    literal_override_host_data.SetKeyword(u"google.com");
+    literal_override_host_data.SetURL(
+        "https://alt.google.com/search?q={searchTerms}&ref={google:baseURL}");
+    TemplateURL literal_override_host_turl(literal_override_host_data);
+    literal_override_host_turl.ResetKeywordIfNecessary(search_terms_data_,
+                                                       /*force=*/false);
+    EXPECT_EQ(u"alt.google.com", literal_override_host_turl.keyword());
+  }
+
+  // Built-in Google engine with an ungeneratable search URL keeps its keyword.
+  TemplateURLData ungeneratable_data;
+  ungeneratable_data.prepopulate_id = TemplateURLPrepopulateData::google.id;
+  ungeneratable_data.SetKeyword(u"google.com");
+  ungeneratable_data.SetURL("{google:baseURL}search");
+  TemplateURL ungeneratable_turl(ungeneratable_data);
+  ungeneratable_turl.ResetKeywordIfNecessary(search_terms_data_,
+                                             /*force=*/false);
+  EXPECT_EQ(u"google.com", ungeneratable_turl.keyword());
 }
 
 TEST_F(TemplateURLTest, URLRefTestSearchTerms) {
