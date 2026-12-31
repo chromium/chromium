@@ -4,18 +4,10 @@
 
 import("//mojo/public/tools/bindings/mojom.gni")
 
-config("app_shim_warnings") {
-  if (is_mac) {
-    # TODO(thakis): Remove this once http://crbug.com/383820 is figured out
-    cflags = [ "-Wno-nonnull" ]
-  }
-}
-
 # This component is for code that is to run in the app shim process.
 component("app_shim") {
   assert(is_mac)
 
-  configs += [ ":app_shim_warnings" ]
   sources = [
     "NSToolbar+Private.h",
     "NSToolbar+Private.mm",

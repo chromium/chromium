@@ -243,7 +243,10 @@ void InstallSwizzlers() {
   if ([self isKeyWindow]) {
     headless_info->is_key = false;
     if (delegate) {
-      [delegate windowDidResignKey:nil];
+      [delegate windowDidResignKey:
+                    [NSNotification
+                        notificationWithName:NSWindowDidResignKeyNotification
+                                      object:self]];
     }
   }
 
@@ -322,7 +325,10 @@ void InstallSwizzlers() {
   ViewsNSWindowDelegate* delegate =
       base::apple::ObjCCastStrict<ViewsNSWindowDelegate>([self delegate]);
   if (delegate) {
-    [delegate windowDidBecomeKey:nil];
+    [delegate windowDidBecomeKey:
+                  [NSNotification
+                      notificationWithName:NSWindowDidBecomeKeyNotification
+                                    object:self]];
   }
 }
 
@@ -413,7 +419,11 @@ void InstallSwizzlers() {
 
   if (headless_info->window_state != kFullscreen) {
     if (delegate) {
-      [delegate windowWillEnterFullScreen:nil];
+      [delegate
+          windowWillEnterFullScreen:
+              [NSNotification
+                  notificationWithName:NSWindowWillEnterFullScreenNotification
+                                object:self]];
     }
 
     const gfx::Rect frame_rect = gfx::ScreenRectFromNSRect([self frame]);
@@ -432,11 +442,19 @@ void InstallSwizzlers() {
     [self setFrame:zoomed_frame display:NO animate:NO];
 
     if (delegate) {
-      [delegate windowDidEnterFullScreen:nil];
+      [delegate
+          windowDidEnterFullScreen:
+              [NSNotification
+                  notificationWithName:NSWindowDidEnterFullScreenNotification
+                                object:self]];
     }
   } else {
     if (delegate) {
-      [delegate windowWillExitFullScreen:nil];
+      [delegate
+          windowWillExitFullScreen:
+              [NSNotification
+                  notificationWithName:NSWindowWillExitFullScreenNotification
+                                object:self]];
     }
 
     headless_info->window_state = kNormal;
@@ -449,7 +467,11 @@ void InstallSwizzlers() {
     }
 
     if (delegate) {
-      [delegate windowDidExitFullScreen:nil];
+      [delegate
+          windowDidExitFullScreen:
+              [NSNotification
+                  notificationWithName:NSWindowDidExitFullScreenNotification
+                                object:self]];
     }
   }
 }
@@ -555,7 +577,10 @@ void InstallSwizzlers() {
   if ([self isKeyWindow]) {
     headless_info->is_key = false;
     if (delegate) {
-      [delegate windowDidResignKey:nil];
+      [delegate windowDidResignKey:
+                    [NSNotification
+                        notificationWithName:NSWindowDidResignKeyNotification
+                                      object:self]];
     }
   }
 
@@ -563,7 +588,10 @@ void InstallSwizzlers() {
   headless_info->window_state = kMiniaturized;
 
   if (delegate) {
-    [delegate windowDidMiniaturize:nil];
+    [delegate windowDidMiniaturize:
+                  [NSNotification
+                      notificationWithName:NSWindowDidMiniaturizeNotification
+                                    object:self]];
   }
 
   [[NSNotificationCenter defaultCenter]
@@ -589,13 +617,19 @@ void InstallSwizzlers() {
   ViewsNSWindowDelegate* delegate =
       base::apple::ObjCCastStrict<ViewsNSWindowDelegate>([self delegate]);
   if (delegate) {
-    [delegate windowDidDeminiaturize:nil];
+    [delegate windowDidDeminiaturize:
+                  [NSNotification
+                      notificationWithName:NSWindowDidDeminiaturizeNotification
+                                    object:self]];
   }
 
   if (![self isKeyWindow]) {
     headless_info->is_key = true;
     if (delegate) {
-      [delegate windowDidBecomeKey:nil];
+      [delegate windowDidBecomeKey:
+                    [NSNotification
+                        notificationWithName:NSWindowDidBecomeKeyNotification
+                                      object:self]];
     }
   }
 
