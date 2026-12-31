@@ -8922,3 +8922,7 @@ crbug.com/601450078 [ Debug Mac26-arm64 ] external/wpt/html/semantics/embedded-c
 crbug.com/594177477 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/user_prompt_opened/user_prompt_opened.py [ Failure Pass ]
 crbug.com/595906135 [ Android ] external/wpt/webdriver/tests/bidi/browser/create_user_context/unhandled_prompt_behavior.py [ Failure Pass ]
 crbug.com/593589816 [ Android ] external/wpt/webdriver/tests/bidi/network/before_request_sent/before_request_sent.py [ Failure Pass ]
+crbug.com/601929540 [ Linux Release ] external/wpt/webdriver/tests/classic/perform_actions/user_prompts.py [ Failure Pass ]
+crbug.com/601929540 [ Android ] external/wpt/webdriver/tests/classic/perform_actions/user_prompts.py [ Failure Pass ]
+crbug.com/601929509 [ Android ] external/wpt/webdriver/tests/bidi/input/perform_actions/key_tentative.py [ Failure Pass ]
+crbug.com/601929736 [ Android ] external/wpt/webdriver/tests/bidi/script/evaluate/user_activation.py [ Failure Pass ]
