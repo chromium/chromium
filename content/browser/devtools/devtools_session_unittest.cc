@@ -7,6 +7,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -852,6 +853,47 @@ TEST(DevToolsSessionValidateMessageTest,
           << method << " expect_cbor=" << expect_cbor;
     }
   }
+}
+
+using DevToolsSessionRootClientTest = RenderViewHostImplTestHarness;
+
+TEST_F(DevToolsSessionRootClientTest, FlattenedChildSession) {
+  NavigateAndCommit(GURL("https://a.test/"));
+  scoped_refptr<DevToolsAgentHost> page_host =
+      DevToolsAgentHost::GetOrCreateFor(web_contents());
+  scoped_refptr<DevToolsAgentHost> browser_host =
+      DevToolsAgentHost::CreateForBrowser(
+          /*tethering_task_runner=*/nullptr,
+          DevToolsAgentHost::CreateServerSocketCallback());
+  RecordingDevToolsClient client;
+  ASSERT_TRUE(browser_host->AttachClient(&client));
+
+  browser_host->DispatchProtocolMessage(
+      &client, base::as_byte_span(base::StrCat(
+                   {R"({"id": 1, "method": "Target.attachToTarget", )",
+                    R"("params": {"flatten": true, "targetId": ")",
+                    page_host->GetId(), R"("}})"})));
+  ASSERT_FALSE(client.messages().empty());
+  const std::optional<base::DictValue> response = base::JSONReader::ReadDict(
+      client.messages().back(), base::JSON_PARSE_RFC);
+  ASSERT_TRUE(response);
+  const std::optional<std::string_view> session_id =
+      response->FindStrByDottedPath("result.sessionId");
+  ASSERT_TRUE(session_id) << client.messages().back();
+
+  auto* browser_host_impl =
+      static_cast<DevToolsAgentHostImpl*>(browser_host.get());
+  DevToolsSession* root_session =
+      browser_host_impl->GetSessionByIdForTesting(std::string());
+  DevToolsSession* child_session =
+      browser_host_impl->GetSessionByIdForTesting(std::string(*session_id));
+  ASSERT_TRUE(root_session);
+  ASSERT_TRUE(child_session);
+  EXPECT_EQ(root_session->GetRootClient(), &client);
+  EXPECT_NE(child_session->GetClient(), &client);
+  EXPECT_EQ(child_session->GetRootClient(), &client);
+
+  browser_host->DetachClient(&client);
 }
 
 // ---- Raw protocol notifications from a renderer ----

@@ -17,6 +17,7 @@
 
 namespace content {
 class BrowserContext;
+class DevToolsAgentHostClient;
 }  // namespace content
 
 namespace bidi_mapper {
@@ -115,6 +116,10 @@ class BidiMapperHost {
   // Returns true if hosts can be created (features::kChromeDriverExtensionApi
   // is enabled).
   static bool IsEnabled();
+
+  // Returns true if `client` is the browser DevTools client of an active
+  // BidiMapperHost. `client` may be null. Must be called on the UI thread.
+  static bool IsMapperClient(const content::DevToolsAgentHostClient* client);
 
   // Creates and starts a host that runs the mapper in `browser_context`.
   // Returns nullptr unless IsEnabled().

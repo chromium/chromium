@@ -37,6 +37,13 @@ class CONTENT_EXPORT DevToolsAgentHostClientChannel {
   // The client to which the messages will be dispatched.
   virtual DevToolsAgentHostClient* GetClient() = 0;
 
+  // The root client for this channel. For child sessions (attached via
+  // Target.attachToTarget, Target.attachToBrowserTarget or
+  // Target.setAutoAttach), returns the client of the root session rather than
+  // the intermediate target session. Only resolves child sessions that were
+  // attached with `flatten`. For others, returns the same as GetClient().
+  virtual DevToolsAgentHostClient* GetRootClient() = 0;
+
   virtual ~DevToolsAgentHostClientChannel() = default;
 };
 

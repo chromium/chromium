@@ -110,6 +110,7 @@ class DevToolsSession : public protocol::FrontendChannel,
   // content::DevToolsAgentHostClientChannel implementation.
   content::DevToolsAgentHost* GetAgentHost() override;
   content::DevToolsAgentHostClient* GetClient() override;
+  content::DevToolsAgentHostClient* GetRootClient() override;
 
   DevToolsSession* GetRootSession();
 

@@ -175,6 +175,7 @@ class FakeDevToolsChannel : public content::DevToolsAgentHostClientChannel {
       std::vector<uint8_t> /*message*/) override {}
   content::DevToolsAgentHost* GetAgentHost() override { return agent_host_; }
   content::DevToolsAgentHostClient* GetClient() override { return client_; }
+  content::DevToolsAgentHostClient* GetRootClient() override { return client_; }
 
  private:
   raw_ptr<content::DevToolsAgentHost> agent_host_ = nullptr;

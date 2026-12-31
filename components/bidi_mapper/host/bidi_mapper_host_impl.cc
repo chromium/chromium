@@ -12,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -21,6 +22,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -136,11 +138,25 @@ bool EvaluateSucceeded(const base::DictValue* result) {
   return false;
 }
 
+base::flat_set<const content::DevToolsAgentHostClient*>& ActiveMapperClients() {
+  static base::NoDestructor<
+      base::flat_set<const content::DevToolsAgentHostClient*>>
+      clients;
+  return *clients;
+}
+
 }  // namespace
 
 // static
 bool BidiMapperHost::IsEnabled() {
   return base::FeatureList::IsEnabled(features::kChromeDriverExtensionApi);
+}
+
+// static
+bool BidiMapperHost::IsMapperClient(
+    const content::DevToolsAgentHostClient* client) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  return client && ActiveMapperClients().contains(client);
 }
 
 // static
@@ -163,10 +179,16 @@ std::unique_ptr<BidiMapperHost> BidiMapperHost::Create(
 class BidiMapperHostImpl::BrowserClient
     : public content::DevToolsAgentHostClient {
  public:
-  explicit BrowserClient(BidiMapperHostImpl* host) : host_(host) {}
+  explicit BrowserClient(BidiMapperHostImpl* host) : host_(host) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    ActiveMapperClients().insert(this);
+  }
   BrowserClient(const BrowserClient&) = delete;
   BrowserClient& operator=(const BrowserClient&) = delete;
-  ~BrowserClient() override = default;
+  ~BrowserClient() override {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    ActiveMapperClients().erase(this);
+  }
 
   // content::DevToolsAgentHostClient:
   void DispatchProtocolMessage(content::DevToolsAgentHost* agent_host,
@@ -208,6 +230,11 @@ BidiMapperHostImpl::~BidiMapperHostImpl() {
   DetachFromAgentHosts();
   Observe(nullptr);
   DestroyWebContents();
+}
+
+const content::DevToolsAgentHostClient*
+BidiMapperHostImpl::GetBrowserClientForTesting() const {
+  return browser_client_.get();
 }
 
 void BidiMapperHostImpl::Start(int32_t privileged_feature_id) {

@@ -37,9 +37,11 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/bidi_mapper/features.h"
+#include "components/bidi_mapper/host/bidi_mapper_host_impl.h"
 #include "components/bidi_mapper/host/bidi_mapper_ui.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/devtools_agent_host_observer.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/download_manager_delegate.h"
@@ -389,6 +391,33 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, StartAndStop) {
   EXPECT_THAT(GetMapperWebContents(), IsEmpty());
   // The client that destroys the host is not told that it closed.
   EXPECT_FALSE(client.is_closed());
+}
+
+IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, IsMapperClient) {
+  TestClient client(browser_context());
+  const auto* host = static_cast<BidiMapperHostImpl*>(client.host());
+  ASSERT_TRUE(host);
+
+  EXPECT_TRUE(
+      BidiMapperHost::IsMapperClient(host->GetBrowserClientForTesting()));
+  EXPECT_FALSE(BidiMapperHost::IsMapperClient(nullptr));
+  // The host is a DevTools client too, but only of the mapper document.
+  EXPECT_FALSE(BidiMapperHost::IsMapperClient(host));
+}
+
+IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest,
+                       IsMapperClientAfterHostIsDestroyed) {
+  TestClient client(browser_context());
+  ASSERT_TRUE(client.host());
+  const content::DevToolsAgentHostClient* browser_client =
+      static_cast<BidiMapperHostImpl*>(client.host())
+          ->GetBrowserClientForTesting();
+  ASSERT_TRUE(BidiMapperHost::IsMapperClient(browser_client));
+
+  client.DestroyHost();
+
+  // `browser_client` is dangling now, but it is only compared.
+  EXPECT_FALSE(BidiMapperHost::IsMapperClient(browser_client));
 }
 
 // The mapper document has a DevTools protocol connection to the whole browser,

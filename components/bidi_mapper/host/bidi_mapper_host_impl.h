@@ -76,6 +76,9 @@ class BidiMapperHostImpl : public BidiMapperHost,
   void NotifyAccessChanged(const NavigableAccessLevels& navigables,
                            std::optional<std::string> reason) override;
 
+  // Returns the client that BidiMapperHost::IsMapperClient() recognizes.
+  const content::DevToolsAgentHostClient* GetBrowserClientForTesting() const;
+
  private:
   enum class State {
     kNotStarted,

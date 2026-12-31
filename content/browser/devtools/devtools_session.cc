@@ -704,6 +704,10 @@ content::DevToolsAgentHostClient* DevToolsSession::GetClient() {
   return client_;
 }
 
+content::DevToolsAgentHostClient* DevToolsSession::GetRootClient() {
+  return GetRootSession()->GetClient();
+}
+
 void DevToolsSession::DispatchToAgent(const PendingMessage& message) {
   DCHECK(!browser_only_);
   // We send all messages on the IO channel for workers so that messages like
