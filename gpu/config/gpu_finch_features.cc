@@ -25,6 +25,7 @@
 #include "base/android/device_info.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/strings/pattern.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
@@ -35,6 +36,21 @@ namespace features {
 namespace {
 
 SkiaGraphiteFeatureParams g_skia_graphite_feature_params;
+
+#if BUILDFLAG(IS_ANDROID)
+int GetAndroidVendorApiLevel() {
+  static const int kVendorApiLevel = [] {
+    return base::SysInfo::GetAndroidSystemProperty<int>(
+               "ro.vendor.api_level",
+               [](std::string_view value) {
+                 int level = 0;
+                 return base::StringToInt(value, &level) ? level : 0;
+               })
+        .value_or(0);
+  }();
+  return kVendorApiLevel;
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 base::AtomicFlag& GetGraphiteParamsInitFlag() {
   static base::NoDestructor<base::AtomicFlag> flag;
@@ -796,6 +812,23 @@ bool IsAndroidSurfaceControlEnabled() {
 }
 
 bool IsAndroidSandboxedGpuProcessEnabled() {
+  // Android 15 (VSR API level 202404) is the first vendor baseline mandating
+  // AIDL graphics and media HALs. Earlier vendor images (such as Android 14 /
+  // API 34) rely on HIDL HALs (for example, Gralloc4 and Codec2), which cannot
+  // be accessed from the AIDL-only `isolated_gpu_app` SELinux domain.
+  // Check the vendor API level before querying the feature flag so ineligible
+  // devices are not activated into the Finch trial.
+  //
+  // This check will no longer be needed once Android platform releases drop
+  // support for pre-202404 vendor HALs (currently expected after SDK 38, i.e.,
+  // sdk_int() <= 38, though subject to change).
+  // TODO(crbug.com/601613985): Once Android SDK 39 is released, verify that
+  // its minimum supported vendor API level is >= 202404, and guard this
+  // vendor API level check with `sdk_int() <= 38`.
+  constexpr int kMinVendorApiLevelForSandboxedGpuProcess = 202404;
+  if (GetAndroidVendorApiLevel() < kMinVendorApiLevelForSandboxedGpuProcess) {
+    return false;
+  }
   return base::FeatureList::IsEnabled(kEnableAndroidSandboxedGpuProcess);
 }
 
