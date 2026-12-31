@@ -35,6 +35,7 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/enterprise_companion/device_management_storage/dm_storage.h"
 #include "chrome/updater/app/app.h"
@@ -607,26 +608,29 @@ void UpdaterUtilApp::DoListUpdate(scoped_refptr<AppState> app_state) {
       base::BindOnce(
           [](scoped_refptr<AppState> app_state,
              base::OnceCallback<void(int)> cb, UpdateService::Result result) {
-            if (result == UpdateService::Result::kSuccess) {
-              if (OutputInJSONFormat()) {
-                base::DictValue app;
-                app.Set(app_state->app_id(),
-                        base::DictValue()
-                            .Set("CurrentVersion", app_state->current_version())
-                            .Set("NextVersion", app_state->next_version()));
-                std::cout << DictToJSONString(std::move(app)) << std::endl;
-              } else {
-                std::cout << Quoted(app_state->app_id()) << " : {" << std::endl
-                          << "\tCurrent Version = "
-                          << Quoted(app_state->current_version()) << ";"
-                          << std::endl
-                          << "\tNext Version = "
-                          << Quoted(app_state->next_version()) << ";"
-                          << std::endl
-                          << "}" << std::endl;
-              }
-              std::move(cb).Run(0);
+            if (result != UpdateService::Result::kSuccess) {
+              std::cerr << "Failed to check for updates, result = " << result
+                        << std::endl;
+              std::move(cb).Run(1);
+              return;
             }
+            if (OutputInJSONFormat()) {
+              base::DictValue app;
+              app.Set(app_state->app_id(),
+                      base::DictValue()
+                          .Set("CurrentVersion", app_state->current_version())
+                          .Set("NextVersion", app_state->next_version()));
+              std::cout << DictToJSONString(app) << std::endl;
+            } else {
+              std::cout << Quoted(app_state->app_id()) << " : {" << std::endl
+                        << "\tCurrent Version = "
+                        << Quoted(app_state->current_version()) << ";"
+                        << std::endl
+                        << "\tNext Version = "
+                        << Quoted(app_state->next_version()) << ";" << std::endl
+                        << "}" << std::endl;
+            }
+            std::move(cb).Run(0);
           },
           app_state, base::BindOnce(&UpdaterUtilApp::Shutdown, this)));
 }
