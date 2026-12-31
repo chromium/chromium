@@ -736,7 +736,6 @@ source_set("browser_view_header") {
     "//chrome/browser/ui/immersive:immersive_mode_controller",
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
-    "//chrome/browser/ui/user_education",
     "//chrome/common:buildflags",
     "//components/apps/link_capturing",
     "//components/enterprise/buildflags",

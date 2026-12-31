@@ -67,6 +67,10 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
 #include "ui/views/event_monitor.h"
 #include "ui/views/widget/widget.h"
 
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#endif
+
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/fullscreen_util_mac.h"
 #endif
