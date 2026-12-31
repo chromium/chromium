@@ -11,6 +11,7 @@
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -2812,6 +2813,41 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_EQ(search_url,
             ContextualTasksUiService::GetEffectiveUrl(search_url, *profile_));
   EXPECT_EQ("www.google.com", real_service_->GetDefaultAiPageUrl().host());
+}
+
+// Checks that thread URLs use the Google search host override, so they load on
+// the override host without a redirect.
+TEST_F(ContextualTasksUiServiceTest,
+       GetThreadUrlFromTaskId_GoogleSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  SetBuiltInGoogleAsDefaultSearchEngine(*profile_);
+  const GURL thread_url("https://www.google.com/search?udm=50&q=test");
+  EXPECT_CALL(*contextual_tasks_service_, GetThreadUrlFromTaskId)
+      .WillRepeatedly([&](const base::Uuid&, const std::string&,
+                          omnibox::ChromeAimEntryPoint,
+                          base::OnceCallback<void(GURL)> callback) {
+        std::move(callback).Run(thread_url);
+      });
+  auto get_thread_url = [&] {
+    base::test::TestFuture<GURL> future;
+    real_service_->GetThreadUrlFromTaskId(base::Uuid::GenerateRandomV4(),
+                                          future.GetCallback());
+    return future.Get();
+  };
+
+  EXPECT_EQ(GURL("https://alt.google.com/search?udm=50&q=test"),
+            get_thread_url());
+
+  // A forced embedded page host wins; the WebUI applies it.
+  base::ScopedClosureRunner reset_forced_host(base::BindOnce(
+      &contextual_tasks::SetForcedEmbeddedPageHostOverride, std::nullopt));
+  contextual_tasks::SetForcedEmbeddedPageHostOverride(
+      contextual_tasks::HostOverride{"staging.corp.google.com", std::nullopt});
+  EXPECT_EQ(thread_url, get_thread_url());
 }
 
 TEST_F(ContextualTasksUiServiceTest, GetDefaultAiPageUrl_HasSourceIdAndCcb) {

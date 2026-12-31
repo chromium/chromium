@@ -260,7 +260,8 @@ class ContextualTasksUiService : public KeyedService {
       base::Time delete_end = base::Time::Max());
 
   // Get a thread URL based on the task ID. If no task is found or the task does
-  // not have a thread ID, the default AI URL is returned.
+  // not have a thread ID, the default AI URL is returned. The URL has the
+  // Google search host override applied, as in GetAiPageUrl().
   virtual void GetThreadUrlFromTaskId(const base::Uuid& task_id,
                                       base::OnceCallback<void(GURL)> callback);
 

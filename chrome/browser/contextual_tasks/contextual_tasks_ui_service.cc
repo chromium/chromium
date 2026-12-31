@@ -12,6 +12,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -3614,7 +3615,22 @@ void ContextualTasksUiService::GetThreadUrlFromTaskId(
     base::OnceCallback<void(GURL)> callback) {
   contextual_tasks_service_->GetThreadUrlFromTaskId(
       task_id, g_browser_process->GetApplicationLocale(),
-      GetInitialEntryPointForTask(task_id), std::move(callback));
+      GetInitialEntryPointForTask(task_id),
+      base::BindOnce(
+          [](base::WeakPtr<ContextualTasksUiService> self,
+             base::OnceCallback<void(GURL)> callback, GURL url) {
+            // ContextualTasksService has no profile, so its AI Mode thread
+            // URLs use the configured AI page host. Apply the profile's Google
+            // search host override, as GetAiPageUrl() does, so the page loads
+            // on the override host without a redirect. A forced embedded page
+            // host wins; the WebUI applies it.
+            if (self && !GetForcedEmbeddedPageHost()) {
+              url =
+                  ApplyGoogleSearchHostOverrideForProfile(*self->profile_, url);
+            }
+            std::move(callback).Run(std::move(url));
+          },
+          weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 GURL ContextualTasksUiService::GetDefaultAiPageUrl() {
