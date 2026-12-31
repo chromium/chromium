@@ -3456,6 +3456,19 @@
       "features": [
         "use_large_vp9_hmft_gop_size"
       ]
+    },
+    {
+      "id": 521,
+      "cr_bugs": [601687114],
+      "description": "D3D12 H.264 hardware encoding is unreliable on NVidia GPUs",
+      "os": {
+        "type": "win"
+      },
+      "vendor_id": "0x10de",
+      "multi_gpu_category": "active",
+      "features": [
+        "disable_d3d12_h264_encoding"
+      ]
     }
   ]
 }
