@@ -9,10 +9,10 @@
 #include "base/time/time.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/unique_ids.h"
-#include "components/device_reauth/device_authenticator.h"
 #include "components/optimization_guide/proto/features/actor_login.pb.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_quality_logger_interface.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
+#include "components/password_manager/core/browser/actor_login/internal/actor_login_credential_utils.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_form_finder.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_driver.h"
@@ -67,16 +67,9 @@ class ActorLoginCredentialFiller {
  private:
   enum class FieldType { kUsername, kPassword };
 
-  // Retrieves the full data of a saved credential for the form managed
-  // by `reference_form_manager` corresponding to `credential_`.
-  const password_manager::StoredCredential* GetMatchingStoredCredential(
-      const password_manager::PasswordFormManager& reference_form_manager);
-
   bool DoesStoredCredentialBelongToManager(
       const password_manager::PasswordFormManager* manager,
       const password_manager::StoredCredential& stored_credential);
-
-  bool IsReauthBeforeFillingRequired();
 
   // Called when the affiliations for `credential_.request_origin` have been
   // retrieved. `results` contains facets affiliated with the
@@ -119,9 +112,6 @@ class ActorLoginCredentialFiller {
   // If reauthentication fails, the filling process is aborted and an error
   // is reported via `callback_`.
   void AttemptReauth(base::OnceClosure on_reauth_cb);
-
-  // Reauthenticates the user before filling.
-  void ReauthenticateAndFill(base::OnceClosure fill_form_cb);
 
   // Called after the reauthentication step with the result of the reauth
   // operation. Invokes `fill_form_cb` if authentication was successful.
@@ -225,7 +215,7 @@ class ActorLoginCredentialFiller {
 
   // Used to reauthenticate the user before filling
   // the credential.
-  std::unique_ptr<device_reauth::DeviceAuthenticator> device_authenticator_;
+  ActorLoginDeviceReauthenticator reauthenticator_;
 
   // Member variables should appear before the WeakPtrFactory, to ensure
   // that any WeakPtrs to `ActorLoginCredentialFiller` are invalidated before

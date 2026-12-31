@@ -11,7 +11,6 @@
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
-#include "base/feature_list.h"
 #include "base/functional/concurrent_closures.h"
 #include "base/notimplemented.h"
 #include "base/strings/to_string.h"
@@ -22,22 +21,19 @@
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/save_password_progress_logger.h"
 #include "components/autofill/core/common/unique_ids.h"
-#include "components/device_reauth/device_auth_availability_checker.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_quality_logger_interface.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
+#include "components/password_manager/core/browser/actor_login/internal/actor_login_credential_utils.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_form_finder.h"
 #include "components/password_manager/core/browser/browser_save_password_progress_logger.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form_cache.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
 #include "components/password_manager/core/browser/password_manager_client.h"
 #include "components/password_manager/core/browser/password_manager_driver.h"
 #include "components/password_manager/core/browser/password_manager_interface.h"
-#include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
-#include "components/strings/grit/components_strings.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "url/origin.h"
@@ -135,7 +131,8 @@ ActorLoginCredentialFiller::ActorLoginCredentialFiller(
       login_form_finder_(std::make_unique<ActorLoginFormFinder>(client_)),
       is_task_in_focus_(std::move(is_task_in_focus)),
       on_frame_filling_started_cb_(std::move(frame_filling_started_cb)),
-      callback_(std::move(callback)) {}
+      callback_(std::move(callback)),
+      reauthenticator_(client_) {}
 
 ActorLoginCredentialFiller::~ActorLoginCredentialFiller() {
   if (mqls_logger_) {
@@ -192,7 +189,7 @@ void ActorLoginCredentialFiller::AttemptLogin(
 
 void ActorLoginCredentialFiller::OnPrimaryPageChanged() {
   login_form_finder_.reset();
-  device_authenticator_.reset();
+  reauthenticator_.Cancel();
   BuildAttemptLoginOutcome(
       AttemptLoginOutcomeMqls::kFillingInterruptedByPageChange);
   std::move(callback_).Run(LoginStatusResult::kErrorPageChangedDuringFilling);
@@ -267,11 +264,6 @@ void ActorLoginCredentialFiller::ProcessRetrievedForms(
     return;
   }
 
-  if (!base::FeatureList::IsEnabled(
-          password_manager::features::kDeviceReauthRefactor)) {
-    device_authenticator_ = client_->GetDeviceAuthenticator();
-  }
-
   bool is_primary_main_frame =
       signin_form_manager->GetDriver()->IsInPrimaryMainFrame();
 
@@ -289,7 +281,7 @@ ActorLoginCredentialFiller::FindReferenceFormAndCredential(
   // Try to find a manager where the credential is an exact match.
   for (password_manager::PasswordFormManager* manager : eligible_managers) {
     const password_manager::StoredCredential* match =
-        GetMatchingStoredCredential(*manager);
+        FindMatchingStoredCredential(manager->GetBestMatches(), credential_);
     if (match && password_manager_util::GetMatchType(*match) ==
                      password_manager_util::GetLoginMatchType::kExact) {
       return {manager, match};
@@ -299,7 +291,7 @@ ActorLoginCredentialFiller::FindReferenceFormAndCredential(
   // Try to find a manager where the credential is an affiliated match.
   for (password_manager::PasswordFormManager* manager : eligible_managers) {
     const password_manager::StoredCredential* match =
-        GetMatchingStoredCredential(*manager);
+        FindMatchingStoredCredential(manager->GetBestMatches(), credential_);
     if (match && password_manager_util::GetMatchType(*match) ==
                      password_manager_util::GetLoginMatchType::kAffiliated) {
       return {manager, match};
@@ -308,11 +300,13 @@ ActorLoginCredentialFiller::FindReferenceFormAndCredential(
 
   password_manager::PasswordFormManager* preferred_manager =
       ActorLoginFormFinder::GetSigninFormManager(eligible_managers);
-  // Note: this will be PSL-match form, if one exists,  however, if a permanent
-  // permission is used, `GetMatchingStoredCredential` will return nullptr,
+  // Note: this will be PSL-match form, if one exists, however, if a permanent
+  // permission is used, `FindMatchingStoredCredential` will return nullptr,
   // because it shouldn't be filled in PSL-matched forms.
   if (preferred_manager) {
-    return {preferred_manager, GetMatchingStoredCredential(*preferred_manager)};
+    return {preferred_manager,
+            FindMatchingStoredCredential(preferred_manager->GetBestMatches(),
+                                         credential_)};
   }
 
   return {nullptr, nullptr};
@@ -325,7 +319,7 @@ void ActorLoginCredentialFiller::MaybeReauthAndFillAllEligibleFields(
     bool is_primary_main_frame) {
   // TODO(crbug.com/458711310): Avoid re-calling this method after fetching
   // forms if re-authentication occurs before filling.
-  if (IsReauthBeforeFillingRequired()) {
+  if (reauthenticator_.IsReauthRequired()) {
     base::OnceCallback<void(
         std::vector<raw_ptr<password_manager::PasswordFormManager>>)>
         fill_all_fields_cb =
@@ -354,41 +348,11 @@ void ActorLoginCredentialFiller::AttemptReauth(base::OnceClosure on_reauth_cb) {
     return;
   }
 
-  ReauthenticateAndFill(std::move(on_reauth_cb));
-}
-
-const password_manager::StoredCredential*
-ActorLoginCredentialFiller::GetMatchingStoredCredential(
-    const PasswordFormManager& signin_form_manager) {
-  const password_manager::StoredCredential* matching_stored_credential =
-      nullptr;
-  for (const password_manager::StoredCredential& stored_credential_form :
-       signin_form_manager.GetBestMatches()) {
-    // Don't consider weakly affiliated credentials (grouped) because they are
-    // not provided in the "Get" step and thus don't actually match the
-    // credential that was selected for filling.
-    if (password_manager_util::GetMatchType(stored_credential_form) ==
-        password_manager_util::GetLoginMatchType::kGrouped) {
-      continue;
-    }
-
-    // PSL matches are never assigned persistent permission during discovery.
-    // If we are attempting to use a persistent permission, the intended target
-    // was an exact or affiliated match. We must not allow falling back to a
-    // PSL match.
-    if (credential_.has_persistent_permission &&
-        password_manager_util::GetMatchType(stored_credential_form) ==
-            password_manager_util::GetLoginMatchType::kPSL) {
-      continue;
-    }
-
-    if (stored_credential_form.username_value == credential_.username &&
-        stored_credential_form.signon_realm == credential_.signon_realm) {
-      matching_stored_credential = &stored_credential_form;
-      break;
-    }
-  }
-  return matching_stored_credential;
+  reauth_start_time_ = base::TimeTicks::Now();
+  reauthenticator_.Authenticate(
+      origin_,
+      base::BindOnce(&ActorLoginCredentialFiller::OnDeviceReauthCompleted,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(on_reauth_cb)));
 }
 
 bool ActorLoginCredentialFiller::DoesStoredCredentialBelongToManager(
@@ -423,45 +387,6 @@ bool ActorLoginCredentialFiller::DoesStoredCredentialBelongToManager(
         }
         return true;
       });
-}
-
-bool ActorLoginCredentialFiller::IsReauthBeforeFillingRequired() {
-  if (!base::FeatureList::IsEnabled(
-          password_manager::features::kDeviceReauthRefactor)) {
-    return client_->IsReauthBeforeFillingRequiredLegacy(
-        device_authenticator_.get());
-  }
-  std::unique_ptr<device_reauth::DeviceAuthAvailabilityChecker> checker =
-      client_->GetDeviceAuthAvailabilityChecker();
-  return client_->IsReauthBeforeFillingRequired(checker.get());
-}
-
-void ActorLoginCredentialFiller::ReauthenticateAndFill(
-    base::OnceClosure fill_form_cb) {
-  if (base::FeatureList::IsEnabled(
-          password_manager::features::kDeviceReauthRefactor)) {
-    device_authenticator_ = client_->GetDeviceAuthenticator();
-  }
-  CHECK(device_authenticator_);
-
-  std::u16string message;
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_IOS)
-  const std::u16string origin =
-      base::UTF8ToUTF16(password_manager::GetShownOrigin(origin_));
-  message =
-      l10n_util::GetStringFUTF16(IDS_PASSWORD_MANAGER_FILLING_REAUTH, origin);
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_IOS)
-  auto on_reauth_completed =
-      base::BindOnce(&ActorLoginCredentialFiller::OnDeviceReauthCompleted,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(fill_form_cb));
-
-  reauth_start_time_ = base::TimeTicks::Now();
-  device_authenticator_->AuthenticateWithMessage(
-      message, password_manager::metrics_util::TimeCallbackMediumTimes(
-                   std::move(on_reauth_completed),
-                   "PasswordManager.ActorLogin.AuthenticationTime2"));
 }
 
 void ActorLoginCredentialFiller::OnDeviceReauthCompleted(

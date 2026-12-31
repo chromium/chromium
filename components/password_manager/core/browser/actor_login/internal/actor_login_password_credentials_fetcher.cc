@@ -20,13 +20,12 @@
 #include "components/autofill/core/common/save_password_progress_logger.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_quality_logger_interface.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
+#include "components/password_manager/core/browser/actor_login/internal/actor_login_credential_utils.h"
 #include "components/password_manager/core/browser/browser_save_password_progress_logger.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/form_fetcher.h"
-#include "components/password_manager/core/browser/form_fetcher_impl.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_cache.h"
-#include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
 #include "components/password_manager/core/browser/password_manager_client.h"
 #include "components/password_manager/core/browser/password_manager_interface.h"
@@ -269,13 +268,7 @@ void ActorLoginPasswordCredentialsFetcher::OnFormFetcherDestroyed() {
 
 void ActorLoginPasswordCredentialsFetcher::StartOwnedFormFetch() {
   immediately_available_to_login_ = false;
-  password_manager::PasswordFormDigest form_digest(
-      password_manager::PasswordForm::Scheme::kHtml,
-      password_manager_util::GetSignonRealm(request_origin_.GetURL()),
-      request_origin_.GetURL());
-  owned_form_fetcher_ = std::make_unique<password_manager::FormFetcherImpl>(
-      std::move(form_digest), client_,
-      /*should_migrate_http_passwords=*/false);
+  owned_form_fetcher_ = CreateFormFetcherForOrigin(request_origin_, client_);
   form_fetcher_ = owned_form_fetcher_.get();
   form_fetcher_->Fetch();
   form_fetcher_->AddConsumer(this);
