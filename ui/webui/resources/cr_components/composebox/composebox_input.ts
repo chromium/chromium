@@ -47,7 +47,7 @@ export const chipSanitizer = new Sanitizer({
   ],
 });
 
-function ensureChipPolicy(): void {
+function ensureChipPolicy(): Pick<TrustedTypePolicy, 'createHTML'>|undefined {
   if (window.trustedTypes && !chipPolicy) {
     chipPolicy = window.trustedTypes.createPolicy('composebox-input', {
       createHTML: (untrustedHtml: string) => {
@@ -57,12 +57,12 @@ function ensureChipPolicy(): void {
       },
     });
   }
+  return chipPolicy;
 }
 
 export function getChipPolicyForTesting():
     Pick<TrustedTypePolicy, 'createHTML'>|undefined {
-  ensureChipPolicy();
-  return chipPolicy;
+  return ensureChipPolicy();
 }
 
 export interface ComposeboxChip {
@@ -552,8 +552,9 @@ export class ComposeboxInputElement extends I18nMixinLit
   updateDirection() {
     const input = this.shadowRoot.querySelector<HTMLElement>('#input');
     if (input) {
-      if (input.hasAttribute('dir')) {
-        this.$.inputWrapper.setAttribute('dir', input.getAttribute('dir')!);
+      const dir = input.getAttribute('dir');
+      if (dir !== null) {
+        this.$.inputWrapper.setAttribute('dir', dir);
       } else {
         this.$.inputWrapper.removeAttribute('dir');
       }
@@ -582,11 +583,9 @@ export class ComposeboxInputElement extends I18nMixinLit
   }
 
   private insertHtmlWithChips_(rawHtml: string) {
-    let trustedHtml: TrustedHTML|string = rawHtml;
-    if (window.trustedTypes) {
-      ensureChipPolicy();
-      trustedHtml = chipPolicy!.createHTML(rawHtml);
-    }
+    const policy = ensureChipPolicy();
+    const trustedHtml: TrustedHTML|string =
+        policy ? policy.createHTML(rawHtml) : rawHtml;
     this.focusAndEnsureSelection_();
     const input = this.inputElement;
     // Temporarily switch to 'true' so that Blink does not strip HTML tags
@@ -669,7 +668,7 @@ export class ComposeboxInputElement extends I18nMixinLit
 
   private updateCaret_() {
     const caret = this.shadowRoot.getElementById('caret');
-    const input = this.shadowRoot.querySelector<HTMLElement>('#input')!;
+    const input = this.shadowRoot.querySelector<HTMLElement>('#input');
     const mirror = this.shadowRoot.getElementById('mirror');
 
     if (!caret || !input || !mirror) {

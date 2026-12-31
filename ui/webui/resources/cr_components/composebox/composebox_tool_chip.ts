@@ -40,20 +40,21 @@ export class ComposeboxToolChipElement extends I18nMixinLit
   accessor inputState: InputState|null = null;
 
   protected getToolChipLabel_(): string {
-    if (!this.inputState) {
+    const inputState = this.inputState;
+    if (!inputState) {
       return '';
     }
 
-    if (this.inputState.toolConfigs) {
-      const config = this.inputState.toolConfigs.find(
-          c => c.tool === this.inputState!.activeTool);
+    if (inputState.toolConfigs) {
+      const config =
+          inputState.toolConfigs.find(c => c.tool === inputState.activeTool);
       if (config && config.chipLabel) {
         return config.chipLabel;
       }
     }
     // Fallback to i18n strings. The server can send tools that this client
     // doesn't know, so this switches on a plain number.
-    const tool: number = this.inputState.activeTool;
+    const tool: number = inputState.activeTool;
     switch (tool) {
       case ToolMode.kDeepSearch:
         return this.i18n('deepSearch');
@@ -67,24 +68,26 @@ export class ComposeboxToolChipElement extends I18nMixinLit
   }
 
   protected getToolChipAriaLabel_(): string {
-    const config = this.inputState?.toolConfigs?.find(
-        c => c.tool === this.inputState!.activeTool);
+    const inputState = this.inputState;
+    const config =
+        inputState?.toolConfigs?.find(c => c.tool === inputState.activeTool);
     return config?.chipA11yLabel ||
         this.i18n('removeToolChipAriaLabel', this.getToolChipLabel_());
   }
 
   protected getIcon_(): string {
-    if (!this.inputState) {
+    const inputState = this.inputState;
+    if (!inputState) {
       return '';
     }
 
     if (getLoadTimeBoolean('useSearchboxConfigIconIds', false)) {
-      const config = this.inputState.toolConfigs?.find(
-          c => c.tool === this.inputState!.activeTool);
+      const config =
+          inputState.toolConfigs?.find(c => c.tool === inputState.activeTool);
       return `searchbox_config:${config ? config.icon : 0}`;
     }
 
-    const tool: number = this.inputState.activeTool;
+    const tool: number = inputState.activeTool;
     switch (tool) {
       case ToolMode.kDeepSearch:
         return 'composebox:travel-explore';

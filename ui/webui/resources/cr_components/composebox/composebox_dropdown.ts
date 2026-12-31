@@ -392,17 +392,19 @@ export class ComposeboxDropdownElement extends CrLitElement {
       return;
     }
 
-    const imageMatches = this.result.matches.filter((m, index) => {
-      return !this.isMatchHidden_(index) &&
-          m.suggestTemplate.style === SuggestStyle.kRichImage &&
-          Boolean(m.suggestTemplate.image?.url);
-    });
-    if (imageMatches.length === 0) {
+    const imageUrls: string[] = [];
+    for (const [index, match] of this.result.matches.entries()) {
+      if (!this.isMatchHidden_(index) &&
+          match.suggestTemplate.style === SuggestStyle.kRichImage &&
+          match.suggestTemplate.image?.url) {
+        imageUrls.push(match.suggestTemplate.image.url);
+      }
+    }
+    if (imageUrls.length === 0) {
       this.isImageBatchLoading_ = false;
       return;
     }
-    if (imageMatches.every(
-            m => this.loadedImages_.has(m.suggestTemplate.image!.url))) {
+    if (imageUrls.every(url => this.loadedImages_.has(url))) {
       this.isImageBatchLoading_ = false;
       recordRichImageSuggestBatchLoadStatus(
           RichImageSuggestBatchLoadStatus.CACHED, this.composeboxSource_);
@@ -412,8 +414,7 @@ export class ComposeboxDropdownElement extends CrLitElement {
 
     this.isImageBatchLoading_ = true;
     const startTime = window.performance.now();
-    const preloadPromises = imageMatches.map(m => {
-      const imageUrl = m.suggestTemplate.image!.url;
+    const preloadPromises = imageUrls.map(imageUrl => {
       return new Promise<void>(resolve => {
         if (this.loadedImages_.has(imageUrl)) {
           resolve();

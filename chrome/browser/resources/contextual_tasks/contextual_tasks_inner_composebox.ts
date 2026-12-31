@@ -434,14 +434,14 @@ export class
     // We should delete the automatic active tab if it is different from the
     // current tab when webuiOmniboxAskGAboutThisPageEnabled_ is true. Make sure
     // to keep the existing tab if we are returning from another tab.
-    const hasTabMismatch = !!this.automaticActiveTab_ && !!tab &&
-        this.automaticActiveTab_.url !== tab.url;
+    const autoTab = this.automaticActiveTab_;
+    const hasTabMismatch = !!autoTab && !!tab && autoTab.url !== tab.url;
     const shouldDeleteAutomaticActiveTab = askGAndPageAction ?
         hasTabMismatch :
-        this.automaticActiveTab_ && (!tab || hasTabMismatch);
+        (!!autoTab && (!tab || hasTabMismatch));
 
-    if (shouldDeleteAutomaticActiveTab) {
-      this.deleteFile(this.automaticActiveTab_!.uuid);
+    if (autoTab && shouldDeleteAutomaticActiveTab) {
+      this.deleteFile(autoTab.uuid);
       this.automaticActiveTab_ = null;
       this.pendingAutomaticActiveTabUrl_ = '';
       this.pendingAutomaticActiveTabTitle_ = '';
@@ -704,17 +704,21 @@ export class
         this.inputPlaceholder = this.i18n('composeboxHintTextAskAboutThese');
         return;
       }
-      const file = this.attachedContext.values().next().value!;
-      if (file.type === 'tab') {
-        this.inputPlaceholder = this.i18n('composeboxHintTextAskAboutThisTab');
-        return;
-      } else if (file.type.includes('image')) {
-        this.inputPlaceholder =
-            this.i18n('composeboxHintTextAskAboutThisImage');
-        return;
-      } else if (file.type === 'pdf' || file.type === 'application/pdf') {
-        this.inputPlaceholder = this.i18n('composeboxHintTextAskAboutThisDoc');
-        return;
+      const file = this.attachedContext.values().next().value;
+      if (file) {
+        if (file.type === 'tab') {
+          this.inputPlaceholder =
+              this.i18n('composeboxHintTextAskAboutThisTab');
+          return;
+        } else if (file.type.includes('image')) {
+          this.inputPlaceholder =
+              this.i18n('composeboxHintTextAskAboutThisImage');
+          return;
+        } else if (file.type === 'pdf' || file.type === 'application/pdf') {
+          this.inputPlaceholder =
+              this.i18n('composeboxHintTextAskAboutThisDoc');
+          return;
+        }
       }
     }
 

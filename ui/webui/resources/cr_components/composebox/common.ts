@@ -292,23 +292,25 @@ export class ComposeboxInputModel {
   }
 
   getSharedTabs(): TabInfo[] {
-    return Array.from(this.attachedContext.values())
-        .filter(file => !!file.url)
-        .map(file => {
-          return {
-            tabId: file.tabId!,
-            title: file.name,
-            url: file.url!,
-            showInCurrentTabChip: false,
-            showInPreviousTabChip: false,
-            lastActive: {internalValue: 0n},
-            // A tab coin is "loading" while its context upload is still in
-            // flight. This mirrors `pendingUploads`, which gates the submit
-            // button, so the skeleton and the disabled submit button agree.
-            isLoading: !isContextUploadStatusTerminal(file.status),
-            recentTab: false,
-          };
+    const sharedTabs: TabInfo[] = [];
+    for (const file of this.attachedContext.values()) {
+      if (file.url && file.tabId !== null) {
+        sharedTabs.push({
+          tabId: file.tabId,
+          title: file.name,
+          url: file.url,
+          showInCurrentTabChip: false,
+          showInPreviousTabChip: false,
+          lastActive: {internalValue: 0n},
+          // A tab coin is "loading" while its context upload is still in
+          // flight. This mirrors `pendingUploads`, which gates the submit
+          // button, so the skeleton and the disabled submit button agree.
+          isLoading: !isContextUploadStatusTerminal(file.status),
+          recentTab: false,
         });
+      }
+    }
+    return sharedTabs;
   }
 
   hasFiles(): boolean {

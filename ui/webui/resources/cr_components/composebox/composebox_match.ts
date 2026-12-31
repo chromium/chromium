@@ -6,7 +6,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import {computeSecondaryTextPlacement, createAutocompleteMatch} from '//resources/cr_components/search/autocomplete_match_utils.js';
 import {formattedStringToHtml} from '//resources/cr_components/search/formatted_string.js';
-import {assertNotReachedCase} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {getUrlForCss, resolveSchemeRelativeUrl} from '//resources/js/icon.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -32,6 +32,11 @@ export interface ComposeboxMatchElement {
 export enum BaseLayout {
   TEXT = 'text',
   IMAGE = 'image',
+}
+
+function getEmptyHtml(): TrustedHTML {
+  assert(window.trustedTypes);
+  return window.trustedTypes.emptyHTML;
 }
 
 // Displays an autocomplete match
@@ -119,10 +124,8 @@ export class ComposeboxMatchElement extends CrLitElement {
   accessor secondaryTextPlacement: string = '';
   protected accessor removeButtonTitle_: string =
       loadTimeData.getString('removeSuggestion');
-  protected accessor primaryTextHtml_: TrustedHTML =
-      window.trustedTypes!.emptyHTML;
-  protected accessor secondaryTextHtml_: TrustedHTML =
-      window.trustedTypes!.emptyHTML;
+  protected accessor primaryTextHtml_: TrustedHTML = getEmptyHtml();
+  protected accessor secondaryTextHtml_: TrustedHTML = getEmptyHtml();
   protected accessor separatorText_: string = '';
 
   private readonly searchboxHandler_: SearchboxPageHandlerRemote;
@@ -165,9 +168,8 @@ export class ComposeboxMatchElement extends CrLitElement {
               this.match.suggestTemplate.secondaryText?.text ?
           this.match.suggestTemplate.secondaryText :
           null;
-      this.secondaryTextHtml_ = secondaryText ?
-          formattedStringToHtml(secondaryText) :
-          window.trustedTypes!.emptyHTML;
+      this.secondaryTextHtml_ =
+          secondaryText ? formattedStringToHtml(secondaryText) : getEmptyHtml();
       this.separatorText_ = secondaryText &&
               this.secondaryTextPlacement === 'in-front-of-primary-text' ?
           loadTimeData.getString('searchboxSeparator') :

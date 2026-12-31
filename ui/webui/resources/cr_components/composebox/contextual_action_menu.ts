@@ -247,7 +247,7 @@ export class ContextualActionMenuElement extends
       this.singleTabIndex_ = this.computeSingleTabIndex_();
       this.singleTab_ = this.singleTabIndex_ === -1 ?
           null :
-          this.tabSuggestions[this.singleTabIndex_]!;
+          (this.tabSuggestions[this.singleTabIndex_] ?? null);
     }
 
     if (!this.closeMenuOnSelect_ && changedProperties.has('selectedTabIds') &&
@@ -1093,7 +1093,7 @@ export class ContextualActionMenuElement extends
   protected onTabClick_(e: Event) {
     e.stopPropagation();
 
-    const tabElement = e.currentTarget! as HTMLButtonElement;
+    const tabElement = e.currentTarget as HTMLButtonElement;
     const singleTabType = tabElement.id === 'singleTabItem' ?
         (this.isSidePanel ? SingleTabType.CURRENT_TAB :
                             SingleTabType.RECENT_TAB) :
@@ -1310,7 +1310,7 @@ export class ContextualActionMenuElement extends
         const delta = next ? 1 : -1;
         nextIndex = (numOptions + index + delta) % numOptions;
       }
-      items[nextIndex]!.focus();
+      items[nextIndex]?.focus();
     }
   }
 
@@ -1487,7 +1487,7 @@ export class ContextualActionMenuElement extends
       return;
     }
 
-    const tabElement = e.currentTarget! as HTMLElement;
+    const tabElement = e.currentTarget as HTMLElement;
     const tabInfo = this.tabSuggestions[Number(tabElement.dataset['index'])];
     assert(tabInfo);
 

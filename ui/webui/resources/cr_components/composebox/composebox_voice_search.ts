@@ -766,7 +766,8 @@ export class ComposeboxVoiceSearchElement extends
       // On Android, `SpeechRecognitionImpl` sends cumulative snapshots of the
       // entire utterance. The last item in `results` represents the current
       // full transcript.
-      const latestResultList = results[results.length - 1]!;
+      const latestResultList = results[results.length - 1];
+      assert(latestResultList);
       const latestResult = latestResultList[0];
       assert(latestResult);
       // After a restart, the session only reports what was said since then.
@@ -784,7 +785,8 @@ export class ComposeboxVoiceSearchElement extends
     } else {
       // Process interim results based on confidence.
       for (let j = 0; j < results.length; j++) {
-        const resultList = results[j]!;
+        const resultList = results[j];
+        assert(resultList);
         const result = resultList[0];  // best guess
         assert(result);
 

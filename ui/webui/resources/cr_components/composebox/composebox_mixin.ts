@@ -1070,7 +1070,9 @@ export const ComposeboxEmbedderMixin =
             // Set the selected match since the `selectedMatchIndex` does not
             // change (and therefore `selectedMatch` does not get updated since
             // `onSelectedMatchIndexChanged_` is not called).
-            this.selectedMatch = this.result.matches[this.selectedMatchIndex]!;
+            const selectedMatch = this.result.matches[this.selectedMatchIndex];
+            assert(selectedMatch);
+            this.selectedMatch = selectedMatch;
             if (this.shouldPreviewMatchInInput_(
                     this.selectedMatch, this.selectedMatchIndex)) {
               this.input = this.selectedMatch.fillIntoEdit;
@@ -1335,7 +1337,8 @@ export const ComposeboxEmbedderMixin =
               !e.shiftKey) {
             e.preventDefault();
             if (this.selectedMatchIndex >= 0) {
-              const match = this.result!.matches[this.selectedMatchIndex];
+              assert(this.result);
+              const match = this.result.matches[this.selectedMatchIndex];
               assert(match);
               if (this.maybeHandleSuggestionFuseboxAction_(match)) {
                 return;
@@ -1368,34 +1371,30 @@ export const ComposeboxEmbedderMixin =
         }
 
         onKeydown(e: KeyboardEvent) {
-          const handledKeys = [
-            'ArrowDown',
-            'ArrowUp',
-            'Enter',
-            'Escape',
-            'PageDown',
-            'PageUp',
-            'Tab',
-          ];
-          if (!handledKeys.includes(e.key)) {
-            return;
-          }
-
           if (e.isComposing) {
             return;
           }
-
-          const handlers: Record<string, (e: KeyboardEvent) => void> = {
-            'ArrowDown': (e) => this.handleArrowKey_(e),
-            'ArrowUp': (e) => this.handleArrowKey_(e),
-            'Enter': (e) => this.handleEnter_(e),
-            'Escape': (e) => this.handleEscape_(e),
-            'Tab': (e) => this.handleTab_(e),
-            'PageUp': (e) => this.handlePageNavigation_(e),
-            'PageDown': (e) => this.handlePageNavigation_(e),
-          };
-
-          handlers[e.key]!(e);
+          switch (e.key) {
+            case 'ArrowDown':
+            case 'ArrowUp':
+              this.handleArrowKey_(e);
+              break;
+            case 'Enter':
+              this.handleEnter_(e);
+              break;
+            case 'Escape':
+              this.handleEscape_(e);
+              break;
+            case 'Tab':
+              this.handleTab_(e);
+              break;
+            case 'PageUp':
+            case 'PageDown':
+              this.handlePageNavigation_(e);
+              break;
+            default:
+              break;
+          }
         }
 
         private getDefaultComposePlaceholder_(): string {
@@ -1413,29 +1412,30 @@ export const ComposeboxEmbedderMixin =
             this.inputPlaceholder = this.fuseboxChipHint_;
             return;
           }
-          if (this.inputState) {
-            if (this.inputState.activeTool !== ToolMode.kUnspecified) {
-              const config = this.inputState.toolConfigs.find(
-                  c => c.tool === this.inputState!.activeTool);
+          const inputState = this.inputState;
+          if (inputState) {
+            if (inputState.activeTool !== ToolMode.kUnspecified) {
+              const config = inputState.toolConfigs.find(
+                  c => c.tool === inputState.activeTool);
               if (config?.hintText) {
                 this.inputPlaceholder = config.hintText;
                 return;
               }
-              if (this.inputState.activeTool === ToolMode.kDeepSearch) {
+              if (inputState.activeTool === ToolMode.kDeepSearch) {
                 this.inputPlaceholder =
                     loadTimeData.getString('composeDeepSearchPlaceholder');
                 return;
               }
-              if (this.inputState.activeTool === ToolMode.kImageGen) {
+              if (inputState.activeTool === ToolMode.kImageGen) {
                 this.inputPlaceholder =
                     loadTimeData.getString('composeCreateImagePlaceholder');
                 return;
               }
             }
 
-            if (this.inputState.activeModel !== ModelMode.kUnspecified) {
-              const config = this.inputState.modelConfigs.find(
-                  c => c.model === this.inputState!.activeModel);
+            if (inputState.activeModel !== ModelMode.kUnspecified) {
+              const config = inputState.modelConfigs.find(
+                  c => c.model === inputState.activeModel);
               if (config?.hintText) {
                 this.inputPlaceholder = config.hintText;
                 return;
@@ -1773,9 +1773,9 @@ export const ComposeboxEmbedderMixin =
               return null;
             }
             const err = e as ContextUploadErrorType;
-            if (FILE_VALIDATION_ERRORS_MAP.has(err)) {
-              this.errorMessage =
-                  this.i18n(FILE_VALIDATION_ERRORS_MAP.get(err)!);
+            const errorKey = FILE_VALIDATION_ERRORS_MAP.get(err);
+            if (errorKey) {
+              this.errorMessage = this.i18n(errorKey);
             }
             return null;
           } finally {
@@ -2338,9 +2338,13 @@ export const ComposeboxEmbedderMixin =
           if (undeletableFiles.length !== this.attachedContext.size) {
             this.attachedContext =
                 new Map(undeletableFiles.map(file => [file.uuid, file]));
-            this.addedTabsIds =
-                new Map(undeletableFiles.filter(file => file.tabId)
-                            .map(file => [file.tabId!, file.uuid]));
+            const addedTabsIds = new Map<number, UnguessableToken>();
+            for (const file of undeletableFiles) {
+              if (file.tabId) {
+                addedTabsIds.set(file.tabId, file.uuid);
+              }
+            }
+            this.addedTabsIds = addedTabsIds;
           }
           // `pendingUploads` and `fileUploadsComplete` are derived from
           // `attachedContext`, so the files that were just dropped above stop
@@ -2486,8 +2490,9 @@ export const ComposeboxEmbedderMixin =
         // the AI Mode button).
         private getDefaultModel_(enterAimMode: boolean = false): number {
           if (!this.dynamicAimFulfillmentEnabled || enterAimMode) {
-            if (this.inputState && this.inputState.allowedModels.length > 0) {
-              return this.inputState.allowedModels[0]!;
+            const defaultModel = this.inputState?.allowedModels[0];
+            if (defaultModel !== undefined) {
+              return defaultModel;
             }
             if (this.dynamicAimFulfillmentEnabled && enterAimMode) {
               // Fall back to `kGeminiRegular` when `allowedModels` is empty so
@@ -2600,14 +2605,15 @@ export const ComposeboxEmbedderMixin =
           // the non-autocomplete submission flow. The non-autocomplete
           // submission flow will not have omnibox metrics recorded for it.
           if (this.selectedMatchIndex >= 0) {
-            const match = this.result!.matches[this.selectedMatchIndex];
+            assert(this.result);
+            const match = this.result.matches[this.selectedMatchIndex];
             assert(match);
             this.getSearchboxHandler().setSmartComposeStats(
                 this.smartComposeStats);
 
             const viaKeyboard = !!e && e instanceof KeyboardEvent;
             this.getSearchboxHandler().openAutocompleteMatch(
-                this.result!.sequenceId, this.selectedMatchIndex,
+                this.result.sequenceId, this.selectedMatchIndex,
                 match.destinationUrl,
                 /*areMatchesShowing=*/ true,
                 /*mouseButton=*/ mouseButton, {
