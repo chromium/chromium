@@ -19,8 +19,10 @@ import tempfile
 import textwrap
 import unittest
 from unittest import mock
+
 _CHECKDEPS_PATH = os.path.join(
-    os.path.dirname(__file__), 'buildtools', 'checkdeps')
+    os.path.dirname(__file__), 'buildtools', 'checkdeps'
+)
 sys.path.insert(0, _CHECKDEPS_PATH)
 try:
     import checkdeps
@@ -37,14 +39,17 @@ _TEST_DATA_DIR = 'base/test/data/presubmit'
 
 
 class VersionControlConflictsTest(unittest.TestCase):
-
     def testTypicalConflict(self):
         lines = [
-            '<<<<<<< HEAD', '  base::ScopedTempDir temp_dir_;', '=======',
-            '  ScopedTempDir temp_dir_;', '>>>>>>> master'
+            '<<<<<<< HEAD',
+            '  base::ScopedTempDir temp_dir_;',
+            '=======',
+            '  ScopedTempDir temp_dir_;',
+            '>>>>>>> master',  # nocheck
         ]
         errors = PRESUBMIT._CheckForVersionControlConflictsInFile(
-            MockInputApi(), MockFile('some/path/foo_platform.cc', lines))
+            MockInputApi(), MockFile('some/path/foo_platform.cc', lines)
+        )
         self.assertEqual(3, len(errors))
         self.assertIn('1', errors[0])
         self.assertIn('3', errors[1])
@@ -52,17 +57,24 @@ class VersionControlConflictsTest(unittest.TestCase):
 
     def testIgnoresReadmes(self):
         lines = [
-            'A First Level Header', '====================', '',
-            'A Second Level Header', '---------------------'
+            'A First Level Header',
+            '====================',
+            '',
+            'A Second Level Header',
+            '---------------------',
         ]
         errors = PRESUBMIT._CheckForVersionControlConflictsInFile(
-            MockInputApi(), MockFile('some/polymer/README.md', lines))
+            MockInputApi(), MockFile('some/polymer/README.md', lines)
+        )
         self.assertEqual(0, len(errors))
 
     def testIgnoresVendoredCrates(self):
         lines = [
-            '<<<<<<< HEAD', 'pub fn foo() {}', '=======', 'pub fn bar() {}',
-            '>>>>>>> main'
+            '<<<<<<< HEAD',
+            'pub fn foo() {}',
+            '=======',
+            'pub fn bar() {}',
+            '>>>>>>> main',
         ]
         vendored_paths = [
             'third_party/rust/chromium_crates_io/vendor/serde-1.0/src/lib.rs',
@@ -71,19 +83,24 @@ class VersionControlConflictsTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = [MockFile(p, lines) for p in vendored_paths]
         results = PRESUBMIT.CheckForVersionControlConflicts(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testChecksFirstPartyAndMixedChanges(self):
         lines = [
-            '<<<<<<< HEAD', 'conflict line', '=======', 'resolved line',
-            '>>>>>>> main'
+            '<<<<<<< HEAD',
+            'conflict line',
+            '=======',
+            'resolved line',
+            '>>>>>>> main',
         ]
         mixed_files = [
             MockFile('chrome/browser/ui/foo.cc', lines),
             MockFile(
                 'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs',
-                lines),
+                lines,
+            ),
             # Edge case: a crate named "vendor" must not be bypassed.
             MockFile('third_party/rust/vendor/v1/BUILD.gn', lines),
             MockFile('third_party/rust/chromium_crates_io/Cargo.toml', lines),
@@ -91,47 +108,62 @@ class VersionControlConflictsTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = mixed_files
         results = PRESUBMIT.CheckForVersionControlConflicts(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         # 3 conflict markers in each of the 3 first-party files = 9 errors.
         self.assertEqual(9, len(results[0].items))
         reported_paths = ' '.join(results[0].items)
         self.assertIn('chrome/browser/ui/foo.cc', reported_paths)
         self.assertIn('third_party/rust/vendor/v1/BUILD.gn', reported_paths)
-        self.assertIn('third_party/rust/chromium_crates_io/Cargo.toml',
-                      reported_paths)
+        self.assertIn(
+            'third_party/rust/chromium_crates_io/Cargo.toml', reported_paths
+        )
         self.assertNotIn('serde', reported_paths)
 
 
 class CheckCommonVendoredBypassTest(unittest.TestCase):
-
     def testVendoredCratesPathMatching(self):
         self.assertTrue(
             PRESUBMIT._IsVendoredCratesFile(
-                MockFile('third_party/rust/chromium_crates_io/vendor/foo.rs',
-                         [])))
+                MockFile(
+                    'third_party/rust/chromium_crates_io/vendor/foo.rs', []
+                )
+            )
+        )
         self.assertTrue(
             PRESUBMIT._IsVendoredCratesFile(
-                MockFile('third_party/rust/chromium_crates_io/vendor', [])))
+                MockFile('third_party/rust/chromium_crates_io/vendor', [])
+            )
+        )
         self.assertTrue(
             PRESUBMIT._IsVendoredCratesFile(
                 MockFile(
-                    'third_party\\rust\\chromium_crates_io\\vendor\\foo.rs',
-                    [])))
+                    'third_party\\rust\\chromium_crates_io\\vendor\\foo.rs', []
+                )
+            )
+        )
         self.assertTrue(
             PRESUBMIT._IsVendoredCratesFile(
-                MockFile('third_party/rust/other_store/vendor/bar.rs', [])))
+                MockFile('third_party/rust/other_store/vendor/bar.rs', [])
+            )
+        )
         # Crate named "vendor" is first-party code and must not match.
         self.assertFalse(
             PRESUBMIT._IsVendoredCratesFile(
-                MockFile('third_party/rust/vendor/v1/BUILD.gn', [])))
+                MockFile('third_party/rust/vendor/v1/BUILD.gn', [])
+            )
+        )
         self.assertFalse(
             PRESUBMIT._IsVendoredCratesFile(
-                MockFile('third_party/rust/chromium_crates_io/Cargo.toml',
-                         [])))
+                MockFile('third_party/rust/chromium_crates_io/Cargo.toml', [])
+            )
+        )
         self.assertFalse(
             PRESUBMIT._IsVendoredCratesFile(
-                MockFile('chrome/browser/ui/foo.cc', [])))
+                MockFile('chrome/browser/ui/foo.cc', [])
+            )
+        )
 
     def testCheckPatchFormattedBypassesVendoredCrates(self):
         mock_input_api = MockInputApi()
@@ -139,22 +171,26 @@ class CheckCommonVendoredBypassTest(unittest.TestCase):
             MockFile('chrome/browser/ui/foo.cc', ['int x = 1;']),
             MockFile(
                 'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs',
-                ['pub fn foo() {}']),
+                ['pub fn foo() {}'],
+            ),
         ]
         mock_input_api.canned_checks.CheckPatchFormatted = mock.Mock(
-            return_value=[])
+            return_value=[]
+        )
 
         PRESUBMIT.CheckPatchFormatted(mock_input_api, MockOutputApi())
 
         mock_input_api.canned_checks.CheckPatchFormatted.assert_called_once()
         call_args, call_kwargs = (
-            mock_input_api.canned_checks.CheckPatchFormatted.call_args)
+            mock_input_api.canned_checks.CheckPatchFormatted.call_args
+        )
         self.assertIs(call_args[0], mock_input_api)
         file_filter = call_kwargs.get('file_filter')
         self.assertIsNotNone(file_filter)
         self.assertTrue(file_filter(MockFile('chrome/browser/ui/foo.cc', [])))
         serde_path = (
-            'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs')
+            'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs'
+        )
         self.assertFalse(file_filter(MockFile(serde_path, [])))
 
     def testFunctionalCheckInclusiveLanguageBypass(self):
@@ -168,28 +204,31 @@ class CheckCommonVendoredBypassTest(unittest.TestCase):
         mock_input_api.files = [
             MockFile(
                 'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs',
-                ['let branch = "master";']),  # nocheck
+                ['let branch = "master";'],  # nocheck
+            ),
         ]
-        results = (presubmit_canned_checks.CheckInclusiveLanguage(
+        results = presubmit_canned_checks.CheckInclusiveLanguage(
             mock_input_api,
             MockOutputApi(),
             excluded_directories_relative_path=['exempt.txt'],
             non_inclusive_terms=PRESUBMIT._NON_INCLUSIVE_TERMS,
-            source_file_filter=lambda f: not PRESUBMIT._IsVendoredCratesFile(
-                f)))
+            source_file_filter=lambda f: not PRESUBMIT._IsVendoredCratesFile(f),
+        )
         self.assertEqual(0, len(results))
 
         mock_input_api.files = [
-            MockFile('chrome/browser/ui/foo.cc',
-                     ['const char* kBranch = "master";']),  # nocheck
+            MockFile(
+                'chrome/browser/ui/foo.cc',
+                ['const char* kBranch = "master";'],  # nocheck
+            ),
         ]
-        results_fp = (presubmit_canned_checks.CheckInclusiveLanguage(
+        results_fp = presubmit_canned_checks.CheckInclusiveLanguage(
             mock_input_api,
             MockOutputApi(),
             excluded_directories_relative_path=['exempt.txt'],
             non_inclusive_terms=PRESUBMIT._NON_INCLUSIVE_TERMS,
-            source_file_filter=lambda f: not PRESUBMIT._IsVendoredCratesFile(
-                f)))
+            source_file_filter=lambda f: not PRESUBMIT._IsVendoredCratesFile(f),
+        )
         self.assertEqual(1, len(results_fp))
 
     def testCheckCommonBypassesVendoredCrates(self):
@@ -198,42 +237,55 @@ class CheckCommonVendoredBypassTest(unittest.TestCase):
             MockFile('chrome/browser/ui/foo.cc', ['int x = 1;']),
             MockFile(
                 'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs',
-                ['pub fn foo() {}']),
+                ['pub fn foo() {}'],
+            ),
         ]
         mock_input_api.canned_checks.PanProjectChecks = mock.Mock(
-            return_value=[])
+            return_value=[]
+        )
         mock_input_api.canned_checks.CheckInclusiveLanguage = mock.Mock(
-            return_value=[])
+            return_value=[]
+        )
         mock_input_api.canned_checks.CheckChangeHasNoTabs = mock.Mock(
-            return_value=[])
+            return_value=[]
+        )
         mock_input_api.canned_checks.CheckOwnersDirMetadataExclusive = (
-            mock.Mock(return_value=[]))
+            mock.Mock(return_value=[])
+        )
         mock_input_api.canned_checks.CheckNoNewMetadataInOwners = mock.Mock(
-            return_value=[])
+            return_value=[]
+        )
         mock_input_api.canned_checks.CheckNewDEPSHooksHasRequiredReviewers = (
-            mock.Mock(return_value=[]))
-        mock_input_api.canned_checks.CheckValidHostsInDEPSOnUpload = (
-            mock.Mock(return_value=[]))
+            mock.Mock(return_value=[])
+        )
+        mock_input_api.canned_checks.CheckValidHostsInDEPSOnUpload = mock.Mock(
+            return_value=[]
+        )
 
         PRESUBMIT.CheckCommon(mock_input_api, MockOutputApi())
 
         mock_input_api.canned_checks.PanProjectChecks.assert_called_once()
         call_args, call_kwargs = (
-            mock_input_api.canned_checks.PanProjectChecks.call_args)
+            mock_input_api.canned_checks.PanProjectChecks.call_args
+        )
         self.assertIs(call_args[0], mock_input_api)
         excluded_paths = call_kwargs.get('excluded_paths')
         self.assertIn(PRESUBMIT._VENDORED_CRATES_PATH_RE, excluded_paths)
-        (mock_input_api.canned_checks.CheckInclusiveLanguage
-         .assert_called_once())
+        (
+            mock_input_api.canned_checks.CheckInclusiveLanguage.assert_called_once()
+        )
         call_args, call_kwargs = (
-            mock_input_api.canned_checks.CheckInclusiveLanguage.call_args)
+            mock_input_api.canned_checks.CheckInclusiveLanguage.call_args
+        )
         self.assertIs(call_args[0], mock_input_api)
         source_file_filter = call_kwargs.get('source_file_filter')
         self.assertIsNotNone(source_file_filter)
         self.assertTrue(
-            source_file_filter(MockFile('chrome/browser/ui/foo.cc', [])))
+            source_file_filter(MockFile('chrome/browser/ui/foo.cc', []))
+        )
         serde_path = (
-            'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs')
+            'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs'
+        )
         self.assertFalse(source_file_filter(MockFile(serde_path, [])))
 
     def testCheckGoogleSupportAnswerUrlBypassesVendoredCrates(self):
@@ -241,12 +293,16 @@ class CheckCommonVendoredBypassTest(unittest.TestCase):
         mock_input_api.files = [
             MockFile(
                 'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs',
-                ['support.google.com/chrome/answer/123']),
-            MockFile('chrome/browser/ui/foo.cc',
-                     ['support.google.com/chrome/answer/123']),
+                ['support.google.com/chrome/answer/123'],
+            ),
+            MockFile(
+                'chrome/browser/ui/foo.cc',
+                ['support.google.com/chrome/answer/123'],
+            ),
         ]
         results = PRESUBMIT.CheckGoogleSupportAnswerUrlOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertIn('chrome/browser/ui/foo.cc', results[0].items[0])
 
@@ -255,20 +311,22 @@ class CheckCommonVendoredBypassTest(unittest.TestCase):
         mock_input_api.files = [
             MockFile(
                 'third_party/rust/chromium_crates_io/vendor/serde/src/lib.rs',
-                ['// TODO(123): fix']),
-            MockFile('third_party/rust/other_store/vendor/foo/src/lib.rs',
-                     ['// TODO(456): fix']),
+                ['// TODO(123): fix'],
+            ),
+            MockFile(
+                'third_party/rust/other_store/vendor/foo/src/lib.rs',
+                ['// TODO(456): fix'],
+            ),
             MockFile('chrome/browser/ui/foo.cc', ['// TODO(789): fix']),
         ]
-        results = PRESUBMIT.CheckTodoBugReferences(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckTodoBugReferences(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertIn('chrome/browser/ui/foo.cc', results[0].items[0])
 
 
-
 class BadExtensionsTest(unittest.TestCase):
-
     def testBadRejFile(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -307,69 +365,96 @@ class BadExtensionsTest(unittest.TestCase):
 
 
 class CheckBuildConfigMacrosWithoutIncludeTest(unittest.TestCase):
-
     def testGoodFiles(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             # The build-config macros are allowed to be used in build_config.h
             # without including itself.
-            MockFile('build/build_config.h',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
-            MockFile('other/path/foo.cc', [
-                '#include "build/build_config.h"',
-                '#if defined(COMPILER_GCC)',
-            ]),
-            MockFile('other/path/foo.h', [
-                '#include "build/build_config.h"',
-                '#if defined(COMPILER_GCC)',
-            ]),
+            MockFile(
+                'build/build_config.h',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
+            MockFile(
+                'other/path/foo.cc',
+                [
+                    '#include "build/build_config.h"',
+                    '#if defined(COMPILER_GCC)',
+                ],
+            ),
+            MockFile(
+                'other/path/foo.h',
+                [
+                    '#include "build/build_config.h"',
+                    '#if defined(COMPILER_GCC)',
+                ],
+            ),
             # Primary header includes build_config.h.
             MockFile('other/path/bar.h', ['#include "build/build_config.h"']),
-            MockFile('other/path/bar.cc',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
+            MockFile(
+                'other/path/bar.cc', ['// comment', '#if defined(COMPILER_GCC)']
+            ),
             # Third-party libraries (except Blink) are excluded.
-            MockFile('third_party/foo/foo.h',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
-            MockFile('third_party/foo/foo.cc',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
-            MockFile('ios/third_party/foo/foo.h',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
-            MockFile('ios/third_party/foo/foo.cc',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
+            MockFile(
+                'third_party/foo/foo.h',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
+            MockFile(
+                'third_party/foo/foo.cc',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
+            MockFile(
+                'ios/third_party/foo/foo.h',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
+            MockFile(
+                'ios/third_party/foo/foo.cc',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
             # Non-C++ files are not checked.
-            MockFile('other/path/not_checked.txt',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
+            MockFile(
+                'other/path/not_checked.txt',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
         ]
         results = PRESUBMIT.CheckBuildConfigMacrosWithoutInclude(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testBadFiles(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('other/path/foo.h',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
-            MockFile('other/path/foo.cc',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
+            MockFile(
+                'other/path/foo.h', ['// comment', '#if defined(COMPILER_GCC)']
+            ),
+            MockFile(
+                'other/path/foo.cc', ['// comment', '#if defined(COMPILER_GCC)']
+            ),
             # Blink is not excluded, despite being in third-party.
-            MockFile('third_party/blink/foo.h',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
-            MockFile('third_party/blink/foo.cc',
-                     ['// comment', '#if defined(COMPILER_GCC)']),
+            MockFile(
+                'third_party/blink/foo.h',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
+            MockFile(
+                'third_party/blink/foo.cc',
+                ['// comment', '#if defined(COMPILER_GCC)'],
+            ),
         ]
         results = PRESUBMIT.CheckBuildConfigMacrosWithoutInclude(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertIn('other/path/foo.h:1 COMPILER_GCC', results[0].message)
         self.assertIn('other/path/foo.cc:1 COMPILER_GCC', results[0].message)
-        self.assertIn('third_party/blink/foo.h:1 COMPILER_GCC',
-                      results[0].message)
-        self.assertIn('third_party/blink/foo.cc:1 COMPILER_GCC',
-                      results[0].message)
+        self.assertIn(
+            'third_party/blink/foo.h:1 COMPILER_GCC', results[0].message
+        )
+        self.assertIn(
+            'third_party/blink/foo.cc:1 COMPILER_GCC', results[0].message
+        )
 
 
 class CheckForSuperfluousStlIncludesInHeadersTest(unittest.TestCase):
-
     def testGoodFiles(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -377,23 +462,30 @@ class CheckForSuperfluousStlIncludesInHeadersTest(unittest.TestCase):
             # to which header.
             MockFile('other/path/foo.h', ['#include <string>', 'std::vector']),
             # The check is not smart enough to do IWYU.
-            MockFile('other/path/bar.h',
-                     ['#include "base/check.h"', 'std::vector']),
-            MockFile('other/path/qux.h',
-                     ['#include "base/stl_util.h"', 'foobar']),
-            MockFile('other/path/baz.h',
-                     ['#include "set/vector.h"', 'bazzab']),
+            MockFile(
+                'other/path/bar.h', ['#include "base/check.h"', 'std::vector']
+            ),
+            MockFile(
+                'other/path/qux.h', ['#include "base/stl_util.h"', 'foobar']
+            ),
+            MockFile('other/path/baz.h', ['#include "set/vector.h"', 'bazzab']),
             # Third-party libraries (except Blink) are excluded.
-            MockFile('third_party/foo/foo.h',
-                     ['#include <vector>', 'no_std_namespace']),
-            MockFile('ios/third_party/foo/foo.h',
-                     ['#include <vector>', 'no_std_namespace']),
+            MockFile(
+                'third_party/foo/foo.h',
+                ['#include <vector>', 'no_std_namespace'],
+            ),
+            MockFile(
+                'ios/third_party/foo/foo.h',
+                ['#include <vector>', 'no_std_namespace'],
+            ),
             # The check is only for header files.
-            MockFile('other/path/not_checked.cc',
-                     ['#include <vector>', 'bazbaz']),
+            MockFile(
+                'other/path/not_checked.cc', ['#include <vector>', 'bazbaz']
+            ),
         ]
         results = PRESUBMIT.CheckForSuperfluousStlIncludesInHeaders(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testBadFiles(self):
@@ -402,22 +494,26 @@ class CheckForSuperfluousStlIncludesInHeadersTest(unittest.TestCase):
             MockFile('other/path/foo.h', ['#include <vector>', 'vector']),
             MockFile(
                 'other/path/bar.h',
-                ['#include <limits>', '#include <set>', 'no_std_namespace']),
+                ['#include <limits>', '#include <set>', 'no_std_namespace'],
+            ),
             # Blink is not excluded, despite being in third-party.
-            MockFile('third_party/blink/foo.h',
-                     ['#include <vector>', 'no_std_namespace']),
+            MockFile(
+                'third_party/blink/foo.h',
+                ['#include <vector>', 'no_std_namespace'],
+            ),
         ]
         results = PRESUBMIT.CheckForSuperfluousStlIncludesInHeaders(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertIn('foo.h: Includes STL', results[0].message)
         self.assertIn('bar.h: Includes STL', results[0].message)
-        self.assertIn('third_party/blink/foo.h: Includes STL',
-                      results[0].message)
+        self.assertIn(
+            'third_party/blink/foo.h: Includes STL', results[0].message
+        )
 
 
 class CheckSingletonInHeadersTest(unittest.TestCase):
-
     def testSingletonInArbitraryHeader(self):
         diff_singleton_h = [
             'base::subtle::AtomicWord '
@@ -425,7 +521,7 @@ class CheckSingletonInHeadersTest(unittest.TestCase):
         ]
         diff_foo_h = [
             '// base::Singleton<Foo> in comment.',
-            'friend class base::Singleton<Foo>'
+            'friend class base::Singleton<Foo>',
         ]
         diff_foo2_h = ['  //Foo* bar = base::Singleton<Foo>::get();']
         diff_bad_h = ['Foo* foo = base::Singleton<Foo>::get();']
@@ -434,10 +530,11 @@ class CheckSingletonInHeadersTest(unittest.TestCase):
             MockAffectedFile('base/memory/singleton.h', diff_singleton_h),
             MockAffectedFile('foo.h', diff_foo_h),
             MockAffectedFile('foo2.h', diff_foo2_h),
-            MockAffectedFile('bad.h', diff_bad_h)
+            MockAffectedFile('bad.h', diff_bad_h),
         ]
-        warnings = PRESUBMIT.CheckSingletonInHeaders(mock_input_api,
-                                                     MockOutputApi())
+        warnings = PRESUBMIT.CheckSingletonInHeaders(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertEqual(1, len(warnings[0].items))
         self.assertEqual('error', warnings[0].type)
@@ -447,26 +544,27 @@ class CheckSingletonInHeadersTest(unittest.TestCase):
         diff_cc = ['Foo* foo = base::Singleton<Foo>::get();']
         mock_input_api = MockInputApi()
         mock_input_api.files = [MockAffectedFile('some/path/foo.cc', diff_cc)]
-        warnings = PRESUBMIT.CheckSingletonInHeaders(mock_input_api,
-                                                     MockOutputApi())
+        warnings = PRESUBMIT.CheckSingletonInHeaders(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
 
 class DeprecatedOSMacroNamesTest(unittest.TestCase):
-
     def testDeprecatedOSMacroNames(self):
         lines = [
-            '#if defined(OS_WIN)', ' #elif defined(OS_WINDOW)',
-            ' # if defined(OS_MAC) || defined(OS_CHROME)'
+            '#if defined(OS_WIN)',
+            ' #elif defined(OS_WINDOW)',
+            ' # if defined(OS_MAC) || defined(OS_CHROME)',
         ]
         errors = PRESUBMIT._CheckForDeprecatedOSMacrosInFile(
-            MockInputApi(), MockFile('some/path/foo_platform.cc', lines))
+            MockInputApi(), MockFile('some/path/foo_platform.cc', lines)
+        )
         self.assertEqual(len(lines) + 1, len(errors))
         self.assertIn(':1: defined(OS_WIN) -> BUILDFLAG(IS_WIN)', errors[0])
 
 
 class InvalidIfDefinedMacroNamesTest(unittest.TestCase):
-
     def testInvalidIfDefinedMacroNames(self):
         lines = [
             '#if defined(TARGET_IPHONE_SIMULATOR)',
@@ -477,129 +575,174 @@ class InvalidIfDefinedMacroNamesTest(unittest.TestCase):
             ' # ifdef TARGET_IPHONE_SIMULATOR',
             '# if defined(VALID) || defined(TARGET_IPHONE_SIMULATOR)',
             '# else  // defined(TARGET_IPHONE_SIMULATOR)',
-            '#endif  // defined(TARGET_IPHONE_SIMULATOR)'
+            '#endif  // defined(TARGET_IPHONE_SIMULATOR)',
         ]
         errors = PRESUBMIT._CheckForInvalidIfDefinedMacrosInFile(
-            MockInputApi(), MockFile('some/path/source.mm', lines))
+            MockInputApi(), MockFile('some/path/source.mm', lines)
+        )
         self.assertEqual(len(lines), len(errors))
 
     def testValidIfDefinedMacroNames(self):
         lines = [
-            '#if defined(FOO)', '#ifdef BAR', '#if TARGET_IPHONE_SIMULATOR'
+            '#if defined(FOO)',
+            '#ifdef BAR',
+            '#if TARGET_IPHONE_SIMULATOR',
         ]
         errors = PRESUBMIT._CheckForInvalidIfDefinedMacrosInFile(
-            MockInputApi(), MockFile('some/path/source.cc', lines))
+            MockInputApi(), MockFile('some/path/source.cc', lines)
+        )
         self.assertEqual(0, len(errors))
 
 
 class CheckNoUNIT_TESTInSourceFilesTest(unittest.TestCase):
-
     def testUnitTestMacros(self):
         lines = [
-            '#if defined(UNIT_TEST)', '#if defined UNIT_TEST',
-            '#if !defined(UNIT_TEST)', '#elif defined(UNIT_TEST)',
-            '#ifdef UNIT_TEST', ' # ifdef UNIT_TEST', '#ifndef UNIT_TEST',
+            '#if defined(UNIT_TEST)',
+            '#if defined UNIT_TEST',
+            '#if !defined(UNIT_TEST)',
+            '#elif defined(UNIT_TEST)',
+            '#ifdef UNIT_TEST',
+            ' # ifdef UNIT_TEST',
+            '#ifndef UNIT_TEST',
             '# if defined(VALID) || defined(UNIT_TEST)',
             '# if defined(UNIT_TEST) && defined(VALID)',
-            '# else  // defined(UNIT_TEST)', '#endif  // defined(UNIT_TEST)'
+            '# else  // defined(UNIT_TEST)',
+            '#endif  // defined(UNIT_TEST)',
         ]
         errors = PRESUBMIT._CheckNoUNIT_TESTInFile(
-            MockInputApi(), MockFile('some/path/source.cc', lines))
+            MockInputApi(), MockFile('some/path/source.cc', lines)
+        )
         self.assertEqual(len(lines), len(errors))
 
     def testNotUnitTestMacros(self):
         lines = [
             '// Comment about "#if defined(UNIT_TEST)"',
             '/* Comment about #if defined(UNIT_TEST)" */',
-            '#ifndef UNIT_TEST_H', '#define UNIT_TEST_H',
-            '#ifndef TEST_UNIT_TEST', '#define TEST_UNIT_TEST',
-            '#if defined(_UNIT_TEST)', '#if defined(UNIT_TEST_)',
-            '#ifdef _UNIT_TEST', '#ifdef UNIT_TEST_', '#ifndef _UNIT_TEST',
-            '#ifndef UNIT_TEST_'
+            '#ifndef UNIT_TEST_H',
+            '#define UNIT_TEST_H',
+            '#ifndef TEST_UNIT_TEST',
+            '#define TEST_UNIT_TEST',
+            '#if defined(_UNIT_TEST)',
+            '#if defined(UNIT_TEST_)',
+            '#ifdef _UNIT_TEST',
+            '#ifdef UNIT_TEST_',
+            '#ifndef _UNIT_TEST',
+            '#ifndef UNIT_TEST_',
         ]
         errors = PRESUBMIT._CheckNoUNIT_TESTInFile(
-            MockInputApi(), MockFile('some/path/source.cc', lines))
+            MockInputApi(), MockFile('some/path/source.cc', lines)
+        )
         self.assertEqual(0, len(errors))
 
 
 class CheckNoOzonePlatformMacrosInTestsTest(unittest.TestCase):
-
     def testWarning(self):
         test_files = [
-            MockFile('chrome/browser/foo_unittest.cc', [
-                '#if BUILDFLAG(SUPPORTS_OZONE_WAYLAND)',
-                '#endif',
-            ]),
-            MockFile('chrome/browser/bar_browsertest.cc', [
-                '#if BUILDFLAG(SUPPORTS_OZONE_X11)',
-                '#endif',
-            ]),
-            MockFile('content/test/baz_test.cc', [
-                'BUILDFLAG(SUPPORTS_OZONE_WAYLAND)',
-            ]),
+            MockFile(
+                'chrome/browser/foo_unittest.cc',
+                [
+                    '#if BUILDFLAG(SUPPORTS_OZONE_WAYLAND)',
+                    '#endif',
+                ],
+            ),
+            MockFile(
+                'chrome/browser/bar_browsertest.cc',
+                [
+                    '#if BUILDFLAG(SUPPORTS_OZONE_X11)',
+                    '#endif',
+                ],
+            ),
+            MockFile(
+                'content/test/baz_test.cc',
+                [
+                    'BUILDFLAG(SUPPORTS_OZONE_WAYLAND)',
+                ],
+            ),
         ]
         input_api = MockInputApi()
         input_api.InitFiles(test_files)
         warnings = PRESUBMIT.CheckNoOzonePlatformMacrosInTests(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertEqual('warning', warnings[0].type)
         self.assertEqual(3, len(warnings[0].items))
         self.assertIn(
             f'{os.path.normpath("chrome/browser/foo_unittest.cc")}:1',
-            warnings[0].items[0])
+            warnings[0].items[0],
+        )
         self.assertIn(
             f'{os.path.normpath("chrome/browser/bar_browsertest.cc")}:1',
-            warnings[0].items[1])
+            warnings[0].items[1],
+        )
         self.assertIn(
             f'{os.path.normpath("content/test/baz_test.cc")}:1',
-            warnings[0].items[2])
+            warnings[0].items[2],
+        )
 
     def testNoWarning(self):
         non_test_files = [
-            MockFile('chrome/browser/foo.cc', [
-                '#if BUILDFLAG(SUPPORTS_OZONE_WAYLAND)',
-                '#endif',
-            ]),
-            MockFile('ui/ozone/platform/wayland/wayland_window.cc', [
-                'SUPPORTS_OZONE_WAYLAND',
-            ]),
-            MockFile('chrome/browser/baz_unittest.cc', [
-                'SUPPORTS_OZONE_WAYLAND',
-            ]),
+            MockFile(
+                'chrome/browser/foo.cc',
+                [
+                    '#if BUILDFLAG(SUPPORTS_OZONE_WAYLAND)',
+                    '#endif',
+                ],
+            ),
+            MockFile(
+                'ui/ozone/platform/wayland/wayland_window.cc',
+                [
+                    'SUPPORTS_OZONE_WAYLAND',
+                ],
+            ),
+            MockFile(
+                'chrome/browser/baz_unittest.cc',
+                [
+                    'SUPPORTS_OZONE_WAYLAND',
+                ],
+            ),
         ]
         input_api = MockInputApi()
         input_api.InitFiles(non_test_files)
         warnings = PRESUBMIT.CheckNoOzonePlatformMacrosInTests(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testCleanTest(self):
         clean_test_files = [
-            MockFile('chrome/browser/foo_unittest.cc', [
-                '#if BUILDFLAG(IS_CHROMEOS)',
-                '#endif',
-            ]),
+            MockFile(
+                'chrome/browser/foo_unittest.cc',
+                [
+                    '#if BUILDFLAG(IS_CHROMEOS)',
+                    '#endif',
+                ],
+            ),
         ]
         input_api = MockInputApi()
         input_api.InitFiles(clean_test_files)
         warnings = PRESUBMIT.CheckNoOzonePlatformMacrosInTests(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
 
 class CheckEachPerfettoTestDataFileHasDepsEntry(unittest.TestCase):
-
     def testNewSha256FileNoDEPS(self):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('base/tracing/test/data_sha256/new.pftrace.sha256', []),
         ]
         results = PRESUBMIT.CheckEachPerfettoTestDataFileHasDepsEntry(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(
-            ('You must update the DEPS file when you update a .sha256 file '
-             'in base/tracing/test/data_sha256'), results[0].message)
+            (
+                'You must update the DEPS file when you update a .sha256 file '
+                'in base/tracing/test/data_sha256'
+            ),
+            results[0].message,
+        )
 
     def testNewSha256FileSuccess(self):
         input_api = MockInputApi()
@@ -619,13 +762,16 @@ class CheckEachPerfettoTestDataFileHasDepsEntry(unittest.TestCase):
                     },
                   }""".splitlines()
         input_api.files = [
-            MockFile('base/tracing/test/data_sha256/new.pftrace.sha256',
-                     ['a1b2c3f4']),
-            MockFile('DEPS', new_deps,
-                     ["deps={'src/base/tracing/test/data':{}}"]),
+            MockFile(
+                'base/tracing/test/data_sha256/new.pftrace.sha256', ['a1b2c3f4']
+            ),
+            MockFile(
+                'DEPS', new_deps, ["deps={'src/base/tracing/test/data':{}}"]
+            ),
         ]
         results = PRESUBMIT.CheckEachPerfettoTestDataFileHasDepsEntry(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testNewSha256FileWrongSha256(self):
@@ -645,20 +791,26 @@ class CheckEachPerfettoTestDataFileHasDepsEntry(unittest.TestCase):
                       'dep_type': 'gcs'
                     },
                   }""".splitlines()
-        f = MockFile('base/tracing/test/data_sha256/new.pftrace.sha256',
-                     ['a1b2c3f4'])
+        f = MockFile(
+            'base/tracing/test/data_sha256/new.pftrace.sha256', ['a1b2c3f4']
+        )
         input_api.files = [
             f,
-            MockFile('DEPS', new_deps,
-                     ["deps={'src/base/tracing/test/data':{}}"]),
+            MockFile(
+                'DEPS', new_deps, ["deps={'src/base/tracing/test/data':{}}"]
+            ),
         ]
         results = PRESUBMIT.CheckEachPerfettoTestDataFileHasDepsEntry(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(
-            ('No corresponding DEPS entry found for %s. '
-             'Run `base/tracing/test/test_data.py get_deps --filepath %s` '
-             'to generate the DEPS entry.' % (f.LocalPath(), f.LocalPath())),
-            results[0].message)
+            (
+                'No corresponding DEPS entry found for %s. '
+                'Run `base/tracing/test/test_data.py get_deps --filepath %s` '
+                'to generate the DEPS entry.' % (f.LocalPath(), f.LocalPath())
+            ),
+            results[0].message,
+        )
 
     def testDeleteSha256File(self):
         input_api = MockInputApi()
@@ -677,18 +829,26 @@ class CheckEachPerfettoTestDataFileHasDepsEntry(unittest.TestCase):
                       'dep_type': 'gcs'
                     },
                   }""".splitlines()
-        f = MockFile('base/tracing/test/data_sha256/new.pftrace.sha256', [],
-                     ['a1b2c3f4'],
-                     action='D')
+        f = MockFile(
+            'base/tracing/test/data_sha256/new.pftrace.sha256',
+            [],
+            ['a1b2c3f4'],
+            action='D',
+        )
         input_api.files = [
             f,
             MockFile('DEPS', old_deps, old_deps),
         ]
         results = PRESUBMIT.CheckEachPerfettoTestDataFileHasDepsEntry(
-            input_api, MockOutputApi())
-        self.assertEqual((
-            'You deleted %s so you must also remove the corresponding DEPS entry.'
-            % f.LocalPath()), results[0].message)
+            input_api, MockOutputApi()
+        )
+        self.assertEqual(
+            (
+                'You deleted %s so you must also remove the corresponding DEPS entry.'
+                % f.LocalPath()
+            ),
+            results[0].message,
+        )
 
     def testDeleteSha256Success(self):
         input_api = MockInputApi()
@@ -714,20 +874,23 @@ class CheckEachPerfettoTestDataFileHasDepsEntry(unittest.TestCase):
                       'dep_type': 'gcs'
                     },
                   }""".splitlines()
-        f = MockFile('base/tracing/test/data_sha256/new.pftrace.sha256', [],
-                     ['a1b2c3f4'],
-                     action='D')
+        f = MockFile(
+            'base/tracing/test/data_sha256/new.pftrace.sha256',
+            [],
+            ['a1b2c3f4'],
+            action='D',
+        )
         input_api.files = [
             f,
             MockFile('DEPS', new_deps, old_deps),
         ]
         results = PRESUBMIT.CheckEachPerfettoTestDataFileHasDepsEntry(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
-
     def setUp(self):
         self.input_api = input_api = MockInputApi()
         input_api.environ = {}
@@ -737,13 +900,20 @@ class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
         self.mockOwnersAndReviewers('owner', set(['reviewer']))
         self.mockListSubmodules([])
 
-    def calculate(self, old_include_rules, old_specific_include_rules,
-                  new_include_rules, new_specific_include_rules):
+    def calculate(
+        self,
+        old_include_rules,
+        old_specific_include_rules,
+        new_include_rules,
+        new_specific_include_rules,
+    ):
         return PRESUBMIT._CalculateAddedDeps(
-            os.path, 'include_rules = %r\nspecific_include_rules = %r' %
-            (old_include_rules, old_specific_include_rules),
-            'include_rules = %r\nspecific_include_rules = %r' %
-            (new_include_rules, new_specific_include_rules))
+            os.path,
+            'include_rules = %r\nspecific_include_rules = %r'
+            % (old_include_rules, old_specific_include_rules),
+            'include_rules = %r\nspecific_include_rules = %r'
+            % (new_include_rules, new_specific_include_rules),
+        )
 
     def testCalculateAddedDeps(self):
         old_include_rules = [
@@ -783,17 +953,24 @@ class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
             },
         }
 
-        expected = set([
-            os.path.join('chrome', 'DEPS'),
-            os.path.join('gpu', 'DEPS'),
-            os.path.join('components', 'DEPS'),
-            os.path.join('policy', 'DEPS'),
-            os.path.join('third_party', 'WebKit', 'DEPS'),
-        ])
+        expected = set(
+            [
+                os.path.join('chrome', 'DEPS'),
+                os.path.join('gpu', 'DEPS'),
+                os.path.join('components', 'DEPS'),
+                os.path.join('policy', 'DEPS'),
+                os.path.join('third_party', 'WebKit', 'DEPS'),
+            ]
+        )
         self.assertEqual(
             expected,
-            self.calculate(old_include_rules, old_specific_include_rules,
-                           new_include_rules, new_specific_include_rules))
+            self.calculate(
+                old_include_rules,
+                old_specific_include_rules,
+                new_include_rules,
+                new_specific_include_rules,
+            ),
+        )
 
     def testCalculateAddedDepsIgnoresPermutations(self):
         old_include_rules = [
@@ -805,17 +982,19 @@ class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
             '+base',
         ]
         self.assertEqual(
-            set(), self.calculate(old_include_rules, {}, new_include_rules,
-                                  {}))
+            set(), self.calculate(old_include_rules, {}, new_include_rules, {})
+        )
 
     def testFindAddedDepsThatRequireReview(self):
         caring = ['new_usages_require_review = True']
-        self.input_api.InitFiles([
-            MockAffectedFile('cares/DEPS', caring),
-            MockAffectedFile('cares/inherits/DEPS', []),
-            MockAffectedFile('willynilly/DEPS', []),
-            MockAffectedFile('willynilly/butactually/DEPS', caring),
-        ])
+        self.input_api.InitFiles(
+            [
+                MockAffectedFile('cares/DEPS', caring),
+                MockAffectedFile('cares/inherits/DEPS', []),
+                MockAffectedFile('willynilly/DEPS', []),
+                MockAffectedFile('willynilly/butactually/DEPS', caring),
+            ]
+        )
 
         expected = {
             'cares': True,
@@ -827,7 +1006,8 @@ class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
             'willynilly/butactually/sub': True,
         }
         results = PRESUBMIT._FindAddedDepsThatRequireReview(
-            self.input_api, set(expected))
+            self.input_api, set(expected)
+        )
         actual = {k: k in results for k in expected}
         self.assertEqual(expected, actual)
 
@@ -852,7 +1032,6 @@ class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
             return ['eng1', 'eng2', 'eng3']
 
     class fakeGerrit(object):
-
         def IsOwnersOverrideApproved(self, issue):
             return False
 
@@ -871,37 +1050,48 @@ class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
         self.input_api.ListSubmodules = mock
 
     def testApprovedAdditionalDep(self):
-        self.input_api.InitFiles([
-            MockAffectedFile('pdf/DEPS',
-                             ['include_rules=["+v8/123", "+foo/bar"]']),
-            MockAffectedFile('v8/DEPS', ['new_usages_require_review=True']),
-            # Check that we ignore "DEPS" directories. Note there are real cases
-            # of directories named "deps/" and, especially for case-insensitive file
-            # systems we should prevent these from being considered.
-            MockAffectedFile('foo/bar/DEPS/boofar', ['boofar file contents']),
-        ])
+        self.input_api.InitFiles(
+            [
+                MockAffectedFile(
+                    'pdf/DEPS', ['include_rules=["+v8/123", "+foo/bar"]']
+                ),
+                MockAffectedFile('v8/DEPS', ['new_usages_require_review=True']),
+                # Check that we ignore "DEPS" directories. Note there are real cases
+                # of directories named "deps/" and, especially for case-insensitive file
+                # systems we should prevent these from being considered.
+                MockAffectedFile(
+                    'foo/bar/DEPS/boofar', ['boofar file contents']
+                ),
+            ]
+        )
 
         # mark the additional dep as approved.
         os_path = self.input_api.os_path
         self.input_api.owners_client.mockGetFilesApprovalStatus(
-            {os_path.join('v8/123', 'DEPS'): self.FakeOwnersClient.APPROVED})
+            {os_path.join('v8/123', 'DEPS'): self.FakeOwnersClient.APPROVED}
+        )
         results = PRESUBMIT.CheckAddedDepsHaveTargetApprovals(
-            self.input_api, MockOutputApi())
+            self.input_api, MockOutputApi()
+        )
         # Then, the check should pass.
         self.assertEqual([], results)
 
     def testUnapprovedAdditionalDep(self):
-        self.input_api.InitFiles([
-            MockAffectedFile('pdf/DEPS', ['include_rules=["+v8/123"]']),
-            MockAffectedFile('v8/DEPS', ['new_usages_require_review=True']),
-        ])
+        self.input_api.InitFiles(
+            [
+                MockAffectedFile('pdf/DEPS', ['include_rules=["+v8/123"]']),
+                MockAffectedFile('v8/DEPS', ['new_usages_require_review=True']),
+            ]
+        )
 
         # pending.
         os_path = self.input_api.os_path
         self.input_api.owners_client.mockGetFilesApprovalStatus(
-            {os_path.join('v8/123', 'DEPS'): self.FakeOwnersClient.PENDING})
+            {os_path.join('v8/123', 'DEPS'): self.FakeOwnersClient.PENDING}
+        )
         results = PRESUBMIT.CheckAddedDepsHaveTargetApprovals(
-            self.input_api, MockOutputApi())
+            self.input_api, MockOutputApi()
+        )
         # the check should fail
         self.assertIn('You need LGTM', results[0].message)
         self.assertIn('+v8/123', results[0].message)
@@ -909,18 +1099,21 @@ class CheckAddedDepsHaveTestApprovalsTest(unittest.TestCase):
         # unless the added dep is from a submodule.
         self.mockListSubmodules(['v8'])
         results = PRESUBMIT.CheckAddedDepsHaveTargetApprovals(
-            self.input_api, MockOutputApi())
+            self.input_api, MockOutputApi()
+        )
         self.assertEqual([], results)
 
 
 class JSONParsingTest(unittest.TestCase):
-
     def testSuccess(self):
         input_api = MockInputApi()
         filename = 'valid_json.json'
         contents = [
-            '// This is a comment.', '{', '  "key1": ["value1", "value2"],',
-            '  "key2": 3  // This is an inline comment.', '}'
+            '// This is a comment.',
+            '{',
+            '  "key1": ["value1", "value2"],',
+            '  "key2": 3  // This is an inline comment.',
+            '}',
         ]
         input_api.files = [MockFile(filename, contents)]
         original_sys_path = list(sys.path)
@@ -931,18 +1124,25 @@ class JSONParsingTest(unittest.TestCase):
         input_api = MockInputApi()
         test_data = [
             ('invalid_json_1.json', ['{ x }'], ['Expecting property name']),
-            ('invalid_json_2.json', ['// Hello world!', '{ "hello": "world }'],
-             ['Unterminated string starting at:']),
+            (
+                'invalid_json_2.json',
+                ['// Hello world!', '{ "hello": "world }'],
+                ['Unterminated string starting at:'],
+            ),
             (
                 'invalid_json_3.json',
                 ['{ "a": "b", "c": "d", }'],
                 # Different errors depending on Python version.
                 [
                     'Illegal trailing comma before end of object',
-                    'Expecting property name'
-                ]),
-            ('invalid_json_4.json', ['{ "a": "b" "c": "d" }'],
-             ["Expecting ',' delimiter:"]),
+                    'Expecting property name',
+                ],
+            ),
+            (
+                'invalid_json_4.json',
+                ['{ "a": "b" "c": "d" }'],
+                ["Expecting ',' delimiter:"],
+            ),
         ]
 
         input_api.files = [
@@ -950,42 +1150,50 @@ class JSONParsingTest(unittest.TestCase):
             for (filename, contents, _) in test_data
         ]
 
-        for (filename, _, expected_errors) in test_data:
+        for filename, _, expected_errors in test_data:
             actual_error = PRESUBMIT._GetJSONParseError(input_api, filename)
             self.assertTrue(
                 any(e in str(actual_error) for e in expected_errors),
-                f'{filename}: "{expected_errors}" not found in "{actual_error}"'
+                f'{filename}: "{expected_errors}" not found in "{actual_error}"',
             )
 
     def testNoEatComments(self):
         input_api = MockInputApi()
         file_with_comments = 'file_with_comments.json'
         contents_with_comments = [
-            '// This is a comment.', '{', '  "key1": ["value1", "value2"],',
-            '  "key2": 3  // This is an inline comment.', '}'
+            '// This is a comment.',
+            '{',
+            '  "key1": ["value1", "value2"],',
+            '  "key2": 3  // This is an inline comment.',
+            '}',
         ]
         file_without_comments = 'file_without_comments.json'
         contents_without_comments = [
-            '{', '  "key1": ["value1", "value2"],', '  "key2": 3', '}'
+            '{',
+            '  "key1": ["value1", "value2"],',
+            '  "key2": 3',
+            '}',
         ]
         input_api.files = [
             MockFile(file_with_comments, contents_with_comments),
-            MockFile(file_without_comments, contents_without_comments)
+            MockFile(file_without_comments, contents_without_comments),
         ]
 
         self.assertIsNotNone(
             str(
-                PRESUBMIT._GetJSONParseError(input_api,
-                                             file_with_comments,
-                                             eat_comments=False)))
+                PRESUBMIT._GetJSONParseError(
+                    input_api, file_with_comments, eat_comments=False
+                )
+            )
+        )
         self.assertIsNone(
-            PRESUBMIT._GetJSONParseError(input_api,
-                                         file_without_comments,
-                                         eat_comments=False))
+            PRESUBMIT._GetJSONParseError(
+                input_api, file_without_comments, eat_comments=False
+            )
+        )
 
 
 class IDLParsingTest(unittest.TestCase):
-
     def setUp(self):
         self._temp_dir = tempfile.TemporaryDirectory()
 
@@ -1001,34 +1209,52 @@ class IDLParsingTest(unittest.TestCase):
 
     def _RunIDLParse(self, input_api, filename):
         output_api = MockOutputApi()
-        results = input_api.RunTests([
-            PRESUBMIT._GetIDLParseCommand(input_api, output_api,
-                                          {filename: filename})
-        ])
+        results = input_api.RunTests(
+            [
+                PRESUBMIT._GetIDLParseCommand(
+                    input_api, output_api, {filename: filename}
+                )
+            ]
+        )
         return results[0].message if results else None
 
     def testSuccess(self):
         input_api = MockInputApi()
         filename = 'valid_idl_basics.idl'
         contents = [
-            '// Tests a valid IDL file.', 'namespace idl_basics {',
-            '  enum EnumType {', '    name1,', '    name2', '  };', '',
-            '  dictionary MyType1 {', '    DOMString a;', '  };', '',
+            '// Tests a valid IDL file.',
+            'namespace idl_basics {',
+            '  enum EnumType {',
+            '    name1,',
+            '    name2',
+            '  };',
+            '',
+            '  dictionary MyType1 {',
+            '    DOMString a;',
+            '  };',
+            '',
             '  callback Callback1 = void();',
             '  callback Callback2 = void(long x);',
             '  callback Callback3 = void(MyType1 arg);',
-            '  callback Callback4 = void(EnumType type);', '',
-            '  interface Functions {', '    static void function1();',
+            '  callback Callback4 = void(EnumType type);',
+            '',
+            '  interface Functions {',
+            '    static void function1();',
             '    static void function2(long x);',
             '    static void function3(MyType1 arg);',
             '    static void function4(Callback1 cb);',
             '    static void function5(Callback2 cb);',
             '    static void function6(Callback3 cb);',
-            '    static void function7(Callback4 cb);', '  };', '',
-            '  interface Events {', '    static void onFoo1();',
+            '    static void function7(Callback4 cb);',
+            '  };',
+            '',
+            '  interface Events {',
+            '    static void onFoo1();',
             '    static void onFoo2(long x);',
             '    static void onFoo2(MyType1 arg);',
-            '    static void onFoo3(EnumType type);', '  };', '};'
+            '    static void onFoo3(EnumType type);',
+            '  };',
+            '};',
         ]
         full_path = self._WriteTempFile(filename, contents)
         self.assertIsNone(self._RunIDLParse(input_api, full_path))
@@ -1036,10 +1262,18 @@ class IDLParsingTest(unittest.TestCase):
     def testFailure(self):
         input_api = MockInputApi()
         test_data = [
-            ('invalid_idl_1.idl', [
-                '//', 'namespace test {', '  dictionary {', '    DOMString s;',
-                '  };', '};'
-            ], 'Unexpected "{" after keyword "dictionary".'),
+            (
+                'invalid_idl_1.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  dictionary {',
+                    '    DOMString s;',
+                    '  };',
+                    '};',
+                ],
+                'Unexpected "{" after keyword "dictionary".',
+            ),
             # TODO(yoz): Disabled because it causes the IDL parser to hang.
             # See crbug.com/363830.
             # ('invalid_idl_2.idl',
@@ -1050,46 +1284,104 @@ class IDLParsingTest(unittest.TestCase):
             #    '  };',
             #    '};'],
             #   'Unexpected symbol DOMString after symbol a.'),
-            ('invalid_idl_3.idl', [
-                '//', 'namespace test {', '  enum MissingComma {', '    name1',
-                '    name2', '  };', '};'
-            ], 'Unexpected symbol name2 after symbol name1.'),
-            ('invalid_idl_4.idl', [
-                '//', 'namespace test {', '  enum TrailingComma {',
-                '    name1,', '    name2,', '  };', '};'
-            ], 'Trailing comma in block.'),
-            ('invalid_idl_5.idl',
-             ['//', 'namespace test {', '  callback Callback1 = void(;',
-              '};'], 'Unexpected ";" after "(".'),
-            ('invalid_idl_6.idl', [
-                '//', 'namespace test {',
-                '  callback Callback1 = void(long );', '};'
-            ], 'Unexpected ")" after symbol long.'),
-            ('invalid_idl_7.idl', [
-                '//', 'namespace test {', '  interace Events {',
-                '    static void onFoo1();', '  };', '};'
-            ], 'Unexpected symbol Events after symbol interace.'),
-            ('invalid_idl_8.idl', [
-                '//', 'namespace test {', '  interface NotEvent {',
-                '    static void onFoo1();', '  };', '};'
-            ], 'Did not process Interface Interface(NotEvent)'),
-            ('invalid_idl_9.idl', [
-                '//', 'namespace test {', '  interface {',
-                '    static void function1();', '  };', '};'
-            ], 'Interface missing name.'),
-            ('invalid_idl_non_ascii.idl', [
-                '// Non-ascii \xa0 char', 'namespace test {};'
-            ], 'UnicodeEncodeError'),
+            (
+                'invalid_idl_3.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  enum MissingComma {',
+                    '    name1',
+                    '    name2',
+                    '  };',
+                    '};',
+                ],
+                'Unexpected symbol name2 after symbol name1.',
+            ),
+            (
+                'invalid_idl_4.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  enum TrailingComma {',
+                    '    name1,',
+                    '    name2,',
+                    '  };',
+                    '};',
+                ],
+                'Trailing comma in block.',
+            ),
+            (
+                'invalid_idl_5.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  callback Callback1 = void(;',
+                    '};',
+                ],
+                'Unexpected ";" after "(".',
+            ),
+            (
+                'invalid_idl_6.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  callback Callback1 = void(long );',
+                    '};',
+                ],
+                'Unexpected ")" after symbol long.',
+            ),
+            (
+                'invalid_idl_7.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  interace Events {',
+                    '    static void onFoo1();',
+                    '  };',
+                    '};',
+                ],
+                'Unexpected symbol Events after symbol interace.',
+            ),
+            (
+                'invalid_idl_8.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  interface NotEvent {',
+                    '    static void onFoo1();',
+                    '  };',
+                    '};',
+                ],
+                'Did not process Interface Interface(NotEvent)',
+            ),
+            (
+                'invalid_idl_9.idl',
+                [
+                    '//',
+                    'namespace test {',
+                    '  interface {',
+                    '    static void function1();',
+                    '  };',
+                    '};',
+                ],
+                'Interface missing name.',
+            ),
+            (
+                'invalid_idl_non_ascii.idl',
+                ['// Non-ascii \xa0 char', 'namespace test {};'],
+                'UnicodeEncodeError',
+            ),
         ]
 
         file_map = {}
-        for (filename, contents, _) in test_data:
+        for filename, contents, _ in test_data:
             full_path = self._WriteTempFile(filename, contents)
             file_map[full_path] = filename
 
         output_api = MockOutputApi()
         results = input_api.RunTests(
-            [PRESUBMIT._GetIDLParseCommand(input_api, output_api, file_map)])
+            [PRESUBMIT._GetIDLParseCommand(input_api, output_api, file_map)]
+        )
         self.assertEqual(len(test_data), len(results))
         for i, (_, _, expected_error) in enumerate(test_data):
             self.assertIn(expected_error, results[i].message)
@@ -1114,18 +1406,19 @@ class IDLParsingTest(unittest.TestCase):
         self._WriteTempFile(valid_path, valid_contents)
         self._WriteTempFile(invalid_path, invalid_contents)
         input_api.files = [
-            MockAffectedFile(valid_path,
-                             valid_contents,
-                             local_root=self._temp_dir.name),
-            MockAffectedFile(invalid_path,
-                             invalid_contents,
-                             local_root=self._temp_dir.name),
+            MockAffectedFile(
+                valid_path, valid_contents, local_root=self._temp_dir.name
+            ),
+            MockAffectedFile(
+                invalid_path, invalid_contents, local_root=self._temp_dir.name
+            ),
         ]
         results = PRESUBMIT.CheckIDLParseErrors(input_api, output_api)
         self.assertEqual(1, len(results))
         self.assertIn(invalid_path, results[0].message)
-        self.assertIn('Unexpected "{" after keyword "dictionary".',
-                      results[0].message)
+        self.assertIn(
+            'Unexpected "{" after keyword "dictionary".', results[0].message
+        )
 
     def testParseOutputMultiline(self):
         input_api = MockInputApi()
@@ -1137,7 +1430,8 @@ class IDLParsingTest(unittest.TestCase):
         cmd = PRESUBMIT._GetIDLParseCommand(input_api, output_api, file_map)
         self.assertEqual(
             'idl_schema: extensions/common/api/foo.idl, extensions/common/api/bar.idl',
-            cmd.name)
+            cmd.name,
+        )
         stderr = (
             'idl_schema warning: global initialization\n'
             '/abs/path/foo.idl: Syntax error on line 12\n'
@@ -1150,27 +1444,33 @@ class IDLParsingTest(unittest.TestCase):
         self.assertEqual(
             'idl_schema (unknown file): '
             'idl_schema warning: global initialization',
-            errors[0].message)
+            errors[0].message,
+        )
         self.assertEqual(
             'extensions/common/api/foo.idl could not be parsed: '
             'Syntax error on line 12',
-            errors[1].message)
+            errors[1].message,
+        )
         self.assertEqual(
             'extensions/common/api/foo.idl: unexpected token "interface"',
-            errors[2].message)
+            errors[2].message,
+        )
         self.assertEqual(
             'extensions/common/api/bar.idl could not be parsed: '
             'Missing semicolon',
-            errors[3].message)
+            errors[3].message,
+        )
         self.assertEqual(
             'extensions/common/api/bar.idl: expected ";" before "}"',
-            errors[4].message)
+            errors[4].message,
+        )
 
     def testParseOutputFailureFallback(self):
         input_api = MockInputApi()
         output_api = MockOutputApi()
-        cmd = PRESUBMIT._GetIDLParseCommand(input_api, output_api,
-                                            {'/path/foo.idl': 'foo.idl'})
+        cmd = PRESUBMIT._GetIDLParseCommand(
+            input_api, output_api, {'/path/foo.idl': 'foo.idl'}
+        )
         self.assertEqual('idl_schema: foo.idl', cmd.name)
         errors = cmd.output_parser(2, 'diagnostic stdout', '')
         self.assertEqual(1, len(errors))
@@ -1178,10 +1478,7 @@ class IDLParsingTest(unittest.TestCase):
         self.assertIn('stdout: diagnostic stdout', errors[0].message)
 
 
-
-
 class UserMetricsActionTest(unittest.TestCase):
-
     def testUserMetricsActionInActions(self):
         input_api = MockInputApi()
         file_with_user_action = 'file_with_user_action.cc'
@@ -1191,9 +1488,9 @@ class UserMetricsActionTest(unittest.TestCase):
             MockFile(file_with_user_action, contents_with_user_action)
         ]
 
-        self.assertEqual([],
-                         PRESUBMIT.CheckUserActionUpdate(
-                             input_api, MockOutputApi()))
+        self.assertEqual(
+            [], PRESUBMIT.CheckUserActionUpdate(input_api, MockOutputApi())
+        )
 
     def testUserMetricsActionNotAddedToActions(self):
         input_api = MockInputApi()
@@ -1208,10 +1505,14 @@ class UserMetricsActionTest(unittest.TestCase):
 
         output = PRESUBMIT.CheckUserActionUpdate(input_api, MockOutputApi())
         self.assertEqual(
-            ('File %s line %d: %s is missing in '
-             'tools/metrics/actions/actions.xml. Please run '
-             'tools/metrics/actions/extract_actions.py to update.' %
-             (file_with_user_action, 1, 'NotInActionsXml')), output[0].message)
+            (
+                'File %s line %d: %s is missing in '
+                'tools/metrics/actions/actions.xml. Please run '
+                'tools/metrics/actions/extract_actions.py to update.'
+                % (file_with_user_action, 1, 'NotInActionsXml')
+            ),
+            output[0].message,
+        )
 
     def testUserMetricsActionInTestFile(self):
         input_api = MockInputApi()
@@ -1224,13 +1525,12 @@ class UserMetricsActionTest(unittest.TestCase):
             MockFile(file_with_user_action, contents_with_user_action)
         ]
 
-        self.assertEqual([],
-                         PRESUBMIT.CheckUserActionUpdate(
-                             input_api, MockOutputApi()))
+        self.assertEqual(
+            [], PRESUBMIT.CheckUserActionUpdate(input_api, MockOutputApi())
+        )
 
 
 class PydepsNeedsUpdatingTest(unittest.TestCase):
-
     def setUp(self):
         mock_all_pydeps = ['A.pydeps', 'B.pydeps', 'D.pydeps']
         self.old_ALL_PYDEPS_FILES = PRESUBMIT._ALL_PYDEPS_FILES
@@ -1243,238 +1543,316 @@ class PydepsNeedsUpdatingTest(unittest.TestCase):
         PRESUBMIT._ALL_PYDEPS_FILES = self.old_ALL_PYDEPS_FILES
 
     def _RunCheck(self):
-        return PRESUBMIT.CheckPydepsNeedsUpdating(self.mock_input_api,
-                                                  self.mock_output_api)
+        return PRESUBMIT.CheckPydepsNeedsUpdating(
+            self.mock_input_api, self.mock_output_api
+        )
 
     def testAddedPydep(self):
-        self.mock_input_api.InitFiles([
-            MockAffectedFile('new.pydeps', [], action='A'),
-        ])
+        self.mock_input_api.InitFiles(
+            [
+                MockAffectedFile('new.pydeps', [], action='A'),
+            ]
+        )
 
         results = self._RunCheck()
         self.assertEqual(1, len(results))
         self.assertIn('PYDEPS_FILES', str(results[0]))
 
     def testPydepNotInSrc(self):
-        self.mock_input_api.InitFiles([
-            MockAffectedFile('new.pydeps', [], action='A'),
-        ])
+        self.mock_input_api.InitFiles(
+            [
+                MockAffectedFile('new.pydeps', [], action='A'),
+            ]
+        )
         self.mock_input_api.os_path.exists = lambda x: False
         results = self._RunCheck()
         self.assertEqual(0, len(results))
 
     def testRemovedPydep(self):
-        self.mock_input_api.InitFiles([
-            MockAffectedFile(PRESUBMIT._ALL_PYDEPS_FILES[0], [], action='D'),
-        ])
+        self.mock_input_api.InitFiles(
+            [
+                MockAffectedFile(
+                    PRESUBMIT._ALL_PYDEPS_FILES[0], [], action='D'
+                ),
+            ]
+        )
         results = self._RunCheck()
         self.assertEqual(1, len(results))
         self.assertIn('PYDEPS_FILES', str(results[0]))
 
 
 class IncludeGuardTest(unittest.TestCase):
-
     def testIncludeGuardChecks(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
         mock_input_api.files = [
-            MockAffectedFile('content/browser/thing/foo.h', [
-                '// Comment',
-                '#ifndef CONTENT_BROWSER_THING_FOO_H_',
-                '#define CONTENT_BROWSER_THING_FOO_H_',
-                'struct McBoatFace;',
-                '#endif  // CONTENT_BROWSER_THING_FOO_H_',
-            ]),
-            MockAffectedFile('content/browser/thing/bar.h', [
-                '#ifndef CONTENT_BROWSER_THING_BAR_H_',
-                '#define CONTENT_BROWSER_THING_BAR_H_',
-                'namespace content {',
-                '#endif  // CONTENT_BROWSER_THING_BAR_H_',
-                '}  // namespace content',
-            ]),
-            MockAffectedFile('content/browser/test1.h', [
-                'namespace content {',
-                '}  // namespace content',
-            ]),
-            MockAffectedFile('content\\browser\\win.h', [
-                '#ifndef CONTENT_BROWSER_WIN_H_',
-                '#define CONTENT_BROWSER_WIN_H_',
-                'struct McBoatFace;',
-                '#endif  // CONTENT_BROWSER_WIN_H_',
-            ]),
-            MockAffectedFile('content/browser/test2.h', [
-                '// Comment',
-                '#ifndef CONTENT_BROWSER_TEST2_H_',
-                'struct McBoatFace;',
-                '#endif  // CONTENT_BROWSER_TEST2_H_',
-            ]),
-            MockAffectedFile('content/browser/internal.h', [
-                '// Comment',
-                '#ifndef CONTENT_BROWSER_INTERNAL_H_',
-                '#define CONTENT_BROWSER_INTERNAL_H_',
-                '// Comment',
-                '#ifndef INTERNAL_CONTENT_BROWSER_INTERNAL_H_',
-                '#define INTERNAL_CONTENT_BROWSER_INTERNAL_H_',
-                'namespace internal {',
-                '}  // namespace internal',
-                '#endif  // INTERNAL_CONTENT_BROWSER_THING_BAR_H_',
-                'namespace content {',
-                '}  // namespace content',
-                '#endif  // CONTENT_BROWSER_THING_BAR_H_',
-            ]),
-            MockAffectedFile('content/browser/thing/foo.cc', [
-                '// This is a non-header.',
-            ]),
-            MockAffectedFile('content/browser/disabled.h', [
-                '// no-include-guard-because-multiply-included',
-                'struct McBoatFace;',
-            ]),
+            MockAffectedFile(
+                'content/browser/thing/foo.h',
+                [
+                    '// Comment',
+                    '#ifndef CONTENT_BROWSER_THING_FOO_H_',
+                    '#define CONTENT_BROWSER_THING_FOO_H_',
+                    'struct McBoatFace;',
+                    '#endif  // CONTENT_BROWSER_THING_FOO_H_',
+                ],
+            ),
+            MockAffectedFile(
+                'content/browser/thing/bar.h',
+                [
+                    '#ifndef CONTENT_BROWSER_THING_BAR_H_',
+                    '#define CONTENT_BROWSER_THING_BAR_H_',
+                    'namespace content {',
+                    '#endif  // CONTENT_BROWSER_THING_BAR_H_',
+                    '}  // namespace content',
+                ],
+            ),
+            MockAffectedFile(
+                'content/browser/test1.h',
+                [
+                    'namespace content {',
+                    '}  // namespace content',
+                ],
+            ),
+            MockAffectedFile(
+                'content\\browser\\win.h',
+                [
+                    '#ifndef CONTENT_BROWSER_WIN_H_',
+                    '#define CONTENT_BROWSER_WIN_H_',
+                    'struct McBoatFace;',
+                    '#endif  // CONTENT_BROWSER_WIN_H_',
+                ],
+            ),
+            MockAffectedFile(
+                'content/browser/test2.h',
+                [
+                    '// Comment',
+                    '#ifndef CONTENT_BROWSER_TEST2_H_',
+                    'struct McBoatFace;',
+                    '#endif  // CONTENT_BROWSER_TEST2_H_',
+                ],
+            ),
+            MockAffectedFile(
+                'content/browser/internal.h',
+                [
+                    '// Comment',
+                    '#ifndef CONTENT_BROWSER_INTERNAL_H_',
+                    '#define CONTENT_BROWSER_INTERNAL_H_',
+                    '// Comment',
+                    '#ifndef INTERNAL_CONTENT_BROWSER_INTERNAL_H_',
+                    '#define INTERNAL_CONTENT_BROWSER_INTERNAL_H_',
+                    'namespace internal {',
+                    '}  // namespace internal',
+                    '#endif  // INTERNAL_CONTENT_BROWSER_THING_BAR_H_',
+                    'namespace content {',
+                    '}  // namespace content',
+                    '#endif  // CONTENT_BROWSER_THING_BAR_H_',
+                ],
+            ),
+            MockAffectedFile(
+                'content/browser/thing/foo.cc',
+                [
+                    '// This is a non-header.',
+                ],
+            ),
+            MockAffectedFile(
+                'content/browser/disabled.h',
+                [
+                    '// no-include-guard-because-multiply-included',
+                    'struct McBoatFace;',
+                ],
+            ),
             # New files don't allow misspelled include guards.
-            MockAffectedFile('content/browser/spleling.h', [
-                '#ifndef CONTENT_BROWSER_SPLLEING_H_',
-                '#define CONTENT_BROWSER_SPLLEING_H_',
-                'struct McBoatFace;',
-                '#endif  // CONTENT_BROWSER_SPLLEING_H_',
-            ]),
+            MockAffectedFile(
+                'content/browser/spleling.h',
+                [
+                    '#ifndef CONTENT_BROWSER_SPLLEING_H_',
+                    '#define CONTENT_BROWSER_SPLLEING_H_',
+                    'struct McBoatFace;',
+                    '#endif  // CONTENT_BROWSER_SPLLEING_H_',
+                ],
+            ),
             # New files don't allow + in include guards.
-            MockAffectedFile('content/browser/foo+bar.h', [
-                '#ifndef CONTENT_BROWSER_FOO+BAR_H_',
-                '#define CONTENT_BROWSER_FOO+BAR_H_',
-                'struct McBoatFace;',
-                '#endif  // CONTENT_BROWSER_FOO+BAR_H_',
-            ]),
+            MockAffectedFile(
+                'content/browser/foo+bar.h',
+                [
+                    '#ifndef CONTENT_BROWSER_FOO+BAR_H_',
+                    '#define CONTENT_BROWSER_FOO+BAR_H_',
+                    'struct McBoatFace;',
+                    '#endif  // CONTENT_BROWSER_FOO+BAR_H_',
+                ],
+            ),
             # Old files allow misspelled include guards (for now).
-            MockAffectedFile('chrome/old.h', [
-                '// New contents',
-                '#ifndef CHROME_ODL_H_',
-                '#define CHROME_ODL_H_',
-                '#endif  // CHROME_ODL_H_',
-            ], [
-                '// Old contents',
-                '#ifndef CHROME_ODL_H_',
-                '#define CHROME_ODL_H_',
-                '#endif  // CHROME_ODL_H_',
-            ],
-                             action='M'),
+            MockAffectedFile(
+                'chrome/old.h',
+                [
+                    '// New contents',
+                    '#ifndef CHROME_ODL_H_',
+                    '#define CHROME_ODL_H_',
+                    '#endif  // CHROME_ODL_H_',
+                ],
+                [
+                    '// Old contents',
+                    '#ifndef CHROME_ODL_H_',
+                    '#define CHROME_ODL_H_',
+                    '#endif  // CHROME_ODL_H_',
+                ],
+                action='M',
+            ),
             # Using a Blink style include guard outside Blink is wrong.
-            MockAffectedFile('content/NotInBlink.h', [
-                '#ifndef NotInBlink_h',
-                '#define NotInBlink_h',
-                'struct McBoatFace;',
-                '#endif  // NotInBlink_h',
-            ]),
+            MockAffectedFile(
+                'content/NotInBlink.h',
+                [
+                    '#ifndef NotInBlink_h',
+                    '#define NotInBlink_h',
+                    'struct McBoatFace;',
+                    '#endif  // NotInBlink_h',
+                ],
+            ),
             # Using a Blink style include guard in Blink is no longer ok.
-            MockAffectedFile('third_party/blink/InBlink.h', [
-                '#ifndef InBlink_h',
-                '#define InBlink_h',
-                'struct McBoatFace;',
-                '#endif  // InBlink_h',
-            ]),
+            MockAffectedFile(
+                'third_party/blink/InBlink.h',
+                [
+                    '#ifndef InBlink_h',
+                    '#define InBlink_h',
+                    'struct McBoatFace;',
+                    '#endif  // InBlink_h',
+                ],
+            ),
             # Using a bad include guard in Blink is not ok.
-            MockAffectedFile('third_party/blink/AlsoInBlink.h', [
-                '#ifndef WrongInBlink_h',
-                '#define WrongInBlink_h',
-                'struct McBoatFace;',
-                '#endif  // WrongInBlink_h',
-            ]),
+            MockAffectedFile(
+                'third_party/blink/AlsoInBlink.h',
+                [
+                    '#ifndef WrongInBlink_h',
+                    '#define WrongInBlink_h',
+                    'struct McBoatFace;',
+                    '#endif  // WrongInBlink_h',
+                ],
+            ),
             # Using a bad include guard in Blink is not supposed to be accepted even
             # if it's an old file. However the current presubmit has accepted this
             # for a while.
-            MockAffectedFile('third_party/blink/StillInBlink.h', [
-                '// New contents',
-                '#ifndef AcceptedInBlink_h',
-                '#define AcceptedInBlink_h',
-                'struct McBoatFace;',
-                '#endif  // AcceptedInBlink_h',
-            ], [
-                '// Old contents',
-                '#ifndef AcceptedInBlink_h',
-                '#define AcceptedInBlink_h',
-                'struct McBoatFace;',
-                '#endif  // AcceptedInBlink_h',
-            ],
-                             action='M'),
+            MockAffectedFile(
+                'third_party/blink/StillInBlink.h',
+                [
+                    '// New contents',
+                    '#ifndef AcceptedInBlink_h',
+                    '#define AcceptedInBlink_h',
+                    'struct McBoatFace;',
+                    '#endif  // AcceptedInBlink_h',
+                ],
+                [
+                    '// Old contents',
+                    '#ifndef AcceptedInBlink_h',
+                    '#define AcceptedInBlink_h',
+                    'struct McBoatFace;',
+                    '#endif  // AcceptedInBlink_h',
+                ],
+                action='M',
+            ),
             # Using a non-Chromium include guard in third_party
             # (outside blink) is accepted.
-            MockAffectedFile('third_party/foo/some_file.h', [
-                '#ifndef REQUIRED_RPCNDR_H_',
-                '#define REQUIRED_RPCNDR_H_',
-                'struct SomeFileFoo;',
-                '#endif  // REQUIRED_RPCNDR_H_',
-            ]),
+            MockAffectedFile(
+                'third_party/foo/some_file.h',
+                [
+                    '#ifndef REQUIRED_RPCNDR_H_',
+                    '#define REQUIRED_RPCNDR_H_',
+                    'struct SomeFileFoo;',
+                    '#endif  // REQUIRED_RPCNDR_H_',
+                ],
+            ),
             # Not having proper include guard in *_message_generator.h
             # for old IPC messages is allowed.
-            MockAffectedFile('content/common/content_message_generator.h', [
-                '#undef CONTENT_COMMON_FOO_MESSAGES_H_',
-                '#include "content/common/foo_messages.h"',
-                '#ifndef CONTENT_COMMON_FOO_MESSAGES_H_',
-                '#error "Failed to include content/common/foo_messages.h"',
-                '#endif',
-            ]),
-            MockAffectedFile('chrome/renderer/thing/qux.h', [
-                '// Comment',
-                '#ifndef CHROME_RENDERER_THING_QUX_H_',
-                '#define CHROME_RENDERER_THING_QUX_H_',
-                'struct Boaty;',
-                '#endif',
-            ]),
+            MockAffectedFile(
+                'content/common/content_message_generator.h',
+                [
+                    '#undef CONTENT_COMMON_FOO_MESSAGES_H_',
+                    '#include "content/common/foo_messages.h"',
+                    '#ifndef CONTENT_COMMON_FOO_MESSAGES_H_',
+                    '#error "Failed to include content/common/foo_messages.h"',
+                    '#endif',
+                ],
+            ),
+            MockAffectedFile(
+                'chrome/renderer/thing/qux.h',
+                [
+                    '// Comment',
+                    '#ifndef CHROME_RENDERER_THING_QUX_H_',
+                    '#define CHROME_RENDERER_THING_QUX_H_',
+                    'struct Boaty;',
+                    '#endif',
+                ],
+            ),
         ]
         msgs = PRESUBMIT.CheckForIncludeGuards(mock_input_api, mock_output_api)
         expected_fail_count = 10
         self.assertEqual(
-            expected_fail_count, len(msgs), 'Expected %d items, found %d: %s' %
-            (expected_fail_count, len(msgs), msgs))
+            expected_fail_count,
+            len(msgs),
+            'Expected %d items, found %d: %s'
+            % (expected_fail_count, len(msgs), msgs),
+        )
         self.assertEqual(msgs[0].items, ['content/browser/thing/bar.h'])
         self.assertEqual(
-            msgs[0].message, 'Include guard CONTENT_BROWSER_THING_BAR_H_ '
-            'not covering the whole file')
+            msgs[0].message,
+            'Include guard CONTENT_BROWSER_THING_BAR_H_ '
+            'not covering the whole file',
+        )
 
         self.assertIn('content/browser/test1.h', msgs[1].message)
-        self.assertIn('Recommended name: CONTENT_BROWSER_TEST1_H_',
-                      msgs[1].message)
+        self.assertIn(
+            'Recommended name: CONTENT_BROWSER_TEST1_H_', msgs[1].message
+        )
 
         self.assertEqual(msgs[2].items, ['content/browser/test2.h:3'])
         self.assertEqual(
-            msgs[2].message, 'Missing "#define CONTENT_BROWSER_TEST2_H_" for '
-            'include guard')
+            msgs[2].message,
+            'Missing "#define CONTENT_BROWSER_TEST2_H_" for include guard',
+        )
 
         self.assertIn('content/browser/internal.h', msgs[3].message)
         self.assertIn(
             'Recommended #endif comment: // CONTENT_BROWSER_INTERNAL_H_',
-            msgs[3].message)
+            msgs[3].message,
+        )
 
         self.assertEqual(msgs[4].items, ['content/browser/spleling.h:1'])
         self.assertEqual(
-            msgs[4].message, 'Header using the wrong include guard name '
-            'CONTENT_BROWSER_SPLLEING_H_')
+            msgs[4].message,
+            'Header using the wrong include guard name '
+            'CONTENT_BROWSER_SPLLEING_H_',
+        )
 
         self.assertIn('content/browser/foo+bar.h', msgs[5].message)
-        self.assertIn('Recommended name: CONTENT_BROWSER_FOO_BAR_H_',
-                      msgs[5].message)
+        self.assertIn(
+            'Recommended name: CONTENT_BROWSER_FOO_BAR_H_', msgs[5].message
+        )
 
         self.assertEqual(msgs[6].items, ['content/NotInBlink.h:1'])
         self.assertEqual(
-            msgs[6].message, 'Header using the wrong include guard name '
-            'NotInBlink_h')
+            msgs[6].message,
+            'Header using the wrong include guard name NotInBlink_h',
+        )
 
         self.assertEqual(msgs[7].items, ['third_party/blink/InBlink.h:1'])
         self.assertEqual(
-            msgs[7].message, 'Header using the wrong include guard name '
-            'InBlink_h')
+            msgs[7].message,
+            'Header using the wrong include guard name InBlink_h',
+        )
 
         self.assertEqual(msgs[8].items, ['third_party/blink/AlsoInBlink.h:1'])
         self.assertEqual(
-            msgs[8].message, 'Header using the wrong include guard name '
-            'WrongInBlink_h')
+            msgs[8].message,
+            'Header using the wrong include guard name WrongInBlink_h',
+        )
 
         self.assertIn('chrome/renderer/thing/qux.h', msgs[9].message)
         self.assertIn(
             'Recommended #endif comment: // CHROME_RENDERER_THING_QUX_H_',
-            msgs[9].message)
+            msgs[9].message,
+        )
 
 
 class AccessibilityRelnotesFieldTest(unittest.TestCase):
-
     def testRelnotesPresent(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
@@ -1488,10 +1866,13 @@ class AccessibilityRelnotesFieldTest(unittest.TestCase):
         ]
 
         msgs = PRESUBMIT.CheckAccessibilityRelnotesField(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            0, len(msgs),
-            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs))
+            0,
+            len(msgs),
+            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs),
+        )
 
     def testRelnotesMissingFromAccessibilityChange(self):
         mock_input_api = MockInputApi()
@@ -1500,15 +1881,18 @@ class AccessibilityRelnotesFieldTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile('some/file', ['']),
             MockAffectedFile('ui/accessibility/foo.bar', ['']),
-            MockAffectedFile('some/other/file', [''])
+            MockAffectedFile('some/other/file', ['']),
         ]
         mock_input_api.change.DescriptionText = lambda: 'Commit description'
 
         msgs = PRESUBMIT.CheckAccessibilityRelnotesField(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            1, len(msgs),
-            'Expected %d messages, found %d: %s' % (1, len(msgs), msgs))
+            1,
+            len(msgs),
+            'Expected %d messages, found %d: %s' % (1, len(msgs), msgs),
+        )
         self.assertIn("Missing 'AX-Relnotes:' field", msgs[0].message)
 
     # The relnotes footer is not required for changes which do not touch any
@@ -1519,15 +1903,18 @@ class AccessibilityRelnotesFieldTest(unittest.TestCase):
 
         mock_input_api.files = [
             MockAffectedFile('some/file', ['']),
-            MockAffectedFile('some/other/file', [''])
+            MockAffectedFile('some/other/file', ['']),
         ]
         mock_input_api.change.DescriptionText = lambda: 'Commit description'
 
         msgs = PRESUBMIT.CheckAccessibilityRelnotesField(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            0, len(msgs),
-            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs))
+            0,
+            len(msgs),
+            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs),
+        )
 
     # Test that our presubmit correctly raises an error for a set of known paths.
     def testExpectedPaths(self):
@@ -1555,11 +1942,14 @@ class AccessibilityRelnotesFieldTest(unittest.TestCase):
             mock_input_api.change.DescriptionText = lambda: 'Commit description'
 
             msgs = PRESUBMIT.CheckAccessibilityRelnotesField(
-                mock_input_api, mock_output_api)
+                mock_input_api, mock_output_api
+            )
             self.assertEqual(
-                1, len(msgs),
-                'Expected %d messages, found %d: %s, for file %s' %
-                (1, len(msgs), msgs, testFile))
+                1,
+                len(msgs),
+                'Expected %d messages, found %d: %s, for file %s'
+                % (1, len(msgs), msgs, testFile),
+            )
             self.assertIn("Missing 'AX-Relnotes:' field", msgs[0].message)
 
     # Test that AX-Relnotes field can appear in the commit description (as long
@@ -1572,14 +1962,18 @@ class AccessibilityRelnotesFieldTest(unittest.TestCase):
             MockAffectedFile('ui/accessibility/foo.bar', ['']),
         ]
         mock_input_api.change.DescriptionText = lambda: (
-            'Description:\n' +
-            'AX-Relnotes: solves all accessibility issues forever')
+            'Description:\n'
+            + 'AX-Relnotes: solves all accessibility issues forever'
+        )
 
         msgs = PRESUBMIT.CheckAccessibilityRelnotesField(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            0, len(msgs),
-            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs))
+            0,
+            len(msgs),
+            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs),
+        )
 
     # Test that we don't match AX-Relnotes if it appears in the middle of a line.
     def testRelnotesMustAppearAtBeginningOfLine(self):
@@ -1590,11 +1984,13 @@ class AccessibilityRelnotesFieldTest(unittest.TestCase):
             MockAffectedFile('ui/accessibility/foo.bar', ['']),
         ]
         mock_input_api.change.DescriptionText = lambda: (
-            'Description:\n' +
-            'This change has no AX-Relnotes: we should print a warning')
+            'Description:\n'
+            + 'This change has no AX-Relnotes: we should print a warning'
+        )
 
         msgs = PRESUBMIT.CheckAccessibilityRelnotesField(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertIn("Missing 'AX-Relnotes:' field", msgs[0].message)
 
     # Tests that the AX-Relnotes field can be lowercase and use a '=' in place
@@ -1607,41 +2003,49 @@ class AccessibilityRelnotesFieldTest(unittest.TestCase):
             MockAffectedFile('ui/accessibility/foo.bar', ['']),
         ]
         mock_input_api.change.DescriptionText = lambda: (
-            'Description:\n' +
-            'ax-relnotes= this is a valid format for accessibility relnotes')
+            'Description:\n'
+            + 'ax-relnotes= this is a valid format for accessibility relnotes'
+        )
 
         msgs = PRESUBMIT.CheckAccessibilityRelnotesField(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            0, len(msgs),
-            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs))
+            0,
+            len(msgs),
+            'Expected %d messages, found %d: %s' % (0, len(msgs), msgs),
+        )
 
 
 class AccessibilityAriaElementAttributeGettersTest(unittest.TestCase):
-
     # Test warning is surfaced for various possible uses of bad methods.
     def testMatchingLines(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockFile(
-                'third_party/blink/renderer/core/accessibility/ax_object.h', [
+                'third_party/blink/renderer/core/accessibility/ax_object.h',
+                [
                     '->getAttribute(html_names::kAriaCheckedAttr)',
                     'node->hasAttribute(html_names::kRoleAttr)',
                     '->FastHasAttribute(html_names::kAriaLabelAttr)',
                     '        .FastGetAttribute(html_names::kAriaCurrentAttr);',
                 ],
-                action='M'),
+                action='M',
+            ),
             MockFile(
-                'third_party/blink/renderer/core/accessibility/ax_table.cc', [
+                'third_party/blink/renderer/core/accessibility/ax_table.cc',
+                [
                     'bool result = node->hasAttribute(html_names::kFooAttr);',
                     'foo->getAttribute(html_names::kAriaInvalidValueAttr)',
                     'foo->GetAriaCurrentState(html_names::kAriaCurrentStateAttr)',
                 ],
-                action='M'),
+                action='M',
+            ),
         ]
 
         results = PRESUBMIT.CheckAccessibilityAriaElementAttributeGetters(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(5, len(results[0].items))
         self.assertIn('ax_object.h:1', results[0].items[0])
@@ -1649,22 +2053,28 @@ class AccessibilityAriaElementAttributeGettersTest(unittest.TestCase):
         self.assertIn('ax_object.h:3', results[0].items[2])
         self.assertIn('ax_object.h:4', results[0].items[3])
         self.assertIn('ax_table.cc:2', results[0].items[4])
-        self.assertIn('Please use ARIA-specific attribute access',
-                      results[0].message)
+        self.assertIn(
+            'Please use ARIA-specific attribute access', results[0].message
+        )
 
     # Test no warnings for files that are not accessibility related.
     def testNonMatchingFiles(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('content/browser/foobar/foo.cc',
-                     ['->getAttribute(html_names::kAriaCheckedAttr)'],
-                     action='M'),
-            MockFile('third_party/blink/renderer/core/foo.cc',
-                     ['node->hasAttribute(html_names::kRoleAttr)'],
-                     action='M'),
+            MockFile(
+                'content/browser/foobar/foo.cc',
+                ['->getAttribute(html_names::kAriaCheckedAttr)'],
+                action='M',
+            ),
+            MockFile(
+                'third_party/blink/renderer/core/foo.cc',
+                ['node->hasAttribute(html_names::kRoleAttr)'],
+                action='M',
+            ),
         ]
         results = PRESUBMIT.CheckAccessibilityAriaElementAttributeGetters(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     # Test no warning when methods are used with different attribute params.
@@ -1672,15 +2082,18 @@ class AccessibilityAriaElementAttributeGettersTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockFile(
-                'third_party/blink/renderer/core/accessibility/ax_object.h', [
+                'third_party/blink/renderer/core/accessibility/ax_object.h',
+                [
                     '->getAttribute(html_names::kCheckedAttr)',
                     '->hasAttribute(html_names::kIdAttr)',
                 ],
-                action='M')
+                action='M',
+            )
         ]
 
         results = PRESUBMIT.CheckAccessibilityAriaElementAttributeGetters(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     # Test no warning when attribute params are used for different methods.
@@ -1688,200 +2101,275 @@ class AccessibilityAriaElementAttributeGettersTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockFile(
-                'third_party/blink/renderer/core/accessibility/ax_object.cc', [
+                'third_party/blink/renderer/core/accessibility/ax_object.cc',
+                [
                     'foo(html_names::kAriaCheckedAttr)',
-                    'bar(html_names::kRoleAttr)'
+                    'bar(html_names::kRoleAttr)',
                 ],
-                action='M')
+                action='M',
+            )
         ]
 
         results = PRESUBMIT.CheckAccessibilityAriaElementAttributeGetters(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class AndroidDeprecatedTestAnnotationTest(unittest.TestCase):
-
     def testCheckAndroidTestAnnotationUsage(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
             MockAffectedFile('LalaLand.java', ['random stuff']),
-            MockAffectedFile('CorrectUsage.java', [
-                'import androidx.test.filters.LargeTest;',
-                'import androidx.test.filters.MediumTest;',
-                'import androidx.test.filters.SmallTest;',
-            ]),
-            MockAffectedFile('UsedDeprecatedLargeTestAnnotation.java', [
-                'import android.test.suitebuilder.annotation.LargeTest;',
-            ]),
-            MockAffectedFile('UsedDeprecatedMediumTestAnnotation.java', [
-                'import android.test.suitebuilder.annotation.MediumTest;',
-            ]),
-            MockAffectedFile('UsedDeprecatedSmallTestAnnotation.java', [
-                'import android.test.suitebuilder.annotation.SmallTest;',
-            ]),
-            MockAffectedFile('UsedDeprecatedSmokeAnnotation.java', [
-                'import android.test.suitebuilder.annotation.Smoke;',
-            ])
+            MockAffectedFile(
+                'CorrectUsage.java',
+                [
+                    'import androidx.test.filters.LargeTest;',
+                    'import androidx.test.filters.MediumTest;',
+                    'import androidx.test.filters.SmallTest;',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedDeprecatedLargeTestAnnotation.java',
+                [
+                    'import android.test.suitebuilder.annotation.LargeTest;',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedDeprecatedMediumTestAnnotation.java',
+                [
+                    'import android.test.suitebuilder.annotation.MediumTest;',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedDeprecatedSmallTestAnnotation.java',
+                [
+                    'import android.test.suitebuilder.annotation.SmallTest;',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedDeprecatedSmokeAnnotation.java',
+                [
+                    'import android.test.suitebuilder.annotation.Smoke;',
+                ],
+            ),
         ]
         msgs = PRESUBMIT._CheckAndroidTestAnnotationUsage(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            1, len(msgs),
-            'Expected %d items, found %d: %s' % (1, len(msgs), msgs))
+            1,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (1, len(msgs), msgs),
+        )
         self.assertEqual(
-            4, len(msgs[0].items), 'Expected %d items, found %d: %s' %
-            (4, len(msgs[0].items), msgs[0].items))
-        self.assertIn('UsedDeprecatedLargeTestAnnotation.java:1',
-                      msgs[0].items)
-        self.assertIn('UsedDeprecatedMediumTestAnnotation.java:1',
-                      msgs[0].items)
-        self.assertIn('UsedDeprecatedSmallTestAnnotation.java:1',
-                      msgs[0].items)
+            4,
+            len(msgs[0].items),
+            'Expected %d items, found %d: %s'
+            % (4, len(msgs[0].items), msgs[0].items),
+        )
+        self.assertIn('UsedDeprecatedLargeTestAnnotation.java:1', msgs[0].items)
+        self.assertIn(
+            'UsedDeprecatedMediumTestAnnotation.java:1', msgs[0].items
+        )
+        self.assertIn('UsedDeprecatedSmallTestAnnotation.java:1', msgs[0].items)
         self.assertIn('UsedDeprecatedSmokeAnnotation.java:1', msgs[0].items)
 
 
 class AndroidBannedImportTest(unittest.TestCase):
-
     def testCheckAndroidNoBannedImports(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         test_files = [
             MockAffectedFile('RandomStufff.java', ['random stuff']),
-            MockAffectedFile('NoBannedImports.java', [
-                'import androidx.test.filters.LargeTest;',
-                'import androidx.test.filters.MediumTest;',
-                'import androidx.test.filters.SmallTest;',
-            ]),
-            MockAffectedFile('BannedUri.java', [
-                'import java.net.URI;',
-            ]),
-            MockAffectedFile('BannedTargetApi.java', [
-                'import android.annotation.TargetApi;',
-            ]),
-            MockAffectedFile('BannedActivityTestRule.java', [
-                'import androidx.test.rule.ActivityTestRule;',
-            ]),
-            MockAffectedFile('BannedVectorDrawableCompat.java', [
-                'import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat;',
-            ])
+            MockAffectedFile(
+                'NoBannedImports.java',
+                [
+                    'import androidx.test.filters.LargeTest;',
+                    'import androidx.test.filters.MediumTest;',
+                    'import androidx.test.filters.SmallTest;',
+                ],
+            ),
+            MockAffectedFile(
+                'BannedUri.java',
+                [
+                    'import java.net.URI;',
+                ],
+            ),
+            MockAffectedFile(
+                'BannedTargetApi.java',
+                [
+                    'import android.annotation.TargetApi;',
+                ],
+            ),
+            MockAffectedFile(
+                'BannedActivityTestRule.java',
+                [
+                    'import androidx.test.rule.ActivityTestRule;',
+                ],
+            ),
+            MockAffectedFile(
+                'BannedVectorDrawableCompat.java',
+                [
+                    'import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat;',
+                ],
+            ),
         ]
         msgs = []
         for file in test_files:
             mock_input_api.files = [file]
             msgs.append(
-                PRESUBMIT.CheckNoBannedPatterns(mock_input_api,
-                                                mock_output_api))
+                PRESUBMIT.CheckNoBannedPatterns(mock_input_api, mock_output_api)
+            )
         self.assertEqual(0, len(msgs[0]))
         self.assertEqual(0, len(msgs[1]))
-        self.assertTrue(msgs[2][0].message.startswith(
-            textwrap.dedent("""\
+        self.assertTrue(
+            msgs[2][0].message.startswith(
+                textwrap.dedent("""\
       A banned pattern was used.
-          BannedUri.java:1:""")))
-        self.assertTrue(msgs[3][0].message.startswith(
-            textwrap.dedent("""\
+          BannedUri.java:1:""")
+            )
+        )
+        self.assertTrue(
+            msgs[3][0].message.startswith(
+                textwrap.dedent("""\
       A banned pattern was used.
-          BannedTargetApi.java:1:""")))
-        self.assertTrue(msgs[4][0].message.startswith(
-            textwrap.dedent("""\
+          BannedTargetApi.java:1:""")
+            )
+        )
+        self.assertTrue(
+            msgs[4][0].message.startswith(
+                textwrap.dedent("""\
       A banned pattern was used.
-          BannedActivityTestRule.java:1:""")))
-        self.assertTrue(msgs[5][0].message.startswith(
-            textwrap.dedent("""\
+          BannedActivityTestRule.java:1:""")
+            )
+        )
+        self.assertTrue(
+            msgs[5][0].message.startswith(
+                textwrap.dedent("""\
       A banned pattern was used.
-          BannedVectorDrawableCompat.java:1:""")))
+          BannedVectorDrawableCompat.java:1:""")
+            )
+        )
 
 
 class CheckNoDownstreamDepsTest(unittest.TestCase):
-
     def testInvalidDepFromUpstream(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
-            MockAffectedFile('BUILD.gn',
-                             ['deps = [', '   "//clank/target:test",', ']']),
-            MockAffectedFile('chrome/android/BUILD.gn',
-                             ['deps = [ "//clank/target:test" ]']),
+            MockAffectedFile(
+                'BUILD.gn', ['deps = [', '   "//clank/target:test",', ']']
+            ),
+            MockAffectedFile(
+                'chrome/android/BUILD.gn', ['deps = [ "//clank/target:test" ]']
+            ),
             MockAffectedFile(
                 'chrome/chrome_java_deps.gni',
-                ['java_deps = [', '   "//clank/target:test",', ']']),
+                ['java_deps = [', '   "//clank/target:test",', ']'],
+            ),
         ]
         mock_input_api.change.RepositoryRoot = lambda: 'chromium/src'
-        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(mock_input_api,
-                                                    mock_output_api)
+        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            1, len(msgs),
-            'Expected %d items, found %d: %s' % (1, len(msgs), msgs))
+            1,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (1, len(msgs), msgs),
+        )
         self.assertEqual(
-            3, len(msgs[0].items), 'Expected %d items, found %d: %s' %
-            (3, len(msgs[0].items), msgs[0].items))
-        self.assertTrue(any('BUILD.gn:2' in item for item in msgs[0].items),
-                        'BUILD.gn not found in errors')
+            3,
+            len(msgs[0].items),
+            'Expected %d items, found %d: %s'
+            % (3, len(msgs[0].items), msgs[0].items),
+        )
+        self.assertTrue(
+            any('BUILD.gn:2' in item for item in msgs[0].items),
+            'BUILD.gn not found in errors',
+        )
         self.assertTrue(
             any('chrome/android/BUILD.gn:1' in item for item in msgs[0].items),
-            'chrome/android/BUILD.gn:1 not found in errors')
+            'chrome/android/BUILD.gn:1 not found in errors',
+        )
         self.assertTrue(
-            any('chrome/chrome_java_deps.gni:2' in item
-                for item in msgs[0].items),
-            'chrome/chrome_java_deps.gni:2 not found in errors')
+            any(
+                'chrome/chrome_java_deps.gni:2' in item
+                for item in msgs[0].items
+            ),
+            'chrome/chrome_java_deps.gni:2 not found in errors',
+        )
 
     def testAllowsComments(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
-            MockAffectedFile('BUILD.gn', [
-                '# real implementation in //clank/target:test',
-            ]),
+            MockAffectedFile(
+                'BUILD.gn',
+                [
+                    '# real implementation in //clank/target:test',
+                ],
+            ),
         ]
         mock_input_api.change.RepositoryRoot = lambda: 'chromium/src'
-        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(mock_input_api,
-                                                    mock_output_api)
+        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            0, len(msgs),
-            'Expected %d items, found %d: %s' % (0, len(msgs), msgs))
+            0,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (0, len(msgs), msgs),
+        )
 
     def testOnlyChecksBuildFiles(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
-            MockAffectedFile('README.md',
-                             ['DEPS = [ "//clank/target:test" ]']),
-            MockAffectedFile('chrome/android/java/file.java',
-                             ['//clank/ only function']),
+            MockAffectedFile('README.md', ['DEPS = [ "//clank/target:test" ]']),
+            MockAffectedFile(
+                'chrome/android/java/file.java', ['//clank/ only function']
+            ),
         ]
         mock_input_api.change.RepositoryRoot = lambda: 'chromium/src'
-        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(mock_input_api,
-                                                    mock_output_api)
+        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            0, len(msgs),
-            'Expected %d items, found %d: %s' % (0, len(msgs), msgs))
+            0,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (0, len(msgs), msgs),
+        )
 
     def testValidDepFromDownstream(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
-            MockAffectedFile('BUILD.gn',
-                             ['DEPS = [', '   "//clank/target:test",', ']']),
-            MockAffectedFile('java/BUILD.gn',
-                             ['DEPS = [ "//clank/target:test" ]']),
+            MockAffectedFile(
+                'BUILD.gn', ['DEPS = [', '   "//clank/target:test",', ']']
+            ),
+            MockAffectedFile(
+                'java/BUILD.gn', ['DEPS = [ "//clank/target:test" ]']
+            ),
         ]
         mock_input_api.change.RepositoryRoot = lambda: 'chromium/src/clank'
-        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(mock_input_api,
-                                                    mock_output_api)
+        msgs = PRESUBMIT.CheckNoUpstreamDepsOnClank(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            0, len(msgs),
-            'Expected %d items, found %d: %s' % (0, len(msgs), msgs))
+            0,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (0, len(msgs), msgs),
+        )
 
 
 class CheckNoWholeChromeTestDataTest(unittest.TestCase):
-
     def _Check(self, new_lines, path='chrome/test/BUILD.gn'):
         input_api = MockInputApi()
         input_api.files = [MockAffectedFile(path, new_lines, [])]
@@ -1962,49 +2450,69 @@ class CheckNoWholeChromeTestDataTest(unittest.TestCase):
 
 
 class AndroidDebuggableBuildTest(unittest.TestCase):
-
     def testCheckAndroidDebuggableBuild(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
             MockAffectedFile('RandomStuff.java', ['random stuff']),
-            MockAffectedFile('CorrectUsage.java', [
-                'import org.chromium.base.BuildInfo;',
-                'some random stuff',
-                'boolean isOsDebuggable = BuildInfo.isDebugAndroid();',
-            ]),
-            MockAffectedFile('JustCheckUserdebugBuild.java', [
-                'import android.os.Build;',
-                'some random stuff',
-                'boolean isOsDebuggable = Build.TYPE.equals("userdebug")',
-            ]),
-            MockAffectedFile('JustCheckEngineeringBuild.java', [
-                'import android.os.Build;',
-                'some random stuff',
-                'boolean isOsDebuggable = "eng".equals(Build.TYPE)',
-            ]),
-            MockAffectedFile('UsedBuildType.java', [
-                'import android.os.Build;',
-                'some random stuff',
-                'boolean isOsDebuggable = Build.TYPE.equals("userdebug")'
-                '|| "eng".equals(Build.TYPE)',
-            ]),
-            MockAffectedFile('UsedExplicitBuildType.java', [
-                'some random stuff',
-                'boolean isOsDebuggable = android.os.Build.TYPE.equals("userdebug")'
-                '|| "eng".equals(android.os.Build.TYPE)',
-            ]),
+            MockAffectedFile(
+                'CorrectUsage.java',
+                [
+                    'import org.chromium.base.BuildInfo;',
+                    'some random stuff',
+                    'boolean isOsDebuggable = BuildInfo.isDebugAndroid();',
+                ],
+            ),
+            MockAffectedFile(
+                'JustCheckUserdebugBuild.java',
+                [
+                    'import android.os.Build;',
+                    'some random stuff',
+                    'boolean isOsDebuggable = Build.TYPE.equals("userdebug")',
+                ],
+            ),
+            MockAffectedFile(
+                'JustCheckEngineeringBuild.java',
+                [
+                    'import android.os.Build;',
+                    'some random stuff',
+                    'boolean isOsDebuggable = "eng".equals(Build.TYPE)',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedBuildType.java',
+                [
+                    'import android.os.Build;',
+                    'some random stuff',
+                    'boolean isOsDebuggable = Build.TYPE.equals("userdebug")'
+                    '|| "eng".equals(Build.TYPE)',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedExplicitBuildType.java',
+                [
+                    'some random stuff',
+                    'boolean isOsDebuggable = android.os.Build.TYPE.equals("userdebug")'
+                    '|| "eng".equals(android.os.Build.TYPE)',
+                ],
+            ),
         ]
 
-        msgs = PRESUBMIT._CheckAndroidDebuggableBuild(mock_input_api,
-                                                      mock_output_api)
+        msgs = PRESUBMIT._CheckAndroidDebuggableBuild(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            1, len(msgs),
-            'Expected %d items, found %d: %s' % (1, len(msgs), msgs))
+            1,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (1, len(msgs), msgs),
+        )
         self.assertEqual(
-            4, len(msgs[0].items), 'Expected %d items, found %d: %s' %
-            (4, len(msgs[0].items), msgs[0].items))
+            4,
+            len(msgs[0].items),
+            'Expected %d items, found %d: %s'
+            % (4, len(msgs[0].items), msgs[0].items),
+        )
         self.assertIn('JustCheckUserdebugBuild.java:3', msgs[0].items)
         self.assertIn('JustCheckEngineeringBuild.java:3', msgs[0].items)
         self.assertIn('UsedBuildType.java:3', msgs[0].items)
@@ -2012,40 +2520,60 @@ class AndroidDebuggableBuildTest(unittest.TestCase):
 
 
 class AndroidToastUsageTest(unittest.TestCase):
-
     def testCheckAndroidToastUsage(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
             MockAffectedFile('RandomStuff.java', ['random stuff']),
-            MockAffectedFile('CorrectUsage.java', [
-                'import org.chromium.ui.widget.Toast;',
-                'Toast.makeText(context, "ok", Toast.LENGTH_SHORT).show();',
-            ]),
-            MockAffectedFile('UsedAndroidToastImport.java', [
-                'import android.widget.Toast;',
-            ]),
-            MockAffectedFile('UsedAndroidToastImportLine2.java', [
-                'some random stuff',
-                'import android.widget.Toast;',
-            ]),
-            MockAffectedFile('chromecast/AllowedImport.java', [
-                'import android.widget.Toast;',
-            ]),
-            MockAffectedFile('remoting/AllowedImport.java', [
-                'import android.widget.Toast;',
-            ]),
+            MockAffectedFile(
+                'CorrectUsage.java',
+                [
+                    'import org.chromium.ui.widget.Toast;',
+                    'Toast.makeText(context, "ok", Toast.LENGTH_SHORT).show();',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedAndroidToastImport.java',
+                [
+                    'import android.widget.Toast;',
+                ],
+            ),
+            MockAffectedFile(
+                'UsedAndroidToastImportLine2.java',
+                [
+                    'some random stuff',
+                    'import android.widget.Toast;',
+                ],
+            ),
+            MockAffectedFile(
+                'chromecast/AllowedImport.java',
+                [
+                    'import android.widget.Toast;',
+                ],
+            ),
+            MockAffectedFile(
+                'remoting/AllowedImport.java',
+                [
+                    'import android.widget.Toast;',
+                ],
+            ),
         ]
 
-        msgs = PRESUBMIT._CheckAndroidToastUsage(mock_input_api,
-                                                 mock_output_api)
+        msgs = PRESUBMIT._CheckAndroidToastUsage(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(
-            1, len(msgs),
-            'Expected %d items, found %d: %s' % (1, len(msgs), msgs))
+            1,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (1, len(msgs), msgs),
+        )
         self.assertEqual(
-            2, len(msgs[0].items), 'Expected %d items, found %d: %s' %
-            (2, len(msgs[0].items), msgs[0].items))
+            2,
+            len(msgs[0].items),
+            'Expected %d items, found %d: %s'
+            % (2, len(msgs[0].items), msgs[0].items),
+        )
         self.assertIn('UsedAndroidToastImport.java:1', msgs[0].items)
         self.assertIn('UsedAndroidToastImportLine2.java:2', msgs[0].items)
 
@@ -2055,132 +2583,183 @@ class AndroidToastUsageTest(unittest.TestCase):
 
         mock_input_api.files = [
             MockAffectedFile('RandomStuff.java', ['random stuff']),
-            MockAffectedFile('CorrectUsage.java', [
-                'import org.chromium.ui.widget.Toast;',
-                'Toast.makeText(context, "ok", Toast.LENGTH_SHORT).show();',
-            ]),
-            MockAffectedFile('AnotherCorrectUsage.java', [
-                'import org.chromium.ui.widget.Toast;',
-                'Toast.makeText(context, "ok2", Toast.LENGTH_LONG).show();',
-            ]),
+            MockAffectedFile(
+                'CorrectUsage.java',
+                [
+                    'import org.chromium.ui.widget.Toast;',
+                    'Toast.makeText(context, "ok", Toast.LENGTH_SHORT).show();',
+                ],
+            ),
+            MockAffectedFile(
+                'AnotherCorrectUsage.java',
+                [
+                    'import org.chromium.ui.widget.Toast;',
+                    'Toast.makeText(context, "ok2", Toast.LENGTH_LONG).show();',
+                ],
+            ),
         ]
 
-        msgs = PRESUBMIT._CheckAndroidToastUsage(mock_input_api,
-                                                 mock_output_api)
+        msgs = PRESUBMIT._CheckAndroidToastUsage(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(0, len(msgs))
 
 
 class LogUsageTest(unittest.TestCase):
-
     def testCheckAndroidCrLogUsage(self):
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
         mock_input_api.files = [
             MockAffectedFile('RandomStuff.java', ['random stuff']),
-            MockAffectedFile('IsInBasePackage.java', [
-                'package org.chromium.base;',
-                'private static final String TAG = "cr_Foo";',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasBothLog.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "cr_Foo";',
-                'Log.d(TAG, "foo");',
-                'android.util.Log.d("TAG", "foo");',
-            ]),
-            MockAffectedFile('HasCorrectTag.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "cr_Foo";',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasOldTag.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "cr.Foo";',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasDottedTag.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "cr_foo.bar";',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasDottedTagPublic.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'public static final String TAG = "cr_foo.bar";',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasNoTagDecl.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasIncorrectTagDecl.java', [
-                'import org.chromium.base.Log;',
-                'private static final String TAHG = "cr_Foo";',
-                'some random stuff',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasInlineTag.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "cr_Foo";',
-                'Log.d("TAG", "foo");',
-            ]),
-            MockAffectedFile('HasInlineTagWithSpace.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "cr_Foo";',
-                'Log.d("log message", "foo");',
-            ]),
-            MockAffectedFile('HasUnprefixedTag.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "rubbish";',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasTooLongTag.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "21_characters_long___";',
-                'Log.d(TAG, "foo");',
-            ]),
-            MockAffectedFile('HasTooLongTagWithNoLogCallsInDiff.java', [
-                'import org.chromium.base.Log;',
-                'some random stuff',
-                'private static final String TAG = "21_characters_long___";',
-            ]),
+            MockAffectedFile(
+                'IsInBasePackage.java',
+                [
+                    'package org.chromium.base;',
+                    'private static final String TAG = "cr_Foo";',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasBothLog.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "cr_Foo";',
+                    'Log.d(TAG, "foo");',
+                    'android.util.Log.d("TAG", "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasCorrectTag.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "cr_Foo";',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasOldTag.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "cr.Foo";',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasDottedTag.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "cr_foo.bar";',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasDottedTagPublic.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'public static final String TAG = "cr_foo.bar";',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasNoTagDecl.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasIncorrectTagDecl.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'private static final String TAHG = "cr_Foo";',
+                    'some random stuff',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasInlineTag.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "cr_Foo";',
+                    'Log.d("TAG", "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasInlineTagWithSpace.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "cr_Foo";',
+                    'Log.d("log message", "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasUnprefixedTag.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "rubbish";',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasTooLongTag.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "21_characters_long___";',
+                    'Log.d(TAG, "foo");',
+                ],
+            ),
+            MockAffectedFile(
+                'HasTooLongTagWithNoLogCallsInDiff.java',
+                [
+                    'import org.chromium.base.Log;',
+                    'some random stuff',
+                    'private static final String TAG = "21_characters_long___";',
+                ],
+            ),
         ]
 
-        msgs = PRESUBMIT._CheckAndroidCrLogUsage(mock_input_api,
-                                                 mock_output_api)
+        msgs = PRESUBMIT._CheckAndroidCrLogUsage(
+            mock_input_api, mock_output_api
+        )
 
         self.assertEqual(
-            4, len(msgs),
-            'Expected %d items, found %d: %s' % (4, len(msgs), msgs))
+            4,
+            len(msgs),
+            'Expected %d items, found %d: %s' % (4, len(msgs), msgs),
+        )
 
         # Declaration format
         nb = len(msgs[0].items)
         self.assertEqual(
-            2, nb, 'Expected %d items, found %d: %s' % (2, nb, msgs[0].items))
+            2, nb, 'Expected %d items, found %d: %s' % (2, nb, msgs[0].items)
+        )
         self.assertIn('HasNoTagDecl.java', msgs[0].items)
         self.assertIn('HasIncorrectTagDecl.java', msgs[0].items)
 
         # Tag length
         nb = len(msgs[1].items)
         self.assertEqual(
-            2, nb, 'Expected %d items, found %d: %s' % (2, nb, msgs[1].items))
+            2, nb, 'Expected %d items, found %d: %s' % (2, nb, msgs[1].items)
+        )
         self.assertIn('HasTooLongTag.java', msgs[1].items)
         self.assertIn('HasTooLongTagWithNoLogCallsInDiff.java', msgs[1].items)
 
         # Tag must be a variable named TAG
         nb = len(msgs[2].items)
         self.assertEqual(
-            3, nb, 'Expected %d items, found %d: %s' % (3, nb, msgs[2].items))
+            3, nb, 'Expected %d items, found %d: %s' % (3, nb, msgs[2].items)
+        )
         self.assertIn('HasBothLog.java:5', msgs[2].items)
         self.assertIn('HasInlineTag.java:4', msgs[2].items)
         self.assertIn('HasInlineTagWithSpace.java:4', msgs[2].items)
@@ -2188,214 +2767,281 @@ class LogUsageTest(unittest.TestCase):
         # Tag must not contain
         nb = len(msgs[3].items)
         self.assertEqual(
-            3, nb, 'Expected %d items, found %d: %s' % (2, nb, msgs[3].items))
+            3, nb, 'Expected %d items, found %d: %s' % (2, nb, msgs[3].items)
+        )
         self.assertIn('HasDottedTag.java', msgs[3].items)
         self.assertIn('HasDottedTagPublic.java', msgs[3].items)
         self.assertIn('HasOldTag.java', msgs[3].items)
 
 
 class GoogleAnswerUrlFormatTest(unittest.TestCase):
-
     def testCatchAnswerUrlId(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('somewhere/file.cc', [
-                'char* host = '
-                '  "https://support.google.com/chrome/answer/123456";'
-            ]),
-            MockFile('somewhere_else/file.cc', [
-                'char* host = '
-                '  "https://support.google.com/chrome/a/answer/123456";'
-            ]),
+            MockFile(
+                'somewhere/file.cc',
+                [
+                    'char* host = '
+                    '  "https://support.google.com/chrome/answer/123456";'
+                ],
+            ),
+            MockFile(
+                'somewhere_else/file.cc',
+                [
+                    'char* host = '
+                    '  "https://support.google.com/chrome/a/answer/123456";'
+                ],
+            ),
         ]
 
         warnings = PRESUBMIT.CheckGoogleSupportAnswerUrlOnUpload(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertEqual(2, len(warnings[0].items))
 
     def testAllowAnswerUrlParam(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('somewhere/file.cc', [
-                'char* host = '
-                '  "https://support.google.com/chrome/?p=cpn_crash_reports";'
-            ]),
+            MockFile(
+                'somewhere/file.cc',
+                [
+                    'char* host = '
+                    '  "https://support.google.com/chrome/?p=cpn_crash_reports";'
+                ],
+            ),
         ]
 
         warnings = PRESUBMIT.CheckGoogleSupportAnswerUrlOnUpload(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
 
 class HardcodedGoogleHostsTest(unittest.TestCase):
-
     def testWarnOnAssignedLiterals(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('content/file.cc',
-                     ['char* host = "https://www.google.com";']),
-            MockFile('content/file.cc',
-                     ['char* host = "https://www.googleapis.com";']),
-            MockFile('content/file.cc',
-                     ['char* host = "https://clients1.google.com";']),
+            MockFile(
+                'content/file.cc', ['char* host = "https://www.google.com";']
+            ),
+            MockFile(
+                'content/file.cc',
+                ['char* host = "https://www.googleapis.com";'],
+            ),
+            MockFile(
+                'content/file.cc',
+                ['char* host = "https://clients1.google.com";'],
+            ),
         ]
 
         warnings = PRESUBMIT.CheckHardcodedGoogleHostsInLowerLayers(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertEqual(3, len(warnings[0].items))
 
     def testAllowInComment(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('content/file.cc',
-                     ['char* host = "https://www.aol.com"; // google.com'])
+            MockFile(
+                'content/file.cc',
+                ['char* host = "https://www.aol.com"; // google.com'],
+            )
         ]
 
         warnings = PRESUBMIT.CheckHardcodedGoogleHostsInLowerLayers(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
 
 class ChromeOsSyncedPrefRegistrationTest(unittest.TestCase):
-
     def testWarnsOnChromeOsDirectories(self):
         files = [
             MockFile('ash/file.cc', ['PrefRegistrySyncable::SYNCABLE_PREF']),
-            MockFile('chrome/browser/chromeos/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
-            MockFile('chromeos/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
-            MockFile('components/arc/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
-            MockFile('components/exo/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
+            MockFile(
+                'chrome/browser/chromeos/file.cc',
+                ['PrefRegistrySyncable::SYNCABLE_PREF'],
+            ),
+            MockFile(
+                'chromeos/file.cc', ['PrefRegistrySyncable::SYNCABLE_PREF']
+            ),
+            MockFile(
+                'components/arc/file.cc',
+                ['PrefRegistrySyncable::SYNCABLE_PREF'],
+            ),
+            MockFile(
+                'components/exo/file.cc',
+                ['PrefRegistrySyncable::SYNCABLE_PREF'],
+            ),
         ]
         input_api = MockInputApi()
         for file in files:
             input_api.files = [file]
             warnings = PRESUBMIT.CheckChromeOsSyncedPrefRegistration(
-                input_api, MockOutputApi())
+                input_api, MockOutputApi()
+            )
             self.assertEqual(1, len(warnings))
 
     def testDoesNotWarnOnSyncOsPref(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('chromeos/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_OS_PREF']),
+            MockFile(
+                'chromeos/file.cc', ['PrefRegistrySyncable::SYNCABLE_OS_PREF']
+            ),
         ]
         warnings = PRESUBMIT.CheckChromeOsSyncedPrefRegistration(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testDoesNotWarnOnOtherDirectories(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('chrome/browser/ui/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
-            MockFile('components/sync/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
-            MockFile('content/browser/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
-            MockFile('a/notchromeos/file.cc',
-                     ['PrefRegistrySyncable::SYNCABLE_PREF']),
+            MockFile(
+                'chrome/browser/ui/file.cc',
+                ['PrefRegistrySyncable::SYNCABLE_PREF'],
+            ),
+            MockFile(
+                'components/sync/file.cc',
+                ['PrefRegistrySyncable::SYNCABLE_PREF'],
+            ),
+            MockFile(
+                'content/browser/file.cc',
+                ['PrefRegistrySyncable::SYNCABLE_PREF'],
+            ),
+            MockFile(
+                'a/notchromeos/file.cc', ['PrefRegistrySyncable::SYNCABLE_PREF']
+            ),
         ]
         warnings = PRESUBMIT.CheckChromeOsSyncedPrefRegistration(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testSeparateWarningForPriorityPrefs(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('chromeos/file.cc', [
-                'PrefRegistrySyncable::SYNCABLE_PREF',
-                'PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF'
-            ]),
+            MockFile(
+                'chromeos/file.cc',
+                [
+                    'PrefRegistrySyncable::SYNCABLE_PREF',
+                    'PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF',
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckChromeOsSyncedPrefRegistration(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(2, len(warnings))
 
 
 class ForwardDeclarationTest(unittest.TestCase):
-
     def testCheckHeadersOnlyOutsideThirdParty(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile('somewhere/file.cc', ['class DummyClass;']),
-            MockAffectedFile('third_party/header.h', ['class DummyClass;'])
+            MockAffectedFile('third_party/header.h', ['class DummyClass;']),
         ]
         warnings = PRESUBMIT.CheckUselessForwardDeclarations(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testNoNestedDeclaration(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('somewhere/header.h', [
-                'class SomeClass {', ' protected:', '  class NotAMatch;', '};'
-            ])
+            MockAffectedFile(
+                'somewhere/header.h',
+                [
+                    'class SomeClass {',
+                    ' protected:',
+                    '  class NotAMatch;',
+                    '};',
+                ],
+            )
         ]
         warnings = PRESUBMIT.CheckUselessForwardDeclarations(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testSubStrings(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('somewhere/header.h', [
-                'class NotUsefulClass;', 'struct SomeStruct;',
-                'UsefulClass *p1;', 'SomeStructPtr *p2;'
-            ])
+            MockAffectedFile(
+                'somewhere/header.h',
+                [
+                    'class NotUsefulClass;',
+                    'struct SomeStruct;',
+                    'UsefulClass *p1;',
+                    'SomeStructPtr *p2;',
+                ],
+            )
         ]
         warnings = PRESUBMIT.CheckUselessForwardDeclarations(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(2, len(warnings))
 
     def testUselessForwardDeclaration(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('somewhere/header.h', [
-                'class DummyClass;', 'struct DummyStruct;',
-                'class UsefulClass;', 'std::unique_ptr<UsefulClass> p;'
-            ])
+            MockAffectedFile(
+                'somewhere/header.h',
+                [
+                    'class DummyClass;',
+                    'struct DummyStruct;',
+                    'class UsefulClass;',
+                    'std::unique_ptr<UsefulClass> p;',
+                ],
+            )
         ]
         warnings = PRESUBMIT.CheckUselessForwardDeclarations(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(2, len(warnings))
 
     def testBlinkHeaders(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('third_party/blink/header.h', [
-                'class DummyClass;',
-                'struct DummyStruct;',
-            ]),
-            MockAffectedFile('third_party\\blink\\header.h', [
-                'class DummyClass;',
-                'struct DummyStruct;',
-            ])
+            MockAffectedFile(
+                'third_party/blink/header.h',
+                [
+                    'class DummyClass;',
+                    'struct DummyStruct;',
+                ],
+            ),
+            MockAffectedFile(
+                'third_party\\blink\\header.h',
+                [
+                    'class DummyClass;',
+                    'struct DummyStruct;',
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckUselessForwardDeclarations(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(4, len(warnings))
 
 
 class RelativeIncludesTest(unittest.TestCase):
-
     def testThirdPartyNotWebKitIgnored(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile('third_party/test.cpp', '#include "../header.h"'),
-            MockAffectedFile('third_party/test/test.cpp',
-                             '#include "../header.h"'),
+            MockAffectedFile(
+                'third_party/test/test.cpp', '#include "../header.h"'
+            ),
         ]
 
         mock_output_api = MockOutputApi()
 
-        errors = PRESUBMIT.CheckForRelativeIncludes(mock_input_api,
-                                                    mock_output_api)
+        errors = PRESUBMIT.CheckForRelativeIncludes(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(0, len(errors))
 
     def testNonCppFileIgnored(self):
@@ -2406,8 +3052,9 @@ class RelativeIncludesTest(unittest.TestCase):
 
         mock_output_api = MockOutputApi()
 
-        errors = PRESUBMIT.CheckForRelativeIncludes(mock_input_api,
-                                                    mock_output_api)
+        errors = PRESUBMIT.CheckForRelativeIncludes(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(0, len(errors))
 
     def testInnocuousChangesAllowed(self):
@@ -2419,8 +3066,9 @@ class RelativeIncludesTest(unittest.TestCase):
 
         mock_output_api = MockOutputApi()
 
-        errors = PRESUBMIT.CheckForRelativeIncludes(mock_input_api,
-                                                    mock_output_api)
+        errors = PRESUBMIT.CheckForRelativeIncludes(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(0, len(errors))
 
     def testRelativeIncludeNonWebKitProducesError(self):
@@ -2431,26 +3079,28 @@ class RelativeIncludesTest(unittest.TestCase):
 
         mock_output_api = MockOutputApi()
 
-        errors = PRESUBMIT.CheckForRelativeIncludes(mock_input_api,
-                                                    mock_output_api)
+        errors = PRESUBMIT.CheckForRelativeIncludes(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
 
     def testRelativeIncludeWebKitProducesError(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('third_party/blink/test.cpp',
-                             ['#include "../header.h']),
+            MockAffectedFile(
+                'third_party/blink/test.cpp', ['#include "../header.h']
+            ),
         ]
 
         mock_output_api = MockOutputApi()
 
-        errors = PRESUBMIT.CheckForRelativeIncludes(mock_input_api,
-                                                    mock_output_api)
+        errors = PRESUBMIT.CheckForRelativeIncludes(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
 
 
 class CCIncludeTest(unittest.TestCase):
-
     def testThirdPartyNotBlinkIgnored(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -2510,8 +3160,9 @@ class CCIncludeTest(unittest.TestCase):
     def testCppIncludeBlinkProducesError(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('third_party/blink/test.cpp',
-                             ['#include "foo/file.cpp"']),
+            MockAffectedFile(
+                'third_party/blink/test.cpp', ['#include "foo/file.cpp"']
+            ),
         ]
 
         mock_output_api = MockOutputApi()
@@ -2521,17 +3172,17 @@ class CCIncludeTest(unittest.TestCase):
 
 
 class GnGlobForwardTest(unittest.TestCase):
-
     def testAddBareGlobs(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('base/stuff.gni',
-                             ['forward_variables_from(invoker, "*")']),
-            MockAffectedFile('base/BUILD.gn',
-                             ['forward_variables_from(invoker, "*")']),
+            MockAffectedFile(
+                'base/stuff.gni', ['forward_variables_from(invoker, "*")']
+            ),
+            MockAffectedFile(
+                'base/BUILD.gn', ['forward_variables_from(invoker, "*")']
+            ),
         ]
-        warnings = PRESUBMIT.CheckGnGlobForward(mock_input_api,
-                                                MockOutputApi())
+        warnings = PRESUBMIT.CheckGnGlobForward(mock_input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
         msg = '\n'.join(warnings[0].items)
         self.assertIn('base/stuff.gni', msg)
@@ -2542,31 +3193,37 @@ class GnGlobForwardTest(unittest.TestCase):
     def testValidUses(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('base/stuff.gni',
-                             ['forward_variables_from(invoker, "*", [])']),
-            MockAffectedFile('base/stuff2.gni', [
-                'forward_variables_from(invoker, "*", TESTONLY_AND_VISIBILITY)'
-            ]),
+            MockAffectedFile(
+                'base/stuff.gni', ['forward_variables_from(invoker, "*", [])']
+            ),
+            MockAffectedFile(
+                'base/stuff2.gni',
+                [
+                    'forward_variables_from(invoker, "*", TESTONLY_AND_VISIBILITY)'
+                ],
+            ),
             MockAffectedFile(
                 'base/stuff3.gni',
-                ['forward_variables_from(invoker, [ "testonly" ])']),
+                ['forward_variables_from(invoker, [ "testonly" ])'],
+            ),
         ]
-        warnings = PRESUBMIT.CheckGnGlobForward(mock_input_api,
-                                                MockOutputApi())
+        warnings = PRESUBMIT.CheckGnGlobForward(mock_input_api, MockOutputApi())
         self.assertEqual([], warnings)
 
 
 class GnRebasePathTest(unittest.TestCase):
-
     def testAddAbsolutePath(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('base/BUILD.gn',
-                             ['rebase_path("$target_gen_dir", "//")']),
-            MockAffectedFile('base/root/BUILD.gn',
-                             ['rebase_path("$target_gen_dir", "/")']),
-            MockAffectedFile('base/variable/BUILD.gn',
-                             ['rebase_path(target_gen_dir, "/")']),
+            MockAffectedFile(
+                'base/BUILD.gn', ['rebase_path("$target_gen_dir", "//")']
+            ),
+            MockAffectedFile(
+                'base/root/BUILD.gn', ['rebase_path("$target_gen_dir", "/")']
+            ),
+            MockAffectedFile(
+                'base/variable/BUILD.gn', ['rebase_path(target_gen_dir, "/")']
+            ),
         ]
         warnings = PRESUBMIT.CheckGnRebasePath(mock_input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
@@ -2581,31 +3238,37 @@ class GnRebasePathTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'base/foo/BUILD.gn',
-                ['rebase_path("$target_gen_dir", root_build_dir)']),
+                ['rebase_path("$target_gen_dir", root_build_dir)'],
+            ),
             MockAffectedFile(
                 'base/bar/BUILD.gn',
-                ['rebase_path("$target_gen_dir", root_build_dir, "/")']),
-            MockAffectedFile('base/baz/BUILD.gn',
-                             ['rebase_path(target_gen_dir, root_build_dir)']),
+                ['rebase_path("$target_gen_dir", root_build_dir, "/")'],
+            ),
             MockAffectedFile(
                 'base/baz/BUILD.gn',
-                ['rebase_path(target_gen_dir, "//some/arbitrary/path")']),
-            MockAffectedFile('base/okay_slash/BUILD.gn',
-                             ['rebase_path(".", "//")']),
+                ['rebase_path(target_gen_dir, root_build_dir)'],
+            ),
+            MockAffectedFile(
+                'base/baz/BUILD.gn',
+                ['rebase_path(target_gen_dir, "//some/arbitrary/path")'],
+            ),
+            MockAffectedFile(
+                'base/okay_slash/BUILD.gn', ['rebase_path(".", "//")']
+            ),
         ]
         warnings = PRESUBMIT.CheckGnRebasePath(mock_input_api, MockOutputApi())
         self.assertEqual([], warnings)
 
 
 class NewHeaderWithoutGnChangeTest(unittest.TestCase):
-
     def testAddHeaderWithoutGn(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile('base/stuff.h', ''),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertIn('base/stuff.h', warnings[0].items)
 
@@ -2615,7 +3278,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/stuff.h', '', action='M'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testDeleteHeader(self):
@@ -2624,7 +3288,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/stuff.h', '', action='D'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testAddHeaderWithGn(self):
@@ -2634,7 +3299,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/BUILD.gn', 'stuff.h'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testAddHeaderWithGni(self):
@@ -2644,7 +3310,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/files.gni', 'stuff.h'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testAddHeaderWithOther(self):
@@ -2654,7 +3321,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/stuff.cc', 'stuff.h'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testAddHeaderWithWrongGn(self):
@@ -2664,7 +3332,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/BUILD.gn', 'stuff_h'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testAddHeadersWithGn(self):
@@ -2675,7 +3344,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/BUILD.gn', 'another.h\nstuff.h'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testAddHeadersWithWrongGn(self):
@@ -2686,7 +3356,8 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/BUILD.gn', 'another_h\nstuff.h'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertNotIn('base/stuff.h', warnings[0].items)
         self.assertIn('base/another.h', warnings[0].items)
@@ -2699,138 +3370,136 @@ class NewHeaderWithoutGnChangeTest(unittest.TestCase):
             MockAffectedFile('base/BUILD.gn', 'another_h\nstuff_h'),
         ]
         warnings = PRESUBMIT.CheckNewHeaderWithoutGnChangeOnUpload(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertIn('base/stuff.h', warnings[0].items)
         self.assertIn('base/another.h', warnings[0].items)
 
 
 class CorrectProductNameInMessagesTest(unittest.TestCase):
-
     def testProductNameInDesc(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('chrome/app/google_chrome_strings.grd', [
-                '<message name="Foo" desc="Welcome to Chrome">',
-                '  Welcome to Chrome!',
-                '</message>',
-            ]),
-            MockAffectedFile('chrome/app/chromium_strings.grd', [
-                '<message name="Bar" desc="Welcome to Chrome">',
-                '  Welcome to Chromium!',
-                '</message>',
-            ]),
+            MockAffectedFile(
+                'chrome/app/google_chrome_strings.grd',
+                [
+                    '<message name="Foo" desc="Welcome to Chrome">',
+                    '  Welcome to Chrome!',
+                    '</message>',
+                ],
+            ),
+            MockAffectedFile(
+                'chrome/app/chromium_strings.grd',
+                [
+                    '<message name="Bar" desc="Welcome to Chrome">',
+                    '  Welcome to Chromium!',
+                    '</message>',
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testChromeInChromium(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('chrome/app/google_chrome_strings.grd', [
-                '<message name="Foo" desc="Welcome to Chrome">',
-                '  Welcome to Chrome!',
-                '</message>',
-            ]),
-            MockAffectedFile('chrome/app/chromium_strings.grd', [
-                '<message name="Bar" desc="Welcome to Chrome">',
-                '  Welcome to Chrome!',
-                '</message>',
-            ]),
+            MockAffectedFile(
+                'chrome/app/google_chrome_strings.grd',
+                [
+                    '<message name="Foo" desc="Welcome to Chrome">',
+                    '  Welcome to Chrome!',
+                    '</message>',
+                ],
+            ),
+            MockAffectedFile(
+                'chrome/app/chromium_strings.grd',
+                [
+                    '<message name="Bar" desc="Welcome to Chrome">',
+                    '  Welcome to Chrome!',
+                    '</message>',
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
         self.assertIn('chrome/app/chromium_strings.grd', warnings[0].items[0])
 
     def testChromiumInChrome(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('chrome/app/google_chrome_strings.grd', [
-                '<message name="Foo" desc="Welcome to Chrome">',
-                '  Welcome to Chromium!',
-                '</message>',
-            ]),
-            MockAffectedFile('chrome/app/chromium_strings.grd', [
-                '<message name="Bar" desc="Welcome to Chrome">',
-                '  Welcome to Chromium!',
-                '</message>',
-            ]),
+            MockAffectedFile(
+                'chrome/app/google_chrome_strings.grd',
+                [
+                    '<message name="Foo" desc="Welcome to Chrome">',
+                    '  Welcome to Chromium!',
+                    '</message>',
+                ],
+            ),
+            MockAffectedFile(
+                'chrome/app/chromium_strings.grd',
+                [
+                    '<message name="Bar" desc="Welcome to Chrome">',
+                    '  Welcome to Chromium!',
+                    '</message>',
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
-        self.assertIn('chrome/app/google_chrome_strings.grd:2',
-                      warnings[0].items[0])
+        self.assertIn(
+            'chrome/app/google_chrome_strings.grd:2', warnings[0].items[0]
+        )
 
     def testChromeForTestingInChromium(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('chrome/app/chromium_strings.grd', [
-                '<message name="Bar" desc="Welcome to Chrome">',
-                '  Welcome to Chrome for Testing!',
-                '</message>',
-            ]),
+            MockAffectedFile(
+                'chrome/app/chromium_strings.grd',
+                [
+                    '<message name="Bar" desc="Welcome to Chrome">',
+                    '  Welcome to Chrome for Testing!',
+                    '</message>',
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testChromeForTestingInChrome(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('chrome/app/google_chrome_strings.grd', [
-                '<message name="Bar" desc="Welcome to Chrome">',
-                '  Welcome to Chrome for Testing!',
-                '</message>',
-            ]),
+            MockAffectedFile(
+                'chrome/app/google_chrome_strings.grd',
+                [
+                    '<message name="Bar" desc="Welcome to Chrome">',
+                    '  Welcome to Chrome for Testing!',
+                    '</message>',
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
-        self.assertIn('chrome/app/google_chrome_strings.grd:2',
-                      warnings[0].items[0])
+        self.assertIn(
+            'chrome/app/google_chrome_strings.grd:2', warnings[0].items[0]
+        )
 
     def testMultipleInstances(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('chrome/app/chromium_strings.grd', [
-                '<message name="Bar" desc="Welcome to Chrome">',
-                '  Welcome to Chrome!',
-                '</message>',
-                '<message name="Baz" desc="A correct message">',
-                '  Chromium is the software you are using.',
-                '</message>',
-                '<message name="Bat" desc="An incorrect message">',
-                '  Google Chrome is the software you are using.',
-                '</message>',
-            ]),
-        ]
-        warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
-            mock_input_api, MockOutputApi())
-        self.assertEqual(1, len(warnings))
-        self.assertIn('chrome/app/chromium_strings.grd:2',
-                      warnings[0].items[0])
-        self.assertIn('chrome/app/chromium_strings.grd:8',
-                      warnings[0].items[1])
-
-    def testMultipleWarnings(self):
-        mock_input_api = MockInputApi()
-        mock_input_api.files = [
-            MockAffectedFile('chrome/app/chromium_strings.grd', [
-                '<message name="Bar" desc="Welcome to Chrome">',
-                '  Welcome to Chrome!',
-                '</message>',
-                '<message name="Baz" desc="A correct message">',
-                '  Chromium is the software you are using.',
-                '</message>',
-                '<message name="Bat" desc="An incorrect message">',
-                '  Google Chrome is the software you are using.',
-                '</message>',
-            ]),
             MockAffectedFile(
-                'components/components_google_chrome_strings.grd', [
+                'chrome/app/chromium_strings.grd',
+                [
                     '<message name="Bar" desc="Welcome to Chrome">',
                     '  Welcome to Chrome!',
                     '</message>',
@@ -2840,21 +3509,61 @@ class CorrectProductNameInMessagesTest(unittest.TestCase):
                     '<message name="Bat" desc="An incorrect message">',
                     '  Google Chrome is the software you are using.',
                     '</message>',
-                ]),
+                ],
+            ),
         ]
         warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
+        self.assertEqual(1, len(warnings))
+        self.assertIn('chrome/app/chromium_strings.grd:2', warnings[0].items[0])
+        self.assertIn('chrome/app/chromium_strings.grd:8', warnings[0].items[1])
+
+    def testMultipleWarnings(self):
+        mock_input_api = MockInputApi()
+        mock_input_api.files = [
+            MockAffectedFile(
+                'chrome/app/chromium_strings.grd',
+                [
+                    '<message name="Bar" desc="Welcome to Chrome">',
+                    '  Welcome to Chrome!',
+                    '</message>',
+                    '<message name="Baz" desc="A correct message">',
+                    '  Chromium is the software you are using.',
+                    '</message>',
+                    '<message name="Bat" desc="An incorrect message">',
+                    '  Google Chrome is the software you are using.',
+                    '</message>',
+                ],
+            ),
+            MockAffectedFile(
+                'components/components_google_chrome_strings.grd',
+                [
+                    '<message name="Bar" desc="Welcome to Chrome">',
+                    '  Welcome to Chrome!',
+                    '</message>',
+                    '<message name="Baz" desc="A correct message">',
+                    '  Chromium is the software you are using.',
+                    '</message>',
+                    '<message name="Bat" desc="An incorrect message">',
+                    '  Google Chrome is the software you are using.',
+                    '</message>',
+                ],
+            ),
+        ]
+        warnings = PRESUBMIT.CheckCorrectProductNameInMessages(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(2, len(warnings))
-        self.assertIn('components/components_google_chrome_strings.grd:5',
-                      warnings[0].items[0])
-        self.assertIn('chrome/app/chromium_strings.grd:2',
-                      warnings[1].items[0])
-        self.assertIn('chrome/app/chromium_strings.grd:8',
-                      warnings[1].items[1])
+        self.assertIn(
+            'components/components_google_chrome_strings.grd:5',
+            warnings[0].items[0],
+        )
+        self.assertIn('chrome/app/chromium_strings.grd:2', warnings[1].items[0])
+        self.assertIn('chrome/app/chromium_strings.grd:8', warnings[1].items[1])
 
 
 class _SecurityOwnersTestCase(unittest.TestCase):
-
     def _createMockInputApi(self):
         mock_input_api = MockInputApi()
 
@@ -2863,13 +3572,13 @@ class _SecurityOwnersTestCase(unittest.TestCase):
 
         mock_input_api.change.RepositoryRoot = FakeRepositoryRoot
         self._injectFakeOwnersClient(
-            mock_input_api, ['apple@chromium.org', 'orange@chromium.org'])
+            mock_input_api, ['apple@chromium.org', 'orange@chromium.org']
+        )
         return mock_input_api
 
     def _setupFakeChange(self, input_api):
 
         class FakeGerrit(object):
-
             def IsOwnersOverrideApproved(self, issue):
                 return False
 
@@ -2879,7 +3588,6 @@ class _SecurityOwnersTestCase(unittest.TestCase):
     def _injectFakeOwnersClient(self, input_api, owners):
 
         class FakeOwnersClient(object):
-
             def ListOwners(self, f):
                 return owners
 
@@ -2887,13 +3595,14 @@ class _SecurityOwnersTestCase(unittest.TestCase):
 
     def _injectFakeChangeOwnerAndReviewers(self, input_api, owner, reviewers):
 
-        def MockOwnerAndReviewers(input_api,
-                                  email_regexp,
-                                  approval_needed=False):
+        def MockOwnerAndReviewers(
+            input_api, email_regexp, approval_needed=False
+        ):
             return [owner, reviewers]
 
-        input_api.canned_checks.GetCodereviewOwnerAndReviewers = \
+        input_api.canned_checks.GetCodereviewOwnerAndReviewers = (
             MockOwnerAndReviewers
+        )
 
 
 class IpcSecurityOwnerTest(_SecurityOwnersTestCase):
@@ -2913,217 +3622,261 @@ class IpcSecurityOwnerTest(_SecurityOwnersTestCase):
     def testHasCorrectPerFileRulesAndSecurityReviewer(self):
         mock_input_api = self._createMockInputApi()
         new_owners_file_path = mock_input_api.os_path.join(
-            'services', 'goat', 'public', 'OWNERS')
+            'services', 'goat', 'public', 'OWNERS'
+        )
         new_owners_file = [
             'per-file *.mojom=set noparent',
-            'per-file *.mojom=file://ipc/SECURITY_OWNERS'
+            'per-file *.mojom=file://ipc/SECURITY_OWNERS',
         ]
 
         def FakeReadFile(filename):
             self.assertEqual(
-                mock_input_api.os_path.join('chromium', 'src',
-                                            new_owners_file_path), filename)
+                mock_input_api.os_path.join(
+                    'chromium', 'src', new_owners_file_path
+                ),
+                filename,
+            )
             return '\n'.join(new_owners_file)
 
         mock_input_api.ReadFile = FakeReadFile
         mock_input_api.files = [
             MockAffectedFile(new_owners_file_path, new_owners_file),
             MockAffectedFile(
-                mock_input_api.os_path.join('services', 'goat', 'public',
-                                            'goat.mojom'),
-                ['// Scary contents.'])
+                mock_input_api.os_path.join(
+                    'services', 'goat', 'public', 'goat.mojom'
+                ),
+                ['// Scary contents.'],
+            ),
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['orange@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['orange@chromium.org']
+        )
         mock_input_api.is_committing = True
         mock_input_api.dry_run = False
         mock_output_api = MockOutputApi()
-        results = PRESUBMIT.CheckSecurityOwners(mock_input_api,
-                                                mock_output_api)
+        results = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual(0, len(results))
 
     def testMissingSecurityReviewerAtUpload(self):
         mock_input_api = self._createMockInputApi()
         new_owners_file_path = mock_input_api.os_path.join(
-            'services', 'goat', 'public', 'OWNERS')
+            'services', 'goat', 'public', 'OWNERS'
+        )
         new_owners_file = [
             'per-file *.mojom=set noparent',
-            'per-file *.mojom=file://ipc/SECURITY_OWNERS'
+            'per-file *.mojom=file://ipc/SECURITY_OWNERS',
         ]
 
         repo_root = mock_input_api.change.RepositoryRoot()
         mock_input_api.files = [
-            MockAffectedFile(new_owners_file_path, new_owners_file,
-                             local_root=repo_root),
             MockAffectedFile(
-                mock_input_api.os_path.join('services', 'goat', 'public',
-                                            'goat.mojom'),
+                new_owners_file_path, new_owners_file, local_root=repo_root
+            ),
+            MockAffectedFile(
+                mock_input_api.os_path.join(
+                    'services', 'goat', 'public', 'goat.mojom'
+                ),
                 ['// Scary contents.'],
-                local_root=repo_root),
+                local_root=repo_root,
+            ),
             MockAffectedFile(
                 mock_input_api.os_path.join('ipc', 'SECURITY_OWNERS'),
                 ['apple@chromium.org', 'orange@chromium.org'],
-                local_root=repo_root),
+                local_root=repo_root,
+            ),
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = False
         mock_input_api.dry_run = False
         mock_output_api = MockOutputApi()
-        results = PRESUBMIT.CheckSecurityOwners(mock_input_api,
-                                                mock_output_api)
+        results = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual(1, len(results))
         self.assertEqual('notify', results[0].type)
         self.assertEqual(
             'Review from an owner in ipc/SECURITY_OWNERS is required for the '
-            'following newly-added files:', results[0].message)
+            'following newly-added files:',
+            results[0].message,
+        )
 
     def testMissingSecurityReviewerAtDryRunCommit(self):
         mock_input_api = self._createMockInputApi()
         new_owners_file_path = mock_input_api.os_path.join(
-            'services', 'goat', 'public', 'OWNERS')
+            'services', 'goat', 'public', 'OWNERS'
+        )
         new_owners_file = [
             'per-file *.mojom=set noparent',
-            'per-file *.mojom=file://ipc/SECURITY_OWNERS'
+            'per-file *.mojom=file://ipc/SECURITY_OWNERS',
         ]
 
         def FakeReadFile(filename):
             self.assertEqual(
-                mock_input_api.os_path.join('chromium', 'src',
-                                            new_owners_file_path), filename)
+                mock_input_api.os_path.join(
+                    'chromium', 'src', new_owners_file_path
+                ),
+                filename,
+            )
             return '\n'.join(new_owners_file)
 
         mock_input_api.ReadFile = FakeReadFile
         mock_input_api.files = [
             MockAffectedFile(new_owners_file_path, new_owners_file),
             MockAffectedFile(
-                mock_input_api.os_path.join('services', 'goat', 'public',
-                                            'goat.mojom'),
-                ['// Scary contents.'])
+                mock_input_api.os_path.join(
+                    'services', 'goat', 'public', 'goat.mojom'
+                ),
+                ['// Scary contents.'],
+            ),
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = True
         mock_input_api.dry_run = True
         mock_output_api = MockOutputApi()
-        results = PRESUBMIT.CheckSecurityOwners(mock_input_api,
-                                                mock_output_api)
+        results = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
         self.assertEqual(
             'Review from an owner in ipc/SECURITY_OWNERS is required for the '
-            'following newly-added files:', results[0].message)
+            'following newly-added files:',
+            results[0].message,
+        )
 
     def testMissingSecurityApprovalAtRealCommit(self):
         mock_input_api = self._createMockInputApi()
         new_owners_file_path = mock_input_api.os_path.join(
-            'services', 'goat', 'public', 'OWNERS')
+            'services', 'goat', 'public', 'OWNERS'
+        )
         new_owners_file = [
             'per-file *.mojom=set noparent',
-            'per-file *.mojom=file://ipc/SECURITY_OWNERS'
+            'per-file *.mojom=file://ipc/SECURITY_OWNERS',
         ]
 
         def FakeReadFile(filename):
             self.assertEqual(
-                mock_input_api.os_path.join('chromium', 'src',
-                                            new_owners_file_path), filename)
+                mock_input_api.os_path.join(
+                    'chromium', 'src', new_owners_file_path
+                ),
+                filename,
+            )
             return '\n'.join(new_owners_file)
 
         mock_input_api.ReadFile = FakeReadFile
         mock_input_api.files = [
             MockAffectedFile(new_owners_file_path, new_owners_file),
             MockAffectedFile(
-                mock_input_api.os_path.join('services', 'goat', 'public',
-                                            'goat.mojom'),
-                ['// Scary contents.'])
+                mock_input_api.os_path.join(
+                    'services', 'goat', 'public', 'goat.mojom'
+                ),
+                ['// Scary contents.'],
+            ),
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = True
         mock_input_api.dry_run = False
         mock_output_api = MockOutputApi()
-        results = PRESUBMIT.CheckSecurityOwners(mock_input_api,
-                                                mock_output_api)
+        results = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual('error', results[0].type)
         self.assertEqual(
             'Review from an owner in ipc/SECURITY_OWNERS is required for the '
-            'following newly-added files:', results[0].message)
+            'following newly-added files:',
+            results[0].message,
+        )
 
     def testIpcChangeNeedsSecurityOwner(self):
         for is_committing in [True, False]:
             for _, filename in self._test_cases:
                 with self.subTest(
-                        line=
-                        f'is_committing={is_committing}, filename={filename}'):
+                    line=f'is_committing={is_committing}, filename={filename}'
+                ):
                     mock_input_api = self._createMockInputApi()
                     mock_input_api.files = [
                         MockAffectedFile(
                             mock_input_api.os_path.join(
-                                'services', 'goat', 'public', filename),
-                            ['// Scary contents.'])
+                                'services', 'goat', 'public', filename
+                            ),
+                            ['// Scary contents.'],
+                        )
                     ]
                     self._setupFakeChange(mock_input_api)
                     self._injectFakeChangeOwnerAndReviewers(
-                        mock_input_api, 'owner@chromium.org',
-                        ['banana@chromium.org'])
+                        mock_input_api,
+                        'owner@chromium.org',
+                        ['banana@chromium.org'],
+                    )
                     mock_input_api.is_committing = is_committing
                     mock_input_api.dry_run = False
                     mock_output_api = MockOutputApi()
                     results = PRESUBMIT.CheckSecurityOwners(
-                        mock_input_api, mock_output_api)
+                        mock_input_api, mock_output_api
+                    )
                     self.assertEqual(1, len(results))
                     self.assertEqual('error', results[0].type)
-                    self.assertTrue(results[0].message.replace(
-                        '\\', '/'
-                    ).startswith(
-                        'Found missing OWNERS lines for security-sensitive files. '
-                        'Please add the following lines to services/goat/public/OWNERS:'
-                    ))
-                    self.assertEqual(['ipc-security-reviews@chromium.org'],
-                                     mock_output_api.more_cc)
+                    self.assertTrue(
+                        results[0]
+                        .message.replace('\\', '/')
+                        .startswith(
+                            'Found missing OWNERS lines for security-sensitive files. '
+                            'Please add the following lines to services/goat/public/OWNERS:'
+                        )
+                    )
+                    self.assertEqual(
+                        ['ipc-security-reviews@chromium.org'],
+                        mock_output_api.more_cc,
+                    )
 
     def testServiceManifestChangeNeedsSecurityOwner(self):
         mock_input_api = self._createMockInputApi()
         mock_input_api.files = [
             MockAffectedFile(
-                mock_input_api.os_path.join('services', 'goat', 'public',
-                                            'cpp', 'manifest.cc'),
+                mock_input_api.os_path.join(
+                    'services', 'goat', 'public', 'cpp', 'manifest.cc'
+                ),
                 [
                     '#include "services/goat/public/cpp/manifest.h"',
                     'const service_manager::Manifest& GetManifest() {}',
-                ])
+                ],
+            )
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual(1, len(errors))
-        self.assertTrue(errors[0].message.replace('\\', '/').startswith(
-            'Found missing OWNERS lines for security-sensitive files. '
-            'Please add the following lines to services/goat/public/cpp/OWNERS:'
-        ))
-        self.assertEqual(['ipc-security-reviews@chromium.org'],
-                         mock_output_api.more_cc)
+        self.assertTrue(
+            errors[0]
+            .message.replace('\\', '/')
+            .startswith(
+                'Found missing OWNERS lines for security-sensitive files. '
+                'Please add the following lines to services/goat/public/cpp/OWNERS:'
+            )
+        )
+        self.assertEqual(
+            ['ipc-security-reviews@chromium.org'], mock_output_api.more_cc
+        )
 
     def testNonServiceManifestSourceChangesDoNotRequireSecurityOwner(self):
         mock_input_api = self._createMockInputApi()
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.files = [
-            MockAffectedFile('some/non/service/thing/foo_manifest.cc', [
-                'const char kNoEnforcement[] = "not a manifest!";',
-            ])
+            MockAffectedFile(
+                'some/non/service/thing/foo_manifest.cc',
+                [
+                    'const char kNoEnforcement[] = "not a manifest!";',
+                ],
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
@@ -3132,67 +3885,89 @@ class IpcSecurityOwnerTest(_SecurityOwnersTestCase):
 
 
 class FuchsiaSecurityOwnerTest(_SecurityOwnersTestCase):
-
     def testFidlChangeNeedsSecurityOwner(self):
         mock_input_api = self._createMockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('potentially/scary/ipc.fidl',
-                             ['library test.fidl'])
+            MockAffectedFile(
+                'potentially/scary/ipc.fidl', ['library test.fidl']
+            )
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual(1, len(errors))
-        self.assertTrue(errors[0].message.replace('\\', '/').startswith(
-            'Found missing OWNERS lines for security-sensitive files. '
-            'Please add the following lines to potentially/scary/OWNERS:'))
+        self.assertTrue(
+            errors[0]
+            .message.replace('\\', '/')
+            .startswith(
+                'Found missing OWNERS lines for security-sensitive files. '
+                'Please add the following lines to potentially/scary/OWNERS:'
+            )
+        )
 
     def testComponentManifestV1ChangeNeedsSecurityOwner(self):
         mock_input_api = self._createMockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('potentially/scary/v2_manifest.cmx',
-                             ['{ "that is no": "manifest!" }'])
+            MockAffectedFile(
+                'potentially/scary/v2_manifest.cmx',
+                ['{ "that is no": "manifest!" }'],
+            )
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual(1, len(errors))
-        self.assertTrue(errors[0].message.replace('\\', '/').startswith(
-            'Found missing OWNERS lines for security-sensitive files. '
-            'Please add the following lines to potentially/scary/OWNERS:'))
+        self.assertTrue(
+            errors[0]
+            .message.replace('\\', '/')
+            .startswith(
+                'Found missing OWNERS lines for security-sensitive files. '
+                'Please add the following lines to potentially/scary/OWNERS:'
+            )
+        )
 
     def testComponentManifestV2NeedsSecurityOwner(self):
         mock_input_api = self._createMockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('potentially/scary/v2_manifest.cml',
-                             ['{ "that is no": "manifest!" }'])
+            MockAffectedFile(
+                'potentially/scary/v2_manifest.cml',
+                ['{ "that is no": "manifest!" }'],
+            )
         ]
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
         self.assertEqual(1, len(errors))
-        self.assertTrue(errors[0].message.replace('\\', '/').startswith(
-            'Found missing OWNERS lines for security-sensitive files. '
-            'Please add the following lines to potentially/scary/OWNERS:'))
+        self.assertTrue(
+            errors[0]
+            .message.replace('\\', '/')
+            .startswith(
+                'Found missing OWNERS lines for security-sensitive files. '
+                'Please add the following lines to potentially/scary/OWNERS:'
+            )
+        )
 
     def testThirdPartyTestsDoNotRequireSecurityOwner(self):
         mock_input_api = MockInputApi()
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.files = [
-            MockAffectedFile('third_party/crashpad/test/tests.cmx', [
-                'const char kNoEnforcement[] = "Security?!? Pah!";',
-            ])
+            MockAffectedFile(
+                'third_party/crashpad/test/tests.cmx',
+                [
+                    'const char kNoEnforcement[] = "Security?!? Pah!";',
+                ],
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
@@ -3200,14 +3975,16 @@ class FuchsiaSecurityOwnerTest(_SecurityOwnersTestCase):
 
     def testOtherFuchsiaChangesDoNotRequireSecurityOwner(self):
         mock_input_api = MockInputApi()
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.files = [
             MockAffectedFile(
-                'some/non/service/thing/fuchsia_fidl_cml_cmx_magic.cc', [
+                'some/non/service/thing/fuchsia_fidl_cml_cmx_magic.cc',
+                [
                     'const char kNoEnforcement[] = "Security?!? Pah!";',
-                ])
+                ],
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSecurityOwners(mock_input_api, mock_output_api)
@@ -3215,25 +3992,35 @@ class FuchsiaSecurityOwnerTest(_SecurityOwnersTestCase):
 
 
 class SecurityChangeTest(_SecurityOwnersTestCase):
-
     def testDiffGetServiceSandboxType(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('services/goat/teleporter_host.cc', [
-                'template <>', 'inline content::SandboxType',
-                'content::GetServiceSandboxType<chrome::mojom::GoatTeleporter>() {',
-                '#if defined(OS_WIN)', '  return SandboxType::kGoaty;',
-                '#else', '  return SandboxType::kNoSandbox;',
-                '#endif  // !defined(OS_WIN)', '}'
-            ]),
+            MockAffectedFile(
+                'services/goat/teleporter_host.cc',
+                [
+                    'template <>',
+                    'inline content::SandboxType',
+                    'content::GetServiceSandboxType<chrome::mojom::GoatTeleporter>() {',
+                    '#if defined(OS_WIN)',
+                    '  return SandboxType::kGoaty;',
+                    '#else',
+                    '  return SandboxType::kNoSandbox;',
+                    '#endif  // !defined(OS_WIN)',
+                    '}',
+                ],
+            ),
         ]
         files_to_functions = PRESUBMIT._GetFilesUsingSecurityCriticalFunctions(
-            mock_input_api)
+            mock_input_api
+        )
         self.assertEqual(
             {
-                'services/goat/teleporter_host.cc':
-                set(['content::GetServiceSandboxType<>()'])
-            }, files_to_functions)
+                'services/goat/teleporter_host.cc': set(
+                    ['content::GetServiceSandboxType<>()']
+                )
+            },
+            files_to_functions,
+        )
 
     def testDiffRemovingLine(self):
         mock_input_api = MockInputApi()
@@ -3249,31 +4036,37 @@ class SecurityChangeTest(_SecurityOwnersTestCase):
 """
         mock_input_api.files = [mock_file]
         files_to_functions = PRESUBMIT._GetFilesUsingSecurityCriticalFunctions(
-            mock_input_api)
+            mock_input_api
+        )
         self.assertEqual(
             {
-                'services/goat/teleporter_host.cc':
-                set(['content::GetServiceSandboxType<>()'])
-            }, files_to_functions)
+                'services/goat/teleporter_host.cc': set(
+                    ['content::GetServiceSandboxType<>()']
+                )
+            },
+            files_to_functions,
+        )
 
     def testChangeOwnersMissing(self):
         mock_input_api = self._createMockInputApi()
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = False
         mock_input_api.files = [
-            MockAffectedFile('file.cc',
-                             ['GetServiceSandboxType<Goat>(Sandbox)']),
             MockAffectedFile(
-                mock_input_api.os_path.join('chromium', 'src', 'ipc',
-                                            'SECURITY_OWNERS'),
-                ['apple@chromium.org', 'orange@chromium.org']),
+                'file.cc', ['GetServiceSandboxType<Goat>(Sandbox)']
+            ),
+            MockAffectedFile(
+                mock_input_api.os_path.join(
+                    'chromium', 'src', 'ipc', 'SECURITY_OWNERS'
+                ),
+                ['apple@chromium.org', 'orange@chromium.org'],
+            ),
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckSecurityChanges(mock_input_api,
-                                                mock_output_api)
+        result = PRESUBMIT.CheckSecurityChanges(mock_input_api, mock_output_api)
         self.assertEqual(1, len(result))
         self.assertEqual(result[0].type, 'notify')
         self.assertEqual(
@@ -3281,23 +4074,24 @@ class SecurityChangeTest(_SecurityOwnersTestCase):
             'The following files change calls to security-sensitive functions\n'
             'that need to be reviewed by ipc/SECURITY_OWNERS.\n'
             '  file.cc\n'
-            '    content::GetServiceSandboxType<>()\n\n')
+            '    content::GetServiceSandboxType<>()\n\n',
+        )
 
     def testChangeOwnersMissingAtCommit(self):
         mock_input_api = self._createMockInputApi()
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = True
         mock_input_api.dry_run = False
         mock_input_api.files = [
-            MockAffectedFile('file.cc',
-                             ['GetServiceSandboxType<mojom::Goat>()'])
+            MockAffectedFile(
+                'file.cc', ['GetServiceSandboxType<mojom::Goat>()']
+            )
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckSecurityChanges(mock_input_api,
-                                                mock_output_api)
+        result = PRESUBMIT.CheckSecurityChanges(mock_input_api, mock_output_api)
         self.assertEqual(1, len(result))
         self.assertEqual(result[0].type, 'error')
         self.assertEqual(
@@ -3305,37 +4099,40 @@ class SecurityChangeTest(_SecurityOwnersTestCase):
             'The following files change calls to security-sensitive functions\n'
             'that need to be reviewed by ipc/SECURITY_OWNERS.\n'
             '  file.cc\n'
-            '    content::GetServiceSandboxType<>()\n\n')
+            '    content::GetServiceSandboxType<>()\n\n',
+        )
 
     def testChangeOwnersPresent(self):
         mock_input_api = self._createMockInputApi()
         self._injectFakeChangeOwnerAndReviewers(
-            mock_input_api, 'owner@chromium.org',
-            ['apple@chromium.org', 'banana@chromium.org'])
+            mock_input_api,
+            'owner@chromium.org',
+            ['apple@chromium.org', 'banana@chromium.org'],
+        )
         mock_input_api.files = [
             MockAffectedFile('file.cc', ['WithSandboxType(Sandbox)'])
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckSecurityChanges(mock_input_api,
-                                                mock_output_api)
+        result = PRESUBMIT.CheckSecurityChanges(mock_input_api, mock_output_api)
         self.assertEqual(0, len(result))
 
     def testChangeOwnerIsSecurityOwner(self):
         mock_input_api = self._createMockInputApi()
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'orange@chromium.org',
-                                                ['pear@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'orange@chromium.org', ['pear@chromium.org']
+        )
         mock_input_api.files = [
             MockAffectedFile('file.cc', ['GetServiceSandboxType<T>(Sandbox)']),
             MockAffectedFile(
-                mock_input_api.os_path.join('chromium', 'src', 'ipc',
-                                            'SECURITY_OWNERS'),
-                ['apple@chromium.org', 'orange@chromium.org']),
+                mock_input_api.os_path.join(
+                    'chromium', 'src', 'ipc', 'SECURITY_OWNERS'
+                ),
+                ['apple@chromium.org', 'orange@chromium.org'],
+            ),
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckSecurityChanges(mock_input_api,
-                                                mock_output_api)
+        result = PRESUBMIT.CheckSecurityChanges(mock_input_api, mock_output_api)
         self.assertEqual(1, len(result))
 
 
@@ -3346,12 +4143,14 @@ class AndroidWebViewOwnersTest(_SecurityOwnersTestCase):
         'and need to be reviewed by android_webview/OWNERS. If you have '
         'questions,\n'
         'please reach out to android-webview-dev@chromium.org.\n'
-        '  ui/base/foo.cc\n')
+        '  ui/base/foo.cc\n'
+    )
 
     def _mockOwnersFile(self, mock_input_api):
         return MockAffectedFile(
-            mock_input_api.os_path.join('chromium', 'src', 'android_webview',
-                                        'OWNERS'),
+            mock_input_api.os_path.join(
+                'chromium', 'src', 'android_webview', 'OWNERS'
+            ),
             [
                 'set noparent',
                 'apple@chromium.org',
@@ -3359,23 +4158,26 @@ class AndroidWebViewOwnersTest(_SecurityOwnersTestCase):
                 '',
                 '# Documentation changes:',
                 'per-file *.md=file://android_webview/docs/OWNERS',
-            ])
+            ],
+        )
 
     def testOwnersMissing(self):
         mock_input_api = self._createMockInputApi()
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = False
         mock_input_api.files = [
-            MockAffectedFile('ui/base/foo.cc',
-                             ['  return !build::IsAndroidWebView();']),
+            MockAffectedFile(
+                'ui/base/foo.cc', ['  return !build::IsAndroidWebView();']
+            ),
             self._mockOwnersFile(mock_input_api),
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckAndroidWebViewOwners(mock_input_api,
-                                                     mock_output_api)
+        result = PRESUBMIT.CheckAndroidWebViewOwners(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(result))
         self.assertEqual(result[0].type, 'notify')
         self.assertEqual(result[0].message, self._EXPECTED_MESSAGE)
@@ -3383,18 +4185,20 @@ class AndroidWebViewOwnersTest(_SecurityOwnersTestCase):
     def testOwnersMissingAtCommit(self):
         mock_input_api = self._createMockInputApi()
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = True
         mock_input_api.dry_run = False
         mock_input_api.files = [
-            MockAffectedFile('ui/base/foo.cc',
-                             ['  return !build::IsAndroidWebView();']),
+            MockAffectedFile(
+                'ui/base/foo.cc', ['  return !build::IsAndroidWebView();']
+            ),
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckAndroidWebViewOwners(mock_input_api,
-                                                     mock_output_api)
+        result = PRESUBMIT.CheckAndroidWebViewOwners(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(result))
         self.assertEqual(result[0].type, 'error')
         self.assertEqual(result[0].message, self._EXPECTED_MESSAGE)
@@ -3403,50 +4207,61 @@ class AndroidWebViewOwnersTest(_SecurityOwnersTestCase):
         mock_input_api = self._createMockInputApi()
         self._setupFakeChange(mock_input_api)
         self._injectFakeChangeOwnerAndReviewers(
-            mock_input_api, 'owner@chromium.org',
-            ['apple@chromium.org', 'banana@chromium.org'])
+            mock_input_api,
+            'owner@chromium.org',
+            ['apple@chromium.org', 'banana@chromium.org'],
+        )
         mock_input_api.is_committing = False
         mock_input_api.files = [
-            MockAffectedFile('ui/base/foo.cc',
-                             ['  return !build::IsAndroidWebView();']),
+            MockAffectedFile(
+                'ui/base/foo.cc', ['  return !build::IsAndroidWebView();']
+            ),
             self._mockOwnersFile(mock_input_api),
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckAndroidWebViewOwners(mock_input_api,
-                                                     mock_output_api)
+        result = PRESUBMIT.CheckAndroidWebViewOwners(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual([], result)
 
     def testOnlyChangedLinesInCppFilesAreChecked(self):
         mock_input_api = self._createMockInputApi()
         self._setupFakeChange(mock_input_api)
-        self._injectFakeChangeOwnerAndReviewers(mock_input_api,
-                                                'owner@chromium.org',
-                                                ['banana@chromium.org'])
+        self._injectFakeChangeOwnerAndReviewers(
+            mock_input_api, 'owner@chromium.org', ['banana@chromium.org']
+        )
         mock_input_api.is_committing = True
         mock_input_api.dry_run = False
         # Pre-existing call, not added by this change.
-        unchanged_call = MockAffectedFile('ui/base/foo.cc', [
-            '  return !build::IsAndroidWebView();',
-            '  return true;',
-        ])
+        unchanged_call = MockAffectedFile(
+            'ui/base/foo.cc',
+            [
+                '  return !build::IsAndroidWebView();',
+                '  return true;',
+            ],
+        )
         unchanged_call._changed_contents = [(2, '  return true;')]
         mock_input_api.files = [
             unchanged_call,
             # The definition and the WebView override are exempt.
-            MockAffectedFile('build/is_android_web_view.cc',
-                             ['bool IsAndroidWebView() {']),
-            MockAffectedFile('android_webview/lib/webview_entry_point.cc',
-                             ['bool IsAndroidWebView() {']),
+            MockAffectedFile(
+                'build/is_android_web_view.cc', ['bool IsAndroidWebView() {']
+            ),
+            MockAffectedFile(
+                'android_webview/lib/webview_entry_point.cc',
+                ['bool IsAndroidWebView() {'],
+            ),
             # Non-C++ files are not checked.
             MockAffectedFile('docs/foo.md', ['Call `IsAndroidWebView()`.']),
         ]
         mock_output_api = MockOutputApi()
-        result = PRESUBMIT.CheckAndroidWebViewOwners(mock_input_api,
-                                                     mock_output_api)
+        result = PRESUBMIT.CheckAndroidWebViewOwners(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual([], result)
 
-class BannedTypeCheckTest(unittest.TestCase):
 
+class BannedTypeCheckTest(unittest.TestCase):
     def testBannedJsFunctions(self):
         input_api = MockInputApi()
         input_api.files = [
@@ -3463,38 +4278,67 @@ class BannedTypeCheckTest(unittest.TestCase):
     def testBannedJavaFunctions(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('some/java/problematic/diskread.java',
-                     ['StrictMode.allowThreadDiskReads();']),
-            MockFile('some/java/problematic/diskwrite.java',
-                     ['StrictMode.allowThreadDiskWrites();']),
-            MockFile('some/java/ok/diskwrite.java',
-                     ['StrictModeContext.allowDiskWrites();']),
-            MockFile('some/java/problematic/waitidleforsync.java',
-                     ['instrumentation.waitForIdleSync();']),
-            MockFile('some/java/problematic/registerreceiver.java',
-                     ['context.registerReceiver();']),
-            MockFile('some/java/problematic/property.java',
-                     ['new Property<abc, Integer>;']),
-            MockFile('some/java/problematic/requestlayout.java',
-                     ['requestLayout();']),
-            MockFile('some/java/problematic/lastprofile.java',
-                     ['ProfileManager.getLastUsedRegularProfile();']),
-            MockFile('some/java/problematic/getdrawable1.java',
-                     ['ResourcesCompat.getDrawable();']),
-            MockFile('some/java/problematic/getdrawable2.java',
-                     ['getResources().getDrawable();']),
-            MockFile('some/java/problematic/announceForAccessibility.java',
-                     ['view.announceForAccessibility(accessibilityText);']),
             MockFile(
-                'some/java/problematic/accessibilityTypeAnnouncement.java', [
+                'some/java/problematic/diskread.java',
+                ['StrictMode.allowThreadDiskReads();'],
+            ),
+            MockFile(
+                'some/java/problematic/diskwrite.java',
+                ['StrictMode.allowThreadDiskWrites();'],
+            ),
+            MockFile(
+                'some/java/ok/diskwrite.java',
+                ['StrictModeContext.allowDiskWrites();'],
+            ),
+            MockFile(
+                'some/java/problematic/waitidleforsync.java',
+                ['instrumentation.waitForIdleSync();'],
+            ),
+            MockFile(
+                'some/java/problematic/registerreceiver.java',
+                ['context.registerReceiver();'],
+            ),
+            MockFile(
+                'some/java/problematic/property.java',
+                ['new Property<abc, Integer>;'],
+            ),
+            MockFile(
+                'some/java/problematic/requestlayout.java', ['requestLayout();']
+            ),
+            MockFile(
+                'some/java/problematic/lastprofile.java',
+                ['ProfileManager.getLastUsedRegularProfile();'],
+            ),
+            MockFile(
+                'some/java/problematic/getdrawable1.java',
+                ['ResourcesCompat.getDrawable();'],
+            ),
+            MockFile(
+                'some/java/problematic/getdrawable2.java',
+                ['getResources().getDrawable();'],
+            ),
+            MockFile(
+                'some/java/problematic/announceForAccessibility.java',
+                ['view.announceForAccessibility(accessibilityText);'],
+            ),
+            MockFile(
+                'some/java/problematic/accessibilityTypeAnnouncement.java',
+                [
                     'accessibilityEvent.setEventType(AccessibilityEvent.TYPE_ANNOUNCEMENT);'
-                ]),
-            MockFile('content/java/problematic/desktopandroid.java',
-                     ['if (DeviceInfo.isDesktop()) {}']),
-            MockFile('content/java/problematic/desktopandroid1.java',
-                     ['if (PackageManager.FEATURE_PC) {}']),
-            MockFile('content/java/problematic/desktopandroid2.java',
-                     ['if (BuildConfig.IS_DESKTOP_ANDROID) {}']),
+                ],
+            ),
+            MockFile(
+                'content/java/problematic/desktopandroid.java',
+                ['if (DeviceInfo.isDesktop()) {}'],
+            ),
+            MockFile(
+                'content/java/problematic/desktopandroid1.java',
+                ['if (PackageManager.FEATURE_PC) {}'],
+            ),
+            MockFile(
+                'content/java/problematic/desktopandroid2.java',
+                ['if (BuildConfig.IS_DESKTOP_ANDROID) {}'],
+            ),
             MockFile(
                 'some/java/problematic/mockito_rule.java',
                 ['public MockitoRule mMockitoRule = MockitoJUnit.rule();'],
@@ -3518,56 +4362,75 @@ class BannedTypeCheckTest(unittest.TestCase):
         errors = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
         self.assertEqual(16, len(errors))
         self.assertIn('some/java/problematic/diskread.java', errors[0].message)
-        self.assertIn('some/java/problematic/diskwrite.java',
-                      errors[1].message)
+        self.assertIn('some/java/problematic/diskwrite.java', errors[1].message)
         self.assertTrue(
-            all('some/java/ok/diskwrite.java' not in e.message
-                for e in errors))
-        self.assertIn('some/java/problematic/waitidleforsync.java',
-                      errors[2].message)
-        self.assertIn('some/java/problematic/registerreceiver.java',
-                      errors[3].message)
+            all('some/java/ok/diskwrite.java' not in e.message for e in errors)
+        )
+        self.assertIn(
+            'some/java/problematic/waitidleforsync.java', errors[2].message
+        )
+        self.assertIn(
+            'some/java/problematic/registerreceiver.java', errors[3].message
+        )
         self.assertIn('some/java/problematic/property.java', errors[4].message)
-        self.assertIn('some/java/problematic/requestlayout.java',
-                      errors[5].message)
-        self.assertIn('some/java/problematic/lastprofile.java',
-                      errors[6].message)
-        self.assertIn('some/java/problematic/getdrawable1.java',
-                      errors[7].message)
-        self.assertIn('some/java/problematic/getdrawable2.java',
-                      errors[8].message)
-        self.assertIn('some/java/problematic/announceForAccessibility.java',
-                      errors[9].message)
+        self.assertIn(
+            'some/java/problematic/requestlayout.java', errors[5].message
+        )
+        self.assertIn(
+            'some/java/problematic/lastprofile.java', errors[6].message
+        )
+        self.assertIn(
+            'some/java/problematic/getdrawable1.java', errors[7].message
+        )
+        self.assertIn(
+            'some/java/problematic/getdrawable2.java', errors[8].message
+        )
+        self.assertIn(
+            'some/java/problematic/announceForAccessibility.java',
+            errors[9].message,
+        )
         self.assertIn(
             'some/java/problematic/accessibilityTypeAnnouncement.java',
-            errors[10].message)
-        self.assertIn('content/java/problematic/desktopandroid.java',
-                      errors[11].message)
-        self.assertIn('content/java/problematic/desktopandroid1.java',
-                      errors[12].message)
-        self.assertIn('content/java/problematic/desktopandroid2.java',
-                      errors[13].message)
-        self.assertIn('some/java/problematic/mockito_rule.java',
-                      errors[14].message)
-        self.assertIn('some/java/problematic/mockito_rule_lenient.java',
-                      errors[15].message)
+            errors[10].message,
+        )
+        self.assertIn(
+            'content/java/problematic/desktopandroid.java', errors[11].message
+        )
+        self.assertIn(
+            'content/java/problematic/desktopandroid1.java', errors[12].message
+        )
+        self.assertIn(
+            'content/java/problematic/desktopandroid2.java', errors[13].message
+        )
+        self.assertIn(
+            'some/java/problematic/mockito_rule.java', errors[14].message
+        )
+        self.assertIn(
+            'some/java/problematic/mockito_rule_lenient.java',
+            errors[15].message,
+        )
         self.assertTrue(
-            all('some/java/ok/mockito_rule_strict.java' not in e.message
-                for e in errors))
+            all(
+                'some/java/ok/mockito_rule_strict.java' not in e.message
+                for e in errors
+            )
+        )
 
     def testBannedGnPatterns(self):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('some/path/BUILD.gn', ['if (IS_DESKTOP_ANDROID) {']),
-            MockFile('some/path/config.gni',
-                     ['is_desktop = IS_DESKTOP_ANDROID']),
+            MockFile(
+                'some/path/config.gni', ['is_desktop = IS_DESKTOP_ANDROID']
+            ),
             MockFile('some/path/ok.gn', ['# A comment with no flag']),
-            MockFile('some/path/BUILD_lower.gn',
-                     ['if (is_desktop_android) {']),
-            MockFile('ui/webui/resources/BUILD.gn',
-                     ['if (is_desktop_android) {']),
-            MockFile('chrome/test/data/webui/BUILD.gn',
-                     ['if (is_desktop_android) {']),
+            MockFile('some/path/BUILD_lower.gn', ['if (is_desktop_android) {']),
+            MockFile(
+                'ui/webui/resources/BUILD.gn', ['if (is_desktop_android) {']
+            ),
+            MockFile(
+                'chrome/test/data/webui/BUILD.gn', ['if (is_desktop_android) {']
+            ),
         ]
 
         results = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
@@ -3577,11 +4440,14 @@ class BannedTypeCheckTest(unittest.TestCase):
         self.assertIn('some/path/config.gni', results[1].message)
         self.assertIn('some/path/BUILD_lower.gn', results[2].message)
         self.assertTrue(
-            all('some/path/ok.gn' not in r.message for r in results))
+            all('some/path/ok.gn' not in r.message for r in results)
+        )
         self.assertTrue(
-            all('ui/webui/resources/' not in r.message for r in results))
+            all('ui/webui/resources/' not in r.message for r in results)
+        )
         self.assertTrue(
-            all('chrome/test/data/webui/' not in r.message for r in results))
+            all('chrome/test/data/webui/' not in r.message for r in results)
+        )
 
     def testBannedCppFunctions(self):
         input_api = MockInputApi()
@@ -3754,21 +4620,27 @@ class BannedTypeCheckTest(unittest.TestCase):
         # the order they were encountered.
         self.assertEqual(26, len(results))
         self.assertIn('some/cpp/problematic/file.cc', results[0].message)
-        self.assertIn('third_party/blink/problematic/file.cc',
-                      results[1].message)
+        self.assertIn(
+            'third_party/blink/problematic/file.cc', results[1].message
+        )
         self.assertTrue(
-            all('some/cpp/ok/file.cc' not in r.message for r in results))
+            all('some/cpp/ok/file.cc' not in r.message for r in results)
+        )
         self.assertIn('some/cpp/problematic/file2.cc', results[2].message)
         self.assertIn('some/cpp/problematic/file3.cc', results[3].message)
         self.assertIn('some/cpp/problematic/file4.cc', results[4].message)
         self.assertTrue(
-            all('some/cpp/nocheck/file.cc' not in r.message for r in results))
+            all('some/cpp/nocheck/file.cc' not in r.message for r in results)
+        )
         self.assertTrue(
-            all('some/cpp/comment/file.cc' not in r.message for r in results))
+            all('some/cpp/comment/file.cc' not in r.message for r in results)
+        )
         self.assertTrue(
-            all('allowed_ranges_usage.cc' not in r.message for r in results))
+            all('allowed_ranges_usage.cc' not in r.message for r in results)
+        )
         self.assertTrue(
-            all('allowed_views_usage.cc' not in r.message for r in results))
+            all('allowed_views_usage.cc' not in r.message for r in results)
+        )
         self.assertIn('banned_ranges_usage.cc', results[5].message)
         self.assertIn('banned_ranges_usage.cc', results[6].message)
         self.assertIn('banned_ranges_usage.cc', results[7].message)
@@ -3789,20 +4661,28 @@ class BannedTypeCheckTest(unittest.TestCase):
         self.assertIn('views_usage.cc', results[22].message)
         self.assertIn('content/desktop_android.cc', results[23].message)
         self.assertTrue(
-            all('content/desktop_android_test.cc' not in r.message
-                for r in results))
+            all(
+                'content/desktop_android_test.cc' not in r.message
+                for r in results
+            )
+        )
         self.assertIn('some/cpp/problematic/json_parse.cc', results[24].message)
         self.assertIn(
             'some/cpp/problematic/json_parse_no_namespace.cc',
             results[25].message,
         )
         self.assertTrue(
-            all('third_party/json/ok/json_parse.cc' not in r.message
-                for r in results))
+            all(
+                'third_party/json/ok/json_parse.cc' not in r.message
+                for r in results
+            )
+        )
         self.assertTrue(
-            all('v8/ok/v8_parse.cc' not in r.message for r in results))
+            all('v8/ok/v8_parse.cc' not in r.message for r in results)
+        )
         self.assertTrue(
-            all('v8/ok/v8_json_parse.cc' not in r.message for r in results))
+            all('v8/ok/v8_json_parse.cc' not in r.message for r in results)
+        )
 
         # Check ResultLocation data. Line nums start at 1.
         self.assertEqual(
@@ -3814,36 +4694,48 @@ class BannedTypeCheckTest(unittest.TestCase):
     def testBannedWebContentsDestroyedDoesNotMatchWatcher(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('some/cpp/problematic/web_contents_observer.cc',
-                     ['void WebContentsDestroyed() override;']),
-            MockFile('some/cpp/ok/web_contents_destroyed_watcher.cc',
-                     ['content::WebContentsDestroyedWatcher watcher;']),
+            MockFile(
+                'some/cpp/problematic/web_contents_observer.cc',
+                ['void WebContentsDestroyed() override;'],
+            ),
+            MockFile(
+                'some/cpp/ok/web_contents_destroyed_watcher.cc',
+                ['content::WebContentsDestroyedWatcher watcher;'],
+            ),
         ]
 
         results = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
 
         self.assertEqual(1, len(results))
-        self.assertIn('some/cpp/problematic/web_contents_observer.cc',
-                      results[0].message)
-        self.assertNotIn('some/cpp/ok/web_contents_destroyed_watcher.cc',
-                         results[0].message)
+        self.assertIn(
+            'some/cpp/problematic/web_contents_observer.cc', results[0].message
+        )
+        self.assertNotIn(
+            'some/cpp/ok/web_contents_destroyed_watcher.cc', results[0].message
+        )
 
     def testBannedPerfettoTrack(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('some/cpp/problematic/file.cc', [
-                'perfetto::Track(123);',
-                'perfetto::Track::Global(456);',
-                'perfetto::Track::FromPointer(ptr);',
-                'perfetto::Track::ThreadScoped(ptr);',
-                'perfetto::Track{123};',
-            ]),
-            MockFile('some/cpp/ok/file.cc', [
-                'const perfetto::Track& track',
-                'perfetto::Track track;',
-                'std::vector<perfetto::Track> tracks;',
-                'perfetto::TrackEvent event;',
-            ]),
+            MockFile(
+                'some/cpp/problematic/file.cc',
+                [
+                    'perfetto::Track(123);',
+                    'perfetto::Track::Global(456);',
+                    'perfetto::Track::FromPointer(ptr);',
+                    'perfetto::Track::ThreadScoped(ptr);',
+                    'perfetto::Track{123};',
+                ],
+            ),
+            MockFile(
+                'some/cpp/ok/file.cc',
+                [
+                    'const perfetto::Track& track',
+                    'perfetto::Track track;',
+                    'std::vector<perfetto::Track> tracks;',
+                    'perfetto::TrackEvent event;',
+                ],
+            ),
         ]
 
         results = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
@@ -3878,21 +4770,26 @@ class BannedTypeCheckTest(unittest.TestCase):
         for banned_rng in banned_rngs:
             input_api = MockInputApi()
             input_api.files = [
-                MockFile('some/cpp/problematic/file.cc',
-                         [f'{banned_rng} engine;']),
-                MockFile('third_party/blink/problematic/file.cc',
-                         [f'{banned_rng} engine;']),
+                MockFile(
+                    'some/cpp/problematic/file.cc', [f'{banned_rng} engine;']
+                ),
+                MockFile(
+                    'third_party/blink/problematic/file.cc',
+                    [f'{banned_rng} engine;'],
+                ),
                 MockFile('third_party/ok/file.cc', [f'{banned_rng} engine;']),
             ]
-            results = PRESUBMIT.CheckNoBannedPatterns(input_api,
-                                                      MockOutputApi())
+            results = PRESUBMIT.CheckNoBannedPatterns(
+                input_api, MockOutputApi()
+            )
             self.assertEqual(2, len(results), banned_rng)
             self.assertIn('some/cpp/problematic/file.cc', results[0].message)
-            self.assertIn('third_party/blink/problematic/file.cc',
-                          results[1].message)
+            self.assertIn(
+                'third_party/blink/problematic/file.cc', results[1].message
+            )
             self.assertTrue(
-                all('third_party/ok/file.cc' not in r.message
-                    for r in results))
+                all('third_party/ok/file.cc' not in r.message for r in results)
+            )
 
     def testBannedCppRand(self):
         input_api = MockInputApi()
@@ -3978,36 +4875,56 @@ class BannedTypeCheckTest(unittest.TestCase):
     def testBannedIosObjcFunctions(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile('some/ios/file.mm',
-                     ['TEST(SomeClassTest, SomeInteraction) {', '}']),
-            MockFile('some/mac/file.mm',
-                     ['TEST(SomeClassTest, SomeInteraction) {', '}']),
-            MockFile('another/ios_file.mm',
-                     ['class SomeTest : public testing::Test {};']),
+            MockFile(
+                'some/ios/file.mm',
+                ['TEST(SomeClassTest, SomeInteraction) {', '}'],
+            ),
+            MockFile(
+                'some/mac/file.mm',
+                ['TEST(SomeClassTest, SomeInteraction) {', '}'],
+            ),
+            MockFile(
+                'another/ios_file.mm',
+                ['class SomeTest : public testing::Test {};'],
+            ),
             MockFile(
                 'some/ios/file_egtest.mm',
-                ['- (void)testSomething { EXPECT_OCMOCK_VERIFY(aMock); }']),
-            MockFile('some/ios/file_unittest.mm', [
-                'TEST_F(SomeTest, TestThis) { EXPECT_OCMOCK_VERIFY(aMock); }'
-            ]),
-            MockFile('ios/chrome/file.mm', [
-                'if ([UIDevice currentDevice].userInterfaceIdiom == '
-                'UIUserInterfaceIdiomPad) {}'
-            ]),
-            MockFile('ios/chrome/ok_file.mm', [
-                'if (ui::GetDeviceFormFactor() == '
-                'ui::DEVICE_FORM_FACTOR_TABLET) {}',
-                'if (traitCollection.userInterfaceIdiom == '
-                'UIUserInterfaceIdiomPad) {}'
-            ]),
-            MockFile('ui/base/device_form_factor_ios.mm', [
-                'UIUserInterfaceIdiom idiom = '
-                'UIDevice.currentDevice.userInterfaceIdiom;'
-            ]),
-            MockFile('ios/third_party/some_lib/file.mm', [
-                'if (UIDevice.currentDevice.userInterfaceIdiom == '
-                'UIUserInterfaceIdiomPad) {}'
-            ]),
+                ['- (void)testSomething { EXPECT_OCMOCK_VERIFY(aMock); }'],
+            ),
+            MockFile(
+                'some/ios/file_unittest.mm',
+                ['TEST_F(SomeTest, TestThis) { EXPECT_OCMOCK_VERIFY(aMock); }'],
+            ),
+            MockFile(
+                'ios/chrome/file.mm',
+                [
+                    'if ([UIDevice currentDevice].userInterfaceIdiom == '
+                    'UIUserInterfaceIdiomPad) {}'
+                ],
+            ),
+            MockFile(
+                'ios/chrome/ok_file.mm',
+                [
+                    'if (ui::GetDeviceFormFactor() == '
+                    'ui::DEVICE_FORM_FACTOR_TABLET) {}',
+                    'if (traitCollection.userInterfaceIdiom == '
+                    'UIUserInterfaceIdiomPad) {}',
+                ],
+            ),
+            MockFile(
+                'ui/base/device_form_factor_ios.mm',
+                [
+                    'UIUserInterfaceIdiom idiom = '
+                    'UIDevice.currentDevice.userInterfaceIdiom;'
+                ],
+            ),
+            MockFile(
+                'ios/third_party/some_lib/file.mm',
+                [
+                    'if (UIDevice.currentDevice.userInterfaceIdiom == '
+                    'UIUserInterfaceIdiomPad) {}'
+                ],
+            ),
         ]
 
         errors = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
@@ -4050,13 +4967,18 @@ class BannedTypeCheckTest(unittest.TestCase):
         input_api.files = [
             MockFile(
                 'bad.mojom',
-                ['struct Bad {', '  handle<shared_buffer> buffer;', '};']),
-            MockFile('good.mojom', [
-                'struct  Good {',
-                '  mojo_base.mojom.ReadOnlySharedMemoryRegion region1;',
-                '  mojo_base.mojom.WritableSharedMemoryRegion region2;',
-                '  mojo_base.mojom.UnsafeSharedMemoryRegion region3;', '};'
-            ]),
+                ['struct Bad {', '  handle<shared_buffer> buffer;', '};'],
+            ),
+            MockFile(
+                'good.mojom',
+                [
+                    'struct  Good {',
+                    '  mojo_base.mojom.ReadOnlySharedMemoryRegion region1;',
+                    '  mojo_base.mojom.WritableSharedMemoryRegion region2;',
+                    '  mojo_base.mojom.UnsafeSharedMemoryRegion region3;',
+                    '};',
+                ],
+            ),
         ]
 
         results = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
@@ -4072,17 +4994,24 @@ class BannedTypeCheckTest(unittest.TestCase):
         input_api.files = [
             # Pattern tests.
             MockFile('extensions/bad.mojom', ['string extension_id']),
-            MockFile('extensions/bad_struct.mojom',
-                     ['struct Bad {', '  string extension_id;', '};']),
+            MockFile(
+                'extensions/bad_struct.mojom',
+                ['struct Bad {', '  string extension_id;', '};'],
+            ),
             MockFile('extensions/good.mojom', ['ExtensionId extension_id']),
-            MockFile('extensions/good_struct.mojom',
-                     ['struct Bad {', '  ExtensionId extension_id;', '};']),
-
+            MockFile(
+                'extensions/good_struct.mojom',
+                ['struct Bad {', '  ExtensionId extension_id;', '};'],
+            ),
             # Path exclusion tests.
-            MockFile('some/included/extensions/path/bad_extension_id.mojom',
-                     ['string extension_id']),
-            MockFile('some/excluded/path/bad_extension_id.mojom',
-                     ['string extension_id']),
+            MockFile(
+                'some/included/extensions/path/bad_extension_id.mojom',
+                ['string extension_id'],
+            ),
+            MockFile(
+                'some/excluded/path/bad_extension_id.mojom',
+                ['string extension_id'],
+            ),
         ]
 
         # Each entry in results corresponds to a BanRule with a violation, in
@@ -4096,33 +5025,44 @@ class BannedTypeCheckTest(unittest.TestCase):
         self.assertIn('bad_struct.mojom', results[1].message)
         self.assertTrue(all('good.mojom' not in r.message for r in results))
         self.assertTrue(
-            all('good_struct.mojom' not in r.message for r in results))
+            all('good_struct.mojom' not in r.message for r in results)
+        )
 
         # Path exclusion assertions.
-        self.assertIn('some/included/extensions/path/bad_extension_id.mojom',
-                      results[2].message)
+        self.assertIn(
+            'some/included/extensions/path/bad_extension_id.mojom',
+            results[2].message,
+        )
         self.assertTrue(
-            all('some/excluded/path/bad_extension_id.mojom' not in r.message
-                for r in results))
+            all(
+                'some/excluded/path/bad_extension_id.mojom' not in r.message
+                for r in results
+            )
+        )
 
     def testJniTypesWarning(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockFile("base/positives.cc", [
-                "jboolean b;",
-                "jint i;",
-                "jlong l;",
-                "jfloat f;",
-                "jdouble d;",
-                "jbyte b;",
-                "jchar c;",
-                "jshort s;",
-            ]),
-            MockFile("base/negatives.cc", [
-                "jint JNI_OnLoad(JavaVM* vm, void* reserved);",
-                "int ajint = 1;"
-                "int jinta = 2;"
-            ]),
+            MockFile(
+                "base/positives.cc",
+                [
+                    "jboolean b;",
+                    "jint i;",
+                    "jlong l;",
+                    "jfloat f;",
+                    "jdouble d;",
+                    "jbyte b;",
+                    "jchar c;",
+                    "jshort s;",
+                ],
+            ),
+            MockFile(
+                "base/negatives.cc",
+                [
+                    "jint JNI_OnLoad(JavaVM* vm, void* reserved);",
+                    "int ajint = 1;int jinta = 2;",
+                ],
+            ),
         ]
 
         results = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
@@ -4189,12 +5129,14 @@ class BannedTypeCheckTest(unittest.TestCase):
 
         self.assertEqual(4, len(results))
         self.assertIn("foo/bar_unittest.cc:2:", results[0].message)
-        self.assertIn("ScopedDefaultProcessErrorHandlerForTesting",
-                      results[0].message)
+        self.assertIn(
+            "ScopedDefaultProcessErrorHandlerForTesting", results[0].message
+        )
         self.assertIn("foo/bar_browsertest.cc", results[1].message)
         self.assertIn(r"foo\test\bar.cc", results[2].message)
-        self.assertIn("third_party/blink/renderer/foo_unittest.cc",
-                      results[3].message)
+        self.assertIn(
+            "third_party/blink/renderer/foo_unittest.cc", results[3].message
+        )
         for excluded in ("foo/bar.cc", "third_party/foo/test/bar.cc"):
             self.assertTrue(all(excluded not in r.message for r in results))
 
@@ -4262,9 +5204,7 @@ class BannedTypeCheckTest(unittest.TestCase):
             self.assertTrue(all(excluded not in r.message for r in results))
 
 
-
 class NoProductionCodeUsingTestOnlyFunctionsTest(unittest.TestCase):
-
     def testTruePositives(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -4278,7 +5218,8 @@ class NoProductionCodeUsingTestOnlyFunctionsTest(unittest.TestCase):
         ]
 
         results = PRESUBMIT.CheckNoProductionCodeUsingTestOnlyFunctions(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(7, len(results[0].items))
         self.assertIn('foo.cc', results[0].items[0])
@@ -4294,14 +5235,14 @@ class NoProductionCodeUsingTestOnlyFunctionsTest(unittest.TestCase):
             MockFile('some/path/foo.cc', ['::FooForTesting() {']),
             MockFile('some/path/foo.cpp', ['// foo_for_test();']),
             MockFile('some/path/foo.cxx', ['foo_for_test(); // IN-TEST']),
-            MockFile('some/path/foo.cc', [
-                'void FooForTesting(',
-                '    int x) {'
-            ]),
+            MockFile(
+                'some/path/foo.cc', ['void FooForTesting(', '    int x) {']
+            ),
         ]
 
         results = PRESUBMIT.CheckNoProductionCodeUsingTestOnlyFunctions(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testAllowedFiles(self):
@@ -4313,26 +5254,30 @@ class NoProductionCodeUsingTestOnlyFunctionsTest(unittest.TestCase):
         ]
 
         results = PRESUBMIT.CheckNoProductionCodeUsingTestOnlyFunctions(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class NoProductionJavaCodeUsingTestOnlyFunctionsTest(unittest.TestCase):
-
     def testTruePositives(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockFile('dir/java/src/foo.java', ['FooForTesting();']),
             MockFile('dir/java/src/bar.java', ['FooForTests(x);']),
             MockFile('dir/java/src/baz.java', ['FooForTest(', 'y', ');']),
-            MockFile('dir/java/src/mult.java', [
-                'int x = SomethingLongHere()',
-                '    * SomethingLongHereForTesting();'
-            ])
+            MockFile(
+                'dir/java/src/mult.java',
+                [
+                    'int x = SomethingLongHere()',
+                    '    * SomethingLongHereForTesting();',
+                ],
+            ),
         ]
 
         results = PRESUBMIT.CheckNoProductionCodeUsingTestOnlyFunctionsJava(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(4, len(results[0].items))
         self.assertIn('foo.java', results[0].items[0])
@@ -4349,33 +5294,37 @@ class NoProductionJavaCodeUsingTestOnlyFunctionsTest(unittest.TestCase):
             MockFile('dir/java/src/bar2.java', ['x = 1; // FooForTest();']),
             MockFile('dir/java/src/bar3.java', ['@VisibleForTesting']),
             MockFile('dir/java/src/bar4.java', ['@VisibleForTesting()']),
-            MockFile('dir/java/src/bar5.java', [
-                '@VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)'
-            ]),
+            MockFile(
+                'dir/java/src/bar5.java',
+                ['@VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)'],
+            ),
             MockFile('dir/javatests/src/baz.java', ['FooForTest(', 'y', ');']),
             MockFile('dir/junit/src/baz.java', ['FooForTest(', 'y', ');']),
-            MockFile('dir/junit/src/javadoc.java',
-                     ['/** Use FooForTest(); to obtain foo in tests.'
-                      ' */']),
+            MockFile(
+                'dir/junit/src/javadoc.java',
+                ['/** Use FooForTest(); to obtain foo in tests. */'],
+            ),
             MockFile(
                 'dir/junit/src/javadoc2.java',
-                ['/** ', ' * Use FooForTest(); to obtain foo in tests.'
-                 ' */']),
-            MockFile('dir/java/src/bar6.java',
-                     ['FooForTesting(); // IN-TEST']),
-            MockFile('dir/java/src/bar7.java', [
-                'public static void setReallyLongObjectNameSoThisMethodWrapsForTesting(',
-                '        ThisParamIsOnTheNextLine thisParamIsOnTheNextLine) {'
-            ]),
+                ['/** ', ' * Use FooForTest(); to obtain foo in tests. */'],
+            ),
+            MockFile('dir/java/src/bar6.java', ['FooForTesting(); // IN-TEST']),
+            MockFile(
+                'dir/java/src/bar7.java',
+                [
+                    'public static void setReallyLongObjectNameSoThisMethodWrapsForTesting(',
+                    '        ThisParamIsOnTheNextLine thisParamIsOnTheNextLine) {',
+                ],
+            ),
         ]
 
         results = PRESUBMIT.CheckNoProductionCodeUsingTestOnlyFunctionsJava(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class NewImagesWarningTest(unittest.TestCase):
-
     def testTruePositives(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -4385,8 +5334,9 @@ class NewImagesWarningTest(unittest.TestCase):
             MockFile('dir/android/res_gshoe/drawable-mdpi/foobar.png', []),
         ]
 
-        results = PRESUBMIT._CheckNewImagesWarning(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT._CheckNewImagesWarning(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(4, len(results[0].items))
         self.assertIn('foo.png', results[0].items[0].LocalPath())
@@ -4404,8 +5354,9 @@ class NewImagesWarningTest(unittest.TestCase):
             MockFile('dir/resources.webp/.gitignore', ['foo.png']),
         ]
 
-        results = PRESUBMIT._CheckNewImagesWarning(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT._CheckNewImagesWarning(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
@@ -4503,7 +5454,6 @@ class AndroidIconPresubmitTest(unittest.TestCase):
 
 
 class ProductIconsTest(unittest.TestCase):
-
     def test(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -4512,14 +5462,14 @@ class ProductIconsTest(unittest.TestCase):
         ]
 
         results = PRESUBMIT.CheckNoProductIconsAddedToPublicRepo(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(1, len(results[0].items))
         self.assertIn('google_jetpack.icon', results[0].items[0])
 
 
 class CheckUniquePtrTest(unittest.TestCase):
-
     def testTruePositivesNullptr(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -4527,8 +5477,9 @@ class CheckUniquePtrTest(unittest.TestCase):
             MockFile('dir/baz-p.cc', ['std::unique_ptr<T<P>>()']),
         ]
 
-        results = PRESUBMIT.CheckUniquePtrOnUpload(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckUniquePtrOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertIn('nullptr', results[0].message)
         self.assertEqual(2, len(results[0].items))
@@ -4540,25 +5491,38 @@ class CheckUniquePtrTest(unittest.TestCase):
         mock_input_api.files = [
             MockFile('dir/foo.cc', ['return std::unique_ptr<T>(foo);']),
             MockFile('dir/bar.mm', ['bar = std::unique_ptr<T>(foo)']),
-            MockFile('dir/mult.cc', [
-                'return',
-                '    std::unique_ptr<T>(barVeryVeryLongFooSoThatItWouldNotFitAbove);'
-            ]),
-            MockFile('dir/mult2.cc', [
-                'barVeryVeryLongLongBaaaaaarSoThatTheLineLimitIsAlmostReached =',
-                '    std::unique_ptr<T>(foo);'
-            ]),
-            MockFile('dir/mult3.cc', [
-                'bar = std::unique_ptr<T>(',
-                '    fooVeryVeryVeryLongStillGoingWellThisWillTakeAWhileFinallyThere);'
-            ]),
-            MockFile('dir/multi_arg.cc', [
-                'auto p = std::unique_ptr<std::pair<T, D>>(new std::pair(T, D));'
-            ]),
+            MockFile(
+                'dir/mult.cc',
+                [
+                    'return',
+                    '    std::unique_ptr<T>(barVeryVeryLongFooSoThatItWouldNotFitAbove);',
+                ],
+            ),
+            MockFile(
+                'dir/mult2.cc',
+                [
+                    'barVeryVeryLongLongBaaaaaarSoThatTheLineLimitIsAlmostReached =',
+                    '    std::unique_ptr<T>(foo);',
+                ],
+            ),
+            MockFile(
+                'dir/mult3.cc',
+                [
+                    'bar = std::unique_ptr<T>(',
+                    '    fooVeryVeryVeryLongStillGoingWellThisWillTakeAWhileFinallyThere);',
+                ],
+            ),
+            MockFile(
+                'dir/multi_arg.cc',
+                [
+                    'auto p = std::unique_ptr<std::pair<T, D>>(new std::pair(T, D));'
+                ],
+            ),
         ]
 
-        results = PRESUBMIT.CheckUniquePtrOnUpload(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckUniquePtrOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertIn('std::make_unique', results[0].message)
         self.assertEqual(6, len(results[0].items))
@@ -4575,29 +5539,34 @@ class CheckUniquePtrTest(unittest.TestCase):
             MockFile('dir/foo.cc', ['return std::unique_ptr<T[]>(foo);']),
             MockFile('dir/bar.mm', ['bar = std::unique_ptr<T[]>(foo)']),
             MockFile('dir/file.cc', ['std::unique_ptr<T> p = Foo();']),
-            MockFile('dir/baz.cc',
-                     ['std::unique_ptr<T> result = std::make_unique<T>();']),
-            MockFile('dir/baz2.cc',
-                     ['std::unique_ptr<T> result = std::make_unique<T>(']),
+            MockFile(
+                'dir/baz.cc',
+                ['std::unique_ptr<T> result = std::make_unique<T>();'],
+            ),
+            MockFile(
+                'dir/baz2.cc',
+                ['std::unique_ptr<T> result = std::make_unique<T>('],
+            ),
             MockFile('dir/nested.cc', ['set<std::unique_ptr<T>>();']),
             MockFile('dir/nested2.cc', ['map<U, std::unique_ptr<T>>();']),
             # Changed line is inside a multiline template block.
             MockFile('dir/template.cc', [' std::unique_ptr<T>>(']),
             MockFile('dir/template2.cc', [' std::unique_ptr<T>>()']),
-
             # Two-argument invocation of std::unique_ptr is exempt because there is
             # no equivalent using std::make_unique.
-            MockFile('dir/multi_arg.cc',
-                     ['auto p = std::unique_ptr<T, D>(new T(), D());']),
+            MockFile(
+                'dir/multi_arg.cc',
+                ['auto p = std::unique_ptr<T, D>(new T(), D());'],
+            ),
         ]
 
-        results = PRESUBMIT.CheckUniquePtrOnUpload(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckUniquePtrOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual([], results)
 
 
 class CheckNoDirectIncludesHeadersWhichRedefineStrCat(unittest.TestCase):
-
     def testBlocksDirectIncludes(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -4606,8 +5575,9 @@ class CheckNoDirectIncludesHeadersWhichRedefineStrCat(unittest.TestCase):
             MockFile('dir/baz.h', ['#include <atlbase.h>']),
             MockFile('dir/jumbo.h', ['#include "sphelper.h"']),
         ]
-        results = PRESUBMIT.CheckNoStrCatRedefines(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckNoStrCatRedefines(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(4, len(results[0].items))
         self.assertIn('StrCat', results[0].message)
@@ -4622,20 +5592,25 @@ class CheckNoDirectIncludesHeadersWhichRedefineStrCat(unittest.TestCase):
             MockFile('dir/baz_win.cc', ['#include "base/win/shlwapi.h"']),
             MockFile('dir/baz-win.h', ['#include "base/win/atl.h"']),
         ]
-        results = PRESUBMIT.CheckNoStrCatRedefines(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckNoStrCatRedefines(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testAllowsToCreateWrapper(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('base/win/shlwapi.h', [
-                '#include <shlwapi.h>',
-                '#include "base/win/windows_defines.inc"'
-            ]),
+            MockFile(
+                'base/win/shlwapi.h',
+                [
+                    '#include <shlwapi.h>',
+                    '#include "base/win/windows_defines.inc"',
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckNoStrCatRedefines(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckNoStrCatRedefines(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testIgnoresNonImplAndHeaders(self):
@@ -4644,8 +5619,9 @@ class CheckNoDirectIncludesHeadersWhichRedefineStrCat(unittest.TestCase):
             MockFile('dir/foo_win.txt', ['#include "shlwapi.h"']),
             MockFile('dir/bar.asm', ['#include <propvarutil.h>']),
         ]
-        results = PRESUBMIT.CheckNoStrCatRedefines(mock_input_api,
-                                                   MockOutputApi())
+        results = PRESUBMIT.CheckNoStrCatRedefines(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
@@ -4759,92 +5735,144 @@ class StringTest(unittest.TestCase):
            </grit>
         """.splitlines()
 
-    OLD_GRDP_CONTENTS = ('<?xml version="1.0" encoding="utf-8"?>',
-                         '<grit-part>', '</grit-part>')
+    OLD_GRDP_CONTENTS = (
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
+        '</grit-part>',
+    )
 
-    NEW_GRDP_CONTENTS1 = ('<?xml version="1.0" encoding="utf-8"?>',
-                          '<grit-part>', '<message name="IDS_PART_TEST1">',
-                          'Part string 1', '</message>', '</grit-part>')
+    NEW_GRDP_CONTENTS1 = (
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
+        '<message name="IDS_PART_TEST1">',
+        'Part string 1',
+        '</message>',
+        '</grit-part>',
+    )
 
-    NEW_GRDP_CONTENTS2 = ('<?xml version="1.0" encoding="utf-8"?>',
-                          '<grit-part>', '<message name="IDS_PART_TEST1">',
-                          'Part string 1', '</message>',
-                          '<message name="IDS_PART_TEST2">', 'Part string 2',
-                          '</message>', '</grit-part>')
+    NEW_GRDP_CONTENTS2 = (
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
+        '<message name="IDS_PART_TEST1">',
+        'Part string 1',
+        '</message>',
+        '<message name="IDS_PART_TEST2">',
+        'Part string 2',
+        '</message>',
+        '</grit-part>',
+    )
 
     NEW_GRDP_CONTENTS3 = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
         '<message name="IDS_PART_TEST1" desc="Description with typo.">',
-        'Part string 1', '</message>', '</grit-part>')
+        'Part string 1',
+        '</message>',
+        '</grit-part>',
+    )
 
     NEW_GRDP_CONTENTS4 = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
         '<message name="IDS_PART_TEST1" desc="Description with typo fixed.">',
-        'Part string 1', '</message>', '</grit-part>')
+        'Part string 1',
+        '</message>',
+        '</grit-part>',
+    )
 
     NEW_GRDP_CONTENTS5 = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
         '<message name="IDS_PART_TEST1" meaning="Meaning with typo.">',
-        'Part string 1', '</message>', '</grit-part>')
+        'Part string 1',
+        '</message>',
+        '</grit-part>',
+    )
 
     NEW_GRDP_CONTENTS6 = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
         '<message name="IDS_PART_TEST1" meaning="Meaning with typo fixed.">',
-        'Part string 1', '</message>', '</grit-part>')
+        'Part string 1',
+        '</message>',
+        '</grit-part>',
+    )
 
     # A grdp file with one ICU syntax message without syntax errors.
     NEW_GRDP_CONTENTS_ICU_SYNTAX_OK1 = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
-        '<message name="IDS_PART_TEST1">', '{NUM, plural,',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
+        '<message name="IDS_PART_TEST1">',
+        '{NUM, plural,',
         '=1 {Test text for numeric one}',
-        'other {Test text for plural with {NUM} as number}}', '</message>',
-        '</grit-part>')
+        'other {Test text for plural with {NUM} as number}}',
+        '</message>',
+        '</grit-part>',
+    )
     # A grdp file with one ICU syntax message without syntax errors.
     NEW_GRDP_CONTENTS_ICU_SYNTAX_OK2 = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
-        '<message name="IDS_PART_TEST1">', '{NUM, plural,',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
+        '<message name="IDS_PART_TEST1">',
+        '{NUM, plural,',
         '=1 {Different test text for numeric one}',
         'other {Different test text for plural with {NUM} as number}}',
-        '</message>', '</grit-part>')
+        '</message>',
+        '</grit-part>',
+    )
     # A grdp file with multiple ICU syntax messages without syntax errors.
     NEW_GRDP_CONTENTS_ICU_SYNTAX_OK3 = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
-        '<message name="IDS_PART_TEST1">', '{NUM, plural,',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
+        '<message name="IDS_PART_TEST1">',
+        '{NUM, plural,',
         '=0 {New test text for numeric zero}',
         '=1 {Different test text for numeric one}',
         '=2 {New test text for numeric two}',
         '=3 {New test text for numeric three}',
         'other {Different test text for plural with {NUM} as number}}',
-        '</message>', '</grit-part>')
+        '</message>',
+        '</grit-part>',
+    )
 
     # A grdp file with one ICU syntax message with syntax errors (superfluous
     # space).
     NEW_GRDP_CONTENTS_ICU_SYNTAX_ERROR = (
-        '<?xml version="1.0" encoding="utf-8"?>', '<grit-part>',
-        '<message name="IDS_PART_TEST1">', '{NUM, plural,',
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<grit-part>',
+        '<message name="IDS_PART_TEST1">',
+        '{NUM, plural,',
         '= 1 {Test text for numeric one}',
-        'other {Test text for plural with {NUM} as number}}', '</message>',
-        '</grit-part>')
+        'other {Test text for plural with {NUM} as number}}',
+        '</message>',
+        '</grit-part>',
+    )
 
-    VALID_SHA1 = ('0000000000000000000000000000000000000000', )
-    DO_NOT_UPLOAD_PNG_MESSAGE = ('Do not include actual screenshots in the '
-                                 'changelist. Run '
-                                 'tools/translation/upload_screenshots.py to '
-                                 'upload them instead:')
-    ADD_SIGNATURES_MESSAGE = ('You are adding UI strings.\n'
-                              'To ensure the best translations, take '
-                              'screenshots of the relevant UI '
-                              '(https://g.co/chrome/translation) and add '
-                              'these files to your changelist:')
-    REMOVE_SIGNATURES_MESSAGE = ('You removed strings associated with these '
-                                 'files. Remove:')
+    VALID_SHA1 = ('0000000000000000000000000000000000000000',)
+    DO_NOT_UPLOAD_PNG_MESSAGE = (
+        'Do not include actual screenshots in the '
+        'changelist. Run '
+        'tools/translation/upload_screenshots.py to '
+        'upload them instead:'
+    )
+    ADD_SIGNATURES_MESSAGE = (
+        'You are adding UI strings.\n'
+        'To ensure the best translations, take '
+        'screenshots of the relevant UI '
+        '(https://g.co/chrome/translation) and add '
+        'these files to your changelist:'
+    )
+    REMOVE_SIGNATURES_MESSAGE = (
+        'You removed strings associated with these files. Remove:'
+    )
     ICU_SYNTAX_ERROR_MESSAGE = (
         'ICU syntax errors were found in the following strings:'
     )
     SHA1_FORMAT_MESSAGE = (
         'The following files do not seem to contain valid sha1 '
         'hashes. Make sure they contain hashes created by '
-        'tools/translation/upload_screenshots.py:')
+        'tools/translation/upload_screenshots.py:'
+    )
 
     def makeInputApi(self, files):
         input_api = MockInputApi()
@@ -4852,128 +5880,177 @@ class StringTest(unittest.TestCase):
         return input_api
 
     def testNoScreenshots(self):
-        """ CL modified and added messages, but didn't add any screenshots."""
+        """CL modified and added messages, but didn't add any screenshots."""
         # No new strings (file contents same). Should not warn.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS1,
-                             self.NEW_GRD_CONTENTS1,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS1,
-                             self.NEW_GRDP_CONTENTS1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS1,
+                    self.NEW_GRD_CONTENTS1,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS1,
+                    self.NEW_GRDP_CONTENTS1,
+                    action='M',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(0, len(warnings))
 
         # Add two new strings. Should have two warnings.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS2,
-                             self.NEW_GRD_CONTENTS1,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS2,
-                             self.NEW_GRDP_CONTENTS1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS2,
+                    self.NEW_GRD_CONTENTS1,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS2,
+                    self.NEW_GRDP_CONTENTS1,
+                    action='M',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
         self.assertEqual(self.ADD_SIGNATURES_MESSAGE, warnings[0].message)
         self.assertEqual('error', warnings[0].type)
-        self.assertEqual([
-            os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
-            os.path.join('test_grd', 'IDS_TEST2.png.sha1')
-        ], warnings[0].items)
+        self.assertEqual(
+            [
+                os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+            ],
+            warnings[0].items,
+        )
 
         # Add four new strings. Should have four warnings.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS2,
-                             self.OLD_GRD_CONTENTS,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS2,
-                             self.OLD_GRDP_CONTENTS,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS2,
+                    self.OLD_GRD_CONTENTS,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS2,
+                    self.OLD_GRDP_CONTENTS,
+                    action='M',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
         self.assertEqual('error', warnings[0].type)
         self.assertEqual(self.ADD_SIGNATURES_MESSAGE, warnings[0].message)
-        self.assertEqual([
-            os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-            os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
-            os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
-            os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
-        ], warnings[0].items)
+        self.assertEqual(
+            [
+                os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+                os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+            ],
+            warnings[0].items,
+        )
 
     def testModifiedMessageDescription(self):
         # CL modified a message description for a message that does not yet have a
         # screenshot. Should not warn.
-        input_api = self.makeInputApi([
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS3,
-                             self.NEW_GRDP_CONTENTS4,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS3,
+                    self.NEW_GRDP_CONTENTS4,
+                    action='M',
+                )
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(0, len(warnings))
 
         # CL modified a message description for a message that already has a
         # screenshot. Should not warn.
-        input_api = self.makeInputApi([
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS3,
-                             self.NEW_GRDP_CONTENTS4,
-                             action='M'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS3,
+                    self.NEW_GRDP_CONTENTS4,
+                    action='M',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(0, len(warnings))
 
     def testModifiedMessageMeaning(self):
         # CL modified a message meaning for a message that does not yet have a
         # screenshot. Should warn.
-        input_api = self.makeInputApi([
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS5,
-                             self.NEW_GRDP_CONTENTS6,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS5,
+                    self.NEW_GRDP_CONTENTS6,
+                    action='M',
+                )
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
 
         # CL modified a message meaning for a message that already has a
         # screenshot. Should not warn.
-        input_api = self.makeInputApi([
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS5,
-                             self.NEW_GRDP_CONTENTS6,
-                             action='M'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS5,
+                    self.NEW_GRDP_CONTENTS6,
+                    action='M',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(0, len(warnings))
 
     def testModifiedIntroducedInvalidSha1(self):
         # CL modified a message and the sha1 file changed to invalid
-        input_api = self.makeInputApi([
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS5,
-                             self.NEW_GRDP_CONTENTS6,
-                             action='M'),
-            MockAffectedFile(os.path.join('part_grdp',
-                                          'IDS_PART_TEST1.png.sha1'),
-                             ('some invalid sha1', ),
-                             self.VALID_SHA1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS5,
+                    self.NEW_GRDP_CONTENTS6,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    ('some invalid sha1',),
+                    self.VALID_SHA1,
+                    action='M',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
 
@@ -4984,25 +6061,33 @@ class StringTest(unittest.TestCase):
         # - Once for the added png file (because we don't want developers to upload
         #   actual images)
         # - Once for the missing .sha1 file
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS1,
-                             self.OLD_GRD_CONTENTS,
-                             action='M'),
-            MockAffectedFile(os.path.join('test_grd', 'IDS_TEST1.png'),
-                             'binary',
-                             action='A')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS1,
+                    self.OLD_GRD_CONTENTS,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    os.path.join('test_grd', 'IDS_TEST1.png'),
+                    'binary',
+                    action='A',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(2, len(warnings))
         self.assertEqual('error', warnings[0].type)
         self.assertEqual(self.DO_NOT_UPLOAD_PNG_MESSAGE, warnings[0].message)
-        self.assertEqual([os.path.join('test_grd', 'IDS_TEST1.png')],
-                         warnings[0].items)
+        self.assertEqual(
+            [os.path.join('test_grd', 'IDS_TEST1.png')], warnings[0].items
+        )
         self.assertEqual('error', warnings[1].type)
         self.assertEqual(self.ADD_SIGNATURES_MESSAGE, warnings[1].message)
-        self.assertEqual([os.path.join('test_grd', 'IDS_TEST1.png.sha1')],
-                         warnings[1].items)
+        self.assertEqual(
+            [os.path.join('test_grd', 'IDS_TEST1.png.sha1')], warnings[1].items
+        )
 
         # CL added two messages (one in grd, one in grdp) and added the png files
         # associated with the messages, but did not add the corresponding sha1
@@ -5010,216 +6095,316 @@ class StringTest(unittest.TestCase):
         # - Once for the added png files (because we don't want developers to upload
         #   actual images)
         # - Once for the missing .sha1 files
-        input_api = self.makeInputApi([
-            # Modified files:
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS1,
-                             self.OLD_GRD_CONTENTS,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS1,
-                             self.OLD_GRDP_CONTENTS,
-                             action='M'),
-            # Added files:
-            MockAffectedFile(os.path.join('test_grd', 'IDS_TEST1.png'),
-                             'binary',
-                             action='A'),
-            MockAffectedFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png'),
-                             'binary',
-                             action='A')
-        ])
+        input_api = self.makeInputApi(
+            [
+                # Modified files:
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS1,
+                    self.OLD_GRD_CONTENTS,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS1,
+                    self.OLD_GRDP_CONTENTS,
+                    action='M',
+                ),
+                # Added files:
+                MockAffectedFile(
+                    os.path.join('test_grd', 'IDS_TEST1.png'),
+                    'binary',
+                    action='A',
+                ),
+                MockAffectedFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png'),
+                    'binary',
+                    action='A',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(2, len(warnings))
         self.assertEqual('error', warnings[0].type)
         self.assertEqual(self.DO_NOT_UPLOAD_PNG_MESSAGE, warnings[0].message)
-        self.assertEqual([
-            os.path.join('part_grdp', 'IDS_PART_TEST1.png'),
-            os.path.join('test_grd', 'IDS_TEST1.png')
-        ], warnings[0].items)
+        self.assertEqual(
+            [
+                os.path.join('part_grdp', 'IDS_PART_TEST1.png'),
+                os.path.join('test_grd', 'IDS_TEST1.png'),
+            ],
+            warnings[0].items,
+        )
         self.assertEqual('error', warnings[0].type)
         self.assertEqual(self.ADD_SIGNATURES_MESSAGE, warnings[1].message)
-        self.assertEqual([
-            os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-            os.path.join('test_grd', 'IDS_TEST1.png.sha1')
-        ], warnings[1].items)
+        self.assertEqual(
+            [
+                os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+            ],
+            warnings[1].items,
+        )
 
     def testScreenshotsWithSha1(self):
         # CL added four messages (two each in a grd and grdp) and their
         # corresponding .sha1 files. No warnings.
-        input_api = self.makeInputApi([
-            # Modified files:
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS2,
-                             self.OLD_GRD_CONTENTS,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS2,
-                             self.OLD_GRDP_CONTENTS,
-                             action='M'),
-            # Added files:
-            MockFile(os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A'),
-            MockFile(os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
-                     ('0000000000000000000000000000000000000000', ''),
-                     action='A'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A'),
-        ])
+        input_api = self.makeInputApi(
+            [
+                # Modified files:
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS2,
+                    self.OLD_GRD_CONTENTS,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS2,
+                    self.OLD_GRDP_CONTENTS,
+                    action='M',
+                ),
+                # Added files:
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+                    ('0000000000000000000000000000000000000000', ''),
+                    action='A',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual([], warnings)
 
     def testScreenshotsWithInvalidSha1(self):
-        input_api = self.makeInputApi([
-            # Modified files:
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS2,
-                             self.OLD_GRD_CONTENTS,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS2,
-                             self.OLD_GRDP_CONTENTS,
-                             action='M'),
-            # Added files:
-            MockFile(os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A'),
-            MockFile(os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
-                     ('‰PNG', 'test'),
-                     action='A'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
-                     self.VALID_SHA1,
-                     action='A'),
-        ])
+        input_api = self.makeInputApi(
+            [
+                # Modified files:
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS2,
+                    self.OLD_GRD_CONTENTS,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS2,
+                    self.OLD_GRDP_CONTENTS,
+                    action='M',
+                ),
+                # Added files:
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+                    ('‰PNG', 'test'),
+                    action='A',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                    self.VALID_SHA1,
+                    action='A',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
         self.assertEqual('error', warnings[0].type)
         self.assertEqual(self.SHA1_FORMAT_MESSAGE, warnings[0].message)
-        self.assertEqual([os.path.join('test_grd', 'IDS_TEST2.png.sha1')],
-                         warnings[0].items)
+        self.assertEqual(
+            [os.path.join('test_grd', 'IDS_TEST2.png.sha1')], warnings[0].items
+        )
 
     def testScreenshotsRemovedWithSha1(self):
         # Replace new contents with old contents in grd and grp files, removing
         # IDS_TEST1, IDS_TEST2, IDS_PART_TEST1 and IDS_PART_TEST2.
         # Should warn to remove the sha1 files associated with these strings.
-        input_api = self.makeInputApi([
-            # Modified files:
-            MockAffectedFile(
-                'test.grd',
-                self.OLD_GRD_CONTENTS,  # new_contents
-                self.NEW_GRD_CONTENTS2,  # old_contents
-                action='M'),
-            MockAffectedFile(
-                'part.grdp',
-                self.OLD_GRDP_CONTENTS,  # new_contents
-                self.NEW_GRDP_CONTENTS2,  # old_contents
-                action='M'),
-            # Unmodified files:
-            MockFile(os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
-                     self.VALID_SHA1, ''),
-            MockFile(os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
-                     self.VALID_SHA1, ''),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-                     self.VALID_SHA1, ''),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
-                     self.VALID_SHA1, '')
-        ])
+        input_api = self.makeInputApi(
+            [
+                # Modified files:
+                MockAffectedFile(
+                    'test.grd',
+                    self.OLD_GRD_CONTENTS,  # new_contents
+                    self.NEW_GRD_CONTENTS2,  # old_contents
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.OLD_GRDP_CONTENTS,  # new_contents
+                    self.NEW_GRDP_CONTENTS2,  # old_contents
+                    action='M',
+                ),
+                # Unmodified files:
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    '',
+                ),
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+                    self.VALID_SHA1,
+                    '',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    '',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                    self.VALID_SHA1,
+                    '',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
         self.assertEqual('error', warnings[0].type)
         self.assertEqual(self.REMOVE_SIGNATURES_MESSAGE, warnings[0].message)
-        self.assertEqual([
-            os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-            os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
-            os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
-            os.path.join('test_grd', 'IDS_TEST2.png.sha1')
-        ], warnings[0].items)
+        self.assertEqual(
+            [
+                os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+                os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+            ],
+            warnings[0].items,
+        )
 
         # Same as above, but this time one of the .sha1 files is also removed.
-        input_api = self.makeInputApi([
-            # Modified files:
-            MockAffectedFile(
-                'test.grd',
-                self.OLD_GRD_CONTENTS,  # new_contents
-                self.NEW_GRD_CONTENTS2,  # old_contents
-                action='M'),
-            MockAffectedFile(
-                'part.grdp',
-                self.OLD_GRDP_CONTENTS,  # new_contents
-                self.NEW_GRDP_CONTENTS2,  # old_contents
-                action='M'),
-            # Unmodified files:
-            MockFile(os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
-                     self.VALID_SHA1, ''),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-                     self.VALID_SHA1, ''),
-            # Deleted files:
-            MockAffectedFile(os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
-                             '',
-                             'old_contents',
-                             action='D'),
-            MockAffectedFile(os.path.join('part_grdp',
-                                          'IDS_PART_TEST2.png.sha1'),
-                             '',
-                             'old_contents',
-                             action='D')
-        ])
+        input_api = self.makeInputApi(
+            [
+                # Modified files:
+                MockAffectedFile(
+                    'test.grd',
+                    self.OLD_GRD_CONTENTS,  # new_contents
+                    self.NEW_GRD_CONTENTS2,  # old_contents
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.OLD_GRDP_CONTENTS,  # new_contents
+                    self.NEW_GRDP_CONTENTS2,  # old_contents
+                    action='M',
+                ),
+                # Unmodified files:
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    '',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    '',
+                ),
+                # Deleted files:
+                MockAffectedFile(
+                    os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+                    '',
+                    'old_contents',
+                    action='D',
+                ),
+                MockAffectedFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                    '',
+                    'old_contents',
+                    action='D',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual(1, len(warnings))
         self.assertEqual('error', warnings[0].type)
         self.assertEqual(self.REMOVE_SIGNATURES_MESSAGE, warnings[0].message)
-        self.assertEqual([
-            os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-            os.path.join('test_grd', 'IDS_TEST1.png.sha1')
-        ], warnings[0].items)
+        self.assertEqual(
+            [
+                os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+            ],
+            warnings[0].items,
+        )
 
         # Remove all sha1 files. There should be no warnings.
-        input_api = self.makeInputApi([
-            # Modified files:
-            MockAffectedFile('test.grd',
-                             self.OLD_GRD_CONTENTS,
-                             self.NEW_GRD_CONTENTS2,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.OLD_GRDP_CONTENTS,
-                             self.NEW_GRDP_CONTENTS2,
-                             action='M'),
-            # Deleted files:
-            MockFile(os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='D'),
-            MockFile(os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
-                     self.VALID_SHA1,
-                     action='D'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
-                     self.VALID_SHA1,
-                     action='D'),
-            MockFile(os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
-                     self.VALID_SHA1,
-                     action='D')
-        ])
+        input_api = self.makeInputApi(
+            [
+                # Modified files:
+                MockAffectedFile(
+                    'test.grd',
+                    self.OLD_GRD_CONTENTS,
+                    self.NEW_GRD_CONTENTS2,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.OLD_GRDP_CONTENTS,
+                    self.NEW_GRDP_CONTENTS2,
+                    action='M',
+                ),
+                # Deleted files:
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='D',
+                ),
+                MockFile(
+                    os.path.join('test_grd', 'IDS_TEST2.png.sha1'),
+                    self.VALID_SHA1,
+                    action='D',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST1.png.sha1'),
+                    self.VALID_SHA1,
+                    action='D',
+                ),
+                MockFile(
+                    os.path.join('part_grdp', 'IDS_PART_TEST2.png.sha1'),
+                    self.VALID_SHA1,
+                    action='D',
+                ),
+            ]
+        )
         warnings = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         self.assertEqual([], warnings)
 
     def testIcuSyntax(self):
         # Add valid ICU syntax string. Should not raise an error.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK2,
-                             self.NEW_GRD_CONTENTS1,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK2,
-                             self.NEW_GRDP_CONTENTS1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK2,
+                    self.NEW_GRD_CONTENTS1,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK2,
+                    self.NEW_GRDP_CONTENTS1,
+                    action='M',
+                ),
+            ]
+        )
         results = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         # We expect no ICU syntax errors.
         icu_errors = [
@@ -5228,16 +6413,22 @@ class StringTest(unittest.TestCase):
         self.assertEqual(0, len(icu_errors))
 
         # Valid changes in ICU syntax. Should not raise an error.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK2,
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK1,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK2,
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK2,
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK1,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK2,
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK1,
+                    action='M',
+                ),
+            ]
+        )
         results = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         # We expect no ICU syntax errors.
         icu_errors = [
@@ -5246,16 +6437,22 @@ class StringTest(unittest.TestCase):
         self.assertEqual(0, len(icu_errors))
 
         # Valid changes in ICU syntax. Should not raise an error.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK3,
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK1,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK3,
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK3,
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK1,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK3,
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK1,
+                    action='M',
+                ),
+            ]
+        )
         results = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         # We expect no ICU syntax errors.
         icu_errors = [
@@ -5264,50 +6461,68 @@ class StringTest(unittest.TestCase):
         self.assertEqual(0, len(icu_errors))
 
         # Add invalid ICU syntax strings. Should raise two errors.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_ERROR,
-                             self.NEW_GRD_CONTENTS1,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_ERROR,
-                             self.NEW_GRD_CONTENTS1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_ERROR,
+                    self.NEW_GRD_CONTENTS1,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_ERROR,
+                    self.NEW_GRD_CONTENTS1,
+                    action='M',
+                ),
+            ]
+        )
         results = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         # We expect 2 ICU syntax errors.
         icu_errors = [
             e for e in results if e.message == self.ICU_SYNTAX_ERROR_MESSAGE
         ]
         self.assertEqual(1, len(icu_errors))
-        self.assertEqual([
-            'IDS_TEST1: This message looks like an ICU plural, but does not follow '
-            'ICU syntax.',
-            'IDS_PART_TEST1: Variant "= 1" is not valid for plural message'
-        ], icu_errors[0].items)
+        self.assertEqual(
+            [
+                'IDS_TEST1: This message looks like an ICU plural, but does not follow '
+                'ICU syntax.',
+                'IDS_PART_TEST1: Variant "= 1" is not valid for plural message',
+            ],
+            icu_errors[0].items,
+        )
 
         # Change two strings to have ICU syntax errors. Should raise two errors.
-        input_api = self.makeInputApi([
-            MockAffectedFile('test.grd',
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_ERROR,
-                             self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK1,
-                             action='M'),
-            MockAffectedFile('part.grdp',
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_ERROR,
-                             self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK1,
-                             action='M')
-        ])
+        input_api = self.makeInputApi(
+            [
+                MockAffectedFile(
+                    'test.grd',
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_ERROR,
+                    self.NEW_GRD_CONTENTS_ICU_SYNTAX_OK1,
+                    action='M',
+                ),
+                MockAffectedFile(
+                    'part.grdp',
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_ERROR,
+                    self.NEW_GRDP_CONTENTS_ICU_SYNTAX_OK1,
+                    action='M',
+                ),
+            ]
+        )
         results = PRESUBMIT.CheckStrings(input_api, MockOutputApi())
         # We expect 2 ICU syntax errors.
         icu_errors = [
             e for e in results if e.message == self.ICU_SYNTAX_ERROR_MESSAGE
         ]
         self.assertEqual(1, len(icu_errors))
-        self.assertEqual([
-            'IDS_TEST1: This message looks like an ICU plural, but does not follow '
-            'ICU syntax.',
-            'IDS_PART_TEST1: Variant "= 1" is not valid for plural message'
-        ], icu_errors[0].items)
+        self.assertEqual(
+            [
+                'IDS_TEST1: This message looks like an ICU plural, but does not follow '
+                'ICU syntax.',
+                'IDS_PART_TEST1: Variant "= 1" is not valid for plural message',
+            ],
+            icu_errors[0].items,
+        )
 
 
 class TranslationExpectationsTest(unittest.TestCase):
@@ -5316,31 +6531,34 @@ class TranslationExpectationsTest(unittest.TestCase):
         'This happens when:\n'
         ' - One of the modified grd or grdp files cannot be parsed or\n'
         ' - %s is not updated.\n'
-        'Stack:\n')
+        'Stack:\n'
+    )
     REPO_ROOT = os.path.join('tools', 'translation', 'testdata')
     # This lists all .grd files under REPO_ROOT.
     EXPECTATIONS = os.path.join(REPO_ROOT, 'translation_expectations.pyl')
     # This lists all .grd files under REPO_ROOT except unlisted.grd.
     EXPECTATIONS_WITHOUT_UNLISTED_FILE = os.path.join(
-        REPO_ROOT, 'translation_expectations_without_unlisted_file.pyl')
+        REPO_ROOT, 'translation_expectations_without_unlisted_file.pyl'
+    )
 
     # Tests that the presubmit doesn't return when no grd or grdp files are
     # modified.
     def testExpectationsNoModifiedGrd(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('not_used.txt',
-                             'not used',
-                             'not used',
-                             action='M')
+            MockAffectedFile('not_used.txt', 'not used', 'not used', action='M')
         ]
         # Fake list of all grd files in the repo. This list is missing all grd/grdps
         # under tools/translation/testdata. This is OK because the presubmit won't
         # run in the first place since there are no modified grd/grps in input_api.
         grd_files = ['doesnt_exist_doesnt_matter.grd']
         warnings = PRESUBMIT.CheckTranslationExpectations(
-            input_api, MockOutputApi(), self.REPO_ROOT, self.EXPECTATIONS,
-            grd_files)
+            input_api,
+            MockOutputApi(),
+            self.REPO_ROOT,
+            self.EXPECTATIONS,
+            grd_files,
+        )
         self.assertEqual(0, len(warnings))
 
     # Tests that the list of files passed to the presubmit matches the list of
@@ -5354,11 +6572,18 @@ class TranslationExpectationsTest(unittest.TestCase):
         ]
         # List of all grd files in the repo.
         grd_files = [
-            'test.grd', 'unlisted.grd', 'not_translated.grd', 'internal.grd'
+            'test.grd',
+            'unlisted.grd',
+            'not_translated.grd',
+            'internal.grd',
         ]
         warnings = PRESUBMIT.CheckTranslationExpectations(
-            input_api, MockOutputApi(), self.REPO_ROOT, self.EXPECTATIONS,
-            grd_files)
+            input_api,
+            MockOutputApi(),
+            self.REPO_ROOT,
+            self.EXPECTATIONS,
+            grd_files,
+        )
         self.assertEqual(0, len(warnings))
 
     # Tests that the list of files passed to the presubmit does not
@@ -5372,17 +6597,28 @@ class TranslationExpectationsTest(unittest.TestCase):
         ]
         # List of all grd files in the repo.
         grd_files = [
-            'dir1/test.grd', 'unlisted.grd', 'not_translated.grd',
-            'internal.grd', 'dir2/test.grd'
+            'dir1/test.grd',
+            'unlisted.grd',
+            'not_translated.grd',
+            'internal.grd',
+            'dir2/test.grd',
         ]
         warnings = PRESUBMIT.CheckTranslationExpectations(
-            input_api, MockOutputApi(), self.REPO_ROOT, self.EXPECTATIONS,
-            grd_files)
+            input_api,
+            MockOutputApi(),
+            self.REPO_ROOT,
+            self.EXPECTATIONS,
+            grd_files,
+        )
         self.assertEqual(1, len(warnings))
-        self.assertIn(('Multiple string files have the same basename. '
-                       'This will result in missing translations. '
-                       'Files: dir1/test.grd, dir2/test.grd'),
-                      warnings[0].message)
+        self.assertIn(
+            (
+                'Multiple string files have the same basename. '
+                'This will result in missing translations. '
+                'Files: dir1/test.grd, dir2/test.grd'
+            ),
+            warnings[0].message,
+        )
 
     # Tests that the presubmit warns when a file is listed in expectations, but
     # does not actually exist.
@@ -5397,14 +6633,25 @@ class TranslationExpectationsTest(unittest.TestCase):
         # included in translation expectations.
         grd_files = ['unlisted.grd', 'not_translated.grd', 'internal.grd']
         warnings = PRESUBMIT.CheckTranslationExpectations(
-            input_api, MockOutputApi(), self.REPO_ROOT, self.EXPECTATIONS,
-            grd_files)
+            input_api,
+            MockOutputApi(),
+            self.REPO_ROOT,
+            self.EXPECTATIONS,
+            grd_files,
+        )
         self.assertEqual(1, len(warnings))
-        self.assertTrue(warnings[0].message.startswith(
-            self.ERROR_MESSAGE_FORMAT % self.EXPECTATIONS))
-        self.assertIn(('test.grd is listed in the translation expectations, '
-                       'but this grd file does not exist'),
-                      warnings[0].message)
+        self.assertTrue(
+            warnings[0].message.startswith(
+                self.ERROR_MESSAGE_FORMAT % self.EXPECTATIONS
+            )
+        )
+        self.assertIn(
+            (
+                'test.grd is listed in the translation expectations, '
+                'but this grd file does not exist'
+            ),
+            warnings[0].message,
+        )
 
     # Tests that the presubmit warns when a file is not listed in expectations but
     # does actually exist.
@@ -5418,19 +6665,33 @@ class TranslationExpectationsTest(unittest.TestCase):
         # unlisted.grd is listed under tools/translation/testdata but is not
         # included in translation expectations.
         grd_files = [
-            'test.grd', 'unlisted.grd', 'not_translated.grd', 'internal.grd'
+            'test.grd',
+            'unlisted.grd',
+            'not_translated.grd',
+            'internal.grd',
         ]
         warnings = PRESUBMIT.CheckTranslationExpectations(
-            input_api, MockOutputApi(), self.REPO_ROOT,
-            self.EXPECTATIONS_WITHOUT_UNLISTED_FILE, grd_files)
+            input_api,
+            MockOutputApi(),
+            self.REPO_ROOT,
+            self.EXPECTATIONS_WITHOUT_UNLISTED_FILE,
+            grd_files,
+        )
         self.assertEqual(1, len(warnings))
-        self.assertTrue(warnings[0].message.startswith(
-            self.ERROR_MESSAGE_FORMAT %
-            self.EXPECTATIONS_WITHOUT_UNLISTED_FILE))
-        self.assertIn(('unlisted.grd appears to be translatable '
-                       '(because it contains <file> or <message> elements), '
-                       'but is not listed in the translation expectations.'),
-                      warnings[0].message)
+        self.assertTrue(
+            warnings[0].message.startswith(
+                self.ERROR_MESSAGE_FORMAT
+                % self.EXPECTATIONS_WITHOUT_UNLISTED_FILE
+            )
+        )
+        self.assertIn(
+            (
+                'unlisted.grd appears to be translatable '
+                '(because it contains <file> or <message> elements), '
+                'but is not listed in the translation expectations.'
+            ),
+            warnings[0].message,
+        )
 
     # Tests that the presubmit warns twice:
     # - for a non-existing file listed in expectations
@@ -5448,23 +6709,37 @@ class TranslationExpectationsTest(unittest.TestCase):
         # in translation expectations.
         grd_files = ['unlisted.grd', 'not_translated.grd', 'internal.grd']
         warnings = PRESUBMIT.CheckTranslationExpectations(
-            input_api, MockOutputApi(), self.REPO_ROOT,
-            self.EXPECTATIONS_WITHOUT_UNLISTED_FILE, grd_files)
+            input_api,
+            MockOutputApi(),
+            self.REPO_ROOT,
+            self.EXPECTATIONS_WITHOUT_UNLISTED_FILE,
+            grd_files,
+        )
         self.assertEqual(1, len(warnings))
-        self.assertTrue(warnings[0].message.startswith(
-            self.ERROR_MESSAGE_FORMAT %
-            self.EXPECTATIONS_WITHOUT_UNLISTED_FILE))
-        self.assertIn(('unlisted.grd appears to be translatable '
-                       '(because it contains <file> or <message> elements), '
-                       'but is not listed in the translation expectations.'),
-                      warnings[0].message)
-        self.assertIn(('test.grd is listed in the translation expectations, '
-                       'but this grd file does not exist'),
-                      warnings[0].message)
+        self.assertTrue(
+            warnings[0].message.startswith(
+                self.ERROR_MESSAGE_FORMAT
+                % self.EXPECTATIONS_WITHOUT_UNLISTED_FILE
+            )
+        )
+        self.assertIn(
+            (
+                'unlisted.grd appears to be translatable '
+                '(because it contains <file> or <message> elements), '
+                'but is not listed in the translation expectations.'
+            ),
+            warnings[0].message,
+        )
+        self.assertIn(
+            (
+                'test.grd is listed in the translation expectations, '
+                'but this grd file does not exist'
+            ),
+            warnings[0].message,
+        )
 
 
 class DISABLETypoInTest(unittest.TestCase):
-
     def testPositive(self):
         # Verify the typo "DISABLE_" instead of "DISABLED_" in various contexts
         # where the desire is to disable a test.
@@ -5495,12 +6770,16 @@ class DISABLETypoInTest(unittest.TestCase):
             ]
 
             results = PRESUBMIT.CheckNoDISABLETypoInTests(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             self.assertEqual(
                 1,
                 len(results),
-                msg=('expected len(results) == 1 but got %d in test: %s' %
-                     (len(results), test)))
+                msg=(
+                    'expected len(results) == 1 but got %d in test: %s'
+                    % (len(results), test)
+                ),
+            )
             self.assertIn('foo_unittest.cc', results[0].message)
 
     def testIgnoreNotTestFiles(self):
@@ -5509,129 +6788,134 @@ class DISABLETypoInTest(unittest.TestCase):
             MockFile('some/path/foo.cc', 'TEST_F(FoobarTest, DISABLE_Foo)'),
         ]
 
-        results = PRESUBMIT.CheckNoDISABLETypoInTests(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoDISABLETypoInTests(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testIgnoreDeletedFiles(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('some/path/foo.cc', 'TEST_F(FoobarTest, Foo)',
-                     action='D'),
+            MockFile('some/path/foo.cc', 'TEST_F(FoobarTest, Foo)', action='D'),
         ]
 
-        results = PRESUBMIT.CheckNoDISABLETypoInTests(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoDISABLETypoInTests(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class ForgettingMAYBEInTests(unittest.TestCase):
-
     def testPositive(self):
-        test = ('#if defined(HAS_ENERGY)\n'
-                '#define MAYBE_CastExplosion DISABLED_CastExplosion\n'
-                '#else\n'
-                '#define MAYBE_CastExplosion CastExplosion\n'
-                '#endif\n'
-                'TEST_F(ArchWizard, CastExplosion) {\n'
-                '#if defined(ARCH_PRIEST_IN_PARTY)\n'
-                '#define MAYBE_ArchPriest ArchPriest\n'
-                '#else\n'
-                '#define MAYBE_ArchPriest DISABLED_ArchPriest\n'
-                '#endif\n'
-                'TEST_F(ArchPriest, CastNaturesBounty) {\n'
-                '#if !defined(CRUSADER_IN_PARTY)\n'
-                '#define MAYBE_Crusader \\\n'
-                '    DISABLED_Crusader \n'
-                '#else\n'
-                '#define MAYBE_Crusader \\\n'
-                '    Crusader\n'
-                '#endif\n'
-                '  TEST_F(\n'
-                '    Crusader,\n'
-                '    CastTaunt) { }\n'
-                '#if defined(LEARNED_BASIC_SKILLS)\n'
-                '#define MAYBE_CastSteal \\\n'
-                '    DISABLED_CastSteal \n'
-                '#else\n'
-                '#define MAYBE_CastSteal \\\n'
-                '    CastSteal\n'
-                '#endif\n'
-                '  TEST_F(\n'
-                '    ThiefClass,\n'
-                '    CastSteal) { }\n')
+        test = (
+            '#if defined(HAS_ENERGY)\n'
+            '#define MAYBE_CastExplosion DISABLED_CastExplosion\n'
+            '#else\n'
+            '#define MAYBE_CastExplosion CastExplosion\n'
+            '#endif\n'
+            'TEST_F(ArchWizard, CastExplosion) {\n'
+            '#if defined(ARCH_PRIEST_IN_PARTY)\n'
+            '#define MAYBE_ArchPriest ArchPriest\n'
+            '#else\n'
+            '#define MAYBE_ArchPriest DISABLED_ArchPriest\n'
+            '#endif\n'
+            'TEST_F(ArchPriest, CastNaturesBounty) {\n'
+            '#if !defined(CRUSADER_IN_PARTY)\n'
+            '#define MAYBE_Crusader \\\n'
+            '    DISABLED_Crusader \n'
+            '#else\n'
+            '#define MAYBE_Crusader \\\n'
+            '    Crusader\n'
+            '#endif\n'
+            '  TEST_F(\n'
+            '    Crusader,\n'
+            '    CastTaunt) { }\n'
+            '#if defined(LEARNED_BASIC_SKILLS)\n'
+            '#define MAYBE_CastSteal \\\n'
+            '    DISABLED_CastSteal \n'
+            '#else\n'
+            '#define MAYBE_CastSteal \\\n'
+            '    CastSteal\n'
+            '#endif\n'
+            '  TEST_F(\n'
+            '    ThiefClass,\n'
+            '    CastSteal) { }\n'
+        )
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockFile('fantasyworld/classes_unittest.cc', test.splitlines()),
         ]
         results = PRESUBMIT.CheckForgettingMAYBEInTests(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(4, len(results))
         self.assertIn('CastExplosion', results[0].message)
         self.assertIn('fantasyworld/classes_unittest.cc:2', results[0].message)
         self.assertIn('ArchPriest', results[1].message)
-        self.assertIn(
-            'fantasyworld/classes_unittest.cc:8', results[1].message)
+        self.assertIn('fantasyworld/classes_unittest.cc:8', results[1].message)
         self.assertIn('Crusader', results[2].message)
-        self.assertIn('fantasyworld/classes_unittest.cc:14',
-                      results[2].message)
+        self.assertIn('fantasyworld/classes_unittest.cc:14', results[2].message)
         self.assertIn('CastSteal', results[3].message)
-        self.assertIn('fantasyworld/classes_unittest.cc:24',
-                      results[3].message)
+        self.assertIn('fantasyworld/classes_unittest.cc:24', results[3].message)
 
     def testNegative(self):
-        test = ('#if defined(HAS_ENERGY)\n'
-                '#define MAYBE_CastExplosion DISABLED_CastExplosion\n'
-                '#else\n'
-                '#define MAYBE_CastExplosion CastExplosion\n'
-                '#endif\n'
-                'TEST_F(ArchWizard, MAYBE_CastExplosion) {\n'
-                '#if defined(ARCH_PRIEST_IN_PARTY)\n'
-                '#define MAYBE_ArchPriest ArchPriest\n'
-                '#else\n'
-                '#define MAYBE_ArchPriest DISABLED_ArchPriest\n'
-                '#endif\n'
-                'TEST_F(MAYBE_ArchPriest, CastNaturesBounty) {\n'
-                '#if !defined(CRUSADER_IN_PARTY)\n'
-                '#define MAYBE_Crusader \\\n'
-                '    DISABLED_Crusader \n'
-                '#else\n'
-                '#define MAYBE_Crusader \\\n'
-                '    Crusader\n'
-                '#endif\n'
-                '  TEST_F(\n'
-                '    MAYBE_Crusader,\n'
-                '    CastTaunt) { }\n'
-                '#if defined(LEARNED_BASIC_SKILLS)\n'
-                '#define MAYBE_CastSteal \\\n'
-                '    DISABLED_CastSteal \n'
-                '#else\n'
-                '#define MAYBE_CastSteal \\\n'
-                '    CastSteal\n'
-                '#endif\n'
-                '  TEST_F(\n'
-                '    ThiefClass,\n'
-                '    MAYBE_CastSteal) { }\n')
+        test = (
+            '#if defined(HAS_ENERGY)\n'
+            '#define MAYBE_CastExplosion DISABLED_CastExplosion\n'
+            '#else\n'
+            '#define MAYBE_CastExplosion CastExplosion\n'
+            '#endif\n'
+            'TEST_F(ArchWizard, MAYBE_CastExplosion) {\n'
+            '#if defined(ARCH_PRIEST_IN_PARTY)\n'
+            '#define MAYBE_ArchPriest ArchPriest\n'
+            '#else\n'
+            '#define MAYBE_ArchPriest DISABLED_ArchPriest\n'
+            '#endif\n'
+            'TEST_F(MAYBE_ArchPriest, CastNaturesBounty) {\n'
+            '#if !defined(CRUSADER_IN_PARTY)\n'
+            '#define MAYBE_Crusader \\\n'
+            '    DISABLED_Crusader \n'
+            '#else\n'
+            '#define MAYBE_Crusader \\\n'
+            '    Crusader\n'
+            '#endif\n'
+            '  TEST_F(\n'
+            '    MAYBE_Crusader,\n'
+            '    CastTaunt) { }\n'
+            '#if defined(LEARNED_BASIC_SKILLS)\n'
+            '#define MAYBE_CastSteal \\\n'
+            '    DISABLED_CastSteal \n'
+            '#else\n'
+            '#define MAYBE_CastSteal \\\n'
+            '    CastSteal\n'
+            '#endif\n'
+            '  TEST_F(\n'
+            '    ThiefClass,\n'
+            '    MAYBE_CastSteal) { }\n'
+        )
 
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockFile('fantasyworld/classes_unittest.cc', test.splitlines()),
         ]
         results = PRESUBMIT.CheckForgettingMAYBEInTests(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class CheckFuzzTargetsTest(unittest.TestCase):
-
     def testLibFuzzerSourcesIgnored(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('third_party/lib/Fuzzer/FuzzerDriver.cpp',
-                     ['LLVMFuzzerInitialize']),
+            MockFile(
+                'third_party/lib/Fuzzer/FuzzerDriver.cpp',
+                ['LLVMFuzzerInitialize'],
+            ),
         ]
-        results = PRESUBMIT.CheckFuzzTargetsOnUpload(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckFuzzTargetsOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(results, [])
 
     def testNonCodeFilesIgnored(self):
@@ -5639,20 +6923,25 @@ class CheckFuzzTargetsTest(unittest.TestCase):
         mock_input_api.files = [
             MockFile('README.md', ['LLVMFuzzerInitialize']),
         ]
-        results = PRESUBMIT.CheckFuzzTargetsOnUpload(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckFuzzTargetsOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(results, [])
 
     def testNoErrorHeaderPresent(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('fuzzer.cc', [
-                '#include "testing/libfuzzer/libfuzzer_exports.h"',
-                'LLVMFuzzerInitialize',
-            ]),
+            MockFile(
+                'fuzzer.cc',
+                [
+                    '#include "testing/libfuzzer/libfuzzer_exports.h"',
+                    'LLVMFuzzerInitialize',
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckFuzzTargetsOnUpload(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckFuzzTargetsOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(results, [])
 
     def testErrorMissingHeader(self):
@@ -5660,59 +6949,73 @@ class CheckFuzzTargetsTest(unittest.TestCase):
         mock_input_api.files = [
             MockFile('fuzzer.cc', ['LLVMFuzzerInitialize']),
         ]
-        results = PRESUBMIT.CheckFuzzTargetsOnUpload(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckFuzzTargetsOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].items, ['fuzzer.cc'])
 
 
 class CheckNewLLVMStyleFuzzersTest(unittest.TestCase):
-
     def testNoWarningForNormalFiles(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockFile('base/test.cc', ['void MyTest() {}']),
-            MockFile('base/BUILD.gn',
-                     ['test("my_unittests") { sources = [ "test.cc" ] }']),
+            MockFile(
+                'base/BUILD.gn',
+                ['test("my_unittests") { sources = [ "test.cc" ] }'],
+            ),
         ]
-        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_input_api,
-                                                         MockOutputApi())
+        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(results, [])
 
     def testWarningForNewFuzzerTestInGN(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('base/BUILD.gn',
-                     ['fuzzer_test("my_fuzzer") { sources = [ "fuzzer.cc" ] }']),
+            MockFile(
+                'base/BUILD.gn',
+                ['fuzzer_test("my_fuzzer") { sources = [ "fuzzer.cc" ] }'],
+            ),
         ]
-        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_input_api,
-                                                         MockOutputApi())
+        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(len(results), 1)
         self.assertIn('base/BUILD.gn:1', results[0].items)
 
     def testWarningForNewLLVMFuzzerTestOneInput(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('base/fuzzer.cc', [
-                'extern "C" int LLVMFuzzerTestOneInput(',
-                'const uint8_t* data, size_t size) {}'
-            ]),
+            MockFile(
+                'base/fuzzer.cc',
+                [
+                    'extern "C" int LLVMFuzzerTestOneInput(',
+                    'const uint8_t* data, size_t size) {}',
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_input_api,
-                                                         MockOutputApi())
+        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(len(results), 1)
         self.assertIn('base/fuzzer.cc:1', results[0].items)
 
     def testWarningForNewLLVMFuzzerSpan(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('base/fuzzer.cc', [
-                'DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(',
-                'base::span<const uint8_t> data) {}'
-            ]),
+            MockFile(
+                'base/fuzzer.cc',
+                [
+                    'DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(',
+                    'base::span<const uint8_t> data) {}',
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_input_api,
-                                                         MockOutputApi())
+        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(len(results), 1)
         self.assertIn('base/fuzzer.cc:1', results[0].items)
 
@@ -5720,46 +7023,56 @@ class CheckNewLLVMStyleFuzzersTest(unittest.TestCase):
         # LLVMFuzzerTestOneInput is in the file, but not in changed contents
         file = MockFile(
             'base/fuzzer.cc',
-            ['// existing fuzzer',
-             'extern "C" int LLVMFuzzerTestOneInput(',
-             'const uint8_t* data, size_t size) {',
-             '  // modified line',
-             '}'],
-            action='M')
+            [
+                '// existing fuzzer',
+                'extern "C" int LLVMFuzzerTestOneInput(',
+                'const uint8_t* data, size_t size) {',
+                '  // modified line',
+                '}',
+            ],
+            action='M',
+        )
         file._changed_contents = [(4, '  // modified line')]
         mock_input_api = MockInputApi()
         mock_input_api.files = [file]
-        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_input_api,
-                                                         MockOutputApi())
+        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(results, [])
 
     def testWarningForModifyingFuzzerAddingKeyword(self):
         # LLVMFuzzerTestOneInput is added in a modification
         file = MockFile(
             'base/fuzzer.cc',
-            ['// modified fuzzer',
-             'extern "C" int LLVMFuzzerTestOneInput(',
-             'const uint8_t* data, size_t size) {',
-             '}'],
-            action='M')
+            [
+                '// modified fuzzer',
+                'extern "C" int LLVMFuzzerTestOneInput(',
+                'const uint8_t* data, size_t size) {',
+                '}',
+            ],
+            action='M',
+        )
         file._changed_contents = [(2, 'extern "C" int LLVMFuzzerTestOneInput(')]
         mock_input_api = MockInputApi()
         mock_input_api.files = [file]
-        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_input_api,
-                                                         MockOutputApi())
+        results = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(len(results), 1)
         self.assertIn('base/fuzzer.cc:2', results[0].items)
 
 
 class SetNoParentTest(unittest.TestCase):
-
     def testSetNoParentTopLevelAllowed(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('goat/OWNERS', [
-                'set noparent',
-                'jochen@chromium.org',
-            ])
+            MockAffectedFile(
+                'goat/OWNERS',
+                [
+                    'set noparent',
+                    'jochen@chromium.org',
+                ],
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSetNoParent(mock_input_api, mock_output_api)
@@ -5768,12 +7081,15 @@ class SetNoParentTest(unittest.TestCase):
     def testSetNoParentMissing(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('services/goat/OWNERS', [
-                'set noparent',
-                'jochen@chromium.org',
-                'per-file *.json=set noparent',
-                'per-file *.json=jochen@chromium.org',
-            ])
+            MockAffectedFile(
+                'services/goat/OWNERS',
+                [
+                    'set noparent',
+                    'jochen@chromium.org',
+                    'per-file *.json=set noparent',
+                    'per-file *.json=jochen@chromium.org',
+                ],
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSetNoParent(mock_input_api, mock_output_api)
@@ -5784,12 +7100,15 @@ class SetNoParentTest(unittest.TestCase):
     def testSetNoParentWithCorrectRule(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('services/goat/OWNERS', [
-                'set noparent',
-                'file://ipc/SECURITY_OWNERS',
-                'per-file *.json=set noparent',
-                'per-file *.json=file://ipc/SECURITY_OWNERS',
-            ])
+            MockAffectedFile(
+                'services/goat/OWNERS',
+                [
+                    'set noparent',
+                    'file://ipc/SECURITY_OWNERS',
+                    'per-file *.json=set noparent',
+                    'per-file *.json=file://ipc/SECURITY_OWNERS',
+                ],
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSetNoParent(mock_input_api, mock_output_api)
@@ -5797,26 +7116,30 @@ class SetNoParentTest(unittest.TestCase):
 
 
 class SafeBrowsingOwnersTest(unittest.TestCase):
-
-    def assertOwnersCheckResult(self, affected_files, repo_owners,
-                                expected_errors):
+    def assertOwnersCheckResult(
+        self, affected_files, repo_owners, expected_errors
+    ):
         mock_input_api = MockInputApi()
         mock_input_api.InitFiles(affected_files)
         repo_root = mock_input_api.change.RepositoryRoot()
         abs_repo_owners = {
-            mock_input_api.os_path.join(repo_root, os.path.normpath(k)):
-            '\n'.join(v)
+            mock_input_api.os_path.join(
+                repo_root, os.path.normpath(k)
+            ): '\n'.join(v)
             for k, v in repo_owners.items()
         }
         orig_isfile = mock_input_api.os_path.isfile
         mock_input_api.os_path.isfile = lambda p: (
-            p in abs_repo_owners if p.endswith('OWNERS') else orig_isfile(p))
+            p in abs_repo_owners if p.endswith('OWNERS') else orig_isfile(p)
+        )
         orig_read_file = mock_input_api.ReadFile
         mock_input_api.ReadFile = lambda p: (
-            abs_repo_owners[p] if p in abs_repo_owners else orig_read_file(p))
+            abs_repo_owners[p] if p in abs_repo_owners else orig_read_file(p)
+        )
 
-        results = PRESUBMIT.CheckSafeBrowsingOwners(mock_input_api,
-                                                    MockOutputApi())
+        results = PRESUBMIT.CheckSafeBrowsingOwners(
+            mock_input_api, MockOutputApi()
+        )
         if not expected_errors:
             self.assertEqual([], results)
             return
@@ -5827,29 +7150,38 @@ class SafeBrowsingOwnersTest(unittest.TestCase):
     def testValidPerFileRules(self):
         self.assertOwnersCheckResult(
             affected_files=[
-                MockAffectedFile('components/safe_browsing/fake/OWNERS', [
-                    'owner@chromium.org',
-                    'per-file foo.cc,sub/baz.proto=user@chromium.org',
-                    'per-file bar_*=file://components/safe_browsing/OWNERS # c',
-                ]),
+                MockAffectedFile(
+                    'components/safe_browsing/fake/OWNERS',
+                    [
+                        'owner@chromium.org',
+                        'per-file foo.cc,sub/baz.proto=user@chromium.org',
+                        'per-file bar_*=file://components/safe_browsing/OWNERS # c',
+                    ],
+                ),
                 MockAffectedFile('components/safe_browsing/fake/foo.cc', []),
                 MockAffectedFile(
-                    'components/safe_browsing/fake/bar_unittest.cc', []),
-                MockAffectedFile('components/safe_browsing/fake/sub/baz.proto',
-                                 []),
+                    'components/safe_browsing/fake/bar_unittest.cc', []
+                ),
+                MockAffectedFile(
+                    'components/safe_browsing/fake/sub/baz.proto', []
+                ),
             ],
             repo_owners={},
-            expected_errors=[])
+            expected_errors=[],
+        )
 
     def testMissingPerFileTarget(self):
         owners_path = os.path.normpath('components/safe_browsing/fake/OWNERS')
         self.assertOwnersCheckResult(
             affected_files=[
-                MockAffectedFile('components/safe_browsing/fake/OWNERS', [
-                    'per-file missing.cc=user1@chromium.org',
-                    'per-file missing.cc=user2@chromium.org',
-                    'per-file missing_glob*=user@chromium.org',
-                ]),
+                MockAffectedFile(
+                    'components/safe_browsing/fake/OWNERS',
+                    [
+                        'per-file missing.cc=user1@chromium.org',
+                        'per-file missing.cc=user2@chromium.org',
+                        'per-file missing_glob*=user@chromium.org',
+                    ],
+                ),
             ],
             repo_owners={},
             expected_errors=[
@@ -5857,15 +7189,16 @@ class SafeBrowsingOwnersTest(unittest.TestCase):
                 'does not match any existing file.',
                 f'{owners_path}: per-file pattern "missing_glob*" '
                 'does not match any existing file.',
-            ])
+            ],
+        )
 
     def testDeletedPerFileTargetInUnmodifiedOwnersFails(self):
         owners_path = os.path.normpath('components/safe_browsing/fake/OWNERS')
         self.assertOwnersCheckResult(
             affected_files=[
-                MockAffectedFile('components/safe_browsing/fake/sub/foo.cc',
-                                 [],
-                                 action='D'),
+                MockAffectedFile(
+                    'components/safe_browsing/fake/sub/foo.cc', [], action='D'
+                ),
             ],
             repo_owners={
                 'components/safe_browsing/fake/OWNERS': [
@@ -5875,134 +7208,170 @@ class SafeBrowsingOwnersTest(unittest.TestCase):
             expected_errors=[
                 f'{owners_path}: per-file pattern "sub/foo.cc" '
                 'does not match any existing file.',
-            ])
+            ],
+        )
 
     def testDeletedPerFileTargetWithUpdatedOwnersSucceeds(self):
         self.assertOwnersCheckResult(
             affected_files=[
-                MockAffectedFile('components/safe_browsing/fake/OWNERS', [
-                    'owner@chromium.org',
-                ]),
-                MockAffectedFile('components/safe_browsing/fake/foo.cc', [],
-                                 action='D'),
+                MockAffectedFile(
+                    'components/safe_browsing/fake/OWNERS',
+                    [
+                        'owner@chromium.org',
+                    ],
+                ),
+                MockAffectedFile(
+                    'components/safe_browsing/fake/foo.cc', [], action='D'
+                ),
             ],
             repo_owners={
                 'components/safe_browsing/fake/OWNERS': [
                     'per-file foo.cc=user@chromium.org',
                 ],
             },
-            expected_errors=[])
+            expected_errors=[],
+        )
 
     def testUnrelatedChangesDoNotScanUnmodifiedOwners(self):
         self.assertOwnersCheckResult(
             affected_files=[
                 MockAffectedFile('components/safe_browsing/fake/foo.cc', []),
-                MockAffectedFile('chrome/browser/unrelated/bar.cc', [],
-                                 action='D'),
+                MockAffectedFile(
+                    'chrome/browser/unrelated/bar.cc', [], action='D'
+                ),
             ],
             repo_owners={
                 'components/safe_browsing/fake/OWNERS': [
                     'per-file missing.cc=user@chromium.org',
                 ],
             },
-            expected_errors=[])
+            expected_errors=[],
+        )
 
 
 class MojomStabilityCheckTest(unittest.TestCase):
-
     def runTestWithAffectedFiles(self, affected_files, footers={}):
         mock_input_api = MockInputApi()
         mock_input_api.files = affected_files
         mock_input_api.change.footers = footers
         mock_output_api = MockOutputApi()
-        return PRESUBMIT.CheckStableMojomChanges(mock_input_api,
-                                                 mock_output_api)
+        return PRESUBMIT.CheckStableMojomChanges(
+            mock_input_api, mock_output_api
+        )
 
     def testNoMojomChangePasses(self):
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile('foo/foo.cc', ['// world'],
-                             old_contents=['// Hello'])
-        ])
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'foo/foo.cc', ['// world'], old_contents=['// Hello']
+                )
+            ]
+        )
         self.assertEqual([], errors)
 
     def testNoMojomChangeWithUnnecessaryFooterFails(self):
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile('foo/foo.cc', ['// world'],
-                             old_contents=['// Hello'])
-        ],
-                                               footers={
-                                                   'No-Stable-Mojom-Checks':
-                                                   ['true'],
-                                               })
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'foo/foo.cc', ['// world'], old_contents=['// Hello']
+                )
+            ],
+            footers={
+                'No-Stable-Mojom-Checks': ['true'],
+            },
+        )
         self.assertEqual(1, len(errors))
         self.assertIn('unnecessary git footer', errors[0].message)
 
     def testSafeChangePasses(self):
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile(
-                'foo/foo.mojom',
-                ['[Stable] struct S { [MinVersion=1] int32 x; };'],
-                old_contents=['[Stable] struct S {};'])
-        ])
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'foo/foo.mojom',
+                    ['[Stable] struct S { [MinVersion=1] int32 x; };'],
+                    old_contents=['[Stable] struct S {};'],
+                )
+            ]
+        )
         self.assertEqual([], errors)
 
     def testSafeChangeWithUnnecessaryFooterFails(self):
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile('foo/foo.mojom',
-                             ['[Stable] struct S { int32 x; };'],
-                             old_contents=['[Stable] struct S { int32 y; };'])
-        ],
-                                               footers={
-                                                   'No-Stable-Mojom-Checks':
-                                                   ['true'],
-                                               })
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'foo/foo.mojom',
+                    ['[Stable] struct S { int32 x; };'],
+                    old_contents=['[Stable] struct S { int32 y; };'],
+                )
+            ],
+            footers={
+                'No-Stable-Mojom-Checks': ['true'],
+            },
+        )
         self.assertEqual(1, len(errors))
         self.assertIn('unnecessary git footer', errors[0].message)
 
     def testBadChangeFails(self):
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile('foo/foo.mojom',
-                             ['[Stable] struct S { int32 x; };'],
-                             old_contents=['[Stable] struct S {};'])
-        ])
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'foo/foo.mojom',
+                    ['[Stable] struct S { int32 x; };'],
+                    old_contents=['[Stable] struct S {};'],
+                )
+            ]
+        )
         self.assertEqual(1, len(errors))
-        self.assertIn('changed in a way that breaks backward compatibility.', errors[0].message)
+        self.assertIn(
+            'changed in a way that breaks backward compatibility.',
+            errors[0].message,
+        )
 
     def testBadChangeButExplicitlyAllowed(self):
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile('foo/foo.mojom',
-                             ['[Stable] struct S { int32 x; };'],
-                             old_contents=['[Stable] struct S {};'])
-        ],
-                                               footers={
-                                                   'No-Stable-Mojom-Checks':
-                                                   ['true'],
-                                               })
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'foo/foo.mojom',
+                    ['[Stable] struct S { int32 x; };'],
+                    old_contents=['[Stable] struct S {};'],
+                )
+            ],
+            footers={
+                'No-Stable-Mojom-Checks': ['true'],
+            },
+        )
         self.assertEqual([], errors)
 
     def testBadChangeButExplicitlyAllowedWithWrongValue(self):
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile('foo/foo.mojom',
-                             ['[Stable] struct S { int32 x; };'],
-                             old_contents=['[Stable] struct S {};'])
-        ],
-                                               footers={
-                                                   'No-Stable-Mojom-Checks':
-                                                   ['🐮'],
-                                               })
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'foo/foo.mojom',
+                    ['[Stable] struct S { int32 x; };'],
+                    old_contents=['[Stable] struct S {};'],
+                )
+            ],
+            footers={
+                'No-Stable-Mojom-Checks': ['🐮'],
+            },
+        )
         self.assertEqual(1, len(errors))
         self.assertIn('only accepts the value "true"', errors[0].message)
 
     def testDeletedFile(self):
         """Regression test for https://crbug.com/1091407."""
-        errors = self.runTestWithAffectedFiles([
-            MockAffectedFile('a.mojom', [],
-                             old_contents=['struct S {};'],
-                             action='D'),
-            MockAffectedFile(
-                'b.mojom', ['struct S {}; struct T { S s; };'],
-                old_contents=['import "a.mojom"; struct T { S s; };'])
-        ])
+        errors = self.runTestWithAffectedFiles(
+            [
+                MockAffectedFile(
+                    'a.mojom', [], old_contents=['struct S {};'], action='D'
+                ),
+                MockAffectedFile(
+                    'b.mojom',
+                    ['struct S {}; struct T { S s; };'],
+                    old_contents=['import "a.mojom"; struct T { S s; };'],
+                ),
+            ]
+        )
         self.assertEqual([], errors)
 
     def testNonMojomChangeWithCaseInsensitiveFooter(self):
@@ -6011,13 +7380,15 @@ class MojomStabilityCheckTest(unittest.TestCase):
         mock_output_api = MockOutputApi()
         # Non-mojom change with no footer exits immediately with []
         mock_input_api.change.DescriptionText = lambda: (
-            'Commit title\n\nClean description\n')
+            'Commit title\n\nClean description\n'
+        )
         res = PRESUBMIT.CheckStableMojomChanges(mock_input_api, mock_output_api)
         self.assertEqual(res, [])
 
         # Non-mojom change with valid lowercase footer must complain about unnecessary footer
         mock_input_api.change.DescriptionText = lambda: (
-            'Commit title\n\nno-stable-mojom-checks: true\n')
+            'Commit title\n\nno-stable-mojom-checks: true\n'
+        )
         mock_input_api.change.footers['No-Stable-Mojom-Checks'] = ['true']
         res = PRESUBMIT.CheckStableMojomChanges(mock_input_api, mock_output_api)
         self.assertEqual(len(res), 1)
@@ -6025,7 +7396,8 @@ class MojomStabilityCheckTest(unittest.TestCase):
 
         # Non-mojom change with invalid lowercase footer must fail validation
         mock_input_api.change.DescriptionText = lambda: (
-            'Commit title\n\nno-stable-mojom-checks: false\n')
+            'Commit title\n\nno-stable-mojom-checks: false\n'
+        )
         mock_input_api.change.footers['No-Stable-Mojom-Checks'] = ['false']
         res = PRESUBMIT.CheckStableMojomChanges(mock_input_api, mock_output_api)
         self.assertEqual(len(res), 1)
@@ -6033,7 +7405,6 @@ class MojomStabilityCheckTest(unittest.TestCase):
 
 
 class CheckForUseOfChromeAppsDeprecationsTest(unittest.TestCase):
-
     ERROR_MSG_PIECE = 'technologies which will soon be deprecated'
 
     # Each positive test is also a naive negative test for the other cases.
@@ -6042,18 +7413,26 @@ class CheckForUseOfChromeAppsDeprecationsTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile(
-                'foo.NMF', ['"program"', '"Z":"content"', 'B'],
+                'foo.NMF',
+                ['"program"', '"Z":"content"', 'B'],
                 ['"program"', 'B'],
-                scm_diff='\n'.join([
-                    '--- foo.NMF.old  2020-12-02 20:40:54.430676385 +0100',
-                    '+++ foo.NMF.new  2020-12-02 20:41:02.086700197 +0100',
-                    '@@ -1,2 +1,3 @@', ' "program"', '+"Z":"content"', ' B'
-                ]),
-                action='M')
+                scm_diff='\n'.join(
+                    [
+                        '--- foo.NMF.old  2020-12-02 20:40:54.430676385 +0100',
+                        '+++ foo.NMF.new  2020-12-02 20:41:02.086700197 +0100',
+                        '@@ -1,2 +1,3 @@',
+                        ' "program"',
+                        '+"Z":"content"',
+                        ' B',
+                    ]
+                ),
+                action='M',
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckForUseOfChromeAppsDeprecations(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
         self.assertIn(self.ERROR_MSG_PIECE, errors[0].message)
         self.assertIn('foo.NMF', errors[0].message)
@@ -6062,18 +7441,26 @@ class CheckForUseOfChromeAppsDeprecationsTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile(
-                'manifest.json', ['"app":', '"Z":"content"', 'B'],
+                'manifest.json',
+                ['"app":', '"Z":"content"', 'B'],
                 ['"app":"', 'B'],
-                scm_diff='\n'.join([
-                    '--- manifest.json.old  2020-12-02 20:40:54.430676385 +0100',
-                    '+++ manifest.json.new  2020-12-02 20:41:02.086700197 +0100',
-                    '@@ -1,2 +1,3 @@', ' "app"', '+"Z":"content"', ' B'
-                ]),
-                action='M')
+                scm_diff='\n'.join(
+                    [
+                        '--- manifest.json.old  2020-12-02 20:40:54.430676385 +0100',
+                        '+++ manifest.json.new  2020-12-02 20:41:02.086700197 +0100',
+                        '@@ -1,2 +1,3 @@',
+                        ' "app"',
+                        '+"Z":"content"',
+                        ' B',
+                    ]
+                ),
+                action='M',
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckForUseOfChromeAppsDeprecations(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
         self.assertIn(self.ERROR_MSG_PIECE, errors[0].message)
         self.assertIn('manifest.json', errors[0].message)
@@ -6082,18 +7469,26 @@ class CheckForUseOfChromeAppsDeprecationsTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile(
-                'manifest.json', ['"name":', '"Z":"content"', 'B'],
+                'manifest.json',
+                ['"name":', '"Z":"content"', 'B'],
                 ['"name":"', 'B'],
-                scm_diff='\n'.join([
-                    '--- manifest.json.old  2020-12-02 20:40:54.430676385 +0100',
-                    '+++ manifest.json.new  2020-12-02 20:41:02.086700197 +0100',
-                    '@@ -1,2 +1,3 @@', ' "app"', '+"Z":"content"', ' B'
-                ]),
-                action='M')
+                scm_diff='\n'.join(
+                    [
+                        '--- manifest.json.old  2020-12-02 20:40:54.430676385 +0100',
+                        '+++ manifest.json.new  2020-12-02 20:41:02.086700197 +0100',
+                        '@@ -1,2 +1,3 @@',
+                        ' "app"',
+                        '+"Z":"content"',
+                        ' B',
+                    ]
+                ),
+                action='M',
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckForUseOfChromeAppsDeprecations(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(0, len(errors))
 
 
@@ -6104,23 +7499,31 @@ class CheckDeprecationOfPreferencesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile(
-                'foo.cc', ['A', 'B'],
+                'foo.cc',
+                ['A', 'B'],
                 ['A', 'prefs->RegisterStringPref("foo", "default");', 'B'],
-                scm_diff='\n'.join([
-                    '--- foo.cc.old  2020-12-02 20:40:54.430676385 +0100',
-                    '+++ foo.cc.new  2020-12-02 20:41:02.086700197 +0100',
-                    '@@ -1,3 +1,2 @@', ' A',
-                    '-prefs->RegisterStringPref("foo", "default");', ' B'
-                ]),
-                action='M')
+                scm_diff='\n'.join(
+                    [
+                        '--- foo.cc.old  2020-12-02 20:40:54.430676385 +0100',
+                        '+++ foo.cc.new  2020-12-02 20:41:02.086700197 +0100',
+                        '@@ -1,3 +1,2 @@',
+                        ' A',
+                        '-prefs->RegisterStringPref("foo", "default");',
+                        ' B',
+                    ]
+                ),
+                action='M',
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckDeprecationOfPreferences(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
         self.assertIn(
             'Discovered possible removal of preference registrations',
-            errors[0].message)
+            errors[0].message,
+        )
 
     # Test that a warning is inhibited if the preference registration was moved
     # to the deprecation functions in browser prefs.
@@ -6129,43 +7532,55 @@ class CheckDeprecationOfPreferencesTest(unittest.TestCase):
         mock_input_api.files = [
             # RegisterStringPref was removed from foo.cc.
             MockAffectedFile(
-                'foo.cc', ['A', 'B'],
+                'foo.cc',
+                ['A', 'B'],
                 ['A', 'prefs->RegisterStringPref("foo", "default");', 'B'],
-                scm_diff='\n'.join([
-                    '--- foo.cc.old  2020-12-02 20:40:54.430676385 +0100',
-                    '+++ foo.cc.new  2020-12-02 20:41:02.086700197 +0100',
-                    '@@ -1,3 +1,2 @@', ' A',
-                    '-prefs->RegisterStringPref("foo", "default");', ' B'
-                ]),
-                action='M'),
+                scm_diff='\n'.join(
+                    [
+                        '--- foo.cc.old  2020-12-02 20:40:54.430676385 +0100',
+                        '+++ foo.cc.new  2020-12-02 20:41:02.086700197 +0100',
+                        '@@ -1,3 +1,2 @@',
+                        ' A',
+                        '-prefs->RegisterStringPref("foo", "default");',
+                        ' B',
+                    ]
+                ),
+                action='M',
+            ),
             # But the preference was properly migrated.
             MockAffectedFile(
-                'chrome/browser/prefs/browser_prefs.cc', [
+                'chrome/browser/prefs/browser_prefs.cc',
+                [
                     '// BEGIN_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS',
                     'prefs->RegisterStringPref("foo", "default");',
                     '// END_MIGRATE_OBSOLETE_PROFILE_PREFS',
-                ], [
+                ],
+                [
                     '// BEGIN_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS',
                     '// END_MIGRATE_OBSOLETE_PROFILE_PREFS',
                 ],
-                scm_diff='\n'.join([
-                    '--- browser_prefs.cc.old 2020-12-02 20:51:40.812686731 +0100',
-                    '+++ browser_prefs.cc.new 2020-12-02 20:52:02.936755539 +0100',
-                    '@@ -2,3 +2,4 @@',
-                    ' // END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
-                    ' // BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS',
-                    '+prefs->RegisterStringPref("foo", "default");',
-                    ' // END_MIGRATE_OBSOLETE_PROFILE_PREFS'
-                ]),
-                action='M'),
+                scm_diff='\n'.join(
+                    [
+                        '--- browser_prefs.cc.old 2020-12-02 20:51:40.812686731 +0100',
+                        '+++ browser_prefs.cc.new 2020-12-02 20:52:02.936755539 +0100',
+                        '@@ -2,3 +2,4 @@',
+                        ' // END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
+                        ' // BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS',
+                        '+prefs->RegisterStringPref("foo", "default");',
+                        ' // END_MIGRATE_OBSOLETE_PROFILE_PREFS',
+                    ]
+                ),
+                action='M',
+            ),
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckDeprecationOfPreferences(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(0, len(errors))
 
     # Test that a warning is NOT inhibited if the preference registration was
@@ -6175,47 +7590,60 @@ class CheckDeprecationOfPreferencesTest(unittest.TestCase):
         mock_input_api.files = [
             # RegisterStringPref was removed from foo.cc.
             MockAffectedFile(
-                'foo.cc', ['A', 'B'],
+                'foo.cc',
+                ['A', 'B'],
                 ['A', 'prefs->RegisterStringPref("foo", "default");', 'B'],
-                scm_diff='\n'.join([
-                    '--- foo.cc.old  2020-12-02 20:40:54.430676385 +0100',
-                    '+++ foo.cc.new  2020-12-02 20:41:02.086700197 +0100',
-                    '@@ -1,3 +1,2 @@', ' A',
-                    '-prefs->RegisterStringPref("foo", "default");', ' B'
-                ]),
-                action='M'),
+                scm_diff='\n'.join(
+                    [
+                        '--- foo.cc.old  2020-12-02 20:40:54.430676385 +0100',
+                        '+++ foo.cc.new  2020-12-02 20:41:02.086700197 +0100',
+                        '@@ -1,3 +1,2 @@',
+                        ' A',
+                        '-prefs->RegisterStringPref("foo", "default");',
+                        ' B',
+                    ]
+                ),
+                action='M',
+            ),
             # The registration call was moved to a place in browser_prefs.cc that
             # is outside the migration functions.
             MockAffectedFile(
-                'chrome/browser/prefs/browser_prefs.cc', [
+                'chrome/browser/prefs/browser_prefs.cc',
+                [
                     'prefs->RegisterStringPref("foo", "default");',
                     '// BEGIN_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS',
                     '// END_MIGRATE_OBSOLETE_PROFILE_PREFS',
-                ], [
+                ],
+                [
                     '// BEGIN_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
                     '// BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS',
                     '// END_MIGRATE_OBSOLETE_PROFILE_PREFS',
                 ],
-                scm_diff='\n'.join([
-                    '--- browser_prefs.cc.old 2020-12-02 20:51:40.812686731 +0100',
-                    '+++ browser_prefs.cc.new 2020-12-02 20:52:02.936755539 +0100',
-                    '@@ -1,2 +1,3 @@',
-                    '+prefs->RegisterStringPref("foo", "default");',
-                    ' // BEGIN_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
-                    ' // END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS'
-                ]),
-                action='M'),
+                scm_diff='\n'.join(
+                    [
+                        '--- browser_prefs.cc.old 2020-12-02 20:51:40.812686731 +0100',
+                        '+++ browser_prefs.cc.new 2020-12-02 20:52:02.936755539 +0100',
+                        '@@ -1,2 +1,3 @@',
+                        '+prefs->RegisterStringPref("foo", "default");',
+                        ' // BEGIN_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
+                        ' // END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS',
+                    ]
+                ),
+                action='M',
+            ),
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckDeprecationOfPreferences(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
         self.assertIn(
             'Discovered possible removal of preference registrations',
-            errors[0].message)
+            errors[0].message,
+        )
 
     # Check that the presubmit fails if a marker line in browser_prefs.cc is
     # deleted.
@@ -6230,19 +7658,21 @@ class CheckDeprecationOfPreferencesTest(unittest.TestCase):
                     '// BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS',
                     # The following line is deleted for this test
                     # '// END_MIGRATE_OBSOLETE_PROFILE_PREFS',
-                ])
+                ],
+            )
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckDeprecationOfPreferences(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
         self.assertEqual(
             'Broken .*MIGRATE_OBSOLETE_.*_PREFS markers in browser_prefs.cc.',
-            errors[0].message)
+            errors[0].message,
+        )
 
 
 class AssertAshOnlyCodeTest(unittest.TestCase):
-
     def testErrorsOnlyOnAshDirectories(self):
         files_in_ash = [
             MockFile('ash/BUILD.gn', []),
@@ -6250,8 +7680,7 @@ class AssertAshOnlyCodeTest(unittest.TestCase):
         ]
         other_files = [
             MockFile('chrome/browser/BUILD.gn', []),
-            MockFile('chrome/browser/foo/BUILD.gn',
-                     ['assert(is_chromeos)']),
+            MockFile('chrome/browser/foo/BUILD.gn', ['assert(is_chromeos)']),
         ]
         input_api = MockInputApi()
         input_api.files = files_in_ash
@@ -6266,8 +7695,7 @@ class AssertAshOnlyCodeTest(unittest.TestCase):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('ash/test.h', ['assert(is_chromeos)']),
-            MockFile('chrome/browser/ash/test.cc',
-                     ['assert(is_chromeos)']),
+            MockFile('chrome/browser/ash/test.cc', ['assert(is_chromeos)']),
         ]
         errors = PRESUBMIT.CheckAssertAshOnlyCode(input_api, MockOutputApi())
         self.assertEqual(0, len(errors))
@@ -6285,51 +7713,49 @@ class AssertAshOnlyCodeTest(unittest.TestCase):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('ash/BUILD.gn', ['assert(is_chromeos)']),
-            MockFile('chrome/browser/ash/BUILD.gn',
-                     ['assert(is_chromeos)']),
-            MockFile('chrome/browser/ash/3/BUILD.gn',
-                     ['assert(is_chromeos, "test")']),
+            MockFile('chrome/browser/ash/BUILD.gn', ['assert(is_chromeos)']),
+            MockFile(
+                'chrome/browser/ash/3/BUILD.gn', ['assert(is_chromeos, "test")']
+            ),
         ]
         errors = PRESUBMIT.CheckAssertAshOnlyCode(input_api, MockOutputApi())
         self.assertEqual(0, len(errors))
 
 
 class CheckSanitizedObjectUsageTest(unittest.TestCase):
-
     def testAllowedCases(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             # Non-C++ files are allowed.
-            MockAffectedFile('test20/renderer/foo.md',
-                             ['SANITIZED_OBJECT()']),
-
+            MockAffectedFile('test20/renderer/foo.md', ['SANITIZED_OBJECT()']),
             # Mentions in a comment are allowed.
-            MockAffectedFile('test30/renderer/foo.cc',
-                             ['//SANITIZED_OBJECT()']),
+            MockAffectedFile(
+                'test30/renderer/foo.cc', ['//SANITIZED_OBJECT()']
+            ),
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSanitizedObjectUsage(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertFalse(errors)
 
     def testDisallowedCases(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('test1/foo.h',
-                             ['SANITIZED_OBJECT()']),
-            MockAffectedFile('test2/foo.cc',
-                             ['SANITIZED_OBJECT()']),
+            MockAffectedFile('test1/foo.h', ['SANITIZED_OBJECT()']),
+            MockAffectedFile('test2/foo.cc', ['SANITIZED_OBJECT()']),
         ]
         mock_output_api = MockOutputApi()
         errors = PRESUBMIT.CheckSanitizedObjectUsage(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(1, len(errors))
-        self.assertIn('SANITIZED_OBJECT() macro is managed by',
-                      errors[0].message)
+        self.assertIn(
+            'SANITIZED_OBJECT() macro is managed by', errors[0].message
+        )
 
 
 class AssertPythonShebangTest(unittest.TestCase):
-
     def testError(self):
         input_api = MockInputApi()
         input_api.files = [
@@ -6345,8 +7771,10 @@ class AssertPythonShebangTest(unittest.TestCase):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('chrome/browser/BUILD.gn', ['#!/usr/bin/python']),
-            MockFile('third_party/blink/web_tests/external/test.py',
-                     ['#!/usr/bin/python2']),
+            MockFile(
+                'third_party/blink/web_tests/external/test.py',
+                ['#!/usr/bin/python2'],
+            ),
             MockFile('third_party/test/test.py', ['#!/usr/bin/python3']),
         ]
         errors = PRESUBMIT.CheckPythonShebang(input_api, MockOutputApi())
@@ -6354,21 +7782,20 @@ class AssertPythonShebangTest(unittest.TestCase):
 
 
 class VerifyDcheckParentheses(unittest.TestCase):
-
     def testPermissibleUsage(self):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('okay1.cc', ['DCHECK_IS_ON()']),
             MockFile('okay2.cc', ['#if DCHECK_IS_ON()']),
-
             # Other constructs that aren't exactly `DCHECK_IS_ON()` do their
             # own thing at their own risk.
             MockFile('okay3.cc', ['PA_DCHECK_IS_ON']),
             MockFile('okay4.cc', ['#if PA_DCHECK_IS_ON']),
             MockFile('okay6.cc', ['PA_BUILDFLAG(PA_DCHECK_IS_ON)']),
         ]
-        errors = PRESUBMIT.CheckDCHECK_IS_ONHasBraces(input_api,
-                                                      MockOutputApi())
+        errors = PRESUBMIT.CheckDCHECK_IS_ONHasBraces(
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(errors))
 
     def testMissingParentheses(self):
@@ -6378,8 +7805,9 @@ class VerifyDcheckParentheses(unittest.TestCase):
             MockFile('bad2.cc', ['#if DCHECK_IS_ON']),
             MockFile('bad3.cc', ['DCHECK_IS_ON && foo']),
         ]
-        errors = PRESUBMIT.CheckDCHECK_IS_ONHasBraces(input_api,
-                                                      MockOutputApi())
+        errors = PRESUBMIT.CheckDCHECK_IS_ONHasBraces(
+            input_api, MockOutputApi()
+        )
         self.assertEqual(3, len(errors))
         for error in errors:
             self.assertRegex(error.message, r'DCHECK_IS_ON().+parentheses')
@@ -6389,31 +7817,43 @@ class CheckAndroidTestAnnotations(unittest.TestCase):
     """Test the CheckAndroidTestAnnotations presubmit check."""
 
     def testBatchTruePositives(self):
-        """Examples of when there is no @Batch or @DoNotBatch is correctly flagged.
-"""
+        """Examples of when there is no @Batch or @DoNotBatch is correctly flagged."""
         mock_input = MockInputApi()
         mock_input.files = [
-            MockFile('path/OneTest.java', [
-                '@RunWith(ChromeJUnit4ClassRunner.class)',
-                'public class OneTest {'
-            ]),
-            MockFile('path/TwoTest.java', [
-                '@RunWith(BaseJUnit4ClassRunner.class)',
-                'public class TwoTest {'
-            ]),
-            MockFile('path/ThreeTest.java', [
-                '@Batch(Batch.PER_CLASS)',
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                'public class Three {'
-            ]),
-            MockFile('path/FourTest.java', [
-                '@DoNotBatch(reason = "placeholder reason 1")',
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                'public class Four {'
-            ]),
+            MockFile(
+                'path/OneTest.java',
+                [
+                    '@RunWith(ChromeJUnit4ClassRunner.class)',
+                    'public class OneTest {',
+                ],
+            ),
+            MockFile(
+                'path/TwoTest.java',
+                [
+                    '@RunWith(BaseJUnit4ClassRunner.class)',
+                    'public class TwoTest {',
+                ],
+            ),
+            MockFile(
+                'path/ThreeTest.java',
+                [
+                    '@Batch(Batch.PER_CLASS)',
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    'public class Three {',
+                ],
+            ),
+            MockFile(
+                'path/FourTest.java',
+                [
+                    '@DoNotBatch(reason = "placeholder reason 1")',
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    'public class Four {',
+                ],
+            ),
         ]
-        errors = PRESUBMIT.CheckAndroidTestAnnotations(mock_input,
-                                                       MockOutputApi())
+        errors = PRESUBMIT.CheckAndroidTestAnnotations(
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(2, len(errors))
         self.assertEqual('error', errors[0].type)
         self.assertEqual(2, len(errors[0].items))
@@ -6428,62 +7868,90 @@ class CheckAndroidTestAnnotations(unittest.TestCase):
         """Examples of when there is @Batch or @DoNotBatch is correctly flagged."""
         mock_input = MockInputApi()
         mock_input.files = [
-            MockFile('path/OneTest.java',
-                     ['@Batch(Batch.PER_CLASS)', 'public class One {']),
-            MockFile('path/TwoTest.java', [
-                '@DoNotBatch(reason = "placeholder reasons.")',
-                'public class Two {'
-            ]),
-            MockFile('path/ThreeTest.java', [
-                '@Batch(Batch.PER_CLASS)',
-                'public class Three extends BaseTestA {'
-            ], [
-                '@Batch(Batch.PER_CLASS)',
-                'public class Three extends BaseTestB {'
-            ]),
-            MockFile('path/FourTest.java', [
-                '@DoNotBatch(reason = "placeholder reason 1")',
-                'public class Four extends BaseTestA {'
-            ], [
-                '@DoNotBatch(reason = "placeholder reason 2")',
-                'public class Four extends BaseTestB {'
-            ]),
+            MockFile(
+                'path/OneTest.java',
+                ['@Batch(Batch.PER_CLASS)', 'public class One {'],
+            ),
+            MockFile(
+                'path/TwoTest.java',
+                [
+                    '@DoNotBatch(reason = "placeholder reasons.")',
+                    'public class Two {',
+                ],
+            ),
+            MockFile(
+                'path/ThreeTest.java',
+                [
+                    '@Batch(Batch.PER_CLASS)',
+                    'public class Three extends BaseTestA {',
+                ],
+                [
+                    '@Batch(Batch.PER_CLASS)',
+                    'public class Three extends BaseTestB {',
+                ],
+            ),
+            MockFile(
+                'path/FourTest.java',
+                [
+                    '@DoNotBatch(reason = "placeholder reason 1")',
+                    'public class Four extends BaseTestA {',
+                ],
+                [
+                    '@DoNotBatch(reason = "placeholder reason 2")',
+                    'public class Four extends BaseTestB {',
+                ],
+            ),
             # Standalone UiAutomator smoke test with ChromeUiAutomatorTestRule (exempt from batch)
-            MockFile('path/FiveTest.java', [
-                '@RunWith(AndroidJUnit4ClassRunner.class)',
-                'public class Five extends BaseTestA {',
-                '    public ChromeUiAutomatorTestRule mRule = new ChromeUiAutomatorTestRule();',
-                '}'
-            ]),
-            MockFile('path/SixTest.java', [
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                'public class Six extends BaseTestA {'
-            ], [
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                'public class Six extends BaseTestB {'
-            ]),
-            MockFile('path/SevenTest.java', [
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                'public class Seven extends BaseTestA {'
-            ], [
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                'public class Seven extends BaseTestB {'
-            ]),
+            MockFile(
+                'path/FiveTest.java',
+                [
+                    '@RunWith(AndroidJUnit4ClassRunner.class)',
+                    'public class Five extends BaseTestA {',
+                    '    public ChromeUiAutomatorTestRule mRule = new ChromeUiAutomatorTestRule();',
+                    '}',
+                ],
+            ),
+            MockFile(
+                'path/SixTest.java',
+                [
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    'public class Six extends BaseTestA {',
+                ],
+                [
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    'public class Six extends BaseTestB {',
+                ],
+            ),
+            MockFile(
+                'path/SevenTest.java',
+                [
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    'public class Seven extends BaseTestA {',
+                ],
+                [
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    'public class Seven extends BaseTestB {',
+                ],
+            ),
             MockFile(
                 'path/OtherClass.java',
                 ['public class OtherClass {'],
             ),
-            MockFile('path/PRESUBMIT.py', [
-                '@Batch(Batch.PER_CLASS)',
-                '@DoNotBatch(reason = "placeholder reason)'
-            ]),
+            MockFile(
+                'path/PRESUBMIT.py',
+                [
+                    '@Batch(Batch.PER_CLASS)',
+                    '@DoNotBatch(reason = "placeholder reason)',
+                ],
+            ),
             MockFile(
                 'path/AnnotationTest.java',
                 ['public @interface SomeAnnotation {'],
             ),
         ]
-        errors = PRESUBMIT.CheckAndroidTestAnnotations(mock_input,
-                                                       MockOutputApi())
+        errors = PRESUBMIT.CheckAndroidTestAnnotations(
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(0, len(errors))
 
     def testRobolectricBatchErrors(self):
@@ -6491,39 +7959,56 @@ class CheckAndroidTestAnnotations(unittest.TestCase):
         mock_input = MockInputApi()
         mock_input.files = [
             # @RunWith before @Batch
-            MockFile('path/RunnerFirstTest.java', [
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                '@Batch(Batch.UNIT_TESTS)',
-                'public class RunnerFirstTest {'
-            ]),
+            MockFile(
+                'path/RunnerFirstTest.java',
+                [
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    '@Batch(Batch.UNIT_TESTS)',
+                    'public class RunnerFirstTest {',
+                ],
+            ),
             # @RunWith before @DoNotBatch
-            MockFile('path/RunnerFirstDoNotBatchTest.java', [
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                '@DoNotBatch(reason = "placeholder")',
-                'public class RunnerFirstDoNotBatchTest {'
-            ]),
+            MockFile(
+                'path/RunnerFirstDoNotBatchTest.java',
+                [
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    '@DoNotBatch(reason = "placeholder")',
+                    'public class RunnerFirstDoNotBatchTest {',
+                ],
+            ),
             # ParameterizedRobolectricTestRunner with @Batch
-            MockFile('path/ParameterizedRoboTest.java', [
-                '@RunWith(ParameterizedRobolectricTestRunner.class)',
-                '@Batch(Batch.UNIT_TESTS)',
-                'public class ParameterizedRoboTest {'
-            ]),
+            MockFile(
+                'path/ParameterizedRoboTest.java',
+                [
+                    '@RunWith(ParameterizedRobolectricTestRunner.class)',
+                    '@Batch(Batch.UNIT_TESTS)',
+                    'public class ParameterizedRoboTest {',
+                ],
+            ),
             # Modified Robolectric test with @Batch
-            MockFile('path/ModifiedRoboTest.java', [
-                '@RunWith(BaseRobolectricTestRunner.class)',
-                '@Batch(Batch.UNIT_TESTS)',
-                'public class ModifiedRoboTest {'
-            ], action='M'),
+            MockFile(
+                'path/ModifiedRoboTest.java',
+                [
+                    '@RunWith(BaseRobolectricTestRunner.class)',
+                    '@Batch(Batch.UNIT_TESTS)',
+                    'public class ModifiedRoboTest {',
+                ],
+                action='M',
+            ),
             # BaseRobolectricTestRule with @Batch
-            MockFile('path/RuleTest.java', [
-                '@Batch(Batch.UNIT_TESTS)',
-                'public class RuleTest {',
-                '    @Rule public BaseRobolectricTestRule mRule = new BaseRobolectricTestRule();',
-                '}'
-            ]),
+            MockFile(
+                'path/RuleTest.java',
+                [
+                    '@Batch(Batch.UNIT_TESTS)',
+                    'public class RuleTest {',
+                    '    @Rule public BaseRobolectricTestRule mRule = new BaseRobolectricTestRule();',
+                    '}',
+                ],
+            ),
         ]
-        errors = PRESUBMIT.CheckAndroidTestAnnotations(mock_input,
-                                                       MockOutputApi())
+        errors = PRESUBMIT.CheckAndroidTestAnnotations(
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(1, len(errors))
         self.assertEqual('error', errors[0].type)
         self.assertEqual(5, len(errors[0].items))
@@ -6536,26 +8021,39 @@ class CheckAndroidTestAnnotations(unittest.TestCase):
     def testWrongRobolectricTestRunner(self):
         mock_input = MockInputApi()
         mock_input.files = [
-            MockFile('path/OneTest.java', [
-                '@RunWith(RobolectricTestRunner.class)',
-                'public class ThreeTest {'
-            ]),
-            MockFile('path/TwoTest.java', [
-                'import org.chromium.base.test.BaseRobolectricTestRule;',
-                '@RunWith(RobolectricTestRunner.class)',
-                'public class TwoTest {'
-            ]),
-            MockFile('path/ThreeTest.java', [
-                '@RunWith(FooRobolectricTestRunner.class)',
-                'public class ThreeTest {'
-            ]),
-            MockFile('webapks/FourTest.java', [
-                '@RunWith(RobolectricTestRunner.class)',
-                'public class ThreeTest {'
-            ]),
+            MockFile(
+                'path/OneTest.java',
+                [
+                    '@RunWith(RobolectricTestRunner.class)',
+                    'public class ThreeTest {',
+                ],
+            ),
+            MockFile(
+                'path/TwoTest.java',
+                [
+                    'import org.chromium.base.test.BaseRobolectricTestRule;',
+                    '@RunWith(RobolectricTestRunner.class)',
+                    'public class TwoTest {',
+                ],
+            ),
+            MockFile(
+                'path/ThreeTest.java',
+                [
+                    '@RunWith(FooRobolectricTestRunner.class)',
+                    'public class ThreeTest {',
+                ],
+            ),
+            MockFile(
+                'webapks/FourTest.java',
+                [
+                    '@RunWith(RobolectricTestRunner.class)',
+                    'public class ThreeTest {',
+                ],
+            ),
         ]
-        errors = PRESUBMIT.CheckAndroidTestAnnotations(mock_input,
-                                                       MockOutputApi())
+        errors = PRESUBMIT.CheckAndroidTestAnnotations(
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(1, len(errors))
         self.assertEqual(1, len(errors[0].items))
         self.assertIn('OneTest.java', errors[0].items[0])
@@ -6567,8 +8065,9 @@ class CheckAndroidTestAnnotations(unittest.TestCase):
             MockFile('path/OneTest.java', ['public class OneTest'], action='M'),
             MockFile('path/TwoTest.java', ['public class TwoTest'], action='M'),
         ]
-        errors = PRESUBMIT.CheckAndroidTestAnnotations(mock_input,
-                                                       MockOutputApi())
+        errors = PRESUBMIT.CheckAndroidTestAnnotations(
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(0, len(errors))
 
 
@@ -6580,18 +8079,25 @@ class CheckAndroidNullAwayAnnotatedClasses(unittest.TestCase):
         mock_input = MockInputApi()
         mock_input.files = [
             MockFile('path/OneMissing.java', ['public class OneMissing']),
-            MockFile('path/TwoMarked.java', [
-                '@NullMarked',
-                'public class TwoMarked {',
-            ]),
-            MockFile('path/ThreeMarked.java', [
-                '@NullUnmarked',
-                'public class ThreeMarked {',
-            ]),
+            MockFile(
+                'path/TwoMarked.java',
+                [
+                    '@NullMarked',
+                    'public class TwoMarked {',
+                ],
+            ),
+            MockFile(
+                'path/ThreeMarked.java',
+                [
+                    '@NullUnmarked',
+                    'public class ThreeMarked {',
+                ],
+            ),
             MockFile('path/FourMissing.java', ['class FourMissing']),
         ]
         results = PRESUBMIT._CheckAndroidNullAwayAnnotatedClasses(
-            mock_input, MockOutputApi())
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
         self.assertEqual(2, len(results[0].items))
@@ -6603,13 +8109,17 @@ class CheckAndroidNullAwayAnnotatedClasses(unittest.TestCase):
         mock_input = MockInputApi()
         mock_input.files = [
             MockFile('path/OneMissing.java', ['@interface OneMissing']),
-            MockFile('path/TwoMarked.java', [
-                '@NullMarked',
-                '@interface TwoMarked {',
-            ]),
+            MockFile(
+                'path/TwoMarked.java',
+                [
+                    '@NullMarked',
+                    '@interface TwoMarked {',
+                ],
+            ),
         ]
         results = PRESUBMIT._CheckAndroidNullAwayAnnotatedClasses(
-            mock_input, MockOutputApi())
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
         self.assertEqual(1, len(results[0].items))
@@ -6620,13 +8130,17 @@ class CheckAndroidNullAwayAnnotatedClasses(unittest.TestCase):
         mock_input = MockInputApi()
         mock_input.files = [
             MockFile('path/OneMissing.java', ['interface OneMissing']),
-            MockFile('path/TwoMarked.java', [
-                '@NullMarked',
-                'interface TwoMarked {',
-            ]),
+            MockFile(
+                'path/TwoMarked.java',
+                [
+                    '@NullMarked',
+                    'interface TwoMarked {',
+                ],
+            ),
         ]
         results = PRESUBMIT._CheckAndroidNullAwayAnnotatedClasses(
-            mock_input, MockOutputApi())
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
         self.assertEqual(1, len(results[0].items))
@@ -6636,11 +8150,13 @@ class CheckAndroidNullAwayAnnotatedClasses(unittest.TestCase):
         """Tests that missing @NullMarked or @NullUnmarked is only flagged in newly added files."""
         mock_input = MockInputApi()
         mock_input.files = [
-            MockFile('path/OneMissing.java', ['public class OneMissing'],
-                     action='M'),
+            MockFile(
+                'path/OneMissing.java', ['public class OneMissing'], action='M'
+            ),
         ]
         results = PRESUBMIT._CheckAndroidNullAwayAnnotatedClasses(
-            mock_input, MockOutputApi())
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testExcludesTests(self):
@@ -6650,7 +8166,8 @@ class CheckAndroidNullAwayAnnotatedClasses(unittest.TestCase):
             MockFile('path/OneTest.java', ['public class OneTest']),
         ]
         results = PRESUBMIT._CheckAndroidNullAwayAnnotatedClasses(
-            mock_input, MockOutputApi())
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testExcludesTestSupport(self):
@@ -6660,12 +8177,12 @@ class CheckAndroidNullAwayAnnotatedClasses(unittest.TestCase):
             MockFile('path/test/Two.java', ['public class Two']),
         ]
         results = PRESUBMIT._CheckAndroidNullAwayAnnotatedClasses(
-            mock_input, MockOutputApi())
+            mock_input, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class AssertNoJsInIosTest(unittest.TestCase):
-
     def testErrorJs(self):
         input_api = MockInputApi()
         input_api.files = [
@@ -6694,8 +8211,7 @@ class AssertNoJsInIosTest(unittest.TestCase):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('ios/chrome/feature/resources/script.js', [], action='M'),
-            MockFile('ios/chrome/feature/resources/script2.js', [],
-                     action='D'),
+            MockFile('ios/chrome/feature/resources/script2.js', [], action='D'),
         ]
         results = PRESUBMIT.CheckNoJsInIos(input_api, MockOutputApi())
         self.assertEqual(1, len(results))
@@ -6706,8 +8222,9 @@ class AssertNoJsInIosTest(unittest.TestCase):
         input_api = MockInputApi()
         input_api.files = [
             MockFile('ios/chrome/feature/resources/script.js', [], action='D'),
-            MockFile('ios/chrome/renamed_feature/resources/script.js', [],
-                     action='A'),
+            MockFile(
+                'ios/chrome/renamed_feature/resources/script.js', [], action='A'
+            ),
         ]
         results = PRESUBMIT.CheckNoJsInIos(input_api, MockOutputApi())
         self.assertEqual(1, len(results))
@@ -6716,7 +8233,6 @@ class AssertNoJsInIosTest(unittest.TestCase):
 
 
 class CheckNoAbbreviationInPngFileNameTest(unittest.TestCase):
-
     def testHasAbbreviation(self):
         """test png file names with abbreviation that fails the check"""
         input_api = MockInputApi()
@@ -6724,15 +8240,21 @@ class CheckNoAbbreviationInPngFileNameTest(unittest.TestCase):
             MockFile('image_a.png', [], action='A'),
             MockFile('image_a_.png', [], action='A'),
             MockFile('image_a_name.png', [], action='A'),
-            MockFile('chrome/ui/feature_name/resources/image_a.png', [],
-                     action='A'),
-            MockFile('chrome/ui/feature_name/resources/image_a_.png', [],
-                     action='A'),
-            MockFile('chrome/ui/feature_name/resources/image_a_name.png', [],
-                     action='A'),
+            MockFile(
+                'chrome/ui/feature_name/resources/image_a.png', [], action='A'
+            ),
+            MockFile(
+                'chrome/ui/feature_name/resources/image_a_.png', [], action='A'
+            ),
+            MockFile(
+                'chrome/ui/feature_name/resources/image_a_name.png',
+                [],
+                action='A',
+            ),
         ]
         results = PRESUBMIT.CheckNoAbbreviationInPngFileName(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
         self.assertEqual(len(input_api.files), len(results[0].items))
@@ -6748,25 +8270,33 @@ class CheckNoAbbreviationInPngFileNameTest(unittest.TestCase):
             MockFile('image_ab_name.png', [], action='A'),
             # These paths used to fail because `feature_a_name` matched the regex by mistake.
             # They should pass now because the path components ahead of the file name are ignored in the check.
-            MockFile('chrome/ui/feature_a_name/resources/a.png', [],
-                     action='A'),
-            MockFile('chrome/ui/feature_a_name/resources/_a.png', [],
-                     action='A'),
-            MockFile('chrome/ui/feature_a_name/resources/image.png', [],
-                     action='A'),
-            MockFile('chrome/ui/feature_a_name/resources/image_ab_.png', [],
-                     action='A'),
-            MockFile('chrome/ui/feature_a_name/resources/image_ab_name.png',
-                     [],
-                     action='A'),
+            MockFile(
+                'chrome/ui/feature_a_name/resources/a.png', [], action='A'
+            ),
+            MockFile(
+                'chrome/ui/feature_a_name/resources/_a.png', [], action='A'
+            ),
+            MockFile(
+                'chrome/ui/feature_a_name/resources/image.png', [], action='A'
+            ),
+            MockFile(
+                'chrome/ui/feature_a_name/resources/image_ab_.png',
+                [],
+                action='A',
+            ),
+            MockFile(
+                'chrome/ui/feature_a_name/resources/image_ab_name.png',
+                [],
+                action='A',
+            ),
         ]
         results = PRESUBMIT.CheckNoAbbreviationInPngFileName(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class CheckDanglingUntriagedTest(unittest.TestCase):
-
     def testError(self):
         """Test patch adding dangling pointers are reported"""
         mock_input_api = MockInputApi()
@@ -6780,8 +8310,7 @@ class CheckDanglingUntriagedTest(unittest.TestCase):
                 new_contents=['raw_ptr<T, DanglingUntriaged>'],
             )
         ]
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 1)
         self.assertEqual(len(msgs[0].message), 10)
         self.assertEqual(
@@ -6804,12 +8333,14 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
                 new_contents=['raw_ptr<T, DanglingUntriaged>'],
             )
         ]
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 1)
         self.assertTrue(
-            ('Unexpected new occurrences of `DanglingUntriaged` detected'
-             in msgs[0].message))
+            (
+                'Unexpected new occurrences of `DanglingUntriaged` detected'
+                in msgs[0].message
+            )
+        )
 
     def testNonCppFile(self):
         """Test patch adding dangling pointers are not reported in non C++ files"""
@@ -6824,13 +8355,12 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
                 new_contents=['The DanglingUntriaged annotation means'],
             )
         ]
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 0)
 
     def testDeveloperAcknowledgeInCommitDescription(self):
         """Test patch adding dangling pointers, but acknowledged by the developers
-    aren't reported"""
+        aren't reported"""
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
@@ -6842,14 +8372,14 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
             )
         ]
         mock_input_api.change.DescriptionText = lambda: (
-            'DanglingUntriaged-notes: Sorry about this!')
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+            'DanglingUntriaged-notes: Sorry about this!'
+        )
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 0)
 
     def testDeveloperAcknowledgeInCommitFooter(self):
         """Test patch adding dangling pointers, but acknowledged by the developers
-    aren't reported"""
+        aren't reported"""
         mock_input_api = MockInputApi()
         mock_output_api = MockOutputApi()
 
@@ -6862,8 +8392,7 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
         ]
         mock_input_api.change.DescriptionText = lambda: 'description'
         mock_input_api.change.footers['DanglingUntriaged-notes'] = ['Sorry!']
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 0)
 
     def testCongrats(self):
@@ -6879,9 +8408,9 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
             )
         ]
         mock_input_api.change.DescriptionText = lambda: (
-            'This patch fixes some DanglingUntriaged pointers!')
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+            'This patch fixes some DanglingUntriaged pointers!'
+        )
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 1)
         self.assertIn('DanglingUntriaged pointers removed: 1', msgs[0].message)
         self.assertIn('Thank you!', msgs[0].message)
@@ -6905,10 +8434,8 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
                 action='A',
             ),
         ]
-        mock_input_api.change.DescriptionText = lambda: (
-            'This patch moves files')
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+        mock_input_api.change.DescriptionText = lambda: 'This patch moves files'
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 0)
 
     def testUnmodifiedDiffSkipped(self):
@@ -6921,15 +8448,20 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
             old_contents=['int a = 1;'],
             new_contents=['int a = 2;'],
         )
-        mock_file.OldContents = mock.Mock(side_effect=AssertionError(
-            'OldContents should not be called when diff lacks DanglingUntriaged'))
-        mock_file.NewContents = mock.Mock(side_effect=AssertionError(
-            'NewContents should not be called when diff lacks DanglingUntriaged'))
+        mock_file.OldContents = mock.Mock(
+            side_effect=AssertionError(
+                'OldContents should not be called when diff lacks DanglingUntriaged'
+            )
+        )
+        mock_file.NewContents = mock.Mock(
+            side_effect=AssertionError(
+                'NewContents should not be called when diff lacks DanglingUntriaged'
+            )
+        )
 
         mock_input_api.files = [mock_file]
         mock_input_api.change.DescriptionText = lambda: 'description'
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 0)
         mock_file.OldContents.assert_not_called()
         mock_file.NewContents.assert_not_called()
@@ -6946,46 +8478,52 @@ class CheckDanglingUntriagedTest(unittest.TestCase):  # noqa: F811
         )
         mock_input_api.files = [mock_file]
         mock_input_api.change.DescriptionText = lambda: 'description'
-        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api,
-                                                mock_output_api)
+        msgs = PRESUBMIT.CheckDanglingUntriaged(mock_input_api, mock_output_api)
         self.assertEqual(len(msgs), 1)
-        self.assertTrue(any('Unexpected new occurrences of `DanglingUntriaged`' in m.message
-                            for m in msgs))
+        self.assertTrue(
+            any(
+                'Unexpected new occurrences of `DanglingUntriaged`' in m.message
+                for m in msgs
+            )
+        )
 
 
 class CheckInlineConstexprDefinitionsInHeadersTest(unittest.TestCase):
-
     def testNoInlineConstexprInHeaderFile(self):
         """Tests that non-inlined constexpr variables in headers fail the test."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/constants.h',
-                             ['constexpr int kVersion = 5;'])
+            MockAffectedFile('src/constants.h', ['constexpr int kVersion = 5;'])
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testNoInlineConstexprInHeaderFileInitializedFromFunction(self):
         """Tests that non-inlined constexpr header variables that are initialized from a function fail."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/constants.h',
-                             ['constexpr int kVersion = GetVersion();'])
+            MockAffectedFile(
+                'src/constants.h', ['constexpr int kVersion = GetVersion();']
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testNoInlineConstexprInHeaderFileInitializedWithExpression(self):
         """Tests that non-inlined constexpr header variables initialized with an expression fail."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/constants.h',
-                             ['constexpr int kVersion = (4 + 5)*3;'])
+            MockAffectedFile(
+                'src/constants.h', ['constexpr int kVersion = (4 + 5)*3;']
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testNoInlineConstexprInHeaderFileBraceInitialized(self):
@@ -6995,18 +8533,22 @@ class CheckInlineConstexprDefinitionsInHeadersTest(unittest.TestCase):
             MockAffectedFile('src/constants.h', ['constexpr int kVersion{5};'])
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testNoInlineConstexprInHeaderWithAttribute(self):
         """Tests that non-inlined constexpr header variables that have compiler attributes fail."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/constants.h',
-                             ['constexpr [[maybe_unused]] int kVersion{5};'])
+            MockAffectedFile(
+                'src/constants.h',
+                ['constexpr [[maybe_unused]] int kVersion{5};'],
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testInlineConstexprInHeaderWithAttribute(self):
@@ -7015,16 +8557,20 @@ class CheckInlineConstexprDefinitionsInHeadersTest(unittest.TestCase):
         input_api.files = [
             MockAffectedFile(
                 'src/constants.h',
-                ['inline constexpr [[maybe_unused]] int kVersion{5};']),
+                ['inline constexpr [[maybe_unused]] int kVersion{5};'],
+            ),
             MockAffectedFile(
                 'src/constants.h',
-                ['constexpr inline [[maybe_unused]] int kVersion{5};']),
+                ['constexpr inline [[maybe_unused]] int kVersion{5};'],
+            ),
             MockAffectedFile(
                 'src/constants.h',
-                ['inline constexpr [[maybe_unused]] inline int kVersion{5};'])
+                ['inline constexpr [[maybe_unused]] inline int kVersion{5};'],
+            ),
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testNoInlineConstexprInHeaderFileMultipleLines(self):
@@ -7032,35 +8578,41 @@ class CheckInlineConstexprDefinitionsInHeadersTest(unittest.TestCase):
         input_api = MockInputApi()
         lines = [
             'constexpr char kLongName =',
-            '    "This is a very long name of something.";'
+            '    "This is a very long name of something.";',
         ]
         input_api.files = [MockAffectedFile('src/constants.h', lines)]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testNoInlineConstexprInCCFile(self):
         """Tests that non-inlined constexpr variables in .cc files pass the test."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/implementation.cc',
-                             ['constexpr int kVersion = 5;'])
+            MockAffectedFile(
+                'src/implementation.cc', ['constexpr int kVersion = 5;']
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testInlineConstexprInHeaderFile(self):
         """Tests that inlined constexpr variables in header files pass the test."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/constants.h',
-                             ['constexpr inline int kX = 5;']),
-            MockAffectedFile('src/version.h',
-                             ['inline constexpr float kY = 5.0f;'])
+            MockAffectedFile(
+                'src/constants.h', ['constexpr inline int kX = 5;']
+            ),
+            MockAffectedFile(
+                'src/version.h', ['inline constexpr float kY = 5.0f;']
+            ),
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testConstexprStandaloneFunctionInHeaderFile(self):
@@ -7070,40 +8622,48 @@ class CheckInlineConstexprDefinitionsInHeadersTest(unittest.TestCase):
             MockAffectedFile('src/helpers.h', ['constexpr int GetVersion();'])
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testConstexprWithAbseilAttributeInHeader(self):
         """Tests that non-inlined constexpr variables with Abseil-type prefixes in headers fail."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/helpers.h',
-                             ['ABSL_FOOFOO constexpr int i = 5;'])
+            MockAffectedFile(
+                'src/helpers.h', ['ABSL_FOOFOO constexpr int i = 5;']
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testInlineConstexprWithAbseilAttributeInHeader(self):
         """Tests that inlined constexpr variables with Abseil-type prefixes in headers pass."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/helpers.h',
-                             ['constexpr ABSL_FOO inline int i = 5;'])
+            MockAffectedFile(
+                'src/helpers.h', ['constexpr ABSL_FOO inline int i = 5;']
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testConstexprWithClangAttributeInHeader(self):
         """Tests that non-inlined constexpr variables with attributes with colons in headers fail."""
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('src/helpers.h',
-                             ['[[clang::someattribute]] constexpr int i = 5;'])
+            MockAffectedFile(
+                'src/helpers.h',
+                ['[[clang::someattribute]] constexpr int i = 5;'],
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(warnings))
 
     def testInlineConstexprWithClangAttributeInHeader(self):
@@ -7112,22 +8672,27 @@ class CheckInlineConstexprDefinitionsInHeadersTest(unittest.TestCase):
         input_api.files = [
             MockAffectedFile(
                 'src/helpers.h',
-                ['constexpr [[clang::someattribute]] inline int i = 5;'])
+                ['constexpr [[clang::someattribute]] inline int i = 5;'],
+            )
         ]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testNoExplicitInlineConstexprInsideClassInHeaderFile(self):
         """Tests that non-inlined constexpr class members pass the test."""
         input_api = MockInputApi()
         lines = [
-            'class SomeClass {', ' public:',
-            '  static constexpr kVersion = 5;', '};'
+            'class SomeClass {',
+            ' public:',
+            '  static constexpr kVersion = 5;',
+            '};',
         ]
         input_api.files = [MockAffectedFile('src/class.h', lines)]
         warnings = PRESUBMIT.CheckInlineConstexprDefinitionsInHeaders(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(warnings))
 
     def testTodoBugReferencesWithOldBugId(self):
@@ -7150,7 +8715,6 @@ class CheckInlineConstexprDefinitionsInHeadersTest(unittest.TestCase):
 
 
 class CheckDeprecatedSyncConsentFunctionsTest(unittest.TestCase):
-
     class Result(enum.Enum):
         OK = 1
         WARNING = 2
@@ -7168,32 +8732,55 @@ class CheckDeprecatedSyncConsentFunctionsTest(unittest.TestCase):
         TestCase = self.TestCase
         Result = self.Result
         test_cases = (
-            TestCase('chrome/browser/android/file.cc', 'OtherFunction()',
-                     Result.OK),
+            TestCase(
+                'chrome/browser/android/file.cc', 'OtherFunction()', Result.OK
+            ),
             TestCase(
                 'chrome/browser/sync/test/integration/sync_test_utils_android'
-                '.cc', 'ConsentLevel::kSync', Result.WARNING),
-            TestCase('chrome/android/file.cc', 'ConsentLevel::kSync',
-                     Result.ERROR),
+                '.cc',
+                'ConsentLevel::kSync',
+                Result.WARNING,
+            ),
+            TestCase(
+                'chrome/android/file.cc', 'ConsentLevel::kSync', Result.ERROR
+            ),
             TestCase('ios/file.mm', 'CanSyncFeatureStart()', Result.ERROR),
             TestCase('ios/file.h', 'CanSyncFeatureStart()', Result.ERROR),
-            TestCase('components/mac/foo.mm', 'CanSyncFeatureStart()',
-                     Result.WARNING),
-            TestCase('components/foo/ios/file.cc', 'IsSyncFeatureEnabled()',
-                     Result.ERROR),
-            TestCase('components/foo/delegate_android.cc',
-                     'IsSyncFeatureActive()', Result.ERROR),
-            TestCase('components/foo/delegate_ios.cc', 'IsSyncFeatureActive()',
-                     Result.ERROR),
-            TestCase('components/foo/android_delegate.cc',
-                     'IsSyncFeatureActive()', Result.ERROR),
-            TestCase('components/foo/ios_delegate.cc', 'IsSyncFeatureActive()',
-                     Result.ERROR),
-            TestCase('chrome/browser/file.cc', 'HasSyncConsent()',
-                     Result.WARNING),
+            TestCase(
+                'components/mac/foo.mm', 'CanSyncFeatureStart()', Result.WARNING
+            ),
+            TestCase(
+                'components/foo/ios/file.cc',
+                'IsSyncFeatureEnabled()',
+                Result.ERROR,
+            ),
+            TestCase(
+                'components/foo/delegate_android.cc',
+                'IsSyncFeatureActive()',
+                Result.ERROR,
+            ),
+            TestCase(
+                'components/foo/delegate_ios.cc',
+                'IsSyncFeatureActive()',
+                Result.ERROR,
+            ),
+            TestCase(
+                'components/foo/android_delegate.cc',
+                'IsSyncFeatureActive()',
+                Result.ERROR,
+            ),
+            TestCase(
+                'components/foo/ios_delegate.cc',
+                'IsSyncFeatureActive()',
+                Result.ERROR,
+            ),
+            TestCase(
+                'chrome/browser/file.cc', 'HasSyncConsent()', Result.WARNING
+            ),
             TestCase('bios/file.cc', 'HasSyncConsent()', Result.WARNING),
-            TestCase('components/kiosk/file.cc', 'HasSyncConsent()',
-                     Result.WARNING),
+            TestCase(
+                'components/kiosk/file.cc', 'HasSyncConsent()', Result.WARNING
+            ),
         )
         input_api = MockInputApi()
         input_api.files = [MockFile(t.path, [t.content]) for t in test_cases]
@@ -7240,7 +8827,6 @@ class CheckAnonymousNamespaceTest(unittest.TestCase):
 
 
 class CheckBaseFeatureMacroTest(unittest.TestCase):
-
     def testBaseFeatureMacro(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
@@ -7249,120 +8835,182 @@ class CheckBaseFeatureMacroTest(unittest.TestCase):
             # #################################################################
             MockAffectedFile(
                 'valid1.cc',
-                ['BASE_FEATURE(kMyToggle, base::FEATURE_ENABLED_BY_DEFAULT);'
-                 ]),
-            MockAffectedFile('valid_multiline.cc', [
-                'BASE_FEATURE(kMyMultilineToggle,',
-                '    base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('valid_complex_arg.cc', [
-                '#if BUILDFLAG(IS_ANDROID)',
-                'BASE_FEATURE(kMyToggle, '
-                'base::FEATURE_ENABLED_BY_DEFAULT);',
-                '#else',
-                'BASE_FEATURE(kMyToggle, '
-                'base::FEATURE_DISABLED_BY_DEFAULT);',
-                '#endif',
-                'BASE_FEATURE(kMyConditionalToggle,',
-                '    BUILDFLAG(IS_ANDROID) ? '
-                'base::FEATURE_ENABLED_BY_DEFAULT',
-                '                          : '
-                'base::FEATURE_DISABLED_BY_DEFAULT);',
-            ]),
-            MockAffectedFile('valid_comment.cc', [
-                '// BASE_FEATURE(invalidToggle, '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('valid_3param_comment.cc', [
-                '// BASE_FEATURE(kMyToggle, "MyToggle", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('valid1_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle,'
-                ' base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('valid_multiline_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(', '    kMyMultilineToggle,',
-                '    base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('valid_complex_arg_runtime_mutable.cc', [
-                '#if BUILDFLAG(IS_ANDROID)',
-                'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle,'
-                ' base::FEATURE_ENABLED_BY_DEFAULT);',
-                '#else',
-                'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle,'
-                ' base::FEATURE_DISABLED_BY_DEFAULT);',
-                '#endif',
-            ]),
-            MockAffectedFile('valid_comment_runtime_mutable.cc', [
-                '// BASE_RUNTIME_MUTABLE_FEATURE(invalidToggle, '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('valid_3param_comment_runtime_mutable.cc', [
-                '// BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "MyToggle", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-
+                ['BASE_FEATURE(kMyToggle, base::FEATURE_ENABLED_BY_DEFAULT);'],
+            ),
+            MockAffectedFile(
+                'valid_multiline.cc',
+                [
+                    'BASE_FEATURE(kMyMultilineToggle,',
+                    '    base::FEATURE_ENABLED_BY_DEFAULT);',
+                ],
+            ),
+            MockAffectedFile(
+                'valid_complex_arg.cc',
+                [
+                    '#if BUILDFLAG(IS_ANDROID)',
+                    'BASE_FEATURE(kMyToggle, '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);',
+                    '#else',
+                    'BASE_FEATURE(kMyToggle, '
+                    'base::FEATURE_DISABLED_BY_DEFAULT);',
+                    '#endif',
+                    'BASE_FEATURE(kMyConditionalToggle,',
+                    '    BUILDFLAG(IS_ANDROID) ? '
+                    'base::FEATURE_ENABLED_BY_DEFAULT',
+                    '                          : '
+                    'base::FEATURE_DISABLED_BY_DEFAULT);',
+                ],
+            ),
+            MockAffectedFile(
+                'valid_comment.cc',
+                [
+                    '// BASE_FEATURE(invalidToggle, '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'valid_3param_comment.cc',
+                [
+                    '// BASE_FEATURE(kMyToggle, "MyToggle", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'valid1_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle,'
+                    ' base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'valid_multiline_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(',
+                    '    kMyMultilineToggle,',
+                    '    base::FEATURE_ENABLED_BY_DEFAULT);',
+                ],
+            ),
+            MockAffectedFile(
+                'valid_complex_arg_runtime_mutable.cc',
+                [
+                    '#if BUILDFLAG(IS_ANDROID)',
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle,'
+                    ' base::FEATURE_ENABLED_BY_DEFAULT);',
+                    '#else',
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle,'
+                    ' base::FEATURE_DISABLED_BY_DEFAULT);',
+                    '#endif',
+                ],
+            ),
+            MockAffectedFile(
+                'valid_comment_runtime_mutable.cc',
+                [
+                    '// BASE_RUNTIME_MUTABLE_FEATURE(invalidToggle, '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'valid_3param_comment_runtime_mutable.cc',
+                [
+                    '// BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "MyToggle", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
             # #################################################################
             # Cases that should produce errors (3-arg where C++ identifier
             # matches 'k' + string literal).
             # #################################################################
-            MockAffectedFile('error_3param.cc', [
-                'BASE_FEATURE(kMyToggle, "MyToggle", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('error_3param_multiline.cc', [
-                'BASE_FEATURE(kMyToggle,', '             "MyToggle",',
-                '             base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('error_3param_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "MyToggle", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('error_3param_multiline_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(', '    kMyToggle,',
-                '    "MyToggle",', '    base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-
+            MockAffectedFile(
+                'error_3param.cc',
+                [
+                    'BASE_FEATURE(kMyToggle, "MyToggle", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'error_3param_multiline.cc',
+                [
+                    'BASE_FEATURE(kMyToggle,',
+                    '             "MyToggle",',
+                    '             base::FEATURE_ENABLED_BY_DEFAULT);',
+                ],
+            ),
+            MockAffectedFile(
+                'error_3param_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "MyToggle", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'error_3param_multiline_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(',
+                    '    kMyToggle,',
+                    '    "MyToggle",',
+                    '    base::FEATURE_ENABLED_BY_DEFAULT);',
+                ],
+            ),
             # #################################################################
             # Cases that should produce warnings.
             # #################################################################
-            MockAffectedFile('warning_3param_mismatch.cc', [
-                'BASE_FEATURE(kMyToggle, "OtherToggleName", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
+            MockAffectedFile(
+                'warning_3param_mismatch.cc',
+                [
+                    'BASE_FEATURE(kMyToggle, "OtherToggleName", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
             MockAffectedFile(
                 'warning_no_k.cc',
-                ['BASE_FEATURE(MyToggle, base::FEATURE_ENABLED_BY_DEFAULT);']),
+                ['BASE_FEATURE(MyToggle, base::FEATURE_ENABLED_BY_DEFAULT);'],
+            ),
             MockAffectedFile(
                 'warning_lowercase_after_k.cc',
-                ['BASE_FEATURE(kmyToggle, base::FEATURE_ENABLED_BY_DEFAULT);'
-                 ]),
-            MockAffectedFile('warning_3param_multiline_mismatch.cc', [
-                'BASE_FEATURE(kMyToggle,', '             "OtherToggleName",',
-                '             base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('warning_3param_runtime_mutable_mismatch.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "OtherToggleName", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('warning_no_k_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE('
-                'MyToggle, base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('warning_lowercase_after_k_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(kmyToggle, '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
+                ['BASE_FEATURE(kmyToggle, base::FEATURE_ENABLED_BY_DEFAULT);'],
+            ),
             MockAffectedFile(
-                'warning_3param_multiline_runtime_mutable_mismatch.cc', [
-                    'BASE_RUNTIME_MUTABLE_FEATURE(', '    kMyToggle,',
+                'warning_3param_multiline_mismatch.cc',
+                [
+                    'BASE_FEATURE(kMyToggle,',
+                    '             "OtherToggleName",',
+                    '             base::FEATURE_ENABLED_BY_DEFAULT);',
+                ],
+            ),
+            MockAffectedFile(
+                'warning_3param_runtime_mutable_mismatch.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "OtherToggleName", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'warning_no_k_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE('
+                    'MyToggle, base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'warning_lowercase_after_k_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kmyToggle, '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'warning_3param_multiline_runtime_mutable_mismatch.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(',
+                    '    kMyToggle,',
                     '    "OtherToggleName",',
-                    '    base::FEATURE_ENABLED_BY_DEFAULT);'
-                ]),
+                    '    base::FEATURE_ENABLED_BY_DEFAULT);',
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureMacro(mock_input_api,
-                                                  MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureMacro(
+            mock_input_api, MockOutputApi()
+        )
 
         self.assertEqual(2, len(results))
         self.assertEqual('error', results[0].type)
@@ -7435,19 +9083,24 @@ class CheckBaseFeatureMacroTest(unittest.TestCase):
     def testBaseFeatureMacroInvalidState(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('invalid_ternary.cc', [
-                'BASE_FEATURE(kMyToggle,',
-                '    BUILDFLAG(IS_UNSUPPORTED_PLATFORM) ? '
-                'base::FEATURE_DISABLED_BY_DEFAULT',
-                '                                       : '
-                'base::FEATURE_ENABLED_BY_DEFAULT);',
-            ]),
+            MockAffectedFile(
+                'invalid_ternary.cc',
+                [
+                    'BASE_FEATURE(kMyToggle,',
+                    '    BUILDFLAG(IS_UNSUPPORTED_PLATFORM) ? '
+                    'base::FEATURE_DISABLED_BY_DEFAULT',
+                    '                                       : '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);',
+                ],
+            ),
             MockAffectedFile(
                 'invalid_function.cc',
-                ['BASE_FEATURE(kMyToggle, GetDefaultState(vector<int>(1)));']),
+                ['BASE_FEATURE(kMyToggle, GetDefaultState(vector<int>(1)));'],
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureMacro(mock_input_api,
-                                                  MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureMacro(
+            mock_input_api, MockOutputApi()
+        )
 
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
@@ -7482,8 +9135,9 @@ class CheckBaseFeatureMacroTest(unittest.TestCase):
                 old_contents=['BASE_FEATURE(kOldToggle, GetDefaultState(1));'],
             ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureMacro(mock_input_api,
-                                                  MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureMacro(
+            mock_input_api, MockOutputApi()
+        )
 
         self.assertEqual(2, len(results))
         self.assertEqual('error', results[0].type)
@@ -7502,184 +9156,225 @@ class CheckBaseFeatureMacroTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'base/feature_list_unittest.cc',
-                ['BASE_FEATURE(kMyToggle, GetDefaultState(vector<int>(1)));']),
+                ['BASE_FEATURE(kMyToggle, GetDefaultState(vector<int>(1)));'],
+            ),
             MockAffectedFile(
                 'chrome/browser/foo/test/fake_features.cc',
-                ['BASE_FEATURE(kMyToggle, kTestDefaultState);']),
+                ['BASE_FEATURE(kMyToggle, kTestDefaultState);'],
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureMacro(mock_input_api,
-                                                  MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureMacro(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual([], results)
 
     def testNoBaseFeatureInContents(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('valid_no_macro.cc',
-                             ['int x = 42;', 'void helper() {}']),
+            MockAffectedFile(
+                'valid_no_macro.cc', ['int x = 42;', 'void helper() {}']
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureMacro(mock_input_api,
-                                                  MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureMacro(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testBaseRuntimeMutableFeatureErrorAndWarning(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('error_3param_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "MyToggle", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
-            MockAffectedFile('warning_3param_runtime_mutable.cc', [
-                'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "OtherToggle", '
-                'base::FEATURE_ENABLED_BY_DEFAULT);'
-            ]),
+            MockAffectedFile(
+                'error_3param_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "MyToggle", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
+            MockAffectedFile(
+                'warning_3param_runtime_mutable.cc',
+                [
+                    'BASE_RUNTIME_MUTABLE_FEATURE(kMyToggle, "OtherToggle", '
+                    'base::FEATURE_ENABLED_BY_DEFAULT);'
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureMacro(mock_input_api,
-                                                  MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureMacro(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(2, len(results))
         self.assertEqual('error', results[0].type)
         self.assertIn(
             'Use of the 3-argument BASE_FEATURE and '
             'BASE_RUNTIME_MUTABLE_FEATURE macros where the C++ identifier '
-            'matches the string literal is not allowed.', results[0].items[0])
+            'matches the string literal is not allowed.',
+            results[0].items[0],
+        )
         self.assertEqual('warning', results[1].type)
         self.assertIn(
             'Use of the 3-argument BASE_FEATURE and '
             'BASE_RUNTIME_MUTABLE_FEATURE macros with a string literal is '
-            'discouraged.', results[1].items[0])
+            'discouraged.',
+            results[1].items[0],
+        )
 
 
 class CheckBaseFeatureParamMacroTest(unittest.TestCase):
-
     def testBaseFeatureParamMacro(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             # #################################################################
             # Valid cases (no warnings)
             # #################################################################
-
             # 4-arg BASE_FEATURE_PARAM (short form, preferred).
             MockAffectedFile(
                 'valid_4arg.cc',
-                ['BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, 42);']),
-
+                ['BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, 42);'],
+            ),
             # 4-arg BASE_FEATURE_PARAM multiline.
-            MockAffectedFile('valid_4arg_multiline.cc', [
-                'BASE_FEATURE_PARAM(int,',
-                '                   kMyParam,',
-                '                   &kMyFeature,',
-                '                   42);',
-            ]),
-
+            MockAffectedFile(
+                'valid_4arg_multiline.cc',
+                [
+                    'BASE_FEATURE_PARAM(int,',
+                    '                   kMyParam,',
+                    '                   &kMyFeature,',
+                    '                   42);',
+                ],
+            ),
             # 4-arg BASE_FEATURE_PARAM with std::string default (string
             # literal is the default value, not a name).
-            MockAffectedFile('valid_string_default.cc', [
-                'BASE_FEATURE_PARAM(std::string, kMyStringParam, '
-                '&kMyFeature, "default_value");'
-            ]),
-
+            MockAffectedFile(
+                'valid_string_default.cc',
+                [
+                    'BASE_FEATURE_PARAM(std::string, kMyStringParam, '
+                    '&kMyFeature, "default_value");'
+                ],
+            ),
             # 4-arg BASE_FEATURE_PARAM with a template type containing a
             # comma inside angle brackets. The regex should treat the whole
             # template as one argument.
-            MockAffectedFile('valid_template_type.cc', [
-                'BASE_FEATURE_PARAM(std::map<int, std::string>, '
-                'kMyMapParam, &kMyFeature, {});'
-            ]),
-
+            MockAffectedFile(
+                'valid_template_type.cc',
+                [
+                    'BASE_FEATURE_PARAM(std::map<int, std::string>, '
+                    'kMyMapParam, &kMyFeature, {});'
+                ],
+            ),
             # 4-arg BASE_FEATURE_PARAM with a default value that is a
             # function call containing commas. The regex should treat the
             # whole call as one argument.
-            MockAffectedFile('valid_nested_call.cc', [
-                'BASE_FEATURE_PARAM(base::TimeDelta, kMyTimeParam, '
-                '&kMyFeature, base::Seconds(30, 0));'
-            ]),
-
+            MockAffectedFile(
+                'valid_nested_call.cc',
+                [
+                    'BASE_FEATURE_PARAM(base::TimeDelta, kMyTimeParam, '
+                    '&kMyFeature, base::Seconds(30, 0));'
+                ],
+            ),
             # 5-arg BASE_FEATURE_ENUM_PARAM (short form, preferred).
-            MockAffectedFile('valid_enum_5arg.cc', [
-                'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
-                '    MyEnum::kFirst, &kOptions);',
-            ]),
-
+            MockAffectedFile(
+                'valid_enum_5arg.cc',
+                [
+                    'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
+                    '    MyEnum::kFirst, &kOptions);',
+                ],
+            ),
             # Commented out macro (should be ignored).
-            MockAffectedFile('valid_comment.cc', [
-                '// BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, '
-                '"MyParam", 42);',
-            ]),
-
+            MockAffectedFile(
+                'valid_comment.cc',
+                [
+                    '// BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, '
+                    '"MyParam", 42);',
+                ],
+            ),
             # #################################################################
             # Cases that should produce errors (where C++ identifier matches
             # 'k' + string literal).
             # #################################################################
-
             # 5-arg BASE_FEATURE_PARAM with matching name.
-            MockAffectedFile('error_5arg_param.cc', [
-                'BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, '
-                '"MyParam", 42);',
-            ]),
-
+            MockAffectedFile(
+                'error_5arg_param.cc',
+                [
+                    'BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, '
+                    '"MyParam", 42);',
+                ],
+            ),
             # 5-arg BASE_FEATURE_PARAM multiline with matching name.
-            MockAffectedFile('error_5arg_multiline.cc', [
-                'BASE_FEATURE_PARAM(int,',
-                '                   kMyParam,',
-                '                   &kMyFeature,',
-                '                   "MyParam",',
-                '                   42);',
-            ]),
-
+            MockAffectedFile(
+                'error_5arg_multiline.cc',
+                [
+                    'BASE_FEATURE_PARAM(int,',
+                    '                   kMyParam,',
+                    '                   &kMyFeature,',
+                    '                   "MyParam",',
+                    '                   42);',
+                ],
+            ),
             # 6-arg BASE_FEATURE_ENUM_PARAM with matching name.
-            MockAffectedFile('error_6arg_enum.cc', [
-                'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
-                '    "MyEnumParam", MyEnum::kFirst, &kOptions);',
-            ]),
-
+            MockAffectedFile(
+                'error_6arg_enum.cc',
+                [
+                    'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
+                    '    "MyEnumParam", MyEnum::kFirst, &kOptions);',
+                ],
+            ),
             # #################################################################
             # Cases that should produce warnings.
             # #################################################################
-
             # 5-arg BASE_FEATURE_PARAM (mismatched explicit string name).
-            MockAffectedFile('warning_5arg_param_mismatch.cc', [
-                'BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, '
-                '"my_param", 42);',
-            ]),
-
+            MockAffectedFile(
+                'warning_5arg_param_mismatch.cc',
+                [
+                    'BASE_FEATURE_PARAM(int, kMyParam, &kMyFeature, '
+                    '"my_param", 42);',
+                ],
+            ),
             # 5-arg BASE_FEATURE_PARAM multiline (mismatched explicit name).
-            MockAffectedFile('warning_5arg_multiline_mismatch.cc', [
-                'BASE_FEATURE_PARAM(int,',
-                '                   kMyParam,',
-                '                   &kMyFeature,',
-                '                   "my_param",',
-                '                   42);',
-            ]),
-
+            MockAffectedFile(
+                'warning_5arg_multiline_mismatch.cc',
+                [
+                    'BASE_FEATURE_PARAM(int,',
+                    '                   kMyParam,',
+                    '                   &kMyFeature,',
+                    '                   "my_param",',
+                    '                   42);',
+                ],
+            ),
             # 6-arg BASE_FEATURE_ENUM_PARAM (mismatched explicit string name).
-            MockAffectedFile('warning_6arg_enum.cc', [
-                'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
-                '    "my_enum_param", MyEnum::kFirst, &kOptions);',
-            ]),
-
+            MockAffectedFile(
+                'warning_6arg_enum.cc',
+                [
+                    'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
+                    '    "my_enum_param", MyEnum::kFirst, &kOptions);',
+                ],
+            ),
             # Identifier without 'k' prefix.
             MockAffectedFile(
                 'warning_no_k.cc',
-                ['BASE_FEATURE_PARAM(int, MyParam, &kMyFeature, 42);']),
-
+                ['BASE_FEATURE_PARAM(int, MyParam, &kMyFeature, 42);'],
+            ),
             # Identifier with lowercase after 'k'.
             MockAffectedFile(
                 'warning_lowercase.cc',
-                ['BASE_FEATURE_PARAM(int, kmyParam, &kMyFeature, 42);']),
-
+                ['BASE_FEATURE_PARAM(int, kmyParam, &kMyFeature, 42);'],
+            ),
             # Enum param identifier without 'k' prefix.
-            MockAffectedFile('warning_enum_no_k.cc', [
-                'BASE_FEATURE_ENUM_PARAM(MyEnum, MyEnumParam, &kMyFeature,',
-                '    MyEnum::kFirst, &kOptions);',
-            ]),
+            MockAffectedFile(
+                'warning_enum_no_k.cc',
+                [
+                    'BASE_FEATURE_ENUM_PARAM(MyEnum, MyEnumParam, &kMyFeature,',
+                    '    MyEnum::kFirst, &kOptions);',
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureParamMacro(mock_input_api,
-                                                       MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureParamMacro(
+            mock_input_api, MockOutputApi()
+        )
 
         self.assertEqual(2, len(results))
         self.assertEqual('error', results[0].type)
         self.assertEqual(
             'BASE_FEATURE_PARAM()/BASE_FEATURE_ENUM_PARAM() macro naming:',
-            results[0].message)
+            results[0].message,
+        )
         errors = results[0].items
 
         expected_errors = [
@@ -7701,7 +9396,8 @@ class CheckBaseFeatureParamMacroTest(unittest.TestCase):
         self.assertEqual('warning', results[1].type)
         self.assertEqual(
             'BASE_FEATURE_PARAM()/BASE_FEATURE_ENUM_PARAM() macro naming:',
-            results[1].message)
+            results[1].message,
+        )
         warnings = results[1].items
 
         expected_warnings = [
@@ -7735,52 +9431,65 @@ class CheckBaseFeatureParamMacroTest(unittest.TestCase):
     def testNoBaseFeatureParamInContents(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('valid_no_param.cc',
-                             ['int x = 42;', 'void helper() {}']),
+            MockAffectedFile(
+                'valid_no_param.cc', ['int x = 42;', 'void helper() {}']
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureParamMacro(mock_input_api,
-                                                       MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureParamMacro(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testEnumParamErrorAndWarning(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('error_6arg_enum.cc', [
-                'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
-                '    "MyEnumParam", MyEnum::kFirst, &kOptions);',
-            ]),
-            MockAffectedFile('warning_6arg_enum.cc', [
-                'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
-                '    "my_enum_param", MyEnum::kFirst, &kOptions);',
-            ]),
+            MockAffectedFile(
+                'error_6arg_enum.cc',
+                [
+                    'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
+                    '    "MyEnumParam", MyEnum::kFirst, &kOptions);',
+                ],
+            ),
+            MockAffectedFile(
+                'warning_6arg_enum.cc',
+                [
+                    'BASE_FEATURE_ENUM_PARAM(MyEnum, kMyEnumParam, &kMyFeature,',
+                    '    "my_enum_param", MyEnum::kFirst, &kOptions);',
+                ],
+            ),
         ]
-        results = PRESUBMIT.CheckBaseFeatureParamMacro(mock_input_api,
-                                                       MockOutputApi())
+        results = PRESUBMIT.CheckBaseFeatureParamMacro(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(2, len(results))
         self.assertEqual('error', results[0].type)
         self.assertIn(
             'The 6-argument BASE_FEATURE_ENUM_PARAM macro where the C++ '
             'identifier matches the string literal is not allowed.',
-            results[0].items[0])
+            results[0].items[0],
+        )
         self.assertEqual('warning', results[1].type)
         self.assertIn(
             'The 6-argument BASE_FEATURE_ENUM_PARAM macro with a string '
-            'literal name is discouraged.', results[1].items[0])
+            'literal name is discouraged.',
+            results[1].items[0],
+        )
 
 
 class CheckNoMojomDataViewIncludesTest(unittest.TestCase):
-
     def testPositive(self):
         input_api = MockInputApi()
         input_api.files = [
             MockAffectedFile('foo.cc', ['#include "foo.mojom-data-view.h"']),
         ]
         results = PRESUBMIT.CheckNoMojomDataViewIncludes(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(
             'Do not #include <...>.mojom-data-view.h; #include <...>.mojom-shared.h instead.',
-            results[0].message)
+            results[0].message,
+        )
 
     def testNegative(self):
         input_api = MockInputApi()
@@ -7788,32 +9497,37 @@ class CheckNoMojomDataViewIncludesTest(unittest.TestCase):
             MockAffectedFile('foo.cc', ['#include "foo.mojom-shared.h"']),
         ]
         results = PRESUBMIT.CheckNoMojomDataViewIncludes(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testTraitsExcluded(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('foo_traits.cc',
-                             ['#include "foo.mojom-data-view.h"']),
+            MockAffectedFile(
+                'foo_traits.cc', ['#include "foo.mojom-data-view.h"']
+            ),
         ]
         results = PRESUBMIT.CheckNoMojomDataViewIncludes(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testSpecificFileExcluded(self):
         input_api = MockInputApi()
         input_api.files = [
-            MockAffectedFile('services/network/url_loader.cc',
-                             ['#include "foo.mojom-data-view.h"']),
+            MockAffectedFile(
+                'services/network/url_loader.cc',
+                ['#include "foo.mojom-data-view.h"'],
+            ),
         ]
         results = PRESUBMIT.CheckNoMojomDataViewIncludes(
-            input_api, MockOutputApi())
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class TestFileNamesTest(unittest.TestCase):
-
     def testInvalidTestNames(self):
         input_api = MockInputApi()
         input_api.files = [
@@ -7823,19 +9537,23 @@ class TestFileNamesTest(unittest.TestCase):
             MockFile('path/to/qux_browsertest.cc', []),
             MockFile('third_party/blink/renderer/core/foo_unittests.cc', []),
         ]
-        results = PRESUBMIT.CheckTestFileNamesOnUpload(input_api,
-                                                       MockOutputApi())
+        results = PRESUBMIT.CheckTestFileNamesOnUpload(
+            input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual(3, len(results[0].items))
         self.assertIn(
             'path/to/foo_unittests.cc (should be path/to/foo_unittest.cc)',
-            results[0].items)
+            results[0].items,
+        )
         self.assertIn(
             'path/to/bar_browsertests.cc (should be path/to/bar_browsertest.cc)',
-            results[0].items)
+            results[0].items,
+        )
         self.assertIn(
             'third_party/blink/renderer/core/foo_unittests.cc (should be third_party/blink/renderer/core/foo_unittest.cc)',
-            results[0].items)
+            results[0].items,
+        )
 
     def testNoInvalidTestNames(self):
         input_api = MockInputApi()
@@ -7845,20 +9563,21 @@ class TestFileNamesTest(unittest.TestCase):
             MockFile('path/to/run_all_unittests.cc', []),
             MockFile('third_party/foo/bar_unittests.cc', []),
         ]
-        results = PRESUBMIT.CheckTestFileNamesOnUpload(input_api,
-                                                       MockOutputApi())
+        results = PRESUBMIT.CheckTestFileNamesOnUpload(
+            input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class CheckNoMainLayoutSwitcherTest(unittest.TestCase):
-
     def testPositive(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile('some/other/File.java', ['something']),
         ]
-        results = PRESUBMIT.CheckNoMainLayoutSwitcher(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoMainLayoutSwitcher(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testNoDiffs(self):
@@ -7867,10 +9586,12 @@ class CheckNoMainLayoutSwitcherTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'chrome/android/java/src/org/chromium/chrome/browser/app/MainLayoutSwitcher.java',
-                ['something']),
+                ['something'],
+            ),
         ]
-        results = PRESUBMIT.CheckNoMainLayoutSwitcher(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoMainLayoutSwitcher(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testNegative(self):
@@ -7878,10 +9599,12 @@ class CheckNoMainLayoutSwitcherTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'chrome/android/java/src/org/chromium/chrome/browser/app/MainLayoutSwitcher.java',
-                ['something']),
+                ['something'],
+            ),
         ]
-        results = PRESUBMIT.CheckNoMainLayoutSwitcher(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoMainLayoutSwitcher(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
 
@@ -7893,8 +9616,9 @@ class CheckNoMainLayoutSwitcherTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(windows_path, ['something']),
         ]
-        results = PRESUBMIT.CheckNoMainLayoutSwitcher(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoMainLayoutSwitcher(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
 
@@ -7903,13 +9627,15 @@ class CheckNoMainLayoutSwitcherTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'chrome/android/java/src/org/chromium/chrome/browser/app/MainLayoutSwitcher.java',
-                ['something']),
+                ['something'],
+            ),
         ]
         mock_input_api.change.footers = {
             'Allow-Mainlayoutswitcher-Changes': ['true']
         }
-        results = PRESUBMIT.CheckNoMainLayoutSwitcher(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoMainLayoutSwitcher(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testBypassTagFalse(self):
@@ -7917,13 +9643,15 @@ class CheckNoMainLayoutSwitcherTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'chrome/android/java/src/org/chromium/chrome/browser/app/MainLayoutSwitcher.java',
-                ['something']),
+                ['something'],
+            ),
         ]
         mock_input_api.change.footers = {
             'Allow-Mainlayoutswitcher-Changes': ['false']
         }
-        results = PRESUBMIT.CheckNoMainLayoutSwitcher(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoMainLayoutSwitcher(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
 
     def testDelete(self):
@@ -7932,23 +9660,27 @@ class CheckNoMainLayoutSwitcherTest(unittest.TestCase):
             MockAffectedFile(
                 'chrome/android/java/src/org/chromium/chrome/browser/app/MainLayoutSwitcher.java',
                 ['something'],
-                action='D'),
+                action='D',
+            ),
         ]
-        results = PRESUBMIT.CheckNoMainLayoutSwitcher(mock_input_api,
-                                                      MockOutputApi())
+        results = PRESUBMIT.CheckNoMainLayoutSwitcher(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
 
 class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
-
     def testPositive(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
             MockAffectedFile(
                 'some/other/File.java',
-                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()']),
+                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()'],
+            ),
         ]
-        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
+        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
 
     def testAllowedFiles(self):
@@ -7956,15 +9688,25 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'chrome/browser/ui/side_panel/android/java/src/org/chromium/chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.java',
-                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()']),
+                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()'],
+            ),
             MockAffectedFile(
-                ('chrome/browser/ui/side_panel/android/java/src/org/chromium/'
-                 'chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.kt'),
-                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()']),
-            MockAffectedFile('PRESUBMIT.py', ['ChromeFeatures.EnableAndroidSidePanel']),
-            MockAffectedFile('PRESUBMIT_test.py', ['ChromeFeatures.EnableAndroidSidePanel']),
+                (
+                    'chrome/browser/ui/side_panel/android/java/src/org/chromium/'
+                    'chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.kt'
+                ),
+                ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()'],
+            ),
+            MockAffectedFile(
+                'PRESUBMIT.py', ['ChromeFeatures.EnableAndroidSidePanel']
+            ),
+            MockAffectedFile(
+                'PRESUBMIT_test.py', ['ChromeFeatures.EnableAndroidSidePanel']
+            ),
         ]
-        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
+        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testSimilarFeatureFlag(self):
@@ -7972,9 +9714,12 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile(
                 'some/other/File.java',
-                ['ChromeFeatures.EnableAndroidSidePanelDevFeature.isEnabled()']),
+                ['ChromeFeatures.EnableAndroidSidePanelDevFeature.isEnabled()'],
+            ),
         ]
-        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
+        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testNegative(self):
@@ -7982,29 +9727,45 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api.files = [
             MockAffectedFile('some/other/File.java', ['other code']),
         ]
-        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
+        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testBypassTagTrue(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('some/other/File.java', ['ChromeFeatures.EnableAndroidSidePanel']),
+            MockAffectedFile(
+                'some/other/File.java',
+                ['ChromeFeatures.EnableAndroidSidePanel'],
+            ),
         ]
         mock_input_api.change.footers = {
-            'No-Direct-Ref-To-Android-Side-Panel-Cached-Flag-False-Alarm': ['true']
+            'No-Direct-Ref-To-Android-Side-Panel-Cached-Flag-False-Alarm': [
+                'true'
+            ]
         }
-        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
+        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testBypassTagFalse(self):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockAffectedFile('some/other/File.java', ['ChromeFeatures.EnableAndroidSidePanel']),
+            MockAffectedFile(
+                'some/other/File.java',
+                ['ChromeFeatures.EnableAndroidSidePanel'],
+            ),
         ]
         mock_input_api.change.footers = {
-            'No-Direct-Ref-To-Android-Side-Panel-Cached-Flag-False-Alarm': ['false']
+            'No-Direct-Ref-To-Android-Side-Panel-Cached-Flag-False-Alarm': [
+                'false'
+            ]
         }
-        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(mock_input_api, MockOutputApi())
+        results = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
 
     def testKotlinFile(self):
@@ -8012,32 +9773,36 @@ class CheckNoDirectRefToAndroidSidePanelCachedFlagTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_file = MockFile(
             'chrome/android/java/src/org/chromium/Panel.kt',
-            ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()'])
+            ['ChromeFeatures.EnableAndroidSidePanel.isEnabled()'],
+        )
         mock_input_api.files = [mock_file]
         res = PRESUBMIT.CheckNoDirectRefToAndroidSidePanelCachedFlag(
-            mock_input_api, mock_output_api)
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(len(res), 1)
         self.assertIn('ChromeFeatures.EnableAndroidSidePanel', res[0].message)
 
 
 class CheckUnwantedDependenciesTest(unittest.TestCase):
-
     def testNoAddedIncludesOrImports(self):
         """Files modified without adding #include or import statements should
         return immediately.
         """
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('some/path/foo.cc',
-                     ['int x = 42;', 'void bar() {}']),
-            MockFile('some/path/foo.proto',
-                     ['syntax = "proto3";', 'message Foo {}']),
-            MockFile('some/path/Foo.java',
-                     ['public class Foo {', '  void bar() {}', '}']),
+            MockFile('some/path/foo.cc', ['int x = 42;', 'void bar() {}']),
+            MockFile(
+                'some/path/foo.proto', ['syntax = "proto3";', 'message Foo {}']
+            ),
+            MockFile(
+                'some/path/Foo.java',
+                ['public class Foo {', '  void bar() {}', '}'],
+            ),
         ]
         with mock.patch.object(checkdeps, 'DepsChecker') as mock_checker:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_checker.assert_not_called()
             self.assertEqual(0, len(results))
 
@@ -8050,12 +9815,16 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
             MockFile(
                 'android_webview/glue/java/src/com/android/webview/chromium/'
                 'WebViewChromiumFactoryProvider.java',
-                ['// Modified Java code without import statements',
-                 'class FactoryProvider {}']),
+                [
+                    '// Modified Java code without import statements',
+                    'class FactoryProvider {}',
+                ],
+            ),
         ]
         with mock.patch.object(checkdeps, 'DepsChecker') as mock_checker:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_checker.assert_not_called()
             self.assertEqual(0, len(results))
 
@@ -8068,7 +9837,8 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         ]
         with mock.patch.object(checkdeps, 'DepsChecker') as mock_checker:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_checker.assert_not_called()
             self.assertEqual(0, len(results))
 
@@ -8079,11 +9849,11 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.cc',
-                     ['#include "chrome/browser/foo.h"']),
+            MockFile('base/foo.cc', ['#include "chrome/browser/foo.h"']),
         ]
         results = PRESUBMIT.CheckUnwantedDependencies(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
 
@@ -8094,12 +9864,17 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.cc',
-                     ['   #include "chrome/browser/foo.h"',
-                      '   #  include "chrome/browser/bar.h"']),
+            MockFile(
+                'base/foo.cc',
+                [
+                    '   #include "chrome/browser/foo.h"',
+                    '   #  include "chrome/browser/bar.h"',
+                ],
+            ),
         ]
         results = PRESUBMIT.CheckUnwantedDependencies(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
 
@@ -8108,11 +9883,11 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.cc',
-                     ['#include "base/memory/raw_ptr.h"']),
+            MockFile('base/foo.cc', ['#include "base/memory/raw_ptr.h"']),
         ]
         results = PRESUBMIT.CheckUnwantedDependencies(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(0, len(results))
 
     def testAllowedJavaImport(self):
@@ -8121,18 +9896,26 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         """
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('base/android/java/src/org/chromium/base/Foo.java',
-                     ['import java.util.List;']),
+            MockFile(
+                'base/android/java/src/org/chromium/base/Foo.java',
+                ['import java.util.List;'],
+            ),
         ]
-        with mock.patch.object(checkdeps.DepsChecker,
-                               'CheckAddedJavaImports',
-                               return_value=[]) as mock_check:
+        with mock.patch.object(
+            checkdeps.DepsChecker, 'CheckAddedJavaImports', return_value=[]
+        ) as mock_check:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_check.assert_called_once_with(
-                [[mock_input_api.files[0].AbsoluteLocalPath(),
-                  mock_input_api.files[0].NewContents()]],
-                PRESUBMIT._JAVA_MULTIPLE_DEFINITION_EXCLUDED_PATHS)
+                [
+                    [
+                        mock_input_api.files[0].AbsoluteLocalPath(),
+                        mock_input_api.files[0].NewContents(),
+                    ]
+                ],
+                PRESUBMIT._JAVA_MULTIPLE_DEFINITION_EXCLUDED_PATHS,
+            )
             self.assertEqual(0, len(results))
 
     def testProtoImportQuotes(self):
@@ -8142,18 +9925,26 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.proto',
-                     ['import \'chrome/browser/sync_entity.proto\';']),
+            MockFile(
+                'base/foo.proto',
+                ['import \'chrome/browser/sync_entity.proto\';'],
+            ),
         ]
         disallow_rule = [
-            ('base/foo.proto', Rule.DISALLOW,
-             'Illegal include: chrome/browser/sync_entity.proto')
+            (
+                'base/foo.proto',
+                Rule.DISALLOW,
+                'Illegal include: chrome/browser/sync_entity.proto',
+            )
         ]
-        with mock.patch.object(checkdeps.DepsChecker,
-                               'CheckAddedProtoImports',
-                               return_value=disallow_rule) as mock_check:
+        with mock.patch.object(
+            checkdeps.DepsChecker,
+            'CheckAddedProtoImports',
+            return_value=disallow_rule,
+        ) as mock_check:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_check.assert_called_once()
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
@@ -8165,18 +9956,23 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.cc',
-                     ['#include_next "chrome/browser/foo.h"']),
+            MockFile('base/foo.cc', ['#include_next "chrome/browser/foo.h"']),
         ]
         disallow_rule = [
-            ('base/foo.cc', Rule.DISALLOW,
-             'Illegal include: chrome/browser/foo.h')
+            (
+                'base/foo.cc',
+                Rule.DISALLOW,
+                'Illegal include: chrome/browser/foo.h',
+            )
         ]
-        with mock.patch.object(checkdeps.DepsChecker,
-                               'CheckAddedCppIncludes',
-                               return_value=disallow_rule) as mock_check:
+        with mock.patch.object(
+            checkdeps.DepsChecker,
+            'CheckAddedCppIncludes',
+            return_value=disallow_rule,
+        ) as mock_check:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_check.assert_called_once()
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
@@ -8188,18 +9984,25 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.proto',
-                     ['import public"chrome/browser/foo.proto";']),
+            MockFile(
+                'base/foo.proto', ['import public"chrome/browser/foo.proto";']
+            ),
         ]
         disallow_rule = [
-            ('base/foo.proto', Rule.DISALLOW,
-             'Illegal include: chrome/browser/foo.proto')
+            (
+                'base/foo.proto',
+                Rule.DISALLOW,
+                'Illegal include: chrome/browser/foo.proto',
+            )
         ]
-        with mock.patch.object(checkdeps.DepsChecker,
-                               'CheckAddedProtoImports',
-                               return_value=disallow_rule) as mock_check:
+        with mock.patch.object(
+            checkdeps.DepsChecker,
+            'CheckAddedProtoImports',
+            return_value=disallow_rule,
+        ) as mock_check:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_check.assert_called_once()
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
@@ -8211,18 +10014,23 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.proto',
-                     ['import"chrome/browser/foo.proto";']),
+            MockFile('base/foo.proto', ['import"chrome/browser/foo.proto";']),
         ]
         disallow_rule = [
-            ('base/foo.proto', Rule.DISALLOW,
-             'Illegal include: chrome/browser/foo.proto')
+            (
+                'base/foo.proto',
+                Rule.DISALLOW,
+                'Illegal include: chrome/browser/foo.proto',
+            )
         ]
-        with mock.patch.object(checkdeps.DepsChecker,
-                               'CheckAddedProtoImports',
-                               return_value=disallow_rule) as mock_check:
+        with mock.patch.object(
+            checkdeps.DepsChecker,
+            'CheckAddedProtoImports',
+            return_value=disallow_rule,
+        ) as mock_check:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_check.assert_called_once()
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
@@ -8234,11 +10042,11 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         mock_input_api = MockInputApi()
         mock_input_api.is_committing = True
         mock_input_api.files = [
-            MockFile('base/foo.proto',
-                     ['import "chrome/browser/foo.proto";']),
+            MockFile('base/foo.proto', ['import "chrome/browser/foo.proto";']),
         ]
         results = PRESUBMIT.CheckUnwantedDependencies(
-            mock_input_api, MockOutputApi())
+            mock_input_api, MockOutputApi()
+        )
         self.assertEqual(1, len(results))
         self.assertEqual('error', results[0].type)
 
@@ -8251,23 +10059,34 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
             MockFile(
                 'android_webview/glue/java/src/com/android/webview/chromium/'
                 'WebViewChromiumFactoryProvider.java',
-                ['import org.chromium.content.app.ContentMain;']),
+                ['import org.chromium.content.app.ContentMain;'],
+            ),
         ]
         disallow_rule = [
-            ('android_webview/glue/java/src/com/android/webview/chromium/'
-             'WebViewChromiumFactoryProvider.java',
-             Rule.DISALLOW,
-             'Illegal import: org.chromium.content.app.ContentMain')
+            (
+                'android_webview/glue/java/src/com/android/webview/chromium/'
+                'WebViewChromiumFactoryProvider.java',
+                Rule.DISALLOW,
+                'Illegal import: org.chromium.content.app.ContentMain',
+            )
         ]
-        with mock.patch.object(checkdeps.DepsChecker,
-                               'CheckAddedJavaImports',
-                               return_value=disallow_rule) as mock_check:
+        with mock.patch.object(
+            checkdeps.DepsChecker,
+            'CheckAddedJavaImports',
+            return_value=disallow_rule,
+        ) as mock_check:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_check.assert_called_once_with(
-                [[mock_input_api.files[0].AbsoluteLocalPath(),
-                  mock_input_api.files[0].NewContents()]],
-                PRESUBMIT._JAVA_MULTIPLE_DEFINITION_EXCLUDED_PATHS)
+                [
+                    [
+                        mock_input_api.files[0].AbsoluteLocalPath(),
+                        mock_input_api.files[0].NewContents(),
+                    ]
+                ],
+                PRESUBMIT._JAVA_MULTIPLE_DEFINITION_EXCLUDED_PATHS,
+            )
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
 
@@ -8277,24 +10096,38 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         """
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            MockFile('base/android/java/src/org/chromium/base/Foo.java',
-                     ['import org.chromium.chrome.browser.Foo$Bar;',
-                      'import $Inner;']),
+            MockFile(
+                'base/android/java/src/org/chromium/base/Foo.java',
+                [
+                    'import org.chromium.chrome.browser.Foo$Bar;',
+                    'import $Inner;',
+                ],
+            ),
         ]
         disallow_rule = [
-            ('base/android/java/src/org/chromium/base/Foo.java',
-             Rule.DISALLOW,
-             'Illegal import: org.chromium.chrome.browser.Foo$Bar')
+            (
+                'base/android/java/src/org/chromium/base/Foo.java',
+                Rule.DISALLOW,
+                'Illegal import: org.chromium.chrome.browser.Foo$Bar',
+            )
         ]
-        with mock.patch.object(checkdeps.DepsChecker,
-                               'CheckAddedJavaImports',
-                               return_value=disallow_rule) as mock_check:
+        with mock.patch.object(
+            checkdeps.DepsChecker,
+            'CheckAddedJavaImports',
+            return_value=disallow_rule,
+        ) as mock_check:
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             mock_check.assert_called_once_with(
-                [[mock_input_api.files[0].AbsoluteLocalPath(),
-                  mock_input_api.files[0].NewContents()]],
-                PRESUBMIT._JAVA_MULTIPLE_DEFINITION_EXCLUDED_PATHS)
+                [
+                    [
+                        mock_input_api.files[0].AbsoluteLocalPath(),
+                        mock_input_api.files[0].NewContents(),
+                    ]
+                ],
+                PRESUBMIT._JAVA_MULTIPLE_DEFINITION_EXCLUDED_PATHS,
+            )
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
 
@@ -8332,12 +10165,15 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
             mock_input_api = MockInputApi()
             mock_input_api.PresubmitLocalPath = lambda: temp_dir
             mock_input_api.files = [
-                MockAffectedFile(os.path.join('client', 'ConsumerAllowed.java'),
-                                 ['package client;', 'import good.Good;'],
-                                 local_root=temp_dir),
+                MockAffectedFile(
+                    os.path.join('client', 'ConsumerAllowed.java'),
+                    ['package client;', 'import good.Good;'],
+                    local_root=temp_dir,
+                ),
             ]
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             self.assertEqual(0, len(results))
 
             # Disallowed import triggers error end-to-end via "-bad" in DEPS.
@@ -8347,10 +10183,12 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
                 MockAffectedFile(
                     os.path.join('client', 'ConsumerDisallowed.java'),
                     ['package client;', 'import bad.Bad;'],
-                    local_root=temp_dir),
+                    local_root=temp_dir,
+                ),
             ]
             results = PRESUBMIT.CheckUnwantedDependencies(
-                mock_input_api, MockOutputApi())
+                mock_input_api, MockOutputApi()
+            )
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
 
@@ -8869,11 +10707,11 @@ class CheckFullCheckdepsOnUploadTest(unittest.TestCase):
 
 
 class ExtensionFastPathsTest(unittest.TestCase):
-
     def _make_input(self, *files):
         mock_input_api = MockInputApi()
         mock_input_api.files = [
-            f if isinstance(f, (MockFile, MockAffectedFile))
+            f
+            if isinstance(f, (MockFile, MockAffectedFile))
             else MockFile(f, [])
             for f in files
         ]
@@ -8958,88 +10796,121 @@ class ExtensionFastPathsTest(unittest.TestCase):
 
     def testDeprecatedOSMacrosInCode(self):
         mock_output_api = MockOutputApi()
-        for path in ('base/foo.cc', 'base/test.mojom',
-                     'base/crc32c.s', 'base/crc32c.asm'):
+        for path in (
+            'base/foo.cc',
+            'base/test.mojom',
+            'base/crc32c.s',
+            'base/crc32c.asm',
+        ):
             mock_input_api = self._make_input(
-                MockFile(path, ['#if defined(OS_WIN)']))
-            res = PRESUBMIT.CheckForDeprecatedOSMacros(mock_input_api,
-                                                      mock_output_api)
+                MockFile(path, ['#if defined(OS_WIN)'])
+            )
+            res = PRESUBMIT.CheckForDeprecatedOSMacros(
+                mock_input_api, mock_output_api
+            )
             self.assertEqual(len(res), 1, f'Failed for {path}')
             self.assertIn('defined(OS_WIN)', res[0].items[0])
 
     def testDeprecatedOSMacrosSkipsPython(self):
         mock_output_api = MockOutputApi()
         mock_input_api = self._make_input(
-            MockFile('base/script.py', ['# defined(OS_WIN)']))
-        res = PRESUBMIT.CheckForDeprecatedOSMacros(mock_input_api,
-                                                  mock_output_api)
+            MockFile('base/script.py', ['# defined(OS_WIN)'])
+        )
+        res = PRESUBMIT.CheckForDeprecatedOSMacros(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(res, [])
 
         mock_input_api = self._make_input(
-            MockFile('base/style.css', ['/* #if defined(OS_WIN) */']))
-        res = PRESUBMIT.CheckForDeprecatedOSMacros(mock_input_api,
-                                                  mock_output_api)
+            MockFile('base/style.css', ['/* #if defined(OS_WIN) */'])
+        )
+        res = PRESUBMIT.CheckForDeprecatedOSMacros(
+            mock_input_api, mock_output_api
+        )
         self.assertEqual(res, [])
 
     def testCPlusPlusCheckEarlyExitOnJavaFile(self):
         mock_input_api = self._make_input('base/Foo.java')
         mock_output_api = MockOutputApi()
         self.assertEqual(
-            PRESUBMIT.CheckNoIOStreamInHeaders(mock_input_api,
-                                               mock_output_api), [])
+            PRESUBMIT.CheckNoIOStreamInHeaders(mock_input_api, mock_output_api),
+            [],
+        )
         self.assertEqual(
-            PRESUBMIT.CheckNoUNIT_TESTInSourceFiles(mock_input_api,
-                                                   mock_output_api), [])
+            PRESUBMIT.CheckNoUNIT_TESTInSourceFiles(
+                mock_input_api, mock_output_api
+            ),
+            [],
+        )
         self.assertEqual(
-            PRESUBMIT.CheckNoDISABLETypoInTests(mock_input_api,
-                                                mock_output_api), [])
+            PRESUBMIT.CheckNoDISABLETypoInTests(
+                mock_input_api, mock_output_api
+            ),
+            [],
+        )
         self.assertEqual(
-            PRESUBMIT.CheckForgettingMAYBEInTests(mock_input_api,
-                                                  mock_output_api), [])
+            PRESUBMIT.CheckForgettingMAYBEInTests(
+                mock_input_api, mock_output_api
+            ),
+            [],
+        )
 
     def testCheckNoStrCatRedefinesGuards(self):
         mock_output_api = MockOutputApi()
         mock_inp_java = self._make_input(
-            MockFile('base/Foo.java', ['#include <shlwapi.h>']))
+            MockFile('base/Foo.java', ['#include <shlwapi.h>'])
+        )
         self.assertEqual(
-            PRESUBMIT.CheckNoStrCatRedefines(mock_inp_java, mock_output_api),
-            [])
+            PRESUBMIT.CheckNoStrCatRedefines(mock_inp_java, mock_output_api), []
+        )
 
         mock_inp_cc = self._make_input(
-            MockFile('base/foo.cc', ['#include <shlwapi.h>']))
+            MockFile('base/foo.cc', ['#include <shlwapi.h>'])
+        )
         res = PRESUBMIT.CheckNoStrCatRedefines(mock_inp_cc, mock_output_api)
         self.assertEqual(len(res), 1)
 
     def testCheckForIPCRulesGuards(self):
         mock_output_api = MockOutputApi()
         mock_inp_cc = self._make_input(
-            MockFile('base/foo.cc', ['IPC_ENUM_TRAITS(Foo)']))
+            MockFile('base/foo.cc', ['IPC_ENUM_TRAITS(Foo)'])
+        )
         self.assertEqual(
-            PRESUBMIT.CheckForIPCRules(mock_inp_cc, mock_output_api), [])
+            PRESUBMIT.CheckForIPCRules(mock_inp_cc, mock_output_api), []
+        )
 
         mock_inp_h = self._make_input(
-            MockFile('base/foo.h', ['IPC_ENUM_TRAITS(Foo)']))
+            MockFile('base/foo.h', ['IPC_ENUM_TRAITS(Foo)'])
+        )
         res = PRESUBMIT.CheckForIPCRules(mock_inp_h, mock_output_api)
         self.assertEqual(len(res), 1)
 
     def testNewLLVMStyleFuzzersOnUploadGuards(self):
         mock_output_api = MockOutputApi()
         mock_inp_java = self._make_input(
-            MockFile('base/Foo.java', ['fuzzer_test("my_fuzzer") {']))
+            MockFile('base/Foo.java', ['fuzzer_test("my_fuzzer") {'])
+        )
         self.assertEqual(
-            PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_inp_java,
-                                                      mock_output_api), [])
+            PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+                mock_inp_java, mock_output_api
+            ),
+            [],
+        )
 
         mock_inp_gn = self._make_input(
-            MockFile('base/BUILD.gn', ['  fuzzer_test("my_fuzzer") {']))
-        res = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_inp_gn,
-                                                        mock_output_api)
+            MockFile('base/BUILD.gn', ['  fuzzer_test("my_fuzzer") {'])
+        )
+        res = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_inp_gn, mock_output_api
+        )
         self.assertEqual(len(res), 1)
 
         mock_inp_cc = self._make_input(
-            MockFile('base/foo.cc', ['LLVMFuzzerTestOneInput']))
-        res = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(mock_inp_cc,
-                                                        mock_output_api)
+            MockFile('base/foo.cc', ['LLVMFuzzerTestOneInput'])
+        )
+        res = PRESUBMIT.CheckNewLLVMStyleFuzzersOnUpload(
+            mock_inp_cc, mock_output_api
+        )
         self.assertEqual(len(res), 1)
 
     def testJavaCheckEarlyExitOnCPlusPlusFile(self):
@@ -9047,9 +10918,13 @@ class ExtensionFastPathsTest(unittest.TestCase):
         mock_output_api = MockOutputApi()
         self.assertEqual(
             PRESUBMIT.CheckNoProductionCodeUsingTestOnlyFunctionsJava(
-                mock_input_api, mock_output_api), [])
+                mock_input_api, mock_output_api
+            ),
+            [],
+        )
         self.assertEqual(
-            PRESUBMIT.CheckFlakyTestUsage(mock_input_api, mock_output_api), [])
+            PRESUBMIT.CheckFlakyTestUsage(mock_input_api, mock_output_api), []
+        )
 
     def testRootDotfileGnHandling(self):
         mock_input_api = self._make_input('.gn')
