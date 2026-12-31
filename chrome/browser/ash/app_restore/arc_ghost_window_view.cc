@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/app_restore/arc_ghost_window_view.h"
 
+#include <memory>
+#include <string>
+
 #include "ash/public/cpp/app_list/app_list_config.h"
 #include "ash/public/cpp/style/dark_light_mode_controller.h"
 #include "base/metrics/histogram_functions.h"
@@ -20,9 +23,12 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/chromeos/styles/cros_styles.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/paint_throbber.h"
@@ -114,6 +120,54 @@ class Throbber : public views::View {
 BEGIN_METADATA(Throbber)
 END_METADATA
 
+void SetPaintToNonOpaqueLayer(views::View* view) {
+  view->SetPaintToLayer();
+  view->layer()->SetFillsBoundsOpaquely(false);
+}
+
+std::unique_ptr<views::ImageView> CreateIconView(
+    const gfx::ImageSkia& icon_image) {
+  auto icon = views::Builder<views::ImageView>()
+                  .SetImage(ui::ImageModel::FromImageSkia(icon_image))
+                  .SetAccessibleName(l10n_util::GetStringUTF16(
+                      IDS_ARC_GHOST_WINDOW_APP_LAUNCHING_ICON))
+                  .SetID(ContentID::ID_ICON_IMAGE)
+                  .Build();
+  SetPaintToNonOpaqueLayer(icon.get());
+  return icon;
+}
+
+std::unique_ptr<views::BoxLayoutView> CreateThrobberAndMessageView(
+    views::BoxLayout::Orientation orientation,
+    const std::u16string& message) {
+  views::Throbber* throbber = nullptr;
+  views::Label* label = nullptr;
+  auto container =
+      views::Builder<views::BoxLayoutView>()
+          .SetOrientation(orientation)
+          .SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter)
+          .SetBetweenChildSpacing(kSpaceBetweenThrobberAndMessage)
+          .AddChildren(
+              views::Builder<views::Throbber>()
+                  .CopyAddressTo(&throbber)
+                  .SetID(ContentID::ID_THROBBER)
+                  .SetPreferredSize(gfx::Size(kThrobberDiameterNewStyle,
+                                              kThrobberDiameterNewStyle)),
+              views::Builder<views::Label>()
+                  .CopyAddressTo(&label)
+                  .SetText(message)
+                  .SetTextContext(views::style::CONTEXT_LABEL)
+                  .SetTextStyle(views::style::STYLE_SECONDARY)
+                  .SetMultiLine(true)
+                  .SetSubpixelRenderingEnabled(false)
+                  .SetID(ContentID::ID_MESSAGE_LABEL))
+          .Build();
+  SetPaintToNonOpaqueLayer(throbber);
+  SetPaintToNonOpaqueLayer(label);
+  throbber->Start();
+  return container;
+}
+
 }  // namespace
 
 ArcGhostWindowView::ArcGhostWindowView(
@@ -122,6 +176,7 @@ ArcGhostWindowView::ArcGhostWindowView(
     : app_name_(app_name),
       ghost_window_type_(arc::GhostWindowType::kAppLaunch),
       shell_surface_(shell_surface) {
+  SetPaintToLayer(ui::LAYER_SOLID_COLOR);
   views::BoxLayout* layout =
       SetLayoutManager(std::make_unique<views::BoxLayout>(
           views::BoxLayout::Orientation::kVertical));
@@ -142,47 +197,47 @@ void ArcGhostWindowView::SetThemeColor(uint32_t theme_color) {
 void ArcGhostWindowView::SetGhostWindowViewType(arc::GhostWindowType type) {
   ghost_window_type_ = type;
   RemoveAllChildViews();
-
-  // DarkLightModeController maybe null in test env.
-  if (type != arc::GhostWindowType::kFullRestore &&
-      DarkLightModeController::Get()) {
-    // New style use ChromeOS system provided background color.
-    auto color = cros_styles::ResolveColor(
-        cros_styles::ColorName::kBgColor,
-        DarkLightModeController::Get()->IsDarkModeEnabled());
-    SetBackground(views::CreateSolidBackground(color));
-    if (shell_surface_)
-      shell_surface_->OnSetFrameColors(color, color);
-  } else {
-    // Use ARC app's theme color.
-    SetBackground(views::CreateSolidBackground(theme_color_));
-  }
+  UpdateBackground();
 
   if (type == arc::GhostWindowType::kFullRestore) {
     // If not enabled new style flag, all types will use original UI.
-    AddChildView(views::Builder<views::ImageView>()
-                     .SetImage(ui::ImageModel::FromImageSkia(icon_raw_data_))
-                     .SetAccessibleName(l10n_util::GetStringUTF16(
-                         IDS_ARC_GHOST_WINDOW_APP_LAUNCHING_ICON))
-                     .SetID(ContentID::ID_ICON_IMAGE)
-                     .Build());
+    AddChildView(CreateIconView(icon_raw_data_));
 
     auto* throbber = AddChildView(std::make_unique<Throbber>(
         color_utils::GetColorWithMaxContrast(theme_color_)));
+    SetPaintToNonOpaqueLayer(throbber);
     throbber->SetPreferredSize(gfx::Size(kThrobberDiameterOriginalStyle,
                                          kThrobberDiameterOriginalStyle));
     throbber->GetViewAccessibility().SetRole(ax::mojom::Role::kImage);
     throbber->SetID(ContentID::ID_THROBBER);
     // TODO(sstan): Set window title and accessible name from saved data.
   } else {
-    if (type == arc::GhostWindowType::kFixup) {
-      AddCommonChildrenViews();
-      AddChildrenViewsForFixupType();
-    } else if (type == arc::GhostWindowType::kAppLaunch) {
-      AddCommonChildrenViews();
-      AddChildrenViewsForAppLaunchType();
-    } else {
-      NOTREACHED();
+    static_cast<views::BoxLayout*>(GetLayoutManager())
+        ->set_between_child_spacing(kSpaceBetweenIconAndMessage);
+    AddChildView(CreateIconView(ResizeAndShadowedImage(
+        icon_raw_data_,
+        gfx::Size(kAppIconSizeNewStyle, kAppIconSizeNewStyle))));
+
+    switch (type) {
+      case arc::GhostWindowType::kFixup:
+        AddChildView(CreateThrobberAndMessageView(
+            views::BoxLayout::Orientation::kVertical,
+            l10n_util::GetStringUTF16(IDS_ARC_GHOST_WINDOW_APP_FIXUP_MESSAGE)));
+        base::UmaHistogramEnumeration(
+            kGhostWindowTypeHistogram,
+            GhostWindowType::kIconSpinningWithFixupText);
+        break;
+      case arc::GhostWindowType::kAppLaunch:
+        AddChildView(CreateThrobberAndMessageView(
+            views::BoxLayout::Orientation::kHorizontal,
+            arc::ArcSessionManager::Get()->IsActivationDelayed()
+                ? GetGhostWindowAppLaunchAodString()
+                : GetGhostWindowAppLaunchString(app_name_)));
+        base::UmaHistogramEnumeration(kGhostWindowTypeHistogram,
+                                      GhostWindowType::kIconSpinning);
+        break;
+      case arc::GhostWindowType::kFullRestore:
+        NOTREACHED();
     }
   }
 
@@ -191,17 +246,12 @@ void ArcGhostWindowView::SetGhostWindowViewType(arc::GhostWindowType type) {
 
 void ArcGhostWindowView::OnThemeChanged() {
   views::View::OnThemeChanged();
-  // DarkLightModeController maybe null in test env.
+  // DarkLightModeController may be null in test environments.
   if (ghost_window_type_ == arc::GhostWindowType::kFullRestore ||
       !DarkLightModeController::Get()) {
     return;
   }
-  auto color = cros_styles::ResolveColor(
-      cros_styles::ColorName::kBgColor,
-      DarkLightModeController::Get()->IsDarkModeEnabled());
-  SetBackground(views::CreateSolidBackground(color));
-  if (shell_surface_)
-    shell_surface_->OnSetFrameColors(color, color);
+  UpdateBackground();
 }
 
 void ArcGhostWindowView::LoadIcon(const std::string& app_id) {
@@ -230,70 +280,22 @@ void ArcGhostWindowView::OnIconLoaded(apps::IconValuePtr icon_value) {
   SetGhostWindowViewType(ghost_window_type_);
 }
 
-void ArcGhostWindowView::AddCommonChildrenViews() {
-  static_cast<views::BoxLayout*>(GetLayoutManager())
-      ->set_between_child_spacing(kSpaceBetweenIconAndMessage);
-  AddChildView(
-      views::Builder<views::ImageView>()
-          .SetImage(ui::ImageModel::FromImageSkia(ResizeAndShadowedImage(
-              icon_raw_data_,
-              gfx::Size(kAppIconSizeNewStyle, kAppIconSizeNewStyle))))
-          .SetAccessibleName(l10n_util::GetStringUTF16(
-              IDS_ARC_GHOST_WINDOW_APP_LAUNCHING_ICON))
-          .SetID(ContentID::ID_ICON_IMAGE)
-          .Build());
+void ArcGhostWindowView::UpdateBackground() {
+  // DarkLightModeController may be null in test environments.
+  const bool use_system_bg =
+      ghost_window_type_ != arc::GhostWindowType::kFullRestore &&
+      DarkLightModeController::Get();
+  const SkColor color =
+      use_system_bg ? cros_styles::ResolveColor(
+                          cros_styles::ColorName::kBgColor,
+                          DarkLightModeController::Get()->IsDarkModeEnabled())
+                    : theme_color_;
+  SetBackground(views::CreateLayerBasedSolidBackground(color));
+  if (use_system_bg && shell_surface_) {
+    shell_surface_->OnSetFrameColors(color, color);
+  }
 }
 
-void ArcGhostWindowView::AddChildrenViewsForFixupType() {
-  AddChildView(
-      views::Builder<views::BoxLayoutView>()
-          .SetOrientation(views::BoxLayout::Orientation::kVertical)
-          .SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter)
-          .SetBetweenChildSpacing(kSpaceBetweenThrobberAndMessage)
-          .AddChildren(
-              views::Builder<views::Throbber>()
-                  .SetID(ContentID::ID_THROBBER)
-                  .SetPreferredSize(gfx::Size(kThrobberDiameterNewStyle,
-                                              kThrobberDiameterNewStyle)),
-              views::Builder<views::Label>()
-                  .SetText(l10n_util::GetStringUTF16(
-                      IDS_ARC_GHOST_WINDOW_APP_FIXUP_MESSAGE))
-                  .SetTextStyle(views::style::STYLE_SECONDARY)
-                  .SetMultiLine(true)
-                  .SetID(ContentID::ID_MESSAGE_LABEL))
-          .Build());
-
-  static_cast<views::Throbber*>(GetViewByID(ContentID::ID_THROBBER))->Start();
-  base::UmaHistogramEnumeration(kGhostWindowTypeHistogram,
-                                GhostWindowType::kIconSpinningWithFixupText);
-}
-
-void ArcGhostWindowView::AddChildrenViewsForAppLaunchType() {
-  auto app_launch_message = arc::ArcSessionManager::Get()->IsActivationDelayed()
-                                ? GetGhostWindowAppLaunchAodString()
-                                : GetGhostWindowAppLaunchString(app_name_);
-  AddChildView(
-      views::Builder<views::BoxLayoutView>()
-          .SetOrientation(views::BoxLayout::Orientation::kHorizontal)
-          .SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter)
-          .SetBetweenChildSpacing(kSpaceBetweenThrobberAndMessage)
-          .AddChildren(
-              views::Builder<views::Throbber>()
-                  .SetID(ContentID::ID_THROBBER)
-                  .SetPreferredSize(gfx::Size(kThrobberDiameterNewStyle,
-                                              kThrobberDiameterNewStyle)),
-              views::Builder<views::Label>()
-                  .SetText(app_launch_message)
-                  .SetTextContext(views::style::CONTEXT_LABEL)
-                  .SetTextStyle(views::style::STYLE_SECONDARY)
-                  .SetMultiLine(true)
-                  .SetID(ContentID::ID_MESSAGE_LABEL))
-          .Build());
-
-  static_cast<views::Throbber*>(GetViewByID(ContentID::ID_THROBBER))->Start();
-  base::UmaHistogramEnumeration(kGhostWindowTypeHistogram,
-                                GhostWindowType::kIconSpinning);
-}
 BEGIN_METADATA(ArcGhostWindowView)
 END_METADATA
 

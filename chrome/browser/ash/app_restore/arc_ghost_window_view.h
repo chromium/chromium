@@ -62,9 +62,7 @@ class ArcGhostWindowView : public views::View {
   // Callback function for loading icon from App service.
   void OnIconLoaded(apps::IconValuePtr icon_value);
 
-  void AddCommonChildrenViews();
-  void AddChildrenViewsForFixupType();
-  void AddChildrenViewsForAppLaunchType();
+  void UpdateBackground();
 
   uint32_t theme_color_;
   std::string app_name_;

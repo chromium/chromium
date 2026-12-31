@@ -22,6 +22,7 @@
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/viz/common/resources/shared_image_format.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/display/screen.h"
 #include "ui/display/types/display_constants.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -218,6 +219,7 @@ void ArcGhostWindowShellSurface::InitContentOverlay(
   exo::ShellSurfaceBase::OverlayParams overlay_params(std::move(view));
   overlay_params.translucent = true;
   overlay_params.overlaps_frame = false;
+  overlay_params.layer_type = ui::LAYER_NOT_DRAWN;
   overlay_params.corners_radii = std::move(corners_radii);
   AddOverlay(std::move(overlay_params));
 }

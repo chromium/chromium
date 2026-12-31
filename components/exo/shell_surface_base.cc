@@ -1147,6 +1147,7 @@ void ShellSurfaceBase::AddOverlay(OverlayParams&& overlay_params) {
   params.parent = widget_->GetNativeWindow();
   if (overlay_params.translucent)
     params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+  params.layer_type = overlay_params.layer_type;
 
   if (overlay_params.focusable)
     params.activatable = views::Widget::InitParams::Activatable::kYes;

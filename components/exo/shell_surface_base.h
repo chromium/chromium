@@ -26,6 +26,7 @@
 #include "ui/aura/window_observer.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/display/types/display_constants.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
@@ -218,6 +219,7 @@ class ShellSurfaceBase : public SurfaceTreeHost,
     // TODO(oshima): It's unlikely for overlay not to request focus.
     // Remove this.
     bool focusable = true;
+    ui::LayerType layer_type = ui::LAYER_TEXTURED;
     std::optional<gfx::RoundedCornersF> corners_radii;
     std::unique_ptr<views::View> contents_view;
   };
