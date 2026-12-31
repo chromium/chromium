@@ -51,6 +51,14 @@ ProcessExitResult GetPreviousSetupExePath(const Configuration& configuration,
 // are undefined and may have been modified.
 bool GetModuleDir(HMODULE module, PathString* directory);
 
+// Creates a temporary directory next to `module` that can be used to extract
+// the mini_installer payload and populates `work_dir` with its path, which ends
+// with a path separator. Returns true if `work_dir` is available for use, or
+// false in case of error, in which case `exit_code` holds the failure.
+bool GetWorkDir(HMODULE module,
+                PathString* work_dir,
+                ProcessExitResult* exit_code);
+
 // Appends everything following the path to the executable in |command_line|
 // verbatim to |buffer|, including all whitespace, quoted arguments,
 // etc. |buffer| is unchanged in case of error.

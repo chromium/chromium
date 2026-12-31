@@ -13,9 +13,12 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/scoped_native_library.h"
+#include "base/strings/strcat_win.h"
 #include "base/strings/string_number_conversions_win.h"
+#include "base/test/bind.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
 #include "chrome/install_static/install_details.h"
@@ -88,6 +91,68 @@ TEST(MiniInstallerTest, GetModuleDir) {
   ASSERT_NE(directory.length(), 0U);
   EXPECT_LT(directory.length(), directory.capacity());
   EXPECT_EQ(UNSAFE_TODO(directory.get()[directory.length() - 1]), L'\\');
+}
+
+// Tests that GetWorkDir and WMain report an error rather than success if the
+// module's path cannot be read.
+TEST(MiniInstallerTest, GetWorkDirFailsForInvalidModule) {
+  // The address of a local variable is never the base address of a module.
+  int not_a_module = 0;
+  HMODULE module = reinterpret_cast<HMODULE>(&not_a_module);
+  PathString work_dir;
+  ProcessExitResult exit_code(SUCCESS_EXIT_CODE);
+
+  EXPECT_FALSE(GetWorkDir(module, &work_dir, &exit_code));
+  EXPECT_EQ(exit_code.exit_code,
+            static_cast<DWORD>(UNABLE_TO_GET_WORK_DIRECTORY));
+  EXPECT_EQ(exit_code.windows_error, static_cast<DWORD>(ERROR_MOD_NOT_FOUND));
+  EXPECT_TRUE(work_dir.empty());
+
+  exit_code = WMain(module);
+  EXPECT_EQ(exit_code.exit_code,
+            static_cast<DWORD>(UNABLE_TO_GET_WORK_DIRECTORY));
+  EXPECT_EQ(exit_code.windows_error, static_cast<DWORD>(ERROR_MOD_NOT_FOUND));
+}
+
+// Tests that GetWorkDir and WMain report an error rather than success if the
+// module's path is too long for a PathString.
+TEST(MiniInstallerTest, GetWorkDirFailsForLongModulePath) {
+  PathString work_dir;
+  ProcessExitResult exit_code(SUCCESS_EXIT_CODE);
+
+  // Use a copy of a small system DLL, mapped into the process without running
+  // any of its code.
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath system_dir;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_SYSTEM, &system_dir));
+  const std::wstring long_path =
+      base::StrCat({L"\\\\?\\", temp_dir.GetPath().value(), L"\\",
+                    std::wstring(240, L'm'), L".dll"});
+  ASSERT_GT(long_path.length(), work_dir.capacity());
+  ASSERT_TRUE(::CopyFileW(
+      system_dir.Append(FILE_PATH_LITERAL("version.dll")).value().c_str(),
+      long_path.c_str(), /*bFailIfExists=*/TRUE));
+  // ScopedTempDir cannot delete a file with such a long path, so do it here.
+  // This runs after `module` is unloaded.
+  base::ScopedClosureRunner delete_file(base::BindLambdaForTesting(
+      [&] { EXPECT_TRUE(::DeleteFileW(long_path.c_str())); }));
+  base::ScopedNativeLibrary module(::LoadLibraryExW(
+      long_path.c_str(), /*hFile=*/nullptr, DONT_RESOLVE_DLL_REFERENCES));
+  ASSERT_TRUE(module.is_valid());
+
+  EXPECT_FALSE(GetWorkDir(module.get(), &work_dir, &exit_code));
+  EXPECT_EQ(exit_code.exit_code,
+            static_cast<DWORD>(UNABLE_TO_GET_WORK_DIRECTORY));
+  EXPECT_EQ(exit_code.windows_error,
+            static_cast<DWORD>(ERROR_INSUFFICIENT_BUFFER));
+  EXPECT_TRUE(work_dir.empty());
+
+  exit_code = WMain(module.get());
+  EXPECT_EQ(exit_code.exit_code,
+            static_cast<DWORD>(UNABLE_TO_GET_WORK_DIRECTORY));
+  EXPECT_EQ(exit_code.windows_error,
+            static_cast<DWORD>(ERROR_INSUFFICIENT_BUFFER));
 }
 
 TEST(MiniInstallerTest, WaitForProcessExitReturnsExitCode) {

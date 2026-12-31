@@ -698,18 +698,18 @@ bool CreateWorkDir(const wchar_t* base_path,
   return exit_code->IsSuccess();
 }
 
-// Creates and returns a temporary directory in |work_dir| that can be used to
-// extract mini_installer payload. |work_dir| ends with a path separator.
-// Returns true if |work_dir| is available for use, or false in case of error
-// (indicated by |exit_code|).
 bool GetWorkDir(HMODULE module,
                 PathString* work_dir,
                 ProcessExitResult* exit_code) {
   PathString base_path;
 
   // Create a directory next to the current module.
-  return GetModuleDir(module, &base_path) &&
-         CreateWorkDir(base_path.get(), work_dir, exit_code);
+  if (!GetModuleDir(module, &base_path)) {
+    *exit_code =
+        ProcessExitResult(UNABLE_TO_GET_WORK_DIRECTORY, ::GetLastError());
+    return false;
+  }
+  return CreateWorkDir(base_path.get(), work_dir, exit_code);
 }
 
 ProcessExitResult WMain(HMODULE module) {
