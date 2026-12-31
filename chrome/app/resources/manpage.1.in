@@ -91,11 +91,13 @@ Specify proxy autoconfiguration URL.  Overrides any environment variables
 or settings picked via the options dialog.
 
 .TP
-\fB\-\-password-store\fR=<\fIbasic\fR|\fIgnome\fR|\fIkwallet\fR>
+\fB\-\-password-store\fR=<\fIbasic\fR|\fIgnome-libsecret\fR|\fIkwallet\fR|\fIkwallet5\fR|\fIkwallet6\fR>
 Set the password store to use.  The default is to automatically detect based
 on the desktop environment.  \fIbasic\fR selects the built in, unencrypted
-password store.  \fIgnome\fR selects Gnome keyring.  \fIkwallet\fR selects
-(KDE) KWallet.  (Note that KWallet may not work reliably outside KDE.)
+password store.  \fIgnome-libsecret\fR selects the Secret Service (e.g. GNOME
+Keyring) via libsecret.  \fIkwallet\fR, \fIkwallet5\fR and \fIkwallet6\fR
+select (KDE) KWallet 4, 5 and 6 respectively.  (Note that KWallet may not work
+reliably outside KDE.)
 
 .TP
 \fB\-\-version\fR
