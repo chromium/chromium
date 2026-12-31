@@ -1624,10 +1624,12 @@ export class AppElement extends AppElementBase {
 
   /**
    * Handles messages from the OneGoogleBar iframe. The messages that are
-   * handled include show bar on load and overlay updates.
+   * handled include show bar on load, overlay updates, and height updates.
    *
    * 'overlaysUpdated' message includes the updated array of overlay rects that
    * are shown.
+   * 'heightUpdated' message includes the updated height of the OneGoogleBar in
+   * pixels.
    */
   private handleOneGoogleBarMessage_(event: MessageEvent) {
     const data = event.data;
@@ -1660,6 +1662,12 @@ export class AppElement extends AppElementBase {
           data.data, event.source as Window, event.origin);
     } else if (data.messageType === 'click') {
       recordClick(NtpElement.ONE_GOOGLE_BAR);
+    } else if (data.messageType === 'heightUpdated') {
+      const height = data.data?.height;
+      if (typeof height === 'number' && Number.isFinite(height) && height > 0) {
+        this.style.setProperty(
+            '--ntp-attribution-one-google-bar-height', `${height}px`);
+      }
     }
   }
 

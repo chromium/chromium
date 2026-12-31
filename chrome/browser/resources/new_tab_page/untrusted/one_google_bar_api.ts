@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 interface Bar {
+  getHeight(): Promise<number|undefined>;
   setDarkMode(matches: boolean): void;
   setBackgroundColor(bgColor: string): void;
 }
@@ -22,6 +23,7 @@ interface Task {
 }
 
 export interface OneGoogleBarApi {
+  getHeight: () => Promise<number|undefined>;
   setDarkMode: (enabled: boolean) => void;
   processTaskQueue: () => Promise<void>;
 }
@@ -30,7 +32,7 @@ export function createOneGoogleBarApi(abp: boolean): OneGoogleBarApi {
   async function callApi(
       apiName: string, fnName: string, ...args: any[]): Promise<unknown> {
     const {gbar} = window as Window & Gbar;
-    if (!gbar) {
+    if (!gbar || !gbar.a) {
       return;
     }
     const api = await gbar.a[apiName]!();
@@ -60,6 +62,7 @@ export function createOneGoogleBarApi(abp: boolean): OneGoogleBarApi {
       name: 'bar',
       apiName: 'bf',
       fns: [
+        ['getHeight', 'pa'],
         ['setBackgroundColor', 'pd'],
         ['setDarkMode', 'pp'],
       ],
@@ -79,6 +82,15 @@ export function createOneGoogleBarApi(abp: boolean): OneGoogleBarApi {
   let queuedTask: Task|null = null;
 
   return {
+    /**
+     * Returns the current height of the OneGoogleBar in pixels, or undefined if
+     * the API is not yet available.
+     */
+    getHeight: async () => {
+      const height = await api.bar.getHeight();
+      return typeof height === 'number' ? height : undefined;
+    },
+
     /**
      * Updates the foreground on the OneGoogleBar to provide contrast against
      * the background.

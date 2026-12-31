@@ -3436,6 +3436,102 @@ suite('NewTabPageAppTest', () => {
       assertTrue(!!$$(app, '#customizeButtons'));
       assertTrue(!!$$(app, '#backgroundImageAttribution'));
     });
+
+    function dispatchOgbHeightMessage(
+        data: unknown, origin = 'chrome-untrusted://new-tab-page') {
+      window.dispatchEvent(new MessageEvent('message', {
+        data,
+        source: window,
+        origin,
+      }));
+    }
+
+    test(
+        'updates OGB height CSS property on heightUpdated message',
+        async () => {
+          assertEquals(
+              '',
+              app.style.getPropertyValue(
+                  '--ntp-attribution-one-google-bar-height'));
+
+          dispatchOgbHeightMessage({
+            frameType: 'one-google-bar',
+            messageType: 'heightUpdated',
+            data: {height: 64},
+          });
+          await microtasksFinished();
+          assertEquals(
+              '64px',
+              app.style.getPropertyValue(
+                  '--ntp-attribution-one-google-bar-height'));
+
+          dispatchOgbHeightMessage({
+            frameType: 'one-google-bar',
+            messageType: 'heightUpdated',
+            data: {height: 48},
+          });
+          await microtasksFinished();
+          assertEquals(
+              '48px',
+              app.style.getPropertyValue(
+                  '--ntp-attribution-one-google-bar-height'));
+        });
+
+    test('ignores invalid heightUpdated messages', async () => {
+      dispatchOgbHeightMessage({
+        frameType: 'one-google-bar',
+        messageType: 'heightUpdated',
+        data: {height: 64},
+      });
+      await microtasksFinished();
+      assertEquals(
+          '64px',
+          app.style.getPropertyValue(
+              '--ntp-attribution-one-google-bar-height'));
+
+      // Wrong origin.
+      dispatchOgbHeightMessage(
+          {
+            frameType: 'one-google-bar',
+            messageType: 'heightUpdated',
+            data: {height: 80},
+          },
+          'https://evil.example');
+      // Non-positive heights.
+      dispatchOgbHeightMessage({
+        frameType: 'one-google-bar',
+        messageType: 'heightUpdated',
+        data: {height: 0},
+      });
+      dispatchOgbHeightMessage({
+        frameType: 'one-google-bar',
+        messageType: 'heightUpdated',
+        data: {height: -10},
+      });
+      // Non-finite height.
+      dispatchOgbHeightMessage({
+        frameType: 'one-google-bar',
+        messageType: 'heightUpdated',
+        data: {height: Number.NaN},
+      });
+      // String payload.
+      dispatchOgbHeightMessage({
+        frameType: 'one-google-bar',
+        messageType: 'heightUpdated',
+        data: {height: '64px; color: red'},
+      });
+      // Missing data.
+      dispatchOgbHeightMessage({
+        frameType: 'one-google-bar',
+        messageType: 'heightUpdated',
+      });
+      await microtasksFinished();
+
+      assertEquals(
+          '64px',
+          app.style.getPropertyValue(
+              '--ntp-attribution-one-google-bar-height'));
+    });
   });
 
   suite('RealboxNext', () => {

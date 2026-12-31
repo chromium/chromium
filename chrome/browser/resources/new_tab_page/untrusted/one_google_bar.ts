@@ -4,7 +4,7 @@
 
 import {createOneGoogleBarApi} from './one_google_bar_api.js';
 
-type MessageType = 'overlaysUpdated'|'click'|'loaded';
+type MessageType = 'overlaysUpdated'|'click'|'loaded'|'heightUpdated';
 
 // TODO(crbug.com/373569279): Post launch completion of OGB ABP integration,
 // remove all references and logic associated to the legacy integration
@@ -17,6 +17,8 @@ declare let abp: boolean;
  *  - overlaysUpdated: sent when an overlay is updated. The overlay bounding
  *        rects are included in the |data|.
  *  - click: sent when the OGB was clicked.
+ *  - heightUpdated: sent when the OGB height changes. The height in pixels
+ *        is included in |data|.
  */
 function postMessage(messageType: MessageType, data?: object) {
   if (window === window.parent) {
@@ -29,9 +31,21 @@ function postMessage(messageType: MessageType, data?: object) {
 
 const oneGoogleBarApi = createOneGoogleBarApi(abp);
 
+let lastBarHeight: number|null = null;
+
+async function updateBarHeight() {
+  const height = await oneGoogleBarApi.getHeight();
+  if (typeof height === 'number' && Number.isFinite(height) && height > 0 &&
+      height !== lastBarHeight) {
+    lastBarHeight = height;
+    postMessage('heightUpdated', {height});
+  }
+}
+
 if (abp) {
   window.addEventListener('gbar_a', () => {
     oneGoogleBarApi.processTaskQueue();
+    updateBarHeight();
   });
 }
 
@@ -198,6 +212,7 @@ window.addEventListener('message', ({data}) => {
 // absolutely positioned.
 window.addEventListener('resize', () => {
   overlayUpdater.update([]);
+  updateBarHeight();
 });
 
 // When the account overlay is shown, it does not close on blur. It does close
@@ -215,6 +230,7 @@ window.addEventListener('click', () => {
 function postOneGoogleBarLoaded() {
   postMessage('loaded');
   overlayUpdater.track();
+  updateBarHeight();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
