@@ -1539,8 +1539,7 @@ IN_PROC_BROWSER_TEST_P(
 // detected.
 IN_PROC_BROWSER_TEST_P(
     SaveCardBubbleViewsFullFormBrowserTestWithAutofillUpstream,
-    // TODO(crbug.com/40913383): Flaky on multiple platforms.
-    DISABLED_Logic_ShouldAttemptToOfferToSaveIfNameNotFound) {
+    Logic_ShouldAttemptToOfferToSaveIfNameNotFound) {
   // Start sync.
   ASSERT_TRUE(SetupSyncAndHideAccountNameEmailProfile());
 
@@ -1754,8 +1753,7 @@ IN_PROC_BROWSER_TEST_P(
 // but month is missing.
 IN_PROC_BROWSER_TEST_P(
     SaveCardBubbleViewsFullFormBrowserTestWithAutofillUpstream,
-    // TODO(crbug.com/40913383): Flaky on multiple platforms.
-    DISABLED_Upload_SubmittingFormWithMissingExpirationDateMonthAndWithValidYear) {
+    Upload_SubmittingFormWithMissingExpirationDateMonthAndWithValidYear) {
   SetupSyncAndHideAccountNameEmailProfile();
   // Submit the form with a year value, but not a month value.
   FillFormWithExpirationYearOnly(test::NextYear());
@@ -1774,8 +1772,7 @@ IN_PROC_BROWSER_TEST_P(
 // detected but year is missing.
 IN_PROC_BROWSER_TEST_P(
     SaveCardBubbleViewsFullFormBrowserTestWithAutofillUpstream,
-    // TODO(crbug.com/40913383): Flaky on multiple platforms.
-    DISABLED_Upload_SubmittingFormWithMissingExpirationDateYearAndWithMonth) {
+    Upload_SubmittingFormWithMissingExpirationDateYearAndWithMonth) {
   SetupSyncAndHideAccountNameEmailProfile();
   // Submit the form with a month value, but not a year value.
   FillFormWithExpirationMonthOnly("12");
