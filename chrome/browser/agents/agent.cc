@@ -27,16 +27,13 @@ Agent::Status ToAgentStatus(const Agent::Badge& badge) {
   }
 }
 
-Agent::Status GetChromeStatus(
-    const std::vector<Agent::Conversation>& conversations) {
+Agent::Status GetChromeStatus(const std::vector<Agent::Task>& tasks) {
   // Note: `has_active_actuation` counts any task holding `allowed_write_tabs`
   // (including tabs paused via `AgentService::paused_actuation_tabs_`, which
   // `Agent` does not track).
-  const bool has_active_actuation = std::ranges::any_of(
-      conversations, [](const Agent::Conversation& conversation) {
-        return conversation.active_task.has_value() &&
-               !conversation.active_task->permissions.allowed_write_tabs
-                    .empty();
+  const bool has_active_actuation =
+      std::ranges::any_of(tasks, [](const Agent::Task& task) {
+        return !task.permissions.allowed_write_tabs.empty();
       });
   return has_active_actuation ? Agent::Status::kOngoing : Agent::Status::kIdle;
 }
@@ -51,36 +48,24 @@ TabIndicatorInfo::TabIndicatorInfo(TabIndicatorInfo&&) = default;
 TabIndicatorInfo& TabIndicatorInfo::operator=(TabIndicatorInfo&&) = default;
 TabIndicatorInfo::~TabIndicatorInfo() = default;
 
-Agent::Conversation::Permissions::Permissions() = default;
-Agent::Conversation::Permissions::Permissions(const Permissions&) = default;
-Agent::Conversation::Permissions& Agent::Conversation::Permissions::operator=(
-    const Permissions&) = default;
-Agent::Conversation::Permissions::Permissions(Permissions&&) = default;
-Agent::Conversation::Permissions& Agent::Conversation::Permissions::operator=(
-    Permissions&&) = default;
-Agent::Conversation::Permissions::~Permissions() = default;
+Agent::Permissions::Permissions() = default;
+Agent::Permissions::Permissions(const Permissions&) = default;
+Agent::Permissions& Agent::Permissions::operator=(const Permissions&) = default;
+Agent::Permissions::Permissions(Permissions&&) = default;
+Agent::Permissions& Agent::Permissions::operator=(Permissions&&) = default;
+Agent::Permissions::~Permissions() = default;
 
-bool Agent::Conversation::Permissions::IsEmpty() const {
+bool Agent::Permissions::IsEmpty() const {
   return allowed_read_tabs.empty() && allowed_write_tabs.empty() &&
          allowed_origins.empty();
 }
 
-Agent::Conversation::Task::Task() = default;
-Agent::Conversation::Task::Task(const Task&) = default;
-Agent::Conversation::Task& Agent::Conversation::Task::operator=(const Task&) =
-    default;
-Agent::Conversation::Task::Task(Task&&) = default;
-Agent::Conversation::Task& Agent::Conversation::Task::operator=(Task&&) =
-    default;
-Agent::Conversation::Task::~Task() = default;
-
-Agent::Conversation::Conversation() = default;
-Agent::Conversation::Conversation(const Conversation&) = default;
-Agent::Conversation& Agent::Conversation::operator=(const Conversation&) =
-    default;
-Agent::Conversation::Conversation(Conversation&&) = default;
-Agent::Conversation& Agent::Conversation::operator=(Conversation&&) = default;
-Agent::Conversation::~Conversation() = default;
+Agent::Task::Task() = default;
+Agent::Task::Task(const Task&) = default;
+Agent::Task& Agent::Task::operator=(const Task&) = default;
+Agent::Task::Task(Task&&) = default;
+Agent::Task& Agent::Task::operator=(Task&&) = default;
+Agent::Task::~Task() = default;
 
 Agent::Badge::Badge() = default;
 Agent::Badge::Badge(const Badge&) = default;
@@ -104,7 +89,7 @@ Agent& Agent::operator=(Agent&&) = default;
 Agent::~Agent() = default;
 
 Agent::Status Agent::GetStatus() const {
-  const Status chrome_status = GetChromeStatus(conversations);
+  const Status chrome_status = GetChromeStatus(tasks);
   if (chrome_status != Status::kIdle) {
     return chrome_status;
   }
@@ -112,7 +97,7 @@ Agent::Status Agent::GetStatus() const {
 }
 
 std::u16string Agent::GetEffectiveBadgeTooltip() const {
-  if (GetChromeStatus(conversations) != Status::kIdle || !badge.has_value()) {
+  if (GetChromeStatus(tasks) != Status::kIdle || !badge.has_value()) {
     return std::u16string();
   }
   return badge->tooltip;

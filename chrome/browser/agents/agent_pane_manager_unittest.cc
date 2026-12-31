@@ -353,11 +353,11 @@ class AgentPaneManagerTest : public testing::Test {
                              std::vector<std::string> conversation_ids) {
     auto it = agents_.find(id);
     ASSERT_NE(it, agents_.end());
-    it->second.conversations.clear();
+    it->second.tasks.clear();
     for (std::string& conversation_id : conversation_ids) {
-      Agent::Conversation conversation;
-      conversation.id = std::move(conversation_id);
-      it->second.conversations.push_back(std::move(conversation));
+      Agent::Task task;
+      task.id = std::move(conversation_id);
+      it->second.tasks.push_back(std::move(task));
     }
   }
 
@@ -367,20 +367,16 @@ class AgentPaneManagerTest : public testing::Test {
     auto it = agents_.find(id);
     ASSERT_NE(it, agents_.end());
     Agent& agent = it->second;
-    auto conv_it = std::ranges::find(agent.conversations, conv_id,
-                                     &Agent::Conversation::id);
-    if (conv_it == agent.conversations.end()) {
-      Agent::Conversation conv;
-      conv.id = conv_id;
-      agent.conversations.push_back(std::move(conv));
-      conv_it = std::prev(agent.conversations.end());
-    }
+    auto task_it = std::ranges::find(agent.tasks, conv_id, &Agent::Task::id);
     if (active) {
-      Agent::Conversation::Task task;
-      task.title = u"Active task";
-      conv_it->active_task = std::move(task);
-    } else {
-      conv_it->active_task.reset();
+      if (task_it == agent.tasks.end()) {
+        Agent::Task task;
+        task.id = conv_id;
+        task.title = u"Active task";
+        agent.tasks.push_back(std::move(task));
+      }
+    } else if (task_it != agent.tasks.end()) {
+      agent.tasks.erase(task_it);
     }
   }
 
@@ -2490,11 +2486,9 @@ TEST_F(AgentPaneManagerTest, ShowAsPipFromUserActionEmitsUserActionReason) {
 }
 
 TEST_F(AgentPaneManagerTest, ActiveTaskProtectsPaneFromFreezingAndEviction) {
-  SetAgentConversations(kAgentA, {"conv-1", "conv-2"});
   CreatePaneOptions opts;
   opts.url = GURL("https://agent-a.example/chat");
   opts.mode = AgentPaneMode::kHidden;
-  opts.conversation_id = "conv-1";
   auto pane = manager()->CreatePane(kAgentA, std::move(opts));
   ASSERT_TRUE(pane.has_value()) << pane.error();
   content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
@@ -2503,17 +2497,19 @@ TEST_F(AgentPaneManagerTest, ActiveTaskProtectsPaneFromFreezingAndEviction) {
   EXPECT_FALSE(wc->IsBeingCaptured());
   EXPECT_EQ(content::Visibility::HIDDEN, wc->GetVisibility());
 
-  // Starting an active task on the linked conversation acquires a hidden
-  // capturer handle (`stay_hidden=true, stay_awake=false`).
+  // Linking the pane to an active task acquires a hidden capturer handle
+  // (`stay_hidden=true, stay_awake=false`).
   SetConversationTaskActive(kAgentA, "conv-1", /*active=*/true);
-  manager()->SyncActiveTaskProtection();
+  ASSERT_TRUE(manager()
+                  ->SetPaneConversation(kAgentA, pane->pane_id, "conv-1")
+                  .has_value());
   EXPECT_TRUE(wc->IsBeingCaptured());
   EXPECT_EQ(content::Visibility::HIDDEN, wc->GetVisibility());
 
-  // Reassigning the pane to an idle conversation releases the capturer handle;
-  // reassigning back to the active conversation re-acquires it.
+  // Clearing the linked task releases the capturer handle; reassigning back
+  // re-acquires it.
   ASSERT_TRUE(manager()
-                  ->SetPaneConversation(kAgentA, pane->pane_id, "conv-2")
+                  ->SetPaneConversation(kAgentA, pane->pane_id, std::nullopt)
                   .has_value());
   EXPECT_FALSE(wc->IsBeingCaptured());
   ASSERT_TRUE(manager()

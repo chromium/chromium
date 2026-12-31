@@ -58,14 +58,14 @@ struct NavigableInfo {
 // access grants and the table that maps each command and event to a level.
 class AgentPermissionsManager {
  public:
-  // Returns the conversation with the given ID of the agent this manager
-  // belongs to, or nullptr if the agent has no such conversation. Callers
-  // must not retain the returned pointer.
+  // Returns the active task with the given ID of the agent this manager
+  // belongs to, or nullptr if the agent has no such task. Callers must not
+  // retain the returned pointer.
   //
   // Must not be null. The manager runs it only synchronously, inside its own
   // methods, so the owner of the manager can bind it with `base::Unretained()`.
-  using ConversationLookup =
-      base::RepeatingCallback<const Agent::Conversation*(std::string_view)>;
+  using TaskLookup =
+      base::RepeatingCallback<const Agent::Task*(std::string_view)>;
   // Resolves the ID of a top-level navigable. Returns `std::nullopt` unless
   // the navigable is the main frame of a tab in the agent's profile. The
   // manager runs this callback only synchronously inside its own methods for
@@ -86,7 +86,7 @@ class AgentPermissionsManager {
       base::RepeatingCallback<void(const NavigableAccessLevels& navigables,
                                    std::optional<std::string> reason)>;
 
-  explicit AgentPermissionsManager(ConversationLookup conversation_lookup,
+  explicit AgentPermissionsManager(TaskLookup task_lookup,
                                    TabPausedLookup tab_paused_lookup = {});
   AgentPermissionsManager(const AgentPermissionsManager&) = delete;
   AgentPermissionsManager& operator=(const AgentPermissionsManager&) = delete;
@@ -151,12 +151,12 @@ class AgentPermissionsManager {
   void ReconcileSessions(std::optional<std::string_view> conversation_id,
                          std::optional<std::string> reason);
 
-  // Permanently detaches all sessions attached to `conversation_id`, revoking
-  // all granted navigables and posting asynchronous access-changed
-  // notifications with `reason`. Detached sessions cannot be re-attached and
-  // will not regain access if `conversation_id` is later reused.
-  void DetachSessionsForConversation(std::string_view conversation_id,
-                                     std::optional<std::string> reason);
+  // Permanently detaches all sessions attached to `task_id`, revoking all
+  // granted navigables and posting asynchronous access-changed notifications
+  // with `reason`. Detached sessions cannot be re-attached and will not regain
+  // access if `task_id` is later reused.
+  void DetachSessionsForTask(std::string_view task_id,
+                             std::optional<std::string> reason);
 
   // Enforces a user-initiated actuation pause on `tab` across all registered
   // sessions: lowers any granted navigable mapped to `tab` to the level allowed
@@ -169,17 +169,15 @@ class AgentPermissionsManager {
  private:
   struct SessionState;
 
-  // Returns the active task of `conversation_id`, or nullptr if the
-  // conversation does not exist or has no active task. Callers must not retain
-  // the returned pointer.
-  const Agent::Conversation::Task* GetActiveTask(
-      std::string_view conversation_id) const;
+  // Returns the active task of `task_id`, or nullptr if no such active task
+  // exists. Callers must not retain the returned pointer.
+  const Agent::Task* GetActiveTask(std::string_view task_id) const;
 
   // Returns whether actuation on `tab` is currently paused by the user.
   bool IsTabActuationPaused(tabs::TabHandle tab) const;
 
   SEQUENCE_CHECKER(sequence_checker_);
-  ConversationLookup conversation_lookup_;
+  TaskLookup task_lookup_;
   TabPausedLookup tab_paused_lookup_;
   // Registered sessions, keyed by WebDriver BiDi session ID. Owned via
   // `std::unique_ptr` so pending `RequestAccess()` replies are tied to each

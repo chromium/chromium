@@ -43,7 +43,7 @@ struct ResolvedNavigableRequest {
   TabAccessLevel level = TabAccessLevel::kNone;
 };
 
-TabAccessLevel GetAllowedAccessLevel(const Agent::Conversation::Task& task,
+TabAccessLevel GetAllowedAccessLevel(const Agent::Task& task,
                                      tabs::TabHandle tab,
                                      bool is_actuation_paused) {
   if (tab == tabs::TabHandle::Null()) {
@@ -73,7 +73,7 @@ struct AgentPermissionsManager::SessionState {
   void DeliverRequestAccessResult(
       std::vector<ResolvedNavigableRequest> requests,
       RequestAccessCallback callback) {
-    const Agent::Conversation::Task* task =
+    const Agent::Task* task =
         conversation_id ? manager->GetActiveTask(*conversation_id) : nullptr;
     if (!task) {
       std::move(callback).Run(
@@ -132,11 +132,11 @@ struct AgentPermissionsManager::SessionState {
 };
 
 AgentPermissionsManager::AgentPermissionsManager(
-    ConversationLookup conversation_lookup,
+    TaskLookup task_lookup,
     TabPausedLookup tab_paused_lookup)
-    : conversation_lookup_(std::move(conversation_lookup)),
+    : task_lookup_(std::move(task_lookup)),
       tab_paused_lookup_(std::move(tab_paused_lookup)) {
-  CHECK(conversation_lookup_);
+  CHECK(task_lookup_);
 }
 
 AgentPermissionsManager::~AgentPermissionsManager() {
@@ -168,7 +168,7 @@ bool AgentPermissionsManager::AttachSession(std::string_view session_id,
   if (!session || session->conversation_id.has_value() || session->detached) {
     return false;
   }
-  if (!conversation_lookup_.Run(conversation_id)) {
+  if (!task_lookup_.Run(conversation_id)) {
     return false;
   }
   session->conversation_id.emplace(conversation_id);
@@ -235,9 +235,9 @@ void AgentPermissionsManager::ReconcileSessions(
         session->conversation_id != *conversation_id) {
       continue;
     }
-    const Agent::Conversation::Task* task =
-        session->conversation_id ? GetActiveTask(*session->conversation_id)
-                                 : nullptr;
+    const Agent::Task* task = session->conversation_id
+                                  ? GetActiveTask(*session->conversation_id)
+                                  : nullptr;
     NavigableAccessLevels lowered;
     for (auto it = session->granted_access.begin();
          it != session->granted_access.end();) {
@@ -269,12 +269,12 @@ void AgentPermissionsManager::ReconcileSessions(
   }
 }
 
-void AgentPermissionsManager::DetachSessionsForConversation(
-    std::string_view conversation_id,
+void AgentPermissionsManager::DetachSessionsForTask(
+    std::string_view task_id,
     std::optional<std::string> reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   for (auto& [session_id, session] : sessions_) {
-    if (session->conversation_id != conversation_id) {
+    if (session->conversation_id != task_id) {
       continue;
     }
     session->conversation_id.reset();
@@ -309,9 +309,9 @@ void AgentPermissionsManager::OnTabActuationPaused(tabs::TabHandle tab) {
   std::vector<std::pair<base::WeakPtr<SessionState>, NavigableAccessLevels>>
       notifications;
   for (auto& [session_id, session] : sessions_) {
-    const Agent::Conversation::Task* task =
-        session->conversation_id ? GetActiveTask(*session->conversation_id)
-                                 : nullptr;
+    const Agent::Task* task = session->conversation_id
+                                  ? GetActiveTask(*session->conversation_id)
+                                  : nullptr;
     const TabAccessLevel max_allowed =
         task ? GetAllowedAccessLevel(*task, tab, /*is_actuation_paused=*/true)
              : TabAccessLevel::kNone;
@@ -349,14 +349,9 @@ void AgentPermissionsManager::OnTabActuationPaused(tabs::TabHandle tab) {
   }
 }
 
-const Agent::Conversation::Task* AgentPermissionsManager::GetActiveTask(
-    std::string_view conversation_id) const {
-  const Agent::Conversation* conversation =
-      conversation_lookup_.Run(conversation_id);
-  if (!conversation || !conversation->active_task) {
-    return nullptr;
-  }
-  return &*conversation->active_task;
+const Agent::Task* AgentPermissionsManager::GetActiveTask(
+    std::string_view task_id) const {
+  return task_lookup_.Run(task_id);
 }
 
 bool AgentPermissionsManager::IsTabActuationPaused(tabs::TabHandle tab) const {

@@ -183,8 +183,7 @@ bool IsConversationValidForAgent(
     return true;
   }
   return !conversation_id->empty() &&
-         std::ranges::contains(agent.conversations, *conversation_id,
-                               &Agent::Conversation::id);
+         std::ranges::contains(agent.tasks, *conversation_id, &Agent::Task::id);
 }
 
 bool IsWebContentsUrlAllowedForAgent(const Agent& agent,
@@ -1884,12 +1883,8 @@ bool AgentPaneManager::HasActiveTask(const PaneEntry& entry) const {
   if (!agent) {
     return false;
   }
-  for (const Agent::Conversation& conversation : agent->conversations) {
-    if (conversation.id == *entry.conversation_id) {
-      return conversation.active_task.has_value();
-    }
-  }
-  return false;
+  return std::ranges::contains(agent->tasks, *entry.conversation_id,
+                               &Agent::Task::id);
 }
 
 void AgentPaneManager::UpdateActiveTaskKeepAlive(PaneEntry& entry) {

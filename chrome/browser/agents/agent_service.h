@@ -268,7 +268,7 @@ class AgentService : public KeyedService,
   // `kMaxActiveTasksPerAgent` concurrent active tasks.
   bool StartTask(const extensions::ExtensionId& extension_id,
                  std::string_view conversation_id,
-                 Agent::Conversation::Task task);
+                 Agent::Task task);
 
   // Returns the live effective granted capabilities for an active task, or
   // `std::nullopt` if no such active task exists.
@@ -295,7 +295,7 @@ class AgentService : public KeyedService,
   // conversation, or if the conversation has no active task.
   bool UpdateTaskPermissions(const extensions::ExtensionId& extension_id,
                              std::string_view conversation_id,
-                             Agent::Conversation::Permissions permissions);
+                             Agent::Permissions permissions);
 
   // Grants `origin` to the active task of `conversation_id` for `extension_id`
   // with provenance `granted_by` (upgrading provenance if `granted_by` has
@@ -321,9 +321,8 @@ class AgentService : public KeyedService,
   // in-memory LRU cache with sliding lifetime `kPersistedPermissionLifetime`.
   // Grants are also cleared on `Shutdown()`, extension unload, or (for per-tab
   // grants) tab close.
-  void RecordGrantedPermissions(
-      const extensions::ExtensionId& extension_id,
-      const Agent::Conversation::Permissions& permissions);
+  void RecordGrantedPermissions(const extensions::ExtensionId& extension_id,
+                                const Agent::Permissions& permissions);
 
   // Returns whether `extension_id` has a live, non-expired persisted grant for
   // `tab` (write implies read). When `refresh_ttl` is true, refreshes LRU
@@ -628,16 +627,14 @@ class AgentService : public KeyedService,
   // Returns the conversation identified by `conversation_id` for the agent
   // backed by `extension_id`, or nullptr if there is no such agent or
   // conversation.
-  const Agent::Conversation* GetConversation(
-      const extensions::ExtensionId& extension_id,
-      std::string_view conversation_id) const;
-  // Like GetConversation(), but mutable.
-  Agent::Conversation* GetMutableConversation(
-      const extensions::ExtensionId& extension_id,
-      std::string_view conversation_id);
+  const Agent::Task* GetTask(const extensions::ExtensionId& extension_id,
+                             std::string_view task_id) const;
+  // Like GetTask(), but mutable.
+  Agent::Task* GetMutableTask(const extensions::ExtensionId& extension_id,
+                              std::string_view task_id);
   // Builds a snapshot of `task`'s live effective granted tabs and origins.
   TaskPermissionsSnapshot BuildTaskPermissionsSnapshot(
-      const Agent::Conversation::Task& task) const;
+      const Agent::Task& task) const;
   // Returns true if `(extension_id, conversation_id)` currently has an active
   // task granting write access to `tab`.
   bool HasActiveTaskWriteAccess(const extensions::ExtensionId& extension_id,
@@ -683,7 +680,7 @@ class AgentService : public KeyedService,
 
   OriginPolicyState ReadPrefOriginPolicy() const;
   std::vector<url::Origin> ComputeSnapshotAllowedOrigins(
-      const Agent::Conversation::Task& task,
+      const Agent::Task& task,
       const OriginPolicyState& pref_policy) const;
   // Prunes any newly disallowed origins from `persisted_permissions_` when
   // `prefs::kAgentsAlwaysDisallowedOrigins` changes and notifies active tasks
@@ -812,7 +809,7 @@ class AgentService : public KeyedService,
   base::flat_map<tabs::TabHandle, std::unique_ptr<AgentCreatedTabObserver>>
       agent_created_tab_observers_;
   // Agent-level tabs marked `kDone` via `SetAgentTabStates()`. Stored
-  // separately from `Agent::Conversation::Task::tab_states`, which holds active
+  // separately from `Agent::Task::tab_states`, which holds active
   // per-task indicators that are pruned on permission loss and destroyed on
   // `StopTask()`. Entries here have no owning task, outlive `StopTask()`, and
   // are not auto-cleared on focus; they are cleared by the agent via
@@ -820,7 +817,7 @@ class AgentService : public KeyedService,
   // or when `StartTask()` / `RevokeTabFromTask()` clears the tab.
   // TODO(crbug.com/593046030): Collapse `Task::tab_states` and
   // `agent_done_tabs_` into a single per-agent tab-state map once legacy
-  // `Agent::Conversation` is removed.
+  // `Agent::Task` is removed.
   base::flat_map<extensions::ExtensionId, base::flat_set<tabs::TabHandle>>
       agent_done_tabs_;
   // Per-tab detach subscriptions pruning closed tabs from `agent_done_tabs_`.

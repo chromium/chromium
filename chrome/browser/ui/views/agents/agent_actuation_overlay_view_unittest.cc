@@ -107,9 +107,6 @@ class AgentActuationOverlayViewTest : public ChromeViewsTestBase {
     profile_ = std::make_unique<TestingProfile>();
     service_ = std::make_unique<AgentService>(profile_.get());
     Agent agent(kExtensionId);
-    Agent::Conversation conversation;
-    conversation.id = "c1";
-    agent.conversations.push_back(std::move(conversation));
     std::vector<Agent> agents;
     agents.push_back(std::move(agent));
     service_->SetAgentsForTesting(std::move(agents));
@@ -159,7 +156,7 @@ TEST_F(AgentActuationOverlayViewTest,
 
   // Starting a task shows the pulsing overlay, blocks page input, and labels
   // the floating pill "Take over task".
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   views::test::RunScheduledLayout(host_);
@@ -219,7 +216,7 @@ TEST_F(AgentActuationOverlayViewTest,
 
   // Activating a task on an already-displayed tab must invalidate the parent
   // container's layout so ContentsContainerView assigns bounds immediately.
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
 
@@ -238,7 +235,7 @@ TEST_F(AgentActuationOverlayViewTest,
   const tabs::TabHandle tab(12);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   ASSERT_TRUE(web_contents_->ShouldIgnoreInputEventsForTesting());
@@ -256,7 +253,7 @@ TEST_F(AgentActuationOverlayViewTest,
   const tabs::TabHandle tab(55);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   ASSERT_TRUE(overlay_->is_pulsing_for_testing());
@@ -281,7 +278,7 @@ TEST_F(AgentActuationOverlayViewTest, RespectsReducedMotionAndPaintsBorder) {
   const tabs::TabHandle tab(66);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   views::test::RunScheduledLayout(widget_.get());
@@ -306,7 +303,7 @@ TEST_F(AgentActuationOverlayViewTest, ClampsHandoffButtonWithinNarrowBounds) {
   const tabs::TabHandle tab(77);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
 
@@ -349,7 +346,7 @@ TEST_F(AgentActuationOverlayViewTest,
   const tabs::TabHandle tab(88);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   ASSERT_TRUE(overlay_->is_pulsing_for_testing());
@@ -381,7 +378,7 @@ TEST_F(AgentActuationOverlayViewTest,
   const tabs::TabHandle tab(101);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   ASSERT_TRUE(overlay_->GetVisible());
@@ -442,11 +439,8 @@ TEST_F(AgentActuationOverlayViewTest,
       AgentServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, factory_service);
   Agent agent(kExtensionId);
-  Agent::Conversation conv;
-  conv.id = "c1";
-  agent.conversations.push_back(std::move(conv));
   factory_service->SetAgentsForTesting({agent});
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {active_tab->GetHandle()};
   ASSERT_TRUE(factory_service->StartTask(kExtensionId, "c1", task));
 
@@ -506,11 +500,8 @@ TEST_F(AgentActuationOverlayViewTest,
       AgentServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, factory_service);
   Agent agent(kExtensionId);
-  Agent::Conversation conv;
-  conv.id = "c1";
-  agent.conversations.push_back(std::move(conv));
   factory_service->SetAgentsForTesting({agent});
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab1->GetHandle()};
   ASSERT_TRUE(factory_service->StartTask(kExtensionId, "c1", task));
 
@@ -570,7 +561,7 @@ TEST_F(AgentActuationOverlayViewTest,
   // Entering `kWorking` moves keyboard focus out of the blocked `WebView` to
   // the handoff button and makes `web_view` unfocusable so Tab cannot re-trap
   // focus inside the blocked renderer.
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   views::test::RunScheduledLayout(widget_.get());
@@ -598,7 +589,7 @@ TEST_F(AgentActuationOverlayViewTest, ShortAndEmptyViewportHidesHandoffButton) {
   const tabs::TabHandle tab(122);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   views::test::RunScheduledLayout(widget_.get());
@@ -623,7 +614,7 @@ TEST_F(AgentActuationOverlayViewTest, PausedByUserHitTestRespectsRtlBounds) {
   const tabs::TabHandle tab(133);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   ASSERT_TRUE(service_->PauseTabActuation(tab));
@@ -676,9 +667,6 @@ TEST_F(AgentActuationOverlayViewTest,
       AgentServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, factory_service);
   Agent agent(kExtensionId);
-  Agent::Conversation conv;
-  conv.id = "c1";
-  agent.conversations.push_back(std::move(conv));
   factory_service->SetAgentsForTesting({agent});
 
   auto* web_view =
@@ -689,7 +677,7 @@ TEST_F(AgentActuationOverlayViewTest,
   overlay_ = host_->SetOverlay(
       std::make_unique<AgentActuationOverlayView>(&browser, web_view));
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab->GetHandle()};
   ASSERT_TRUE(factory_service->StartTask(kExtensionId, "c1", task));
   views::test::RunScheduledLayout(widget_.get());
@@ -765,7 +753,7 @@ TEST_F(AgentActuationOverlayViewTest,
   const tabs::TabHandle tab(101);
   overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {tab};
   ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
   views::test::RunScheduledLayout(widget_.get());

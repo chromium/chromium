@@ -123,12 +123,12 @@ base::expected<base::flat_set<tabs::TabHandle>, std::string> ParseTabHandles(
   return base::flat_set<tabs::TabHandle>(std::move(handles));
 }
 
-base::expected<agents::Agent::Conversation::Permissions, std::string>
-ParseTaskPermissions(const api::agent_tasks::TaskPermissions& input,
-                     content::BrowserContext* browser_context,
-                     const Extension* extension,
-                     bool ignore_missing_tabs) {
-  agents::Agent::Conversation::Permissions permissions;
+base::expected<agents::Agent::Permissions, std::string> ParseTaskPermissions(
+    const api::agent_tasks::TaskPermissions& input,
+    content::BrowserContext* browser_context,
+    const Extension* extension,
+    bool ignore_missing_tabs) {
+  agents::Agent::Permissions permissions;
   if (input.allowed_read_tabs) {
     ASSIGN_OR_RETURN(
         permissions.allowed_read_tabs,
@@ -189,7 +189,7 @@ api::agent_tasks::TaskPermissions ToApiTaskPermissions(
 }
 
 api::agent_tasks::TaskPermissions ToApiTaskPermissions(
-    const agents::Agent::Conversation::Permissions& permissions) {
+    const agents::Agent::Permissions& permissions) {
   std::vector<url::Origin> origins(permissions.allowed_origins.begin(),
                                    permissions.allowed_origins.end());
   return ToApiTaskPermissions(permissions.allowed_read_tabs,
@@ -231,19 +231,18 @@ agents::NavigationReviewDecision FromApiNavigationReviewDecision(
 }
 
 struct SplitTabPermissions {
-  agents::Agent::Conversation::Permissions implicit;
-  agents::Agent::Conversation::Permissions prompted;
+  agents::Agent::Permissions implicit;
+  agents::Agent::Permissions prompted;
 };
 
 // Returns whether `tab` may be granted at `require_write` without prompting.
-bool IsTabImplicitlyAllowed(
-    const Profile* profile,
-    agents::AgentService& service,
-    const ExtensionId& extension_id,
-    bool auto_approve,
-    const agents::Agent::Conversation::Permissions& existing,
-    tabs::TabHandle tab,
-    bool require_write) {
+bool IsTabImplicitlyAllowed(const Profile* profile,
+                            agents::AgentService& service,
+                            const ExtensionId& extension_id,
+                            bool auto_approve,
+                            const agents::Agent::Permissions& existing,
+                            tabs::TabHandle tab,
+                            bool require_write) {
   return auto_approve ||
          agent_api_utils::IsTabAuthorizedWithoutPrompt(
              profile, service, extension_id, existing, tab, require_write);
@@ -257,8 +256,8 @@ SplitTabPermissions SplitRequestedTabs(
     agents::AgentService& service,
     const ExtensionId& extension_id,
     bool auto_approve,
-    const agents::Agent::Conversation::Permissions& existing,
-    const agents::Agent::Conversation::Permissions& requested) {
+    const agents::Agent::Permissions& existing,
+    const agents::Agent::Permissions& requested) {
   SplitTabPermissions split;
   for (tabs::TabHandle handle : requested.allowed_write_tabs) {
     auto& target = IsTabImplicitlyAllowed(profile, service, extension_id,
@@ -287,7 +286,7 @@ SplitTabPermissions SplitRequestedTabs(
 void AddRequestedOrigins(agents::AgentService& service,
                          const ExtensionId& extension_id,
                          const base::flat_set<url::Origin>& requested_origins,
-                         agents::Agent::Conversation::Permissions& target) {
+                         agents::Agent::Permissions& target) {
   const bool auto_approve = service.GetAutoApprovePermissions();
   for (const url::Origin& origin : requested_origins) {
     if (!auto_approve && service.IsOriginDisallowed(origin)) {
@@ -315,9 +314,8 @@ void AddRequestedOrigins(agents::AgentService& service,
 // re-prompted and `kUser` origins are not downgraded to `kAgent`.
 // Cross-level write->read downgrades (`remove.write` + `add.read`) are
 // preserved so `remove` drops write while `add` grants read without prompting.
-void NormalizeDeltaOverlap(
-    agents::Agent::Conversation::Permissions& remove_perms,
-    const agents::Agent::Conversation::Permissions& add_perms) {
+void NormalizeDeltaOverlap(agents::Agent::Permissions& remove_perms,
+                           const agents::Agent::Permissions& add_perms) {
   for (tabs::TabHandle tab : add_perms.allowed_write_tabs) {
     remove_perms.allowed_write_tabs.erase(tab);
   }
@@ -332,7 +330,7 @@ void NormalizeDeltaOverlap(
 void RefreshCommittedPersistedTabPermissions(
     agents::AgentService& service,
     const ExtensionId& extension_id,
-    const agents::Agent::Conversation::Permissions& permissions) {
+    const agents::Agent::Permissions& permissions) {
   for (tabs::TabHandle tab : permissions.allowed_write_tabs) {
     service.HasPersistedTabPermission(extension_id, tab, /*require_write=*/true,
                                       /*refresh_ttl=*/true);
@@ -346,9 +344,8 @@ void RefreshCommittedPersistedTabPermissions(
 
 // Returns whether `origin` is already held on `existing` by a non-agent source
 // (user, Chrome, or enterprise policy).
-bool IsOriginTrustedInTask(
-    const agents::Agent::Conversation::Permissions& existing,
-    const url::Origin& origin) {
+bool IsOriginTrustedInTask(const agents::Agent::Permissions& existing,
+                           const url::Origin& origin) {
   if (!existing.allowed_origins.contains(origin)) {
     return false;
   }
@@ -361,16 +358,15 @@ bool IsOriginTrustedInTask(
 // optional user-approved tabs onto `live_permissions`, recording the
 // actually-applied implicit tabs in `applied_implicit` for persisted-TTL
 // refresh.
-void ApplyPermissionsDelta(
-    const Profile* profile,
-    agents::AgentService& service,
-    const ExtensionId& extension_id,
-    const agents::Agent::Conversation::Permissions& remove_perms,
-    const base::flat_set<url::Origin>& requested_origins,
-    const agents::Agent::Conversation::Permissions& implicit_add,
-    const agents::Agent::Conversation::Permissions* user_approved,
-    agents::Agent::Conversation::Permissions& live_permissions,
-    agents::Agent::Conversation::Permissions& applied_implicit) {
+void ApplyPermissionsDelta(const Profile* profile,
+                           agents::AgentService& service,
+                           const ExtensionId& extension_id,
+                           const agents::Agent::Permissions& remove_perms,
+                           const base::flat_set<url::Origin>& requested_origins,
+                           const agents::Agent::Permissions& implicit_add,
+                           const agents::Agent::Permissions* user_approved,
+                           agents::Agent::Permissions& live_permissions,
+                           agents::Agent::Permissions& applied_implicit) {
   const bool auto_approve = service.GetAutoApprovePermissions();
   // Re-validate implicit tabs against `live_permissions` BEFORE applying
   // `remove_perms` so a live write->read downgrade remains authorized without
@@ -436,7 +432,7 @@ void ApplyPermissionsDelta(
 
 api::agent_tasks::TaskPermissionsResult BuildPermissionsResult(
     const agents::TaskPermissionsSnapshot& granted_snapshot,
-    const agents::Agent::Conversation::Permissions& requested) {
+    const agents::Agent::Permissions& requested) {
   base::flat_set<tabs::TabHandle> withheld_write;
   for (tabs::TabHandle tab : requested.allowed_write_tabs) {
     if (!granted_snapshot.allowed_write_tabs.contains(tab)) {
@@ -464,17 +460,16 @@ api::agent_tasks::TaskPermissionsResult BuildPermissionsResult(
 }
 
 base::expected<api::agent_tasks::TaskPermissionsResult, std::string>
-CommitPermissionsDelta(
-    const Profile* profile,
-    agents::AgentService& service,
-    const ExtensionId& extension_id,
-    const std::string& task_id,
-    const agents::Agent::Conversation::Permissions& remove_perms,
-    const agents::Agent::Conversation::Permissions& requested_add,
-    const agents::Agent::Conversation::Permissions& implicit_add,
-    const agents::Agent::Conversation::Permissions* user_approved,
-    agents::Agent::Conversation::Permissions live_permissions) {
-  agents::Agent::Conversation::Permissions applied_implicit;
+CommitPermissionsDelta(const Profile* profile,
+                       agents::AgentService& service,
+                       const ExtensionId& extension_id,
+                       const std::string& task_id,
+                       const agents::Agent::Permissions& remove_perms,
+                       const agents::Agent::Permissions& requested_add,
+                       const agents::Agent::Permissions& implicit_add,
+                       const agents::Agent::Permissions* user_approved,
+                       agents::Agent::Permissions live_permissions) {
+  agents::Agent::Permissions applied_implicit;
   ApplyPermissionsDelta(profile, service, extension_id, remove_perms,
                         requested_add.allowed_origins, implicit_add,
                         user_approved, live_permissions, applied_implicit);
@@ -634,7 +629,7 @@ ExtensionFunction::ResponseAction AgentTasksStartTaskFunction::Run() {
         [&](std::string error) { return RespondNow(Error(std::move(error))); });
   }
 
-  agents::Agent::Conversation::Permissions requested;
+  agents::Agent::Permissions requested;
   if (params->task.permissions) {
     ASSIGN_OR_RETURN(
         requested,
@@ -643,19 +638,16 @@ ExtensionFunction::ResponseAction AgentTasksStartTaskFunction::Run() {
         [&](std::string error) { return RespondNow(Error(std::move(error))); });
   }
 
-  const agents::Agent::Conversation* existing =
-      agent_api_utils::FindConversation(*context.agent, context.task_id);
-  if (existing && existing->active_task.has_value()) {
+  const agents::Agent::Task* existing =
+      agent_api_utils::FindTask(*context.agent, context.task_id);
+  if (existing) {
     api::agent_tasks::StartTaskResult result;
     result.status = api::agent_tasks::StartTaskStatus::kAlreadyActive;
     return RespondNow(
         ArgumentList(api::agent_tasks::StartTask::Results::Create(result)));
   }
-  if (!existing &&
-      static_cast<size_t>(std::ranges::count_if(
-          context.agent->conversations, [](const auto& conversation) {
-            return conversation.active_task.has_value();
-          })) >= agents::AgentService::kMaxActiveTasksPerAgent) {
+  if (context.agent->tasks.size() >=
+      agents::AgentService::kMaxActiveTasksPerAgent) {
     return RespondNow(Error(kTooManyActiveTasksError));
   }
 
@@ -666,7 +658,7 @@ ExtensionFunction::ResponseAction AgentTasksStartTaskFunction::Run() {
 
   if (split.prompted.allowed_read_tabs.empty() &&
       split.prompted.allowed_write_tabs.empty()) {
-    agents::Agent::Conversation::Task task;
+    agents::Agent::Task task;
     task.title = std::move(title);
     task.description = std::move(description);
     AddRequestedOrigins(*context.service, extension_id(),
@@ -675,9 +667,9 @@ ExtensionFunction::ResponseAction AgentTasksStartTaskFunction::Run() {
     task.permissions.allowed_write_tabs = split.implicit.allowed_write_tabs;
     if (!context.service->StartTask(extension_id(), context.task_id,
                                     std::move(task))) {
-      const agents::Agent::Conversation* current =
-          agent_api_utils::FindConversation(*context.agent, context.task_id);
-      if (current && current->active_task.has_value()) {
+      const agents::Agent::Task* current =
+          agent_api_utils::FindTask(*context.agent, context.task_id);
+      if (current) {
         api::agent_tasks::StartTaskResult result;
         result.status = api::agent_tasks::StartTaskStatus::kAlreadyActive;
         return RespondNow(
@@ -721,8 +713,8 @@ void AgentTasksStartTaskFunction::OnPermissionDecision(
     std::string task_id,
     std::u16string title,
     std::u16string description,
-    agents::Agent::Conversation::Permissions requested,
-    agents::Agent::Conversation::Permissions implicit_permissions,
+    agents::Agent::Permissions requested,
+    agents::Agent::Permissions implicit_permissions,
     agents::AgentTaskPermissionResult decision_result) {
   base::expected<TaskCallContext, std::string> context =
       ResolveTaskCallContext(browser_context(), extension_id(), task_id);
@@ -741,13 +733,13 @@ void AgentTasksStartTaskFunction::OnPermissionDecision(
   }
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.title = std::move(title);
   task.description = std::move(description);
-  agents::Agent::Conversation::Permissions user_granted;
+  agents::Agent::Permissions user_granted;
   user_granted.allowed_write_tabs = decision_result.allowed_write_tabs;
   user_granted.allowed_read_tabs = decision_result.allowed_read_tabs;
-  agents::Agent::Conversation::Permissions applied_implicit;
+  agents::Agent::Permissions applied_implicit;
   ApplyPermissionsDelta(profile, *context->service, extension_id(),
                         /*remove_perms=*/{}, requested.allowed_origins,
                         implicit_permissions, &user_granted, task.permissions,
@@ -755,9 +747,9 @@ void AgentTasksStartTaskFunction::OnPermissionDecision(
 
   if (!context->service->StartTask(extension_id(), context->task_id,
                                    std::move(task))) {
-    const agents::Agent::Conversation* current =
-        agent_api_utils::FindConversation(*context->agent, context->task_id);
-    if (current && current->active_task.has_value()) {
+    const agents::Agent::Task* current =
+        agent_api_utils::FindTask(*context->agent, context->task_id);
+    if (current) {
       api::agent_tasks::StartTaskResult result;
       result.status = api::agent_tasks::StartTaskStatus::kAlreadyActive;
       Respond(
@@ -802,13 +794,13 @@ ExtensionFunction::ResponseAction AgentTasksSetTaskPermissionsFunction::Run() {
                              params->task_id),
       [&](std::string error) { return RespondNow(Error(std::move(error))); });
 
-  const agents::Agent::Conversation* conversation =
-      agent_api_utils::FindConversation(*context.agent, context.task_id);
-  if (!conversation || !conversation->active_task.has_value()) {
+  const agents::Agent::Task* task =
+      agent_api_utils::FindTask(*context.agent, context.task_id);
+  if (!task) {
     return RespondNow(Error(kNoActiveTaskError, context.task_id));
   }
 
-  agents::Agent::Conversation::Permissions remove_perms;
+  agents::Agent::Permissions remove_perms;
   if (params->delta.remove) {
     ASSIGN_OR_RETURN(
         remove_perms,
@@ -816,7 +808,7 @@ ExtensionFunction::ResponseAction AgentTasksSetTaskPermissionsFunction::Run() {
                              extension(), /*ignore_missing_tabs=*/true),
         [&](std::string error) { return RespondNow(Error(std::move(error))); });
   }
-  agents::Agent::Conversation::Permissions add_perms;
+  agents::Agent::Permissions add_perms;
   if (params->delta.add) {
     ASSIGN_OR_RETURN(
         add_perms,
@@ -827,8 +819,7 @@ ExtensionFunction::ResponseAction AgentTasksSetTaskPermissionsFunction::Run() {
   NormalizeDeltaOverlap(remove_perms, add_perms);
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
-  const agents::Agent::Conversation::Permissions& existing =
-      conversation->active_task->permissions;
+  const agents::Agent::Permissions& existing = task->permissions;
   SplitTabPermissions split = SplitRequestedTabs(
       profile, *context.service, extension_id(),
       context.service->GetAutoApprovePermissions(), existing, add_perms);
@@ -848,8 +839,7 @@ ExtensionFunction::ResponseAction AgentTasksSetTaskPermissionsFunction::Run() {
 
   agents::AgentTaskPermissionRequest request =
       agent_api_utils::BuildPermissionRequest(
-          *context.agent, conversation->active_task->title,
-          conversation->active_task->description, split.prompted);
+          *context.agent, task->title, task->description, split.prompted);
   if (!agent_api_utils::RequestTaskPermission(
           profile, std::move(request),
           base::BindOnce(
@@ -873,9 +863,9 @@ ExtensionFunction::ResponseAction AgentTasksSetTaskPermissionsFunction::Run() {
 
 void AgentTasksSetTaskPermissionsFunction::OnPermissionDecision(
     std::string task_id,
-    agents::Agent::Conversation::Permissions remove_perms,
-    agents::Agent::Conversation::Permissions requested_add,
-    agents::Agent::Conversation::Permissions implicit_add,
+    agents::Agent::Permissions remove_perms,
+    agents::Agent::Permissions requested_add,
+    agents::Agent::Permissions implicit_add,
     agents::AgentTaskPermissionResult decision_result) {
   base::expected<TaskCallContext, std::string> context =
       ResolveTaskCallContext(browser_context(), extension_id(), task_id);
@@ -883,16 +873,16 @@ void AgentTasksSetTaskPermissionsFunction::OnPermissionDecision(
     Respond(Error(std::move(context.error())));
     return;
   }
-  const agents::Agent::Conversation* conversation =
-      agent_api_utils::FindConversation(*context->agent, context->task_id);
-  if (!conversation || !conversation->active_task.has_value()) {
+  const agents::Agent::Task* task =
+      agent_api_utils::FindTask(*context->agent, context->task_id);
+  if (!task) {
     Respond(Error(kNoActiveTaskError, context->task_id));
     return;
   }
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
-  agents::Agent::Conversation::Permissions user_granted;
-  const agents::Agent::Conversation::Permissions* user_approved = nullptr;
+  agents::Agent::Permissions user_granted;
+  const agents::Agent::Permissions* user_approved = nullptr;
   // On user denial/cancel, withhold the prompted tabs while still applying
   // removals, non-disallowed origins, and live implicit tabs.
   if (decision_result.decision ==
@@ -908,8 +898,7 @@ void AgentTasksSetTaskPermissionsFunction::OnPermissionDecision(
   base::expected<api::agent_tasks::TaskPermissionsResult, std::string> result =
       CommitPermissionsDelta(profile, *context->service, extension_id(),
                              context->task_id, remove_perms, requested_add,
-                             implicit_add, user_approved,
-                             conversation->active_task->permissions);
+                             implicit_add, user_approved, task->permissions);
   if (!result.has_value()) {
     Respond(Error(std::move(result.error())));
     return;
@@ -957,13 +946,11 @@ AgentTasksQueryTaskPermissionsFunction::Run() {
   // launching outside `features::kAgents` / `extensions_features::kApiAgent`.
   Profile* profile = Profile::FromBrowserContext(browser_context());
   const bool auto_approve = context.service->GetAutoApprovePermissions();
-  const agents::Agent::Conversation::Permissions empty_existing;
-  const agents::Agent::Conversation* conversation =
-      agent_api_utils::FindConversation(*context.agent, context.task_id);
-  const agents::Agent::Conversation::Permissions& existing =
-      (conversation && conversation->active_task.has_value())
-          ? conversation->active_task->permissions
-          : empty_existing;
+  const agents::Agent::Permissions empty_existing;
+  const agents::Agent::Task* task =
+      agent_api_utils::FindTask(*context.agent, context.task_id);
+  const agents::Agent::Permissions& existing =
+      (task) ? task->permissions : empty_existing;
 
   api::agent_tasks::QueryTaskPermissionsResult result;
   auto query_tab = [&](int tab_id, bool require_write) {
@@ -1128,9 +1115,9 @@ ExtensionFunction::ResponseAction AgentTasksAttachSessionFunction::Run() {
       std::string session_id, agent_api_utils::ParseId(params->session_id),
       [&](std::string error) { return RespondNow(Error(std::move(error))); });
 
-  const agents::Agent::Conversation* conversation =
-      agent_api_utils::FindConversation(*context.agent, context.task_id);
-  if (!conversation || !conversation->active_task.has_value()) {
+  const agents::Agent::Task* task =
+      agent_api_utils::FindTask(*context.agent, context.task_id);
+  if (!task) {
     return RespondNow(Error(kNoActiveTaskError, context.task_id));
   }
 

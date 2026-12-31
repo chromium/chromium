@@ -144,11 +144,6 @@ class AgentSidePanelCoordinatorBrowserTest : public InProcessBrowserTest {
     Agent agent_a(kAgentIdA);
     agent_a.title = u"Agent A";
     agent_a.website_url = GURL("https://agent-a.example/");
-    Agent::Conversation conv1;
-    conv1.id = "conv-1";
-    Agent::Conversation conv2;
-    conv2.id = "conv-2";
-    agent_a.conversations = {std::move(conv1), std::move(conv2)};
 
     Agent agent_b(kAgentIdB);
     agent_b.title = u"Agent B";
@@ -440,6 +435,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   TabStripModel* tab_strip = browser()->GetTabStripModel();
   tabs::TabInterface* tab1 = tab_strip->GetActiveTab();
 
+  ASSERT_TRUE(agent_service()->StartTask(kAgentIdA, "conv-1", Agent::Task()));
   CreatePaneOptions opts;
   opts.url = GURL("https://agent-a.example/chat");
   opts.mode = AgentPaneMode::kCobrowse;
@@ -453,8 +449,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   EXPECT_EQ("conv-1", coordinator()->displayed_pane()->conversation_id);
 
   // Start `conv-2` so switching and later stopping it exercises pane pruning.
-  ASSERT_TRUE(agent_service()->StartTask(kAgentIdA, "conv-2",
-                                         Agent::Conversation::Task()));
+  ASSERT_TRUE(agent_service()->StartTask(kAgentIdA, "conv-2", Agent::Task()));
 
   // Switching the pane's conversation synchronously updates `displayed_pane()`.
   auto switched =
@@ -744,6 +739,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   ASSERT_TRUE(contents_web_view);
   contents_web_view->RequestFocus();
   ASSERT_EQ(focus_manager()->GetStoredFocusView(), contents_web_view);
+  ASSERT_TRUE(agent_service()->StartTask(kAgentIdA, "conv-1", Agent::Task()));
   ASSERT_TRUE(pane_manager()
                   ->SetPaneConversation(kAgentIdA, pane->pane_id, "conv-1")
                   .has_value());
@@ -922,13 +918,13 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   tabs::TabInterface* tab2 = AppendBackgroundTab();
   AppendBackgroundTab();
 
-  Agent::Conversation::Task task1;
+  Agent::Task task1;
   task1.title = u"Task 1";
   task1.permissions.allowed_read_tabs.insert(tab1->GetHandle());
   ASSERT_TRUE(
       agent_service()->StartTask(kAgentIdA, "conv-1", std::move(task1)));
 
-  Agent::Conversation::Task task2;
+  Agent::Task task2;
   task2.title = u"Task 2";
   task2.permissions.allowed_write_tabs.insert(tab1->GetHandle());
   task2.permissions.allowed_read_tabs.insert(tab2->GetHandle());

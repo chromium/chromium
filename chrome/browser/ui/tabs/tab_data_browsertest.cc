@@ -559,9 +559,7 @@ class TabDataObserverAgentActivityBrowserTest
     }
   }
 
-  agents::AgentService* SetUpAgentWithConversation(
-      const std::string& extension_id,
-      const std::string& conversation_id) {
+  agents::AgentService* SetUpAgent(const std::string& extension_id) {
     agents::AgentService* service =
         agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
     if (!service) {
@@ -569,9 +567,6 @@ class TabDataObserverAgentActivityBrowserTest
     }
     agents::Agent agent(extension_id);
     agent.title = u"Test Agent";
-    agents::Agent::Conversation conversation;
-    conversation.id = conversation_id;
-    agent.conversations.push_back(std::move(conversation));
     service->SetAgentsForTesting({std::move(agent)});
     return service;
   }
@@ -594,8 +589,7 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
             AgentActivityState::kNone);
 
   constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  agents::AgentService* service =
-      SetUpAgentWithConversation(kExtensionId, "c1");
+  agents::AgentService* service = SetUpAgent(kExtensionId);
   if (!GetParam()) {
     EXPECT_EQ(service, nullptr);
     EXPECT_EQ(TabData::FromTabInterface(tab).agent_activity_state,
@@ -619,7 +613,7 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
       }));
 
   const tabs::TabHandle tab_handle = tab->GetHandle();
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.title = u"Task";
   task.permissions.allowed_write_tabs = {tab_handle};
   ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(task)));
@@ -680,7 +674,7 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   // keeping TabData::alert_state unfiltered for accessibility, hover cards,
   // and tooltips; GetAlertStateForIndicator() filters out TabAlert::kAgent*
   // for non-right styles and falls back to lower-priority active alerts.
-  agents::Agent::Conversation::Task style_task;
+  agents::Agent::Task style_task;
   style_task.title = u"Style Task";
   style_task.permissions.allowed_write_tabs = {tab_handle};
   ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(style_task)));
@@ -772,7 +766,7 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
       browser()->GetTabStripModel()->GetTabAtIndex(1);
   ASSERT_NE(nullptr, closing_tab);
   TabDataObserver closing_observer(closing_tab);
-  agents::Agent::Conversation::Task closing_task;
+  agents::Agent::Task closing_task;
   closing_task.title = u"Task";
   closing_task.permissions.allowed_write_tabs = {closing_tab->GetHandle()};
   ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(closing_task)));

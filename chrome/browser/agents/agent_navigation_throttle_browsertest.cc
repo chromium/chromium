@@ -94,15 +94,13 @@ class AgentNavigationThrottleBrowserTest
     return AgentServiceFactory::GetForProfile(browser()->GetProfile());
   }
 
-  void SetActiveTask(Agent::Conversation::Permissions permissions) {
+  void SetActiveTask(Agent::Permissions permissions) {
     Agent agent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     agent.title = u"Test Agent";
-    Agent::Conversation conversation;
-    conversation.id = "conv-1";
-    Agent::Conversation::Task task;
+    Agent::Task task;
+    task.id = "conv-1";
     task.permissions = std::move(permissions);
-    conversation.active_task = std::move(task);
-    agent.conversations.push_back(std::move(conversation));
+    agent.tasks.push_back(std::move(task));
     std::vector<Agent> agents;
     agents.push_back(std::move(agent));
     service()->SetAgentsForTesting(std::move(agents));
@@ -126,8 +124,8 @@ class AgentNavigationThrottleBrowserTest
   }
 
   void StartTaskForExtension(const extensions::ExtensionId& extension_id,
-                             Agent::Conversation::Permissions permissions) {
-    Agent::Conversation::Task task;
+                             Agent::Permissions permissions) {
+    Agent::Task task;
     task.permissions = std::move(permissions);
     ASSERT_TRUE(service()->StartTask(extension_id, "conv-1", std::move(task)));
   }
@@ -252,7 +250,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   permissions.allowed_origins = {url::Origin::Create(allowed_url)};
   SetActiveTask(std::move(permissions));
@@ -277,7 +275,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   permissions.allowed_origins = {url::Origin::Create(redirect_url)};
   SetActiveTask(std::move(permissions));
@@ -300,7 +298,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   ASSERT_TRUE(
       web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(permissions));
 
@@ -312,7 +310,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   const GURL unlisted_url =
       embedded_test_server()->GetURL("unlisted.example", "/empty.html");
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(permissions));
   service()->SetAutoApprovePermissions(true);
@@ -331,7 +329,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   const GURL read_only_url =
       embedded_test_server()->GetURL("c.example", "/empty.html");
 
-  Agent::Conversation::Permissions write_permissions;
+  Agent::Permissions write_permissions;
   write_permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(write_permissions));
 
@@ -342,7 +340,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
                                        ui::PAGE_TRANSITION_FROM_ADDRESS_BAR)));
   EXPECT_TRUE(content::NavigateToURLFromRenderer(web_contents(), renderer_url));
 
-  Agent::Conversation::Permissions read_only_permissions;
+  Agent::Permissions read_only_permissions;
   read_only_permissions.allowed_read_tabs = {active_tab_handle()};
   SetActiveTask(std::move(read_only_permissions));
 
@@ -360,7 +358,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   permissions.allowed_origins = {url::Origin::Create(redirect_url),
                                  url::Origin::Create(target_url)};
@@ -387,7 +385,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   permissions.allowed_origins = {url::Origin::Create(error_url)};
   SetActiveTask(std::move(permissions));
@@ -440,7 +438,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   tabs::TabInterface* tab2 = browser()->tab_strip_model()->GetTabAtIndex(1);
   content::WebContents* tab2_contents = tab2->GetContents();
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {tab1->GetHandle(), tab2->GetHandle()};
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(agent->id(), std::move(permissions)));
@@ -485,7 +483,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
   tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {tab->GetHandle()};
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(agent->id(), std::move(permissions)));
@@ -552,7 +550,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   tabs::TabInterface* tab2 = browser()->tab_strip_model()->GetTabAtIndex(1);
   content::WebContents* tab2_contents = tab2->GetContents();
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {tab1->GetHandle(), tab2->GetHandle()};
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(agent->id(), std::move(permissions)));
@@ -616,7 +614,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
   tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {tab->GetHandle()};
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(agent->id(), std::move(permissions)));
@@ -671,7 +669,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(
       prefs, url::Origin::Create(always_disallowed_url)));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(permissions));
 
@@ -707,7 +705,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(permissions));
 
@@ -809,7 +807,7 @@ IN_PROC_BROWSER_TEST_F(
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(ext->id(), std::move(permissions)));
@@ -830,10 +828,8 @@ IN_PROC_BROWSER_TEST_F(
   // 4) Verify provenance recorded on the active task's permissions.
   const Agent* agent = service()->GetAgent(ext->id());
   ASSERT_NE(nullptr, agent);
-  ASSERT_EQ(1u, agent->conversations.size());
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  const Agent::Conversation::Permissions& task_perms =
-      agent->conversations[0].active_task->permissions;
+  ASSERT_EQ(1u, agent->tasks.size());
+  const Agent::Permissions& task_perms = agent->tasks[0].permissions;
   const url::Origin allow_origin = url::Origin::Create(allow_url);
   EXPECT_THAT(task_perms.allowed_origins, testing::ElementsAre(allow_origin));
   ASSERT_TRUE(task_perms.allowed_origin_sources.contains(allow_origin));
@@ -862,7 +858,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(
       prefs, url::Origin::Create(disallowed_target)));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(permissions));
 
@@ -902,7 +898,7 @@ IN_PROC_BROWSER_TEST_F(
       LoadAgentExtension("No Listener Agent");
   ASSERT_TRUE(no_listener_ext);
   {
-    Agent::Conversation::Permissions permissions;
+    Agent::Permissions permissions;
     permissions.allowed_write_tabs = {active_tab_handle()};
     ASSERT_NO_FATAL_FAILURE(
         StartTaskForExtension(no_listener_ext->id(), std::move(permissions)));
@@ -940,7 +936,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
 
   {
-    Agent::Conversation::Permissions permissions;
+    Agent::Permissions permissions;
     permissions.allowed_write_tabs = {active_tab_handle()};
     ASSERT_NO_FATAL_FAILURE(
         StartTaskForExtension(critic_ext->id(), std::move(permissions)));
@@ -1006,7 +1002,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
   tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {tab->GetHandle()};
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(ext->id(), std::move(permissions)));
@@ -1100,7 +1096,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   ASSERT_NO_FATAL_FAILURE(
       StartTaskForExtension(ext->id(), std::move(permissions)));
@@ -1136,7 +1132,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
       LoadAgentExtension("Headless No Listener");
   ASSERT_TRUE(no_listener_ext);
   {
-    Agent::Conversation::Permissions permissions;
+    Agent::Permissions permissions;
     permissions.allowed_origins.insert(url::Origin::Create(allowed_url));
     ASSERT_NO_FATAL_FAILURE(
         StartTaskForExtension(no_listener_ext->id(), std::move(permissions)));
@@ -1246,7 +1242,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   const extensions::Extension* ext = LoadAgentExtension("Adopt Redirect Agent");
   ASSERT_TRUE(ext);
   {
-    Agent::Conversation::Permissions permissions;
+    Agent::Permissions permissions;
     permissions.allowed_write_tabs = {tab_handle};
     permissions.allowed_origins = {url::Origin::Create(adopt_url),
                                    url::Origin::Create(allowed_url)};
@@ -1327,7 +1323,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   // Include disallowed origins in the task allowlist to confirm disallow lists
   // hard-fail before task allowlists or Chrome policy.
   {
-    Agent::Conversation::Permissions permissions;
+    Agent::Permissions permissions;
     permissions.allowed_origins = {
         url::Origin::Create(allowed_url),
         url::Origin::Create(policy_disallowed_url),
@@ -1454,7 +1450,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
       LoadAgentExtension("Headless WindowOpen Agent");
   ASSERT_TRUE(ext);
   {
-    Agent::Conversation::Permissions permissions;
+    Agent::Permissions permissions;
     permissions.allowed_origins = {url::Origin::Create(allowed_url)};
     ASSERT_NO_FATAL_FAILURE(
         StartTaskForExtension(ext->id(), std::move(permissions)));
@@ -1539,7 +1535,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleDisabledBrowserTest,
   const GURL blocked_url =
       embedded_test_server()->GetURL("blocked.example", "/empty.html");
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(permissions));
 
@@ -1558,7 +1554,7 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleDisabledBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
 
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {active_tab_handle()};
   SetActiveTask(std::move(permissions));
 

@@ -689,9 +689,6 @@ TEST_F(TabAlertControllerTest, AgentActivityUpdatesAlertController) {
   constexpr char kAgentId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   agents::AgentService agent_service(profile_.get());
   agents::Agent agent(kAgentId);
-  agents::Agent::Conversation conversation;
-  conversation.id = "c1";
-  agent.conversations.push_back(std::move(conversation));
   std::vector<agents::Agent> agents;
   agents.push_back(std::move(agent));
   agent_service.SetAgentsForTesting(std::move(agents));
@@ -704,7 +701,7 @@ TEST_F(TabAlertControllerTest, AgentActivityUpdatesAlertController) {
   EXPECT_FALSE(tab_alert_controller()->GetAlertToShow().has_value());
 
   // Active task transitions to kAgentWorking.
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.permissions.allowed_write_tabs = {handle};
   ASSERT_TRUE(agent_service.StartTask(kAgentId, "c1", task));
   EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentWorking);

@@ -17,10 +17,9 @@
 namespace agents {
 namespace {
 
-Agent CreateAgent(const char* extension_id,
-                  std::vector<Agent::Conversation> conversations) {
+Agent CreateAgent(const char* extension_id, std::vector<Agent::Task> tasks) {
   Agent agent(extension_id);
-  agent.conversations = std::move(conversations);
+  agent.tasks = std::move(tasks);
   return agent;
 }
 
@@ -86,12 +85,11 @@ TEST(AgentConversationSummaryTest, CountsDeliveredNotificationsAcrossAgents) {
 }
 
 TEST(AgentConversationSummaryTest, IgnoresActiveTasksWithoutNotifications) {
-  Agent::Conversation task_entry;
-  task_entry.id = "task-1";
-  task_entry.active_task.emplace();
+  Agent::Task task;
+  task.id = "task-1";
   std::vector<Agent> agents;
   agents.push_back(
-      CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(task_entry)}));
+      CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(task)}));
   EXPECT_TRUE(SummarizeConversations(agents, nullptr).IsEmpty());
 }
 

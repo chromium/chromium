@@ -29,9 +29,6 @@ class AgentTabControllerTest : public testing::Test {
  protected:
   void SetUpAgentWithConversation(AgentService& service) {
     Agent agent(kExtensionId);
-    Agent::Conversation conversation;
-    conversation.id = "c1";
-    agent.conversations.push_back(std::move(conversation));
     std::vector<Agent> agents;
     agents.push_back(std::move(agent));
     service.SetAgentsForTesting(std::move(agents));
@@ -70,7 +67,7 @@ TEST_F(AgentTabControllerTest, TracksActivityStateTransitions) {
 
   // Unrelated tab activity does not notify.
   EXPECT_CALL(callback, Run(testing::_)).Times(0);
-  Agent::Conversation::Task other_task;
+  Agent::Task other_task;
   other_task.permissions.allowed_write_tabs = {tabs::TabHandle(99)};
   ASSERT_TRUE(service.StartTask(kExtensionId, "c1", other_task));
   EXPECT_EQ(TabActivityState::kIdle, controller.activity_state());
@@ -78,7 +75,7 @@ TEST_F(AgentTabControllerTest, TracksActivityStateTransitions) {
 
   // Adding this tab to allowed_write_tabs transitions to kWorking.
   EXPECT_CALL(callback, Run(TabActivityState::kWorking));
-  Agent::Conversation::Permissions permissions;
+  Agent::Permissions permissions;
   permissions.allowed_write_tabs = {handle};
   ASSERT_TRUE(service.UpdateTaskPermissions(kExtensionId, "c1", permissions));
   EXPECT_EQ(TabActivityState::kWorking, controller.activity_state());
@@ -127,7 +124,7 @@ TEST_F(AgentTabControllerTest, InitializesFromExistingActiveTask) {
 
   tabs::MockTabInterface tab;
   const tabs::TabHandle handle = tab.GetHandle();
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {handle};
   ASSERT_TRUE(service.StartTask(kExtensionId, "c1", task));
 
@@ -150,7 +147,7 @@ TEST_F(AgentTabControllerTest, NotifiesOnIconChangeAndDoneStateTransitions) {
   auto info_sub =
       controller.RegisterIndicatorInfoChangedCallback(info_cb.Get());
 
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.permissions.allowed_write_tabs = {handle};
   EXPECT_CALL(state_cb, Run(TabActivityState::kWorking));
   EXPECT_CALL(info_cb, Run(testing::Field(&TabIndicatorInfo::state,

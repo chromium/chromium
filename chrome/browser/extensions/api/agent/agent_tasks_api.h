@@ -74,13 +74,12 @@ class AgentTasksStartTaskFunction : public ExtensionFunction {
   bool ShouldKeepWorkerAliveIndefinitely() override;
   ResponseAction Run() override;
 
-  void OnPermissionDecision(
-      std::string task_id,
-      std::u16string title,
-      std::u16string description,
-      agents::Agent::Conversation::Permissions requested,
-      agents::Agent::Conversation::Permissions implicit_permissions,
-      agents::AgentTaskPermissionResult result);
+  void OnPermissionDecision(std::string task_id,
+                            std::u16string title,
+                            std::u16string description,
+                            agents::Agent::Permissions requested,
+                            agents::Agent::Permissions implicit_permissions,
+                            agents::AgentTaskPermissionResult result);
 };
 
 // Implements `chrome.agent.tasks.setTaskPermissions()`.
@@ -99,12 +98,11 @@ class AgentTasksSetTaskPermissionsFunction : public ExtensionFunction {
   bool ShouldKeepWorkerAliveIndefinitely() override;
   ResponseAction Run() override;
 
-  void OnPermissionDecision(
-      std::string task_id,
-      agents::Agent::Conversation::Permissions remove_perms,
-      agents::Agent::Conversation::Permissions requested_add,
-      agents::Agent::Conversation::Permissions implicit_add,
-      agents::AgentTaskPermissionResult result);
+  void OnPermissionDecision(std::string task_id,
+                            agents::Agent::Permissions remove_perms,
+                            agents::Agent::Permissions requested_add,
+                            agents::Agent::Permissions implicit_add,
+                            agents::AgentTaskPermissionResult result);
 };
 
 // Implements `chrome.agent.tasks.queryTaskPermissions()`.

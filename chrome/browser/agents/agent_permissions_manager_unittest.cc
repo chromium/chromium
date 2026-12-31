@@ -44,13 +44,13 @@ AgentPermissionsManager::RequestAccessCallback MakeTrackedCallback(
 
 class AgentPermissionsManagerTest : public testing::Test {
  protected:
-  const Agent::Conversation* FindConversation(std::string_view id) const {
-    auto it = std::ranges::find(conversations_, id, &Agent::Conversation::id);
-    return it == conversations_.end() ? nullptr : &*it;
+  const Agent::Task* FindTask(std::string_view id) const {
+    auto it = std::ranges::find(tasks_, id, &Agent::Task::id);
+    return it == tasks_.end() ? nullptr : &*it;
   }
 
-  AgentPermissionsManager::ConversationLookup MakeLookup() {
-    return base::BindRepeating(&AgentPermissionsManagerTest::FindConversation,
+  AgentPermissionsManager::TaskLookup MakeLookup() {
+    return base::BindRepeating(&AgentPermissionsManagerTest::FindTask,
                                base::Unretained(this));
   }
 
@@ -74,14 +74,10 @@ class AgentPermissionsManagerTest : public testing::Test {
                                base::Unretained(this));
   }
 
-  Agent::Conversation& AddConversation(std::string id) {
-    Agent::Conversation conversation;
-    conversation.id = std::move(id);
-    return conversations_.emplace_back(std::move(conversation));
-  }
-
-  Agent::Conversation::Task& AddConversationWithTask(std::string id) {
-    return AddConversation(std::move(id)).active_task.emplace();
+  Agent::Task& AddConversationWithTask(std::string id) {
+    Agent::Task task;
+    task.id = std::move(id);
+    return tasks_.emplace_back(std::move(task));
   }
 
   void RegisterAndAttach(std::string_view session_id,
@@ -98,7 +94,7 @@ class AgentPermissionsManagerTest : public testing::Test {
   }
 
   base::test::TaskEnvironment task_environment_;
-  std::vector<Agent::Conversation> conversations_;
+  std::vector<Agent::Task> tasks_;
   base::flat_map<std::string, NavigableInfo> navigables_;
   base::flat_set<tabs::TabHandle> paused_tabs_;
   AgentPermissionsManager manager_{MakeLookup(), MakePausedLookup()};
@@ -120,8 +116,8 @@ TEST_F(AgentPermissionsManagerTest, RegisterSessionRejectsEmptyAndDuplicate) {
   EXPECT_FALSE(manager_.RegisterSession(""));
   EXPECT_EQ(manager_.GetGrantedAccessForTesting(""), std::nullopt);
 
-  AddConversation("conv-1");
-  AddConversation("conv-2");
+  AddConversationWithTask("conv-1");
+  AddConversationWithTask("conv-2");
   ASSERT_TRUE(manager_.RegisterSession("session-1"));
   ASSERT_TRUE(manager_.AttachSession("session-1", "conv-1"));
 
@@ -139,8 +135,8 @@ TEST_F(AgentPermissionsManagerTest, RegisterSessionRejectsEmptyAndDuplicate) {
 // conversation, allows multiple sessions to attach to the same conversation,
 // and allows attaching each session at most once until unregistered.
 TEST_F(AgentPermissionsManagerTest, AttachSession) {
-  AddConversation("conv-1");
-  AddConversation("conv-2");
+  AddConversationWithTask("conv-1");
+  AddConversationWithTask("conv-2");
 
   EXPECT_FALSE(manager_.AttachSession("missing-session", "conv-1"));
 
@@ -159,9 +155,9 @@ TEST_F(AgentPermissionsManagerTest, AttachSession) {
   EXPECT_TRUE(manager_.AttachSession("session-1", "conv-2"));
 }
 
-// A session needs an attached conversation with an active task to get access.
+// A session needs an attached active task to get access.
 TEST_F(AgentPermissionsManagerTest, RefusesSessionWithoutActiveTask) {
-  AddConversation("conv-1");
+  AddConversationWithTask("conv-1");
   navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
   const NavigableAccessLevels requested = {{"nav-1", TabAccessLevel::kRead}};
 
@@ -175,6 +171,7 @@ TEST_F(AgentPermissionsManagerTest, RefusesSessionWithoutActiveTask) {
   EXPECT_TRUE(result.reason.has_value());
 
   RegisterAndAttach("attached", "conv-1");
+  tasks_.clear();
   EXPECT_FALSE(RequestAccess("attached", requested).approved);
   EXPECT_EQ(manager_.GetGrantedAccessForTesting("attached"),
             NavigableAccessLevels());
@@ -182,7 +179,7 @@ TEST_F(AgentPermissionsManagerTest, RefusesSessionWithoutActiveTask) {
 
 // A read tab allows `kRead` only, and a write tab allows both levels.
 TEST_F(AgentPermissionsManagerTest, ApprovesLevelsThatTaskAllows) {
-  Agent::Conversation::Task& task = AddConversationWithTask("conv-1");
+  Agent::Task& task = AddConversationWithTask("conv-1");
   task.permissions.allowed_read_tabs = {tabs::TabHandle(1)};
   task.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
   navigables_["read-nav"] = {.tab = tabs::TabHandle(1)};
@@ -210,7 +207,7 @@ TEST_F(AgentPermissionsManagerTest, ApprovesLevelsThatTaskAllows) {
 
 // A request is approved or refused as a whole.
 TEST_F(AgentPermissionsManagerTest, RefusesWholeRequest) {
-  Agent::Conversation::Task& task = AddConversationWithTask("conv-1");
+  Agent::Task& task = AddConversationWithTask("conv-1");
   task.permissions.allowed_read_tabs = {tabs::TabHandle(1)};
   task.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
   navigables_["read-nav"] = {.tab = tabs::TabHandle(1)};
@@ -321,7 +318,7 @@ TEST_F(AgentPermissionsManagerTest,
 // not updated for any navigable.
 TEST_F(AgentPermissionsManagerTest,
        PartialRevocationBeforeReplyLeavesGrantedAccessEmpty) {
-  Agent::Conversation::Task& task = AddConversationWithTask("conv-1");
+  Agent::Task& task = AddConversationWithTask("conv-1");
   task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};
   task.permissions.allowed_read_tabs = {tabs::TabHandle(2)};
   navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
@@ -372,7 +369,7 @@ TEST_F(AgentPermissionsManagerTest, PauseActuationEnforcesAndLowersAccess) {
   const tabs::TabHandle kReadOnlyTab(3);
   const tabs::TabHandle kUnpausedTab(4);
 
-  Agent::Conversation::Task& task = AddConversationWithTask("conv-1");
+  Agent::Task& task = AddConversationWithTask("conv-1");
   task.permissions.allowed_write_tabs = {kWriteOnlyTab, kWriteAndReadTab,
                                          kUnpausedTab};
   task.permissions.allowed_read_tabs = {kWriteAndReadTab, kReadOnlyTab};
@@ -567,8 +564,7 @@ TEST_F(AgentPermissionsManagerTest, ReconcileSessionsRevokesGrants) {
       RequestAccess("session-2", {{"nav-3", TabAccessLevel::kWrite}}).approved);
 
   // Reconciling with unchanged or expanded permissions does not notify.
-  conversations_[0].active_task->permissions.allowed_read_tabs = {
-      tabs::TabHandle(1)};
+  tasks_[0].permissions.allowed_read_tabs = {tabs::TabHandle(1)};
   manager_.ReconcileSessions("conv-1", "unchanged");
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(changes1.empty());
@@ -576,9 +572,8 @@ TEST_F(AgentPermissionsManagerTest, ReconcileSessionsRevokesGrants) {
 
   // Downgrade tab 1 to read-only and remove tab 2 completely. Granted access
   // updates immediately while the listener runs asynchronously.
-  conversations_[0].active_task->permissions.allowed_write_tabs.clear();
-  conversations_[0].active_task->permissions.allowed_read_tabs = {
-      tabs::TabHandle(1)};
+  tasks_[0].permissions.allowed_write_tabs.clear();
+  tasks_[0].permissions.allowed_read_tabs = {tabs::TabHandle(1)};
   manager_.ReconcileSessions("conv-1", "Task permissions changed.");
   EXPECT_TRUE(changes1.empty());
   EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
@@ -597,7 +592,7 @@ TEST_F(AgentPermissionsManagerTest, ReconcileSessionsRevokesGrants) {
   base::test::TestFuture<RequestAccessResult> inflight_future;
   manager_.RequestAccess("session-1", {{"nav-1", TabAccessLevel::kRead}},
                          inflight_future.GetCallback());
-  conversations_[0].active_task.reset();
+  tasks_.clear();
   manager_.ReconcileSessions("conv-1", "The task stopped.");
   EXPECT_EQ(changes1.size(), 1u);
   EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
@@ -649,7 +644,7 @@ TEST_F(AgentPermissionsManagerTest,
   manager_.SetOnAccessChanged("session-3",
                               base::BindRepeating(record, &session3_notified));
 
-  conversations_[0].active_task.reset();
+  tasks_.clear();
   manager_.ReconcileSessions(std::nullopt, "The conversation ended.");
   // Listeners are not invoked synchronously.
   EXPECT_FALSE(session1_notified);
@@ -666,11 +661,11 @@ TEST_F(AgentPermissionsManagerTest,
   EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-2"), std::nullopt);
 }
 
-// `DetachSessionsForConversation()` permanently detaches sessions bound to the
+// `DetachSessionsForTask()` permanently detaches sessions bound to the
 // target conversation, revokes their grants asynchronously, rejects
 // re-attachment, and prevents regaining access if the conversation ID starts a
 // new task later.
-TEST_F(AgentPermissionsManagerTest, DetachSessionsForConversation) {
+TEST_F(AgentPermissionsManagerTest, DetachSessionsForTask) {
   AddConversationWithTask("task-1").permissions.allowed_write_tabs = {
       tabs::TabHandle(1)};
   AddConversationWithTask("task-2").permissions.allowed_write_tabs = {
@@ -704,7 +699,7 @@ TEST_F(AgentPermissionsManagerTest, DetachSessionsForConversation) {
                              std::optional<std::string>) { *called = true; },
                           &session2_notified));
 
-  manager_.DetachSessionsForConversation("task-1", "The task stopped.");
+  manager_.DetachSessionsForTask("task-1", "The task stopped.");
   EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
             NavigableAccessLevels());
   task_environment_.RunUntilIdle();
@@ -731,7 +726,7 @@ TEST_F(AgentPermissionsManagerTest, DetachSessionsForConversation) {
 TEST(AgentPermissionsManagerDeathTest,
      RequestAccessForUnregisteredSessionCrashes) {
   AgentPermissionsManager manager(base::BindRepeating(
-      [](std::string_view) -> const Agent::Conversation* { return nullptr; }));
+      [](std::string_view) -> const Agent::Task* { return nullptr; }));
   constexpr char kSessionId[] = "session-1";
   ASSERT_TRUE(manager.RegisterSession(kSessionId));
   manager.UnregisterSession(kSessionId);

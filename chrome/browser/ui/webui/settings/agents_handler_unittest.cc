@@ -232,9 +232,8 @@ TEST_F(AgentsHandlerTest, AgentsChangedNotifiesPageAndDeduplicatesUpdates) {
   EXPECT_FALSE(result[0]->icon_url.has_value());
 
   // Unrelated task updates do not trigger redundant notifications.
-  ASSERT_TRUE(
-      GetAgentService()->StartTask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "task-1",
-                                   agents::Agent::Conversation::Task()));
+  ASSERT_TRUE(GetAgentService()->StartTask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                           "task-1", agents::Agent::Task()));
   mock_page().FlushForTesting();
 
   // Loading an icon on an existing agent (same id and title) triggers a
@@ -253,9 +252,8 @@ TEST_F(AgentsHandlerTest, AgentsChangedNotifiesPageAndDeduplicatesUpdates) {
 
   // Unrelated task updates after an image icon is loaded also do not trigger
   // redundant notifications (confirming `icon_generation_id` stays stable).
-  ASSERT_TRUE(
-      GetAgentService()->StartTask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "task-2",
-                                   agents::Agent::Conversation::Task()));
+  ASSERT_TRUE(GetAgentService()->StartTask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                           "task-2", agents::Agent::Task()));
   mock_page().FlushForTesting();
 }
 

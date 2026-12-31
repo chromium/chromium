@@ -3980,9 +3980,6 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
   constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   agents::Agent agent(kExtensionId);
   agent.title = u"Test Agent";
-  agents::Agent::Conversation conversation;
-  conversation.id = "c1";
-  agent.conversations.push_back(std::move(conversation));
   service->SetAgentsForTesting({std::move(agent)});
 
   const tabs::TabHandle target_handle =
@@ -3990,7 +3987,7 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
   browser()->GetProfile()->GetPrefs()->SetInteger(
       agents::prefs::kAgentsTabIndicatorStyle,
       static_cast<int>(agents::prefs::TabIndicatorStyle::kAroundTab));
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.title = u"Task";
   task.permissions.allowed_read_tabs = {target_handle};
   ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(task)));

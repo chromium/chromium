@@ -271,7 +271,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
                                 test_case.args_js));
     const Agent* agent = service->GetAgent(extension->id());
     ASSERT_NE(nullptr, agent);
-    EXPECT_THAT(agent->conversations, IsEmpty());
+    EXPECT_THAT(agent->tasks, IsEmpty());
   }
 
   EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.startTask",
@@ -283,23 +283,20 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
 
   const Agent* agent = service->GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  auto find_conv = [&](std::string_view id) -> const Agent::Conversation* {
-    auto it =
-        std::ranges::find(agent->conversations, id, &Agent::Conversation::id);
-    return it == agent->conversations.end() ? nullptr : &*it;
+  auto find_conv = [&](std::string_view id) -> const Agent::Task* {
+    auto it = std::ranges::find(agent->tasks, id, &Agent::Task::id);
+    return it == agent->tasks.end() ? nullptr : &*it;
   };
 
-  const Agent::Conversation* draft = find_conv("draft");
+  const Agent::Task* draft = find_conv("draft");
   ASSERT_NE(nullptr, draft);
-  ASSERT_TRUE(draft->active_task.has_value());
-  EXPECT_EQ(u"Draft reply", draft->active_task->title);
-  EXPECT_EQ(u"Broken \u202edesc\u202c", draft->active_task->description);
+  EXPECT_EQ(u"Draft reply", draft->title);
+  EXPECT_EQ(u"Broken \u202edesc\u202c", draft->description);
 
-  const Agent::Conversation* broken = find_conv("broken");
+  const Agent::Task* broken = find_conv("broken");
   ASSERT_NE(nullptr, broken);
-  ASSERT_TRUE(broken->active_task.has_value());
-  EXPECT_EQ(u"Broken \u202etask\u202c", broken->active_task->title);
-  EXPECT_EQ(u"Two lines", broken->active_task->description);
+  EXPECT_EQ(u"Broken \u202etask\u202c", broken->title);
+  EXPECT_EQ(u"Two lines", broken->description);
 }
 
 // Tests that `chrome.agent.tasks.startTask()` and `setTaskPermissions()` reject
@@ -387,7 +384,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
                                 test_case.args_js));
     const Agent* agent = service->GetAgent(extension->id());
     ASSERT_NE(nullptr, agent);
-    EXPECT_THAT(agent->conversations, IsEmpty());
+    EXPECT_THAT(agent->tasks, IsEmpty());
   }
 
   EXPECT_EQ("ok",
@@ -426,11 +423,9 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
                                 test_case.args_js));
     const Agent* agent = service->GetAgent(extension->id());
     ASSERT_NE(nullptr, agent);
-    ASSERT_EQ(1u, agent->conversations.size());
-    ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-    EXPECT_THAT(
-        agent->conversations[0].active_task->permissions.allowed_origins,
-        ElementsAre(url::Origin::Create(GURL("https://example.com"))));
+    ASSERT_EQ(1u, agent->tasks.size());
+    EXPECT_THAT(agent->tasks[0].permissions.allowed_origins,
+                ElementsAre(url::Origin::Create(GURL("https://example.com"))));
   }
 }
 
@@ -503,7 +498,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
 
   // Record user-granted permissions on tab1 (read), tab2 (write), and an
   // origin.
-  Agent::Conversation::Permissions granted;
+  Agent::Permissions granted;
   granted.allowed_read_tabs.insert(tab1.handle);
   granted.allowed_write_tabs.insert(tab2.handle);
   granted.allowed_origins.insert(
@@ -1957,7 +1952,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentHeadlessTabsLifecycleAndIsolation) {
   }
   const Agent* agent = service->GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  EXPECT_TRUE(agent->conversations.empty());
+  EXPECT_TRUE(agent->tasks.empty());
   EXPECT_EQ("Headless tab not found.",
             CallAgentFunction(extension->id(), "headlessTabs.get",
                               base::NumberToString(second_id)));
@@ -2236,7 +2231,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
   const Agent* agent = service->GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
   EXPECT_EQ(Agent::Status::kIdle, agent->GetStatus());
-  EXPECT_TRUE(agent->conversations.empty());
+  EXPECT_TRUE(agent->tasks.empty());
   EXPECT_FALSE(permissions_manager->AttachSession("v4-session-1", "t1"));
 
   // Extension-initiated stopTask() also works and ends a task cleanly.

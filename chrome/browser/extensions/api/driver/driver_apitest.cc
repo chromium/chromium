@@ -637,7 +637,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
 
   // Include the incognito and DevTools tab handles in the task so a denial for
   // their navigables proves the resolver rejected them.
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.permissions.allowed_read_tabs = {
       tabs::TabInterface::GetFromContents(tab)->GetHandle(),
       tabs::TabInterface::GetFromContents(otr_tab)->GetHandle(),
@@ -794,7 +794,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
       service->GetPermissionsManager(extension->id());
   ASSERT_TRUE(permissions);
 
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.permissions.allowed_read_tabs = {
       tabs::TabInterface::GetFromContents(tab)->GetHandle(),
   };
@@ -875,7 +875,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, GatesBidiNavigateByTaskOrigins) {
   agents::AgentService* service =
       agents::AgentServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.permissions.allowed_write_tabs = {
       tabs::TabInterface::GetFromContents(tab)->GetHandle()};
   task.permissions.allowed_origins = {url::Origin::Create(allowed_url)};
@@ -978,7 +978,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
 
   const tabs::TabHandle tab_handle =
       tabs::TabInterface::GetFromContents(tab)->GetHandle();
-  agents::Agent::Conversation::Task task;
+  agents::Agent::Task task;
   task.permissions.allowed_write_tabs = {tab_handle};
   ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", task));
   ASSERT_TRUE(permissions->AttachSession(session_id, "conv-1"));
@@ -1006,7 +1006,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
 
   // Downgrade the task to read-only: the write grant is revoked and the
   // extension receives `goog:session.changed` with only the read grant left.
-  agents::Agent::Conversation::Permissions read_only;
+  agents::Agent::Permissions read_only;
   read_only.allowed_read_tabs = {tab_handle};
   ASSERT_TRUE(
       service->UpdateTaskPermissions(extension->id(), "conv-1", read_only));

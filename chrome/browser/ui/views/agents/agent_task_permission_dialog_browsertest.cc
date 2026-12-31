@@ -263,13 +263,11 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
 
   const Agent* agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  ASSERT_EQ(1u, agent->conversations.size());
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_EQ(u"Book flight", agent->conversations[0].active_task->title);
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      ElementsAre(tab_handle));
-  EXPECT_THAT(agent->conversations[0].active_task->permissions.allowed_origins,
+  ASSERT_EQ(1u, agent->tasks.size());
+  EXPECT_EQ(u"Book flight", agent->tasks[0].title);
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_write_tabs,
+              ElementsAre(tab_handle));
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_origins,
               ElementsAre(url::Origin::Create(GURL("https://example.com"))));
 }
 
@@ -312,7 +310,7 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
 
   const Agent* agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  EXPECT_TRUE(agent->conversations.empty());
+  EXPECT_TRUE(agent->tasks.empty());
 }
 
 IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
@@ -360,10 +358,8 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
 
   const Agent* agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      ElementsAre(tab1_handle));
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_write_tabs,
+              ElementsAre(tab1_handle));
 
   // Allowing applies the add/remove delta.
   {
@@ -383,13 +379,9 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
 
   agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      ElementsAre(tab2_handle));
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_read_tabs,
-      IsEmpty());
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_write_tabs,
+              ElementsAre(tab2_handle));
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_read_tabs, IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
@@ -430,14 +422,10 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
 
   const Agent* agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  ASSERT_EQ(1u, agent->conversations.size());
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      IsEmpty());
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_read_tabs,
-      ElementsAre(tab_handle));
+  ASSERT_EQ(1u, agent->tasks.size());
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_read_tabs,
+              ElementsAre(tab_handle));
 }
 
 IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
@@ -475,14 +463,10 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
 
   const Agent* agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  ASSERT_EQ(1u, agent->conversations.size());
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      IsEmpty());
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_read_tabs,
-      ElementsAre(tab_handle));
+  ASSERT_EQ(1u, agent->tasks.size());
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_read_tabs,
+              ElementsAre(tab_handle));
 }
 
 IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
@@ -514,10 +498,9 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
 
   const Agent* agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
-  ASSERT_EQ(1u, agent->conversations.size());
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_EQ(u"Book flight", agent->conversations[0].active_task->title);
-  EXPECT_TRUE(agent->conversations[0].active_task->permissions.IsEmpty());
+  ASSERT_EQ(1u, agent->tasks.size());
+  EXPECT_EQ(u"Book flight", agent->tasks[0].title);
+  EXPECT_TRUE(agent->tasks[0].permissions.IsEmpty());
 
   // Adding origins alone never prompts in v4.
   EXPECT_EQ("ok",
@@ -525,7 +508,7 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
                 extension->id(), "tasks.setTaskPermissions",
                 "'c1', {add: {allowedOrigins: ['https://example.com']}}"));
   EXPECT_FALSE(prompt_called);
-  EXPECT_THAT(agent->conversations[0].active_task->permissions.allowed_origins,
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_origins,
               ElementsAre(url::Origin::Create(GURL("https://example.com"))));
 
   // Adding a tab still prompts.
@@ -534,9 +517,8 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
                       base::StringPrintf(
                           "'c1', {add: {allowedWriteTabs: [%d]}}", tab_id)));
   EXPECT_TRUE(prompt_called);
-  EXPECT_THAT(
-      agent->conversations[0].active_task->permissions.allowed_write_tabs,
-      ElementsAre(tab_handle));
+  EXPECT_THAT(agent->tasks[0].permissions.allowed_write_tabs,
+              ElementsAre(tab_handle));
 
   // Removing permissions via setTaskPermissions auto-approves without
   // prompting.
@@ -548,7 +530,7 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
                                    "allowedOrigins: ['https://example.com']}}",
                                    tab_id)));
   EXPECT_FALSE(prompt_called);
-  EXPECT_TRUE(agent->conversations[0].active_task->permissions.IsEmpty());
+  EXPECT_TRUE(agent->tasks[0].permissions.IsEmpty());
 }
 
 class AgentSidePanelPermissionBrowserTest
@@ -640,16 +622,16 @@ class AgentSidePanelPermissionBrowserTest
                              "'c1', " + delta_js);
   }
 
-  std::optional<Agent::Conversation::Task> ActiveTask(
+  std::optional<Agent::Task> ActiveTask(
       const extensions::ExtensionId& id,
       std::string_view conversation_id = "c1") {
     const Agent* agent = GetAgent(id);
     if (!agent) {
       return std::nullopt;
     }
-    for (const Agent::Conversation& conversation : agent->conversations) {
-      if (conversation.id == conversation_id) {
-        return conversation.active_task;
+    for (const Agent::Task& task : agent->tasks) {
+      if (task.id == conversation_id) {
+        return task;
       }
     }
     return std::nullopt;
@@ -1093,7 +1075,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
         EXPECT_THAT(request.read_tabs, IsEmpty());
         EXPECT_THAT(request.allowed_origins, IsEmpty());
 
-        Agent::Conversation::Permissions narrowed;
+        Agent::Permissions narrowed;
         narrowed.allowed_write_tabs = {tab3_handle};
         narrowed.allowed_read_tabs = {tab2_handle};
         narrowed.allowed_origins = {origin_b};
@@ -1697,8 +1679,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
     // them while the active task still records `orig-b` as a `kAgent` fast-path
     // entry.
     EXPECT_THAT(snap->allowed_origins, IsEmpty());
-    std::optional<Agent::Conversation::Task> task =
-        ActiveTask(agent->id(), "v4-t1");
+    std::optional<Agent::Task> task = ActiveTask(agent->id(), "v4-t1");
     ASSERT_TRUE(task.has_value());
     EXPECT_THAT(task->permissions.allowed_origins,
                 testing::UnorderedElementsAre(
@@ -1708,7 +1689,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
     // Restore tab1 and orig-a.example (tab1's persisted grant from step 2
     // remains) so step 4 can test concurrent revocation while prompting for
     // tab2 and tab3.
-    Agent::Conversation::Permissions restored;
+    Agent::Permissions restored;
     restored.allowed_write_tabs.insert(tab1->GetHandle());
     restored.allowed_origins.insert(
         url::Origin::Create(GURL("https://orig-a.example")));
@@ -1727,7 +1708,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
                                        AgentTaskPermissionCallback callback) {
           // Simulate user revoking tab1 and self-critic granting critic.example
           // while the dialog is open.
-          Agent::Conversation::Permissions revoked;
+          Agent::Permissions revoked;
           revoked.allowed_origins.insert(
               url::Origin::Create(GURL("https://orig-a.example")));
           ASSERT_TRUE(service->UpdateTaskPermissions(agent->id(), "v4-t1",
@@ -1769,8 +1750,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
     EXPECT_THAT(
         snap->allowed_origins,
         ElementsAre(url::Origin::Create(GURL("https://orig-a.example"))));
-    std::optional<Agent::Conversation::Task> task =
-        ActiveTask(agent->id(), "v4-t1");
+    std::optional<Agent::Task> task = ActiveTask(agent->id(), "v4-t1");
     ASSERT_TRUE(task.has_value());
     EXPECT_THAT(task->permissions.allowed_origins,
                 testing::UnorderedElementsAre(
@@ -1806,10 +1786,9 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
     EXPECT_THAT(
         snap->allowed_origins,
         ElementsAre(url::Origin::Create(GURL("https://orig-a.example"))));
-    std::optional<Agent::Conversation::Task> task =
-        ActiveTask(agent->id(), "v4-t1");
+    std::optional<Agent::Task> task = ActiveTask(agent->id(), "v4-t1");
     ASSERT_TRUE(task.has_value());
-    const Agent::Conversation::Permissions& perms = task->permissions;
+    const Agent::Permissions& perms = task->permissions;
     const url::Origin orig_a =
         url::Origin::Create(GURL("https://orig-a.example"));
     const url::Origin critic =

@@ -171,10 +171,9 @@ bool IsTabImplicitlyAuthorized(const Profile* profile,
   return is_http_or_https;
 }
 
-bool IsTabAlreadyGranted(
-    const agents::Agent::Conversation::Permissions& existing,
-    tabs::TabHandle handle,
-    bool require_write) {
+bool IsTabAlreadyGranted(const agents::Agent::Permissions& existing,
+                         tabs::TabHandle handle,
+                         bool require_write) {
   const bool granted =
       existing.allowed_write_tabs.contains(handle) ||
       (!require_write && existing.allowed_read_tabs.contains(handle));
@@ -297,21 +296,18 @@ base::expected<url::Origin, std::string> ParseOrigin(std::string_view input) {
   return origin;
 }
 
-const agents::Agent::Conversation* FindConversation(
-    const agents::Agent& agent,
-    std::string_view conversation_id) {
-  auto it = std::ranges::find(agent.conversations, conversation_id,
-                              &agents::Agent::Conversation::id);
-  return it == agent.conversations.end() ? nullptr : &*it;
+const agents::Agent::Task* FindTask(const agents::Agent& agent,
+                                    std::string_view task_id) {
+  auto it = std::ranges::find(agent.tasks, task_id, &agents::Agent::Task::id);
+  return it == agent.tasks.end() ? nullptr : &*it;
 }
 
-bool IsTabAuthorizedWithoutPrompt(
-    const Profile* profile,
-    agents::AgentService& service,
-    const ExtensionId& extension_id,
-    const agents::Agent::Conversation::Permissions& existing,
-    tabs::TabHandle handle,
-    bool require_write) {
+bool IsTabAuthorizedWithoutPrompt(const Profile* profile,
+                                  agents::AgentService& service,
+                                  const ExtensionId& extension_id,
+                                  const agents::Agent::Permissions& existing,
+                                  tabs::TabHandle handle,
+                                  bool require_write) {
   return IsTabAlreadyGranted(existing, handle, require_write) ||
          service.HasPersistedTabPermission(extension_id, handle,
                                            require_write) ||
@@ -406,7 +402,7 @@ agents::AgentTaskPermissionRequest BuildPermissionRequest(
     const agents::Agent& agent,
     std::u16string_view task_title,
     std::u16string_view task_description,
-    const agents::Agent::Conversation::Permissions& permissions) {
+    const agents::Agent::Permissions& permissions) {
   agents::AgentTaskPermissionRequest request;
 #if !BUILDFLAG(IS_ANDROID)
   request.agent_title = agent.title;

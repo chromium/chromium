@@ -70,25 +70,21 @@ AgentSharedTabEntry BuildTabEntry(tabs::TabHandle handle,
   return entry;
 }
 
-bool CollectFromConversation(
-    const Agent::Conversation& conversation,
+bool CollectFromTask(
+    const Agent::Task& task,
     const base::flat_set<tabs::TabHandle>& excluded_tabs,
     base::flat_map<tabs::TabHandle, std::pair<std::vector<std::string>, bool>>&
         merged) {
-  if (!conversation.active_task) {
-    return false;
-  }
-  const Agent::Conversation::Permissions& permissions =
-      conversation.active_task->permissions;
+  const Agent::Permissions& permissions = task.permissions;
   bool contributed = false;
   auto record = [&](tabs::TabHandle handle, bool is_write) {
     if (excluded_tabs.contains(handle) || !handle.Get()) {
       return;
     }
     contributed = true;
-    auto& [conv_ids, can_write] = merged[handle];
-    if (!std::ranges::contains(conv_ids, conversation.id)) {
-      conv_ids.push_back(conversation.id);
+    auto& [task_ids, can_write] = merged[handle];
+    if (!std::ranges::contains(task_ids, task.id)) {
+      task_ids.push_back(task.id);
     }
     can_write |= is_write;
   };
@@ -135,29 +131,26 @@ AgentSharedTabsSnapshot CollectSharedTabs(
       merged;
 
   if (active_conversation_id) {
-    auto it = std::ranges::find(agent.conversations, *active_conversation_id,
-                                &Agent::Conversation::id);
-    if (it != agent.conversations.end()) {
-      if (it->active_task) {
-        snapshot.conversation_title = base::CollapseWhitespace(
-            it->active_task->title, /*trim_sequences_with_line_breaks=*/false);
-      }
-      CollectFromConversation(*it, excluded_tabs, merged);
+    auto it = std::ranges::find(agent.tasks, *active_conversation_id,
+                                &Agent::Task::id);
+    if (it != agent.tasks.end()) {
+      snapshot.conversation_title = base::CollapseWhitespace(
+          it->title, /*trim_sequences_with_line_breaks=*/false);
+      CollectFromTask(*it, excluded_tabs, merged);
     }
   } else {
-    // Fallback to the union across all conversations with an active task.
-    const Agent::Conversation* sole_contributing = nullptr;
+    // Fallback to the union across all active tasks.
+    const Agent::Task* sole_contributing = nullptr;
     size_t contributing_count = 0;
-    for (const Agent::Conversation& conversation : agent.conversations) {
-      if (CollectFromConversation(conversation, excluded_tabs, merged)) {
-        sole_contributing = &conversation;
+    for (const Agent::Task& task : agent.tasks) {
+      if (CollectFromTask(task, excluded_tabs, merged)) {
+        sole_contributing = &task;
         ++contributing_count;
       }
     }
-    if (contributing_count == 1 && sole_contributing &&
-        sole_contributing->active_task) {
+    if (contributing_count == 1 && sole_contributing) {
       snapshot.conversation_title =
-          base::CollapseWhitespace(sole_contributing->active_task->title,
+          base::CollapseWhitespace(sole_contributing->title,
                                    /*trim_sequences_with_line_breaks=*/false);
     }
   }

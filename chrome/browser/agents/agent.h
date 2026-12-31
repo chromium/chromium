@@ -72,84 +72,65 @@ struct TabIndicatorInfo {
 
 // Represents a single agent, backed by an extension.
 struct Agent {
-  // A conversation between the user and the agent.
-  struct Conversation {
-    // High-level browser/UI-facing permissions scoped to a conversation's
-    // active task and exposed via `AgentService`. Distinct from
-    // `AgentPermissionsManager`, which tracks low-level per-session WebDriver
-    // BiDi ACLs keyed by navigable ID.
-    struct Permissions {
-      Permissions();
-      Permissions(const Permissions&);
-      Permissions& operator=(const Permissions&);
-      Permissions(Permissions&&);
-      Permissions& operator=(Permissions&&);
-      ~Permissions();
+  // High-level browser/UI-facing permissions scoped to an active task and
+  // exposed via `AgentService`. Distinct from `AgentPermissionsManager`, which
+  // tracks low-level per-session WebDriver BiDi ACLs keyed by navigable ID.
+  struct Permissions {
+    Permissions();
+    Permissions(const Permissions&);
+    Permissions& operator=(const Permissions&);
+    Permissions(Permissions&&);
+    Permissions& operator=(Permissions&&);
+    ~Permissions();
 
-      friend bool operator==(const Permissions&, const Permissions&) = default;
+    friend bool operator==(const Permissions&, const Permissions&) = default;
 
-      bool IsEmpty() const;
+    bool IsEmpty() const;
 
-      // Tabs the agent may capture screenshots from.
-      base::flat_set<tabs::TabHandle> allowed_read_tabs;
-      // Tabs the agent may actuate.
-      base::flat_set<tabs::TabHandle> allowed_write_tabs;
-      // Origins to which the agent may navigate.
-      base::flat_set<url::Origin> allowed_origins;
-      // Optional provenance for origins in `allowed_origins`. Entries omitted
-      // here default to `OriginPermissionSource::kUser`.
-      base::flat_map<url::Origin, OriginPermissionSource>
-          allowed_origin_sources;
+    // Tabs the agent may capture screenshots from.
+    base::flat_set<tabs::TabHandle> allowed_read_tabs;
+    // Tabs the agent may actuate.
+    base::flat_set<tabs::TabHandle> allowed_write_tabs;
+    // Origins to which the agent may navigate.
+    base::flat_set<url::Origin> allowed_origins;
+    // Optional provenance for origins in `allowed_origins`. Entries omitted
+    // here default to `OriginPermissionSource::kUser`.
+    base::flat_map<url::Origin, OriginPermissionSource> allowed_origin_sources;
+  };
+
+  // An active task representing the high-level browser/UI-facing task state
+  // exposed via `AgentService`. Stopping a task removes it and clears its
+  // task-scoped permissions.
+  struct Task {
+    // Agent-reported per-tab activity override set via
+    // `AgentService::SetAgentTabStates()`.
+    enum class TabState {
+      kReading,
+      kWorking,
+      kPaused,
+      kNeedsHumanInput,
     };
 
-    // An active task within a conversation, representing the high-level
-    // browser/UI-facing task state exposed via `AgentService`. Each
-    // conversation can have at most one active task; stopping it clears its
-    // task-scoped permissions.
-    struct Task {
-      // Agent-reported per-tab activity override set via
-      // `AgentService::SetAgentTabStates()`.
-      enum class TabState {
-        kReading,
-        kWorking,
-        kPaused,
-        kNeedsHumanInput,
-      };
+    Task();
+    Task(const Task&);
+    Task& operator=(const Task&);
+    Task(Task&&);
+    Task& operator=(Task&&);
+    ~Task();
 
-      Task();
-      Task(const Task&);
-      Task& operator=(const Task&);
-      Task(Task&&);
-      Task& operator=(Task&&);
-      ~Task();
+    friend bool operator==(const Task&, const Task&) = default;
 
-      friend bool operator==(const Task&, const Task&) = default;
-
-      std::u16string title;
-      std::u16string description;
-      Permissions permissions;
-      // Per-tab activity overrides set via `AgentService::SetAgentTabStates()`.
-      base::flat_map<tabs::TabHandle, TabState> tab_states;
-      // Subset of `permissions.allowed_write_tabs` for which the agent has
-      // temporarily unlocked Chrome's input-blocking scrim via
-      // `AgentService::SetTabInputLocked()`.
-      base::flat_set<tabs::TabHandle> input_unlocked_tabs;
-    };
-
-    Conversation();
-    Conversation(const Conversation&);
-    Conversation& operator=(const Conversation&);
-    Conversation(Conversation&&);
-    Conversation& operator=(Conversation&&);
-    ~Conversation();
-
-    friend bool operator==(const Conversation&, const Conversation&) = default;
-
-    // Identifies the conversation among its agent's conversations. Chosen by
-    // the agent.
+    // Identifies the task among its agent's active tasks. Chosen by the agent.
     std::string id;
-    // The currently active task in this conversation, if any.
-    std::optional<Task> active_task;
+    std::u16string title;
+    std::u16string description;
+    Permissions permissions;
+    // Per-tab activity overrides set via `AgentService::SetAgentTabStates()`.
+    base::flat_map<tabs::TabHandle, TabState> tab_states;
+    // Subset of `permissions.allowed_write_tabs` for which the agent has
+    // temporarily unlocked Chrome's input-blocking scrim via
+    // `AgentService::SetTabInputLocked()`.
+    base::flat_set<tabs::TabHandle> input_unlocked_tabs;
   };
 
   // Optional toolbar/tabstrip icon badge set via
@@ -233,7 +214,7 @@ struct Agent {
   bool flyout_disabled = false;
   // Optional partner-controlled badge set via `chrome.agent.action.setBadge()`.
   std::optional<Badge> badge;
-  std::vector<Conversation> conversations;
+  std::vector<Task> tasks;
   // Tab groups created by this agent via `chrome.tabs.group()`. Managed by
   // `AgentService` so tab-strip UI can render the agent's icon and styling.
   base::flat_set<tabs::TabCollectionHandle> tab_group_handles;

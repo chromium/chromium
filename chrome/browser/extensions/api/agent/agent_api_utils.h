@@ -81,10 +81,9 @@ std::vector<int> ToExtensionTabIds(
 // non-root path, query, or fragment).
 base::expected<url::Origin, std::string> ParseOrigin(std::string_view input);
 
-// Finds the conversation with `conversation_id` in `agent`, or nullptr.
-const agents::Agent::Conversation* FindConversation(
-    const agents::Agent& agent,
-    std::string_view conversation_id);
+// Finds the active task with `task_id` in `agent`, or nullptr.
+const agents::Agent::Task* FindTask(const agents::Agent& agent,
+                                    std::string_view task_id);
 
 // Returns true if `handle` can be granted `require_write` access (write
 // implies read) for `extension_id` without showing a permission prompt:
@@ -104,13 +103,12 @@ const agents::Agent::Conversation* FindConversation(
 // (`IsSidePanelEntryShowing()` stays true until it ends), cross-origin
 // navigations, restricted HTTP(S) URLs, and agents clearing a user's actuation
 // pause by dropping and re-requesting a write tab.
-bool IsTabAuthorizedWithoutPrompt(
-    const Profile* profile,
-    agents::AgentService& service,
-    const ExtensionId& extension_id,
-    const agents::Agent::Conversation::Permissions& existing,
-    tabs::TabHandle handle,
-    bool require_write);
+bool IsTabAuthorizedWithoutPrompt(const Profile* profile,
+                                  agents::AgentService& service,
+                                  const ExtensionId& extension_id,
+                                  const agents::Agent::Permissions& existing,
+                                  tabs::TabHandle handle,
+                                  bool require_write);
 
 // Resolves `AgentService` for `browser_context` after verifying that
 // `extension_id` is a registered agent.
@@ -151,7 +149,7 @@ agents::AgentTaskPermissionRequest BuildPermissionRequest(
     const agents::Agent& agent,
     std::u16string_view task_title,
     std::u16string_view task_description,
-    const agents::Agent::Conversation::Permissions& permissions);
+    const agents::Agent::Permissions& permissions);
 
 // Shows the task permission dialog for `profile` and runs `callback` with the
 // user's decision. Returns false if no prompt can be shown (no active browser

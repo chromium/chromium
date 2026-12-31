@@ -4,7 +4,7 @@ Browser-side scaffolding for agents in Chrome, gated behind
 `features::kAgents` (`chrome://flags/#agents`).
 
 - `Agent` (`agent.h`): Represents a single extension-backed agent: its icon,
-  title, homepage URL, and conversations (`Agent::Conversation`,
+  title, homepage URL, and active tasks (`Agent::Task`,
   including active task and in-memory tab/origin permissions).
 - `AgentPermissionsManager` (`agent_permissions_manager.h`): Tracks the
   WebDriver BiDi sessions of a single agent and the conversation each one is

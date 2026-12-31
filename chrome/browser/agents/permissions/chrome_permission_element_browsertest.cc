@@ -608,7 +608,7 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
 
   auto* agent_service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(agent_service);
-  Agent::Conversation::Task task;
+  Agent::Task task;
   task.title = u"Test Task";
   ASSERT_TRUE(
       agent_service->StartTask(extension->id(), "conv-1", std::move(task)));
@@ -666,16 +666,15 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
 
   const Agent* agent = agent_service->GetAgent(extension->id());
   ASSERT_TRUE(agent);
-  const Agent::Conversation* updated = nullptr;
-  for (const auto& candidate : agent->conversations) {
+  const Agent::Task* updated = nullptr;
+  for (const auto& candidate : agent->tasks) {
     if (candidate.id == "conv-1") {
       updated = &candidate;
       break;
     }
   }
   ASSERT_TRUE(updated);
-  ASSERT_TRUE(updated->active_task.has_value());
-  const auto& perms = updated->active_task->permissions;
+  const auto& perms = updated->permissions;
   EXPECT_TRUE(perms.allowed_write_tabs.contains(web_tab_handle));
   EXPECT_TRUE(perms.allowed_read_tabs.empty());
   EXPECT_TRUE(perms.allowed_origins.contains(

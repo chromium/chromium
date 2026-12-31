@@ -212,20 +212,9 @@ class AgentSharedTabsChipTest : public ChromeViewsTestBase {
 
     Agent agent(kExtensionId);
     agent.title = u"Tabi";
-    Agent::Conversation conv_a;
-    conv_a.id = "conv-a";
-    Agent::Conversation conv_b;
-    conv_b.id = "conv-b";
-    Agent::Conversation conv_empty;
-    conv_empty.id = "conv-empty";
-    agent.conversations = {std::move(conv_a), std::move(conv_b),
-                           std::move(conv_empty)};
 
     Agent other_agent(kOtherExtensionId);
     other_agent.title = u"Other";
-    Agent::Conversation conv_other;
-    conv_other.id = "conv-other";
-    other_agent.conversations = {std::move(conv_other)};
 
     std::vector<Agent> agents;
     agents.push_back(std::move(agent));
@@ -327,11 +316,11 @@ TEST_F(AgentSharedTabsChipTest, ActiveConversationScopeAndUnionFallback) {
   FakeTab tab2 = CreateFakeTab(u"Mail", GURL("https://mail.example/"));
   FakeTab tab3 = CreateFakeTab(u"News", GURL("https://news.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
 
-  Agent::Conversation::Task task_b;
+  Agent::Task task_b;
   task_b.title = u"Task B";
   task_b.permissions.allowed_write_tabs.insert(tab2.handle());
   task_b.permissions.allowed_read_tabs.insert(tab3.handle());
@@ -374,14 +363,14 @@ TEST_F(AgentSharedTabsChipTest,
   FakeTab tab2 = CreateFakeTab(u"Mail", GURL("https://mail.example/"));
   FakeTab tab3 = CreateFakeTab(u"News", GURL("https://news.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Trip Planning";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
-  Agent::Conversation::Task task_b;
+  Agent::Task task_b;
   task_b.title = u"Code Review";
   task_b.permissions.allowed_write_tabs.insert(tab2.handle());
   task_b.permissions.allowed_read_tabs.insert(tab3.handle());
-  Agent::Conversation::Task task_other;
+  Agent::Task task_other;
   task_other.title = u"Other Task";
   task_other.permissions.allowed_read_tabs.insert(tab1.handle());
 
@@ -416,10 +405,10 @@ TEST_F(AgentSharedTabsChipTest,
        UnionFallbackHidesSubtitleWhenConversationsOverlap) {
   FakeTab shared_tab = CreateFakeTab(u"Docs", GURL("https://docs.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(shared_tab.handle());
-  Agent::Conversation::Task task_b;
+  Agent::Task task_b;
   task_b.title = u"Task B";
   task_b.permissions.allowed_write_tabs.insert(shared_tab.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -449,7 +438,7 @@ TEST_F(AgentSharedTabsChipTest,
 
   // A tab present in both read and write sets of the same task deduplicates to
   // a single write-capable entry.
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Trip Planning";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   task_a.permissions.allowed_write_tabs.insert(tab1.handle());
@@ -467,7 +456,7 @@ TEST_F(AgentSharedTabsChipTest,
   AgentSharedTabsChip* chip = CreateChipInWidget("conv-a");
   EXPECT_EQ(u"1 tab", chip->GetText());
 
-  Agent::Conversation::Permissions updated;
+  Agent::Permissions updated;
   updated.allowed_read_tabs.insert(tab1.handle());
   updated.allowed_write_tabs.insert(tab2.handle());
   ASSERT_TRUE(service_->UpdateTaskPermissions(kExtensionId, "conv-a",
@@ -483,7 +472,7 @@ TEST_F(AgentSharedTabsChipTest,
   FakeTab tab1 = CreateFakeTab(u"Docs", GURL("https://docs.example/"));
   FakeTab tab2 = CreateFakeTab(u"Mail", GURL("https://mail.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   task_a.permissions.allowed_write_tabs.insert(tab2.handle());
@@ -523,7 +512,7 @@ TEST_F(AgentSharedTabsChipTest, LiveTabUIChangeUpdatesOpenBubble) {
       CreateFakeTab(u"Initial Page", GURL("https://initial.example/"));
   tab1.AttachTabUIHelper();
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_write_tabs.insert(tab1.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -558,7 +547,7 @@ TEST_F(AgentSharedTabsChipTest, NavigationWhileBubbleClosedRefreshesOnReopen) {
       CreateFakeTab(u"Initial Page", GURL("https://initial.example/"));
   tab1.AttachTabUIHelper();
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -586,7 +575,7 @@ TEST_F(AgentSharedTabsChipTest, ClickOpensBubbleAndStopRevokesTab) {
   FakeTab tab1 = CreateFakeTab(u"Docs", GURL("https://docs.example/"));
   FakeTab tab2 = CreateFakeTab(u"Mail", GURL("https://mail.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   task_a.permissions.allowed_write_tabs.insert(tab2.handle());
@@ -649,21 +638,18 @@ TEST_F(AgentSharedTabsChipTest, ClickOpensBubbleAndStopRevokesTab) {
   EXPECT_EQ(u"No tabs shared right now", empty_label->GetText());
   const Agent* agent = service_->GetAgent(kExtensionId);
   ASSERT_NE(nullptr, agent);
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  EXPECT_TRUE(agent->conversations[0]
-                  .active_task->permissions.allowed_read_tabs.empty());
-  EXPECT_TRUE(agent->conversations[0]
-                  .active_task->permissions.allowed_write_tabs.empty());
+  EXPECT_TRUE(agent->tasks[0].permissions.allowed_read_tabs.empty());
+  EXPECT_TRUE(agent->tasks[0].permissions.allowed_write_tabs.empty());
 }
 
 TEST_F(AgentSharedTabsChipTest,
        RevokeTabSharedAcrossMultipleConversationsInUnionMode) {
   FakeTab shared_tab = CreateFakeTab(u"Docs", GURL("https://docs.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(shared_tab.handle());
-  Agent::Conversation::Task task_b;
+  Agent::Task task_b;
   task_b.title = u"Task B";
   task_b.permissions.allowed_write_tabs.insert(shared_tab.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -690,12 +676,8 @@ TEST_F(AgentSharedTabsChipTest,
   EXPECT_EQ(u"0 tabs", chip->GetText());
   const Agent* agent = service_->GetAgent(kExtensionId);
   ASSERT_NE(nullptr, agent);
-  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
-  ASSERT_TRUE(agent->conversations[1].active_task.has_value());
-  EXPECT_TRUE(agent->conversations[0]
-                  .active_task->permissions.allowed_read_tabs.empty());
-  EXPECT_TRUE(agent->conversations[1]
-                  .active_task->permissions.allowed_write_tabs.empty());
+  EXPECT_TRUE(agent->tasks[0].permissions.allowed_read_tabs.empty());
+  EXPECT_TRUE(agent->tasks[1].permissions.allowed_write_tabs.empty());
 }
 
 TEST_F(AgentSharedTabsChipTest, ClickingTabRowActivatesTabAndWindow) {
@@ -726,7 +708,7 @@ TEST_F(AgentSharedTabsChipTest, ClickingTabRowActivatesTabAndWindow) {
   tab_strip.AppendTab(std::move(second_tab), /*foreground=*/false);
   ASSERT_EQ(0, tab_strip.active_index());
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(target_tab->GetHandle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -787,7 +769,7 @@ TEST_F(AgentSharedTabsChipTest,
   tabs::TabInterface* target_tab = second_tab.get();
   tab_strip.AppendTab(std::move(second_tab), /*foreground=*/false);
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(target_tab->GetHandle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -886,7 +868,7 @@ TEST_F(AgentSharedTabsChipTest,
 
 TEST_F(AgentSharedTabsChipTest, UnloadingAgentClosesOpenBubble) {
   FakeTab tab1 = CreateFakeTab(u"Docs", GURL("https://docs.example/"));
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -906,7 +888,7 @@ TEST_F(AgentSharedTabsChipTest, NoOpRefreshPreservesBubbleButtonsAndFocus) {
   FakeTab tab1 = CreateFakeTab(u"Docs", GURL("https://docs.example/"));
   FakeTab other_tab = CreateFakeTab(u"Other", GURL("https://other.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -928,7 +910,7 @@ TEST_F(AgentSharedTabsChipTest, NoOpRefreshPreservesBubbleButtonsAndFocus) {
   // Unrelated AgentService mutations trigger OnAgentsChanged() without
   // changing conv-a's snapshot; the bubble must not rebuild its buttons or
   // drop keyboard focus.
-  Agent::Conversation::Task other_task;
+  Agent::Task other_task;
   other_task.title = u"Other Task";
   other_task.permissions.allowed_write_tabs.insert(other_tab.handle());
   ASSERT_TRUE(service_->StartTask(kOtherExtensionId, "conv-other",
@@ -958,7 +940,7 @@ TEST_F(AgentSharedTabsChipTest,
        HoveringTabRowUsesInkDropContainerWithoutPromotingButtonLayer) {
   FakeTab tab1 = CreateFakeTab(u"Docs", GURL("https://docs.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -1011,15 +993,13 @@ TEST_F(AgentSharedTabsChipTest,
 
   Agent agent(kExtensionId);
   agent.title = u"  Tabi\nAgent  ";
-  Agent::Conversation conv;
-  conv.id = "conv-a";
-  Agent::Conversation::Task task;
+  Agent::Task task;
+  task.id = "conv-a";
   task.title = u"Trip\t\nPlan";
   task.permissions.allowed_read_tabs.insert(http_tab.handle());
   task.permissions.allowed_write_tabs.insert(https_tab.handle());
   task.permissions.allowed_read_tabs.insert(blank_tab.handle());
-  conv.active_task = std::move(task);
-  agent.conversations.push_back(std::move(conv));
+  agent.tasks.push_back(std::move(task));
 
   AgentSharedTabsSnapshot snapshot = CollectSharedTabs(agent, "conv-a");
   EXPECT_EQ(u"Tabi Agent", snapshot.agent_title);
@@ -1056,7 +1036,7 @@ TEST_F(AgentSharedTabsChipTest,
 TEST_F(AgentSharedTabsChipTest, StopRevocationClearsAgentCreatedTab) {
   FakeTab created_tab =
       CreateFakeTab(u"Created", GURL("https://created.example/"));
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
   service_->RecordAgentCreatedTab(kExtensionId, created_tab.handle(), "conv-a");
@@ -1091,7 +1071,7 @@ TEST_F(AgentSharedTabsChipTest,
       u"Account",
       GURL("https://accounts.google.com.padding.subdomain.evil.example/"));
 
-  Agent::Conversation::Task task_a;
+  Agent::Task task_a;
   task_a.title = u"Task A";
   task_a.permissions.allowed_read_tabs.insert(untitled_tab.handle());
   task_a.permissions.allowed_write_tabs.insert(long_origin_tab.handle());

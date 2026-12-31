@@ -148,10 +148,9 @@ bool ApplyApprovedPermissionsToAgentService(
   if (!agent) {
     return false;
   }
-  auto conv_it =
-      std::ranges::find(agent->conversations, request.conversation_id,
-                        &agents::Agent::Conversation::id);
-  if (conv_it == agent->conversations.end() || !conv_it->active_task) {
+  auto conv_it = std::ranges::find(agent->tasks, request.conversation_id,
+                                   &agents::Agent::Task::id);
+  if (conv_it == agent->tasks.end()) {
     return false;
   }
 
@@ -169,9 +168,8 @@ bool ApplyApprovedPermissionsToAgentService(
   base::flat_set<int32_t> approved_read_ids(approved.read_tab_ids.begin(),
                                             approved.read_tab_ids.end());
 
-  agents::Agent::Conversation::Permissions merged =
-      conv_it->active_task->permissions;
-  agents::Agent::Conversation::Permissions newly_approved;
+  agents::Agent::Permissions merged = conv_it->permissions;
+  agents::Agent::Permissions newly_approved;
 
   for (int32_t tab_id : request.actuate_tab_ids) {
     if (approved_actuate_ids.contains(tab_id)) {
