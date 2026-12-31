@@ -205,9 +205,6 @@ class EditorMediator : public EditorContext::Observer,
   bool IsServiceConnected();
   void ResetEditorConnections();
 
-  bool GetUserPref();
-  void SetUserPref(bool value);
-
   const raw_ref<const ApplicationLocaleStorage> application_locale_storage_;
 
   // Not owned by this class
