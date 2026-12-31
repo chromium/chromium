@@ -14,10 +14,12 @@
 #include "ash/wm/window_properties.h"
 #include "ash/wm/window_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/run_until.h"
 #include "ui/aura/client/capture_client.h"
+#include "ui/aura/client/capture_client_observer.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/test/window_test_api.h"
@@ -75,6 +77,20 @@ class MoveWindowByClickEventHandler : public ui::EventHandler {
   }
 
   raw_ptr<aura::Window> target_;
+};
+
+class ReacquireCaptureObserver : public aura::client::CaptureClientObserver {
+ public:
+  explicit ReacquireCaptureObserver(aura::Window* target) : target_(target) {}
+  void OnCaptureChanged(aura::Window* /*lost_capture*/,
+                        aura::Window* gained) override {
+    if (!gained && target_ && target_->GetRootWindow()) {
+      target_->SetCapture();
+    }
+  }
+
+ private:
+  const raw_ptr<aura::Window> target_;
 };
 
 // An event handler which records the event's locations.
@@ -537,6 +553,35 @@ TEST_F(ExtendedDesktopTest, CaptureEventLocationHighDPI_2) {
             location_handler.press_location().ToString());
   EXPECT_EQ(gfx::Point(1020, 20).ToString(),
             location_handler.release_location().ToString());
+}
+
+// Verifies display removal releases capture and blocks capture on closing root.
+TEST_F(ExtendedDesktopTest, SecondaryDisplayRemovalReleasesAndBlocksCapture) {
+  UpdateDisplay("1000x600,600x400");
+  aura::Window::Windows roots = Shell::GetAllRootWindows();
+  ASSERT_EQ(2u, roots.size());
+  base::WeakPtr<aura::Window> secondary_weak = roots[1]->GetWeakPtrAsWindow();
+  auto window1 = CreateTestWindowInShell({.bounds = {1010, 10, 100, 100}});
+  auto window2 = CreateTestWindowInShell({.bounds = {1020, 20, 100, 100}});
+  ASSERT_EQ(roots[1], window1->GetRootWindow());
+  window2->SetCapture();
+  ASSERT_EQ(window2.get(), aura::client::GetCaptureWindow(window2.get()));
+  auto* capture_client = aura::client::GetCaptureClient(roots[0]);
+  ReacquireCaptureObserver observer(window1.get());
+  capture_client->AddObserver(&observer);
+  UpdateDisplay("1000x600");
+  capture_client->RemoveObserver(&observer);
+  EXPECT_EQ(roots[0], window1->GetRootWindow());
+  EXPECT_EQ(nullptr, capture_client->GetCaptureWindow());
+  std::unique_ptr<aura::Window> closing(aura::test::CreateTestWindow(
+      {.parent = roots[1].get(), .bounds = {10, 10, 100, 100}}));
+  closing->SetCapture();
+  EXPECT_EQ(nullptr, capture_client->GetCaptureWindow());
+  closing.reset();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !secondary_weak; }));
+  window1->SetCapture();
+  EXPECT_EQ(window1.get(), capture_client->GetCaptureWindow());
+  window1->ReleaseCapture();
 }
 
 TEST_F(ExtendedDesktopTest, MoveWindow) {

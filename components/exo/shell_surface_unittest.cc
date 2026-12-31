@@ -27,10 +27,12 @@
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/wm/constants.h"
@@ -109,6 +111,25 @@ const viz::SharedImageFormat kOpaqueFormat = viz::SinglePlaneFormat::kRGBX_8888;
 using ShellSurfaceTest = test::ExoTestBase;
 
 namespace {
+
+class CaptureGainObserver : public aura::client::CaptureClientObserver {
+ public:
+  explicit CaptureGainObserver(aura::Window* watched) : watched_(watched) {
+    observation_.Observe(wm::CaptureController::Get());
+  }
+  void OnCaptureChanged(aura::Window* /*lost_capture*/,
+                        aura::Window* gained) override {
+    gained_capture_ |= (gained == watched_);
+  }
+  bool gained_capture() const { return gained_capture_; }
+
+ private:
+  const raw_ptr<aura::Window> watched_;
+  base::ScopedObservation<aura::client::CaptureClient,
+                          aura::client::CaptureClientObserver>
+      observation_{this};
+  bool gained_capture_ = false;
+};
 
 bool HasBackdrop() {
   ash::WorkspaceController* wc = ash::ShellTestApi().workspace_controller();
@@ -5961,6 +5982,57 @@ TEST_F(ShellSurfaceTest, WidgetTeardownDisconnectsRootSurface) {
   delete native_window;
   EXPECT_FALSE(shell_surface->GetWidget());
   EXPECT_FALSE(shell_surface->root_surface());
+}
+
+// Verifies removing a display or rejecting parent-popup capture closes nested
+// grabbing popups leaf-to-root without leaving capture or observers.
+TEST_F(ShellSurfaceTest, NestedGrabbingPopupsCloseOnDisplayRemoval) {
+  UpdateDisplay("800x600,800x600");
+  aura::Window::Windows roots = ash::Shell::GetAllRootWindows();
+  ASSERT_EQ(2u, roots.size());
+  base::WeakPtr<aura::Window> secondary_weak = roots[1]->GetWeakPtrAsWindow();
+  auto shell_surface =
+      test::ShellSurfaceBuilder({256, 256}).BuildShellSurface();
+  shell_surface->GetWidget()->SetBounds(gfx::Rect(850, 50, 256, 256));
+  std::vector<ShellSurface*> closed;
+  auto make_popup = [&](ShellSurface* parent, const gfx::Point& origin) {
+    auto popup = test::ShellSurfaceBuilder({256, 256})
+                     .SetParent(parent)
+                     .SetOrigin(origin)
+                     .SetAsPopup()
+                     .SetGrab()
+                     .SetDisableMovement()
+                     .BuildShellSurface();
+    ShellSurface* popup_ptr = popup.get();
+    popup->set_close_callback(base::BindLambdaForTesting(
+        [&closed, popup_ptr]() { closed.push_back(popup_ptr); }));
+    return popup;
+  };
+  auto popup_a = make_popup(shell_surface.get(), {50, 50});
+  auto popup_b = make_popup(popup_a.get(), {100, 50});
+  ASSERT_EQ(roots[1], popup_b->GetWidget()->GetNativeWindow()->GetRootWindow());
+  ASSERT_TRUE(IsCaptureWindow(popup_b.get()));
+  {
+    CaptureGainObserver observer(popup_a->GetWidget()->GetNativeWindow());
+    UpdateDisplay("800x600");
+    EXPECT_FALSE(observer.gained_capture());
+  }
+  wm::CaptureController* controller = wm::CaptureController::Get();
+  EXPECT_EQ(nullptr, controller->GetCaptureWindow());
+  EXPECT_EQ((std::vector<ShellSurface*>{popup_b.get(), popup_a.get()}), closed);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !secondary_weak; }));
+  popup_b.reset();
+  popup_a.reset();
+  // Rejected restore closes both popups and removes their capture observers.
+  closed.clear();
+  auto popup_c = make_popup(shell_surface.get(), {50, 50});
+  auto popup_d = make_popup(popup_c.get(), {100, 50});
+  ASSERT_TRUE(IsCaptureWindow(popup_d.get()));
+  controller->PrepareForRootShutdown(ash::Shell::GetPrimaryRootWindow());
+  EXPECT_EQ(nullptr, controller->GetCaptureWindow());
+  EXPECT_FALSE(controller->HasObserverForTesting(popup_c.get()));
+  EXPECT_FALSE(controller->HasObserverForTesting(popup_d.get()));
+  EXPECT_EQ((std::vector<ShellSurface*>{popup_d.get(), popup_c.get()}), closed);
 }
 
 }  // namespace exo

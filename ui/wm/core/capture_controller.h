@@ -6,8 +6,10 @@
 #define UI_WM_CORE_CAPTURE_CONTROLLER_H_
 
 #include <map>
+#include <optional>
 
 #include "base/component_export.h"
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -38,8 +40,14 @@ class COMPONENT_EXPORT(UI_WM) CaptureController
   // Adds |root| to the list of root windows notified when capture changes.
   void Attach(aura::Window* root);
 
-  // Removes |root| from the list of root windows notified when capture changes.
+  // Removes `root` from the list of root windows notified when capture changes.
+  // Callers must ensure `root`'s delegate no longer owns native capture (e.g.
+  // via `PrepareForRootShutdown()`).
   void Detach(aura::Window* root);
+
+  // Prevents `root` from taking capture and releases any capture currently held
+  // by `root` or its delegate before `root` is torn down.
+  void PrepareForRootShutdown(aura::Window* root);
 
   // Resets the current capture window and prevents it from being set again.
   void PrepareForShutdown();
@@ -47,6 +55,9 @@ class COMPONENT_EXPORT(UI_WM) CaptureController
   // Returns true if this CaptureController is installed on at least one
   // root window.
   bool is_active() const { return !delegates_.empty(); }
+
+  bool HasObserverForTesting(
+      const aura::client::CaptureClientObserver* observer) const;
 
   // Overridden from aura::client::CaptureClient:
   void SetCapture(aura::Window* window) override;
@@ -59,10 +70,23 @@ class COMPONENT_EXPORT(UI_WM) CaptureController
  private:
   friend class ScopedCaptureClient;
 
+  // Returns true if `root` is registered and not closing.
+  bool CanRootTakeCapture(aura::Window* root) const;
+
+  // Cancels active touches not targeted to non-null `new_capture_window`.
+  // Returns `std::nullopt` if `SetCapture()` should abort, or the target
+  // window (possibly nullptr if destroyed during touch cancellation).
+  std::optional<aura::Window*> CancelActiveTouches(
+      aura::Window* new_capture_window);
+
+  // Releases native capture on `delegate` if it is still registered.
+  void ReleaseNativeCaptureIfRegistered(
+      aura::client::CaptureDelegate* delegate);
+
   static CaptureController* instance_;
 
-  // Set to true by `PrepareForShutdown()`. If this is true, `SetCapture()` will
-  // have no effect.
+  // Set to true by `PrepareForShutdown()`. When true, `SetCapture()` ignores
+  // non-null windows.
   bool destroying_ = false;
 
   // The current capture window. NULL if there is no capture window.
@@ -78,6 +102,10 @@ class COMPONENT_EXPORT(UI_WM) CaptureController
   std::map<aura::Window*,
            raw_ptr<aura::client::CaptureDelegate, DanglingUntriaged>>
       delegates_;
+
+  // Root windows shutting down via `PrepareForRootShutdown()`, which cannot
+  // acquire capture. Entries are removed in `Detach()`.
+  base::flat_set<raw_ptr<aura::Window>> closing_roots_;
 
   // TODO(crbug.com/484371187): Investigate if reentrancy can be removed.
   base::ObserverList<

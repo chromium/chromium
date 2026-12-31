@@ -700,11 +700,13 @@ void RootWindowController::Shutdown(aura::Window* destination_root) {
   // potential crashes if there's any ongoing animation. See http://b/293667233.
   screen_rotation_animator_.reset();
 
+  aura::Window* root_window = GetRootWindow();
+  ::wm::CaptureController::Get()->PrepareForRootShutdown(root_window);
+
   if (destination_root) {
     MoveWindowsTo(destination_root);
   }
 
-  aura::Window* root_window = GetRootWindow();
   auto targeter = root_window->SetEventTargeter(
       std::make_unique<aura::NullWindowTargeter>());
 

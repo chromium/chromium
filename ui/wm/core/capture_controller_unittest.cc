@@ -6,9 +6,15 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
+#include "base/test/bind.h"
+#include "ui/aura/client/capture_client_observer.h"
 #include "ui/aura/client/capture_delegate.h"
 #include "ui/aura/env.h"
 #include "ui/aura/test/aura_test_base.h"
@@ -38,15 +44,24 @@ class TestCaptureDelegate : public aura::client::CaptureDelegate,
   TestCaptureDelegate(const TestCaptureDelegate&) = delete;
   TestCaptureDelegate& operator=(const TestCaptureDelegate&) = delete;
 
-  ~TestCaptureDelegate() override = default;
+  ~TestCaptureDelegate() override {
+    if (new_capture_) {
+      new_capture_->RemoveObserver(this);
+    }
+  }
 
   bool HasNativeCapture() const { return has_capture_; }
   const aura::Window* old_capture() const { return old_capture_; }
+  int update_capture_count() const { return update_capture_count_; }
   void SetDestroyOldCapture(bool destroy) { destroy_old_capture_ = destroy; }
+  void set_on_update_capture(base::RepeatingClosure cb) {
+    on_update_capture_ = std::move(cb);
+  }
 
   // aura::client::CaptureDelegate:
   void UpdateCapture(aura::Window* old_capture,
                      aura::Window* new_capture) override {
+    ++update_capture_count_;
     if (new_capture_) {
       new_capture_->RemoveObserver(this);
     }
@@ -55,8 +70,12 @@ class TestCaptureDelegate : public aura::client::CaptureDelegate,
     if (new_capture_) {
       new_capture_->AddObserver(this);
     }
-    if (old_capture && destroy_old_capture_)
+    if (old_capture && destroy_old_capture_) {
       delete old_capture;
+    }
+    if (on_update_capture_) {
+      on_update_capture_.Run();
+    }
   }
   void OnOtherRootGotCapture() override {}
   void SetNativeCapture() override { has_capture_ = true; }
@@ -76,6 +95,37 @@ class TestCaptureDelegate : public aura::client::CaptureDelegate,
   RAW_PTR_EXCLUSION aura::Window* old_capture_ = nullptr;
   raw_ptr<aura::Window> new_capture_ = nullptr;
   bool destroy_old_capture_ = false;
+  int update_capture_count_ = 0;
+  base::RepeatingClosure on_update_capture_;
+};
+
+class ReacquireCaptureObserver : public aura::client::CaptureClientObserver {
+ public:
+  explicit ReacquireCaptureObserver(aura::Window* target) : target_(target) {}
+  void OnCaptureChanged(aura::Window* /*lost_capture*/,
+                        aura::Window* gained) override {
+    if (!gained && target_) {
+      target_->SetCapture();
+    }
+  }
+
+ private:
+  const raw_ptr<aura::Window> target_;
+};
+
+class ScrollEndCallbackDelegate : public aura::test::TestWindowDelegate {
+ public:
+  explicit ScrollEndCallbackDelegate(base::RepeatingClosure callback)
+      : callback_(std::move(callback)) {}
+  void OnGestureEvent(ui::GestureEvent* gesture) override {
+    TestWindowDelegate::OnGestureEvent(gesture);
+    if (gesture->type() == ui::EventType::kGestureScrollEnd) {
+      callback_.Run();
+    }
+  }
+
+ private:
+  const base::RepeatingClosure callback_;
 };
 
 }  // namespace
@@ -109,6 +159,7 @@ class CaptureControllerTest : public aura::test::AuraTestBase {
     second_host_.reset();
 
     capture_client_.reset();
+    owned_delegates_.clear();
 
     AuraTestBase::TearDown();
   }
@@ -133,6 +184,19 @@ class CaptureControllerTest : public aura::test::AuraTestBase {
     return CaptureController::Get()->GetCaptureWindow();
   }
 
+  TestCaptureDelegate* InstallDelegate(ScopedCaptureClient* client) {
+    auto* ptr =
+        owned_delegates_.emplace_back(std::make_unique<TestCaptureDelegate>())
+            .get();
+    ScopedCaptureClient::TestApi(client).SetDelegate(ptr);
+    return ptr;
+  }
+
+  std::unique_ptr<aura::Window> MakeWindow(int id, aura::Window* parent) {
+    return base::WrapUnique(CreateNormalWindow(id, parent, nullptr));
+  }
+
+  std::vector<std::unique_ptr<TestCaptureDelegate>> owned_delegates_;
   std::unique_ptr<ScopedCaptureClient> capture_client_;
   std::unique_ptr<aura::WindowTreeHost> second_host_;
   std::unique_ptr<ScopedCaptureClient> second_capture_client_;
@@ -232,19 +296,130 @@ TEST_F(CaptureControllerTest, ReparentedWhileCaptured) {
   EXPECT_FALSE(delegate2->HasNativeCapture());
 }
 
+TEST_F(CaptureControllerTest, PrepareForRootShutdownReleasesAndBlocksCapture) {
+  auto* delegate = InstallDelegate(capture_client_.get());
+  auto* delegate2 = InstallDelegate(second_capture_client_.get());
+  auto w1 = MakeWindow(1, second_host_->window());
+  auto w2 = MakeWindow(2, second_host_->window());
+  w2->SetCapture();
+  ASSERT_TRUE(delegate2->HasNativeCapture());
+  ReacquireCaptureObserver observer(w1.get());
+  CaptureController* controller = CaptureController::Get();
+  controller->AddObserver(&observer);
+  controller->PrepareForRootShutdown(second_host_->window());
+  controller->RemoveObserver(&observer);
+  EXPECT_EQ(nullptr, GetCaptureWindow());
+  EXPECT_FALSE(delegate2->HasNativeCapture());
+  w1->SetCapture();
+  EXPECT_EQ(nullptr, GetCaptureWindow());
+  second_capture_client_.reset();
+  // Also release native capture when a captured window was reparented away.
+  second_capture_client_ =
+      std::make_unique<ScopedCaptureClient>(second_host_->window());
+  delegate2 = InstallDelegate(second_capture_client_.get());
+  w2->SetCapture();
+  root_window()->AddChild(w2.get());
+  ASSERT_EQ(w2.get(), GetCaptureWindow());
+  controller->PrepareForRootShutdown(second_host_->window());
+  EXPECT_EQ(nullptr, GetCaptureWindow());
+  EXPECT_FALSE(delegate->HasNativeCapture());
+  EXPECT_FALSE(delegate2->HasNativeCapture());
+  second_capture_client_.reset();
+}
+
+// Verifies detaching another root's `CaptureDelegate` inside `UpdateCapture()`
+// skips notifying it and leaves its native capture untouched.
+TEST_F(CaptureControllerTest, UpdateCaptureDetachesOtherDelegate) {
+  int skipped_count = 0;
+  for (bool detach_second : {true, false}) {
+    auto* delegate = InstallDelegate(capture_client_.get());
+    auto* delegate2 = InstallDelegate(second_capture_client_.get());
+    aura::Window* host = detach_second ? second_host_->window() : root_window();
+    auto* survivor = detach_second ? delegate : delegate2;
+    auto* victim = detach_second ? delegate2 : delegate;
+    auto& client = detach_second ? second_capture_client_ : capture_client_;
+    auto w = MakeWindow(1, host);
+    w->SetCapture();
+    ASSERT_TRUE(victim->HasNativeCapture());
+    const int before = victim->update_capture_count();
+    int at_detach = 0;
+    survivor->set_on_update_capture(base::BindLambdaForTesting([&]() {
+      at_detach = victim->update_capture_count();
+      client.reset();
+    }));
+    w->ReleaseCapture();
+    survivor->set_on_update_capture(base::NullCallback());
+    EXPECT_EQ(nullptr, GetCaptureWindow());
+    EXPECT_EQ(at_detach, victim->update_capture_count());
+    EXPECT_TRUE(victim->HasNativeCapture());
+    skipped_count += (at_detach == before);
+    client = std::make_unique<ScopedCaptureClient>(host);
+  }
+  EXPECT_EQ(1, skipped_count);
+}
+
+TEST_F(CaptureControllerTest, PrepareForShutdownClearsOrphanedCaptureDelegate) {
+  auto* delegate2 = InstallDelegate(second_capture_client_.get());
+  auto unattached = aura::WindowTreeHost::Create(
+      ui::PlatformWindowInitProperties{{0, 0, 200, 200}});
+  unattached->InitHost();
+  auto w = MakeWindow(1, second_host_->window());
+  w->SetCapture();
+  unattached->window()->AddChild(w.get());
+  w.reset();
+  ASSERT_EQ(nullptr, GetCaptureWindow());
+  ASSERT_TRUE(delegate2->HasNativeCapture());
+  CaptureController::Get()->PrepareForShutdown();
+  EXPECT_FALSE(delegate2->HasNativeCapture());
+  second_capture_client_.reset();
+}
+
+// Verifies `SetCapture()` rejects a detached root and re-latches `old_capture`
+// after a re-entrant `SetCapture()` during touch cancellation.
+TEST_F(CaptureControllerTest, SetCaptureRejectsDetachedRootAndRelatches) {
+  TestCaptureDelegate* delegate = InstallDelegate(capture_client_.get());
+  auto w_detached = MakeWindow(1, second_host_->window());
+  second_capture_client_.reset();
+  CaptureController::Get()->SetCapture(w_detached.get());
+  EXPECT_EQ(nullptr, GetCaptureWindow());
+  // Cancelling `w_touch`'s scroll re-entrantly calls `w3->SetCapture()`, so
+  // `w2->SetCapture()` must observe `w3` as `old_capture()`.
+  auto w2 = MakeWindow(2, root_window());
+  auto w3 = MakeWindow(3, root_window());
+  ScrollEndCallbackDelegate scroll_delegate(
+      base::BindLambdaForTesting([&]() { w3->SetCapture(); }));
+  auto w_touch = base::WrapUnique(CreateNormalWindowWithBounds(
+      4, root_window(), {0, 200, 100, 100}, &scroll_delegate));
+  ui::test::EventGenerator generator(root_window());
+  generator.MoveTouch(gfx::Point(10, 210));
+  generator.PressTouch();
+  for (int i = 0; i < 20; ++i) {
+    generator.MoveTouch(gfx::Point(10, 211 + i));
+  }
+  w2->SetCapture();
+  EXPECT_EQ(w2.get(), GetCaptureWindow());
+  EXPECT_EQ(w3.get(), delegate->old_capture());
+}
+
 // Test that a call to `PrepareForShutdown()` releases capture from capture
-// window and also prevents capture window from being set afterwards.
+// window and also prevents capture window from being set afterwards, including
+// re-entrantly from a capture-loss observer.
 TEST_F(CaptureControllerTest, PrepareForShutdown) {
   aura::Window* w = CreateNormalWindow(1, root_window(), nullptr);
+  aura::Window* w2 = CreateNormalWindow(2, root_window(), nullptr);
+  CaptureController* capture_controller = CaptureController::Get();
   w->SetCapture();
-  EXPECT_EQ(CaptureController::Get()->GetCaptureWindow(), w);
+  EXPECT_EQ(capture_controller->GetCaptureWindow(), w);
 
-  CaptureController::Get()->PrepareForShutdown();
-  EXPECT_EQ(CaptureController::Get()->GetCaptureWindow(), nullptr);
+  ReacquireCaptureObserver observer(w2);
+  capture_controller->AddObserver(&observer);
+  capture_controller->PrepareForShutdown();
+  capture_controller->RemoveObserver(&observer);
+  EXPECT_EQ(capture_controller->GetCaptureWindow(), nullptr);
 
   w->SetCapture();
   // Once `PrepareForShutdown()` is called, capture window cannot be set.
-  EXPECT_EQ(CaptureController::Get()->GetCaptureWindow(), nullptr);
+  EXPECT_EQ(capture_controller->GetCaptureWindow(), nullptr);
 }
 
 // A delegate that deletes a window on scroll cancel gesture event.

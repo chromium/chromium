@@ -4,9 +4,14 @@
 
 #include "ui/wm/core/capture_controller.h"
 
+#include <algorithm>
+#include <optional>
+
+#include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "ui/aura/client/capture_client_observer.h"
+#include "ui/aura/client/capture_delegate.h"
 #include "ui/aura/env.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
@@ -38,25 +43,51 @@ void CaptureController::Attach(aura::Window* root) {
 }
 
 void CaptureController::Detach(aura::Window* root) {
-  delegates_.erase(root);
+  closing_roots_.erase(root);
+  if (auto it = delegates_.find(root); it != delegates_.end()) {
+    CHECK_NE(capture_delegate_.get(), it->second.get());
+    delegates_.erase(it);
+  }
   aura::client::SetCaptureClient(root, nullptr);
+}
+
+void CaptureController::PrepareForRootShutdown(aura::Window* root) {
+  auto it = delegates_.find(root);
+  if (it == delegates_.end()) {
+    return;
+  }
+  closing_roots_.insert(root);
+  if (capture_delegate_ == it->second ||
+      (capture_window_ && capture_window_->GetRootWindow() == root)) {
+    SetCapture(nullptr);
+  }
 }
 
 void CaptureController::PrepareForShutdown() {
   CHECK(!destroying_, base::NotFatalUntil::M163);
-  SetCapture(nullptr);
   destroying_ = true;
+  SetCapture(nullptr);
+}
+
+bool CaptureController::HasObserverForTesting(
+    const aura::client::CaptureClientObserver* observer) const {
+  return observers_.HasObserver(observer);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // CaptureController, aura::client::CaptureClient implementation:
 
 void CaptureController::SetCapture(aura::Window* new_capture_window) {
-  if (destroying_) {
+  if (new_capture_window && destroying_) {
     return;
   }
 
   if (capture_window_.get() == new_capture_window) {
+    if (!new_capture_window && capture_delegate_) {
+      aura::client::CaptureDelegate* old_delegate = capture_delegate_;
+      capture_delegate_ = nullptr;
+      ReleaseNativeCaptureIfRegistered(old_delegate);
+    }
     return;
   }
 
@@ -66,7 +97,24 @@ void CaptureController::SetCapture(aura::Window* new_capture_window) {
   CHECK(!capture_window_ || capture_window_->GetRootWindow(),
         base::NotFatalUntil::M163);
 
+  if (new_capture_window &&
+      !CanRootTakeCapture(new_capture_window->GetRootWindow())) {
+    return;
+  }
+
+  if (new_capture_window) {
+    if (std::optional<aura::Window*> target =
+            CancelActiveTouches(new_capture_window)) {
+      new_capture_window = *target;
+    } else {
+      return;
+    }
+  }
+
+  // Latch current capture state and delegates after touch cancellation, which
+  // can re-entrantly change capture, destroy the old window, or detach a root.
   aura::Window* old_capture_window = capture_window_.get();
+  base::WeakPtr<aura::Window> old_capture_window_weak = capture_window_;
   aura::client::CaptureDelegate* old_capture_delegate = capture_delegate_;
 
   // Copy the map in case it's modified out from under us.
@@ -74,28 +122,8 @@ void CaptureController::SetCapture(aura::Window* new_capture_window) {
            raw_ptr<aura::client::CaptureDelegate, DanglingUntriaged>>
       delegates = delegates_;
 
-  base::WeakPtr<aura::Window> new_capture_window_weak =
+  capture_window_ =
       new_capture_window ? new_capture_window->GetWeakPtrAsWindow() : nullptr;
-  base::WeakPtr<aura::Window> old_capture_window_weak =
-      old_capture_window ? old_capture_window->GetWeakPtrAsWindow() : nullptr;
-
-  // If we're starting a new capture, cancel all touches that aren't
-  // targeted to the capturing window.
-  if (new_capture_window) {
-    aura::Env::GetInstance()->gesture_recognizer()->CancelActiveTouchesExcept(
-        new_capture_window);
-    // Cancelling touches might cause |new_capture_window| to get deleted.
-    // Track |new_capture_window| and check if it still exists before
-    // committing |capture_window_|.
-    if (!new_capture_window_weak) {
-      new_capture_window = nullptr;
-    }
-    if (old_capture_window && !old_capture_window_weak) {
-      old_capture_window = nullptr;
-    }
-  }
-
-  capture_window_ = new_capture_window_weak;
   aura::Window* capture_root_window =
       capture_window_ ? capture_window_->GetRootWindow() : nullptr;
   capture_delegate_ = delegates_.find(capture_root_window) == delegates_.end()
@@ -107,6 +135,12 @@ void CaptureController::SetCapture(aura::Window* new_capture_window) {
   // |old_capture_window|, causing a later UpdateCapture() call to access
   // a dangling pointer, so detect and handle it.
   for (const auto& it : delegates) {
+    // A root can be detached while delegates are being notified; skip any that
+    // are no longer registered.
+    if (auto live_it = delegates_.find(it.first);
+        live_it == delegates_.end() || live_it->second != it.second) {
+      continue;
+    }
     it.second->UpdateCapture(old_capture_window, new_capture_window);
     if (old_capture_window && !old_capture_window_weak) {
       old_capture_window = nullptr;
@@ -114,10 +148,12 @@ void CaptureController::SetCapture(aura::Window* new_capture_window) {
   }
 
   if (capture_delegate_ != old_capture_delegate) {
-    if (old_capture_delegate)
-      old_capture_delegate->ReleaseNativeCapture();
-    if (capture_delegate_)
+    if (old_capture_delegate) {
+      ReleaseNativeCaptureIfRegistered(old_capture_delegate);
+    }
+    if (capture_delegate_) {
       capture_delegate_->SetNativeCapture();
+    }
   }
 
   observers_.Notify(&aura::client::CaptureClientObserver::OnCaptureChanged,
@@ -147,6 +183,44 @@ void CaptureController::AddObserver(
 void CaptureController::RemoveObserver(
     aura::client::CaptureClientObserver* observer) {
   observers_.RemoveObserver(observer);
+}
+
+bool CaptureController::CanRootTakeCapture(aura::Window* root) const {
+  return root && delegates_.contains(root) && !closing_roots_.contains(root);
+}
+
+std::optional<aura::Window*> CaptureController::CancelActiveTouches(
+    aura::Window* new_capture_window) {
+  base::WeakPtr<aura::Window> weak_window =
+      new_capture_window->GetWeakPtrAsWindow();
+  // Cancel touches not targeted to `new_capture_window`; this may re-entrantly
+  // start shutdown, delete `new_capture_window`, or detach/close its root.
+  aura::Env::GetInstance()->gesture_recognizer()->CancelActiveTouchesExcept(
+      new_capture_window);
+  if (destroying_) {
+    return std::nullopt;
+  }
+  if (!weak_window) {
+    new_capture_window = nullptr;
+  } else if (!CanRootTakeCapture(new_capture_window->GetRootWindow())) {
+    return std::nullopt;
+  }
+  if (capture_window_.get() == new_capture_window) {
+    if (!new_capture_window && capture_delegate_) {
+      SetCapture(nullptr);
+    }
+    return std::nullopt;
+  }
+  return new_capture_window;
+}
+
+void CaptureController::ReleaseNativeCaptureIfRegistered(
+    aura::client::CaptureDelegate* delegate) {
+  if (std::ranges::any_of(delegates_, [delegate](const auto& entry) {
+        return entry.second == delegate;
+      })) {
+    delegate->ReleaseNativeCapture();
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

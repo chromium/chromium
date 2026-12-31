@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "ash/display/screen_orientation_controller.h"
+#include "ash/display/window_tree_host_manager.h"
 #include "ash/frame/frame_view_ash.h"
 #include "ash/metrics/login_unlock_throughput_recorder.h"
 #include "ash/public/cpp/window_properties.h"
@@ -1532,7 +1533,9 @@ void ShellSurfaceBase::OnCaptureChanged(aura::Window* lost_capture,
     return;
   }
 
-  WMHelper::GetInstance()->GetCaptureClient()->RemoveObserver(this);
+  aura::client::CaptureClient* capture_client =
+      WMHelper::GetInstance()->GetCaptureClient();
+  capture_client->RemoveObserver(this);
 
   // Fast return for a simple case: if `lost_capture` is the parent of
   // `gained_capture`, do nothing.
@@ -1543,7 +1546,13 @@ void ShellSurfaceBase::OnCaptureChanged(aura::Window* lost_capture,
 
   base::WeakPtr<aura::Window> weak_gained =
       gained_capture ? gained_capture->GetWeakPtrAsWindow() : nullptr;
-  if (!gained_capture) {
+  // Display configuration changes release capture up front via
+  // `FocusActivationStore::Store()`, before any departing root is marked
+  // closing. Close the whole grabbing chain instead of briefly restoring
+  // capture to an ancestor popup.
+  if (!gained_capture && !ash::Shell::Get()
+                              ->window_tree_host_manager()
+                              ->in_display_configuration_change()) {
     // If `gained_capture` is nullptr, find the closest ancestor of
     // `lost_capture` that is a popup with grab.
     for (aura::Window* next = wm::GetTransientParent(lost_capture);
@@ -1563,6 +1572,12 @@ void ShellSurfaceBase::OnCaptureChanged(aura::Window* lost_capture,
       // If the lost capture is destroyed, there is nothing to close.
       if (!weak_lost) {
         return;
+      }
+      // If the parent popup did not acquire capture (e.g. during shutdown or on
+      // a closing root), close it along with its descendants.
+      if (!weak_gained ||
+          capture_client->GetCaptureWindow() != weak_gained.get()) {
+        weak_gained.reset();
       }
     }
   }
@@ -2380,9 +2395,18 @@ float ShellSurfaceBase::GetScale() const {
 
 void ShellSurfaceBase::StartCapture() {
   widget_->set_auto_release_capture(false);
-  WMHelper::GetInstance()->GetCaptureClient()->AddObserver(this);
+  aura::client::CaptureClient* capture_client =
+      WMHelper::GetInstance()->GetCaptureClient();
+  capture_client->AddObserver(this);
+  base::WeakPtr<aura::Window> weak_window =
+      widget_->GetNativeWindow()->GetWeakPtrAsWindow();
   // Just capture on the window.
   widget_->SetCapture(nullptr /* view */);
+  // `SetCapture()` may reject capture (e.g. during shutdown or on a closing
+  // root), so remove `this` if capture was not acquired.
+  if (weak_window && (!widget_ || !widget_->HasCapture())) {
+    capture_client->RemoveObserver(this);
+  }
 }
 
 void ShellSurfaceBase::OnPostWidgetCommit() {
