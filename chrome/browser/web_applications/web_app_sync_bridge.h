@@ -22,13 +22,14 @@
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/web_app_database.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "components/sync/model/data_type_sync_bridge.h"
-#include "components/sync/model/entity_change.h"
 #include "components/webapps/common/web_app_id.h"
 #include "url/gurl.h"
 
 namespace syncer {
+class DataBatch;
+class DataTypeControllerDelegate;
 class DataTypeLocalChangeProcessor;
+class EntityChange;
 struct EntityData;
 class MetadataBatch;
 class MetadataChangeList;
@@ -36,6 +37,7 @@ class ModelError;
 }  // namespace syncer
 
 namespace sync_pb {
+class EntitySpecifics;
 class WebAppSpecifics;
 }  // namespace sync_pb
 
@@ -105,7 +107,7 @@ enum class ManifestIdParseResult {
 // applies to a more general scope than a single web app, then the
 // `proto::DatabaseMetadata` object can be used (preferred), or the
 // `PrefService` on the `Profile` object or on the browser process.
-class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
+class WebAppSyncBridge {
  public:
   // Disable the logic that resumes pending sync installs, and fixes cases where
   // os integration is missing but the app's install_state indicates OS
@@ -121,7 +123,7 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
       std::unique_ptr<syncer::DataTypeLocalChangeProcessor> change_processor);
   WebAppSyncBridge(const WebAppSyncBridge&) = delete;
   WebAppSyncBridge& operator=(const WebAppSyncBridge&) = delete;
-  ~WebAppSyncBridge() override;
+  ~WebAppSyncBridge();
 
   void SetProvider(base::PassKey<WebAppProvider>, WebAppProvider& provider);
 
@@ -160,25 +162,29 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   // An access to read-only registry. Does an upcast to read-only type.
   const WebAppRegistrar& registrar() const { return *registrar_; }
 
-  // syncer::DataTypeSyncBridge:
+  base::WeakPtr<syncer::DataTypeControllerDelegate> GetControllerDelegate();
+  std::unique_ptr<syncer::MetadataChangeList> CreateMetadataChangeList();
+
+  // Forwarding targets for the internal syncer::DataTypeSyncBridge (kept
+  // public for existing tests). Expanded std::vector types match
+  // EntityChangeList and StorageKeyList without including their headers
+  // (checked by the definitions in the .cc file).
   std::optional<syncer::ModelError> MergeFullSyncData(
       std::unique_ptr<syncer::MetadataChangeList> metadata_change_list,
-      syncer::EntityChangeList entity_data) override;
+      std::vector<std::unique_ptr<syncer::EntityChange>> entity_data);
   std::optional<syncer::ModelError> ApplyIncrementalSyncChanges(
       std::unique_ptr<syncer::MetadataChangeList> metadata_change_list,
-      syncer::EntityChangeList entity_changes) override;
-  void ApplyDisableSyncChanges(std::unique_ptr<syncer::MetadataChangeList>
-                                   delete_metadata_change_list) override;
+      std::vector<std::unique_ptr<syncer::EntityChange>> entity_changes);
+  void ApplyDisableSyncChanges(
+      std::unique_ptr<syncer::MetadataChangeList> delete_metadata_change_list);
   std::unique_ptr<syncer::DataBatch> GetDataForCommit(
-      StorageKeyList storage_keys) override;
-  std::unique_ptr<syncer::DataBatch> GetAllDataForDebugging() override;
-  std::string GetClientTag(
-      const syncer::EntityData& entity_data) const override;
-  std::string GetStorageKey(
-      const syncer::EntityData& entity_data) const override;
+      std::vector<std::string> storage_keys);
+  std::unique_ptr<syncer::DataBatch> GetAllDataForDebugging();
+  std::string GetClientTag(const syncer::EntityData& entity_data) const;
+  std::string GetStorageKey(const syncer::EntityData& entity_data) const;
   sync_pb::EntitySpecifics TrimAllSupportedFieldsFromRemoteSpecifics(
-      const sync_pb::EntitySpecifics& entity_specifics) const override;
-  bool IsEntityDataValid(const syncer::EntityData& entity_data) const override;
+      const sync_pb::EntitySpecifics& entity_specifics) const;
+  bool IsEntityDataValid(const syncer::EntityData& entity_data) const;
 
   // Signals that the sync system has received data from the server at some
   // point, potentially on a previous startup. Apps may still be installing or
@@ -205,6 +211,10 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   void SetAppNotLocallyInstalledForTesting(const webapps::AppId& app_id);
 
  private:
+  class BridgeImpl;
+
+  syncer::DataTypeLocalChangeProcessor* change_processor();
+
   void CommitUpdate(CommitCallback callback,
                     std::unique_ptr<WebAppRegistryUpdate> update);
 
@@ -236,8 +246,9 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   void ReportErrorToChangeProcessor(const syncer::ModelError& error);
 
   // Any local entities that don’t exist remotely must be provided to sync.
-  void MergeLocalAppsToSync(const syncer::EntityChangeList& entity_data,
-                            syncer::MetadataChangeList* metadata_change_list);
+  void MergeLocalAppsToSync(
+      const std::vector<std::unique_ptr<syncer::EntityChange>>& entity_data,
+      syncer::MetadataChangeList* metadata_change_list);
 
   // Returns if the data was parsed.
   ManifestIdParseResult PrepareLocalUpdateFromSyncChange(
@@ -253,6 +264,9 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   void MaybeUninstallAppsPendingUninstall();
   void MaybeInstallAppsFromSyncAndPendingInstallOrSyncOsIntegration();
 
+  // Declared first so it is constructed first and destroyed last, matching the
+  // former syncer::DataTypeSyncBridge base class.
+  const std::unique_ptr<BridgeImpl> bridge_;
   std::unique_ptr<WebAppDatabase> database_;
   const raw_ptr<WebAppRegistrarMutable, DanglingUntriaged> registrar_;
   raw_ptr<WebAppProvider> provider_ = nullptr;

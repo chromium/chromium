@@ -46,7 +46,9 @@
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "components/sync/base/deletion_origin.h"
 #include "components/sync/model/data_batch.h"
+#include "components/sync/model/data_type_sync_bridge.h"
 #include "components/sync/model/entity_change.h"
+#include "components/sync/model/metadata_change_list.h"
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/web_app_specifics.pb.h"
 #include "components/sync/test/mock_data_type_local_change_processor.h"
@@ -312,7 +314,7 @@ TEST_F(WebAppSyncBridgeTest, SyncEntityMatchesApp) {
       profile(), "Test App", GURL("https://www.example.com/index.html"),
       webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON);
 
-  WebAppSyncBridge::StorageKeyList storage_keys;
+  syncer::DataTypeSyncBridge::StorageKeyList storage_keys;
   // Add an unknown key to test this is handled gracefully.
   storage_keys.push_back("unknown");
   storage_keys.push_back(app_id);

@@ -280,8 +280,7 @@ ChromeSyncControllerBuilder::Build(syncer::SyncService* sync_service) {
       syncer::DataTypeControllerDelegate* delegate =
           web_app_provider_.value()
               ->sync_bridge_unsafe()
-              .change_processor()
-              ->GetControllerDelegate()
+              .GetControllerDelegate()
               .get();
 
       controllers.push_back(std::make_unique<syncer::DataTypeController>(

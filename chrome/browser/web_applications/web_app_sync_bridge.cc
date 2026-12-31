@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_is_test.h"
 #include "base/check_op.h"
 #include "base/containers/flat_set.h"
@@ -25,6 +26,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/to_string.h"
 #include "base/types/expected.h"
@@ -50,6 +52,8 @@
 #include "components/sync/model/client_tag_based_data_type_processor.h"
 #include "components/sync/model/data_type_local_change_processor.h"
 #include "components/sync/model/data_type_store.h"
+#include "components/sync/model/data_type_sync_bridge.h"
+#include "components/sync/model/entity_change.h"
 #include "components/sync/model/metadata_batch.h"
 #include "components/sync/model/metadata_change_list.h"
 #include "components/sync/model/model_error.h"
@@ -144,6 +148,63 @@ std::unique_ptr<syncer::EntityData> CreateSyncEntityData(const WebApp& app) {
   return entity_data;
 }
 
+// Kept out of web_app_sync_bridge.h to avoid pulling data_type_sync_bridge.h,
+// entity_change.h, and their transitive sync headers into every includer.
+class WebAppSyncBridge::BridgeImpl final : public syncer::DataTypeSyncBridge {
+ public:
+  // `owner` must be non-null and outlive `this`.
+  BridgeImpl(
+      std::unique_ptr<syncer::DataTypeLocalChangeProcessor> change_processor,
+      WebAppSyncBridge* owner)
+      : syncer::DataTypeSyncBridge(std::move(change_processor)),
+        owner_(CHECK_DEREF(owner)) {}
+  BridgeImpl(const BridgeImpl&) = delete;
+  BridgeImpl& operator=(const BridgeImpl&) = delete;
+  ~BridgeImpl() override = default;
+
+  // syncer::DataTypeSyncBridge:
+  std::optional<syncer::ModelError> MergeFullSyncData(
+      std::unique_ptr<syncer::MetadataChangeList> metadata_change_list,
+      syncer::EntityChangeList entity_data) override {
+    return owner_->MergeFullSyncData(std::move(metadata_change_list),
+                                     std::move(entity_data));
+  }
+  std::optional<syncer::ModelError> ApplyIncrementalSyncChanges(
+      std::unique_ptr<syncer::MetadataChangeList> metadata_change_list,
+      syncer::EntityChangeList entity_changes) override {
+    return owner_->ApplyIncrementalSyncChanges(std::move(metadata_change_list),
+                                               std::move(entity_changes));
+  }
+  void ApplyDisableSyncChanges(std::unique_ptr<syncer::MetadataChangeList>
+                                   delete_metadata_change_list) override {
+    owner_->ApplyDisableSyncChanges(std::move(delete_metadata_change_list));
+  }
+  std::unique_ptr<syncer::DataBatch> GetDataForCommit(
+      StorageKeyList storage_keys) override {
+    return owner_->GetDataForCommit(std::move(storage_keys));
+  }
+  std::unique_ptr<syncer::DataBatch> GetAllDataForDebugging() override {
+    return owner_->GetAllDataForDebugging();
+  }
+  std::string GetClientTag(
+      const syncer::EntityData& entity_data) const override {
+    return owner_->GetClientTag(entity_data);
+  }
+  std::string GetStorageKey(
+      const syncer::EntityData& entity_data) const override {
+    return owner_->GetStorageKey(entity_data);
+  }
+  sync_pb::EntitySpecifics TrimAllSupportedFieldsFromRemoteSpecifics(
+      const sync_pb::EntitySpecifics& entity_specifics) const override {
+    return owner_->TrimAllSupportedFieldsFromRemoteSpecifics(entity_specifics);
+  }
+  bool IsEntityDataValid(const syncer::EntityData& entity_data) const override {
+    return owner_->IsEntityDataValid(entity_data);
+  }
+
+ private:
+  const raw_ref<WebAppSyncBridge> owner_;
+};
 
 // static
 base::AutoReset<bool>
@@ -165,12 +226,26 @@ WebAppSyncBridge::WebAppSyncBridge(WebAppRegistrarMutable* registrar)
 WebAppSyncBridge::WebAppSyncBridge(
     WebAppRegistrarMutable* registrar,
     std::unique_ptr<syncer::DataTypeLocalChangeProcessor> change_processor)
-    : syncer::DataTypeSyncBridge(std::move(change_processor)),
+    : bridge_(std::make_unique<BridgeImpl>(std::move(change_processor), this)),
       registrar_(registrar) {
   CHECK(registrar_, base::NotFatalUntil::M162);
 }
 
 WebAppSyncBridge::~WebAppSyncBridge() = default;
+
+base::WeakPtr<syncer::DataTypeControllerDelegate>
+WebAppSyncBridge::GetControllerDelegate() {
+  return change_processor()->GetControllerDelegate();
+}
+
+std::unique_ptr<syncer::MetadataChangeList>
+WebAppSyncBridge::CreateMetadataChangeList() {
+  return bridge_->CreateMetadataChangeList();
+}
+
+syncer::DataTypeLocalChangeProcessor* WebAppSyncBridge::change_processor() {
+  return bridge_->change_processor();
+}
 
 void WebAppSyncBridge::SetProvider(base::PassKey<WebAppProvider> pass_key,
                                    WebAppProvider& provider) {
@@ -725,7 +800,7 @@ void WebAppSyncBridge::ApplyDisableSyncChanges(
 }
 
 std::unique_ptr<syncer::DataBatch> WebAppSyncBridge::GetDataForCommit(
-    StorageKeyList storage_keys) {
+    syncer::DataTypeSyncBridge::StorageKeyList storage_keys) {
   auto data_batch = std::make_unique<syncer::MutableDataBatch>();
 
   for (const webapps::AppId& app_id : storage_keys) {
