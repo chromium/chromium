@@ -7,7 +7,7 @@ import 'chrome://resources/cr_components/composebox/composebox_input.js';
 import {CHIP_CLASS, CHIP_LABEL_CLASS, createChipElement, getChipPolicyForTesting, NON_BREAKING_SPACE} from 'chrome://resources/cr_components/composebox/composebox_input.js';
 import type {ComposeboxInputElement} from 'chrome://resources/cr_components/composebox/composebox_input.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 async function pollUntil(
@@ -155,7 +155,7 @@ suite('ComposeboxInputTest', () => {
         const smartCompose =
             inputElement.shadowRoot.querySelector<HTMLElement>('#smartCompose');
         assertTrue(!!smartCompose);
-        assertTrue(getComputedStyle(smartCompose).display !== 'none');
+        assertNotEquals('none', getComputedStyle(smartCompose).display);
       });
 
   test('input minHeight extends for multi-line hint', async () => {
@@ -169,7 +169,7 @@ suite('ComposeboxInputTest', () => {
     const smartCompose =
         inputElement.shadowRoot.querySelector<HTMLElement>('#smartCompose');
     assertTrue(!!smartCompose);
-    assertTrue(input.style.minHeight !== '');
+    assertNotEquals('', input.style.minHeight);
     assertEquals('', smartCompose.style.minHeight);
   });
 
@@ -180,7 +180,7 @@ suite('ComposeboxInputTest', () => {
 
     const input = inputElement.shadowRoot.querySelector<HTMLElement>('#input')!;
     await pollUntil(() => input.style.minHeight !== '');
-    assertTrue(input.style.minHeight !== '');
+    assertNotEquals('', input.style.minHeight);
 
     inputElement.smartComposeInlineHint = '';
     await inputElement.updateComplete;
@@ -390,7 +390,7 @@ suite('ComposeboxScrollCaret', () => {
         await pollUntil(() => wrapper.style.minHeight !== '');
 
         const initialMinHeight = wrapper.style.minHeight;
-        assertTrue(initialMinHeight !== '');
+        assertNotEquals('', initialMinHeight);
 
         // Now partially delete the text (not clearing all text).
         input.value = 'line 1\nline 2';
@@ -579,7 +579,7 @@ suite('ComposeboxScrollCaret', () => {
     await inputElement.updateComplete;
     await pollUntil(() => wrapper.style.minHeight !== '');
 
-    assertTrue(wrapper.style.minHeight !== '');
+    assertNotEquals('', wrapper.style.minHeight);
 
     // Now clear all the text.
     input.value = '';
@@ -612,7 +612,7 @@ suite('ComposeboxScrollCaret', () => {
     input.style.minHeight = '120px';
 
     // Verify they are not empty.
-    assertTrue(wrapper.style.minHeight !== '');
+    assertNotEquals('', wrapper.style.minHeight);
     assertEquals('120px', input.style.minHeight);
 
     // 3. Reset height.

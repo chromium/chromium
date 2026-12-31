@@ -186,11 +186,11 @@ suite('ContextualTasksComposeboxSubmitTest BasicModeAndUploads', () => {
         const threadFrameStyleRestored = getComputedStyle(threadFrame);
         const flexCenterStyleRestored = getComputedStyle(flexCenterContainer);
 
-        assertFalse(
-            threadFrameStyleRestored.zIndex === '1',
+        assertNotEquals(
+            '1', threadFrameStyleRestored.zIndex,
             'Thread frame z-index should not be 1 after restore');
-        assertFalse(
-            flexCenterStyleRestored.zIndex === '0',
+        assertNotEquals(
+            '0', flexCenterStyleRestored.zIndex,
             'Flex center container z-index should not be 0 after restore');
       });
 
@@ -1164,7 +1164,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
     // The submit button is rendered but disabled, and clicking it does
     // not send the query.
     const disabledButton = getSubmitButton(innerComposebox);
-    assertTrue(disabledButton !== null, 'Submit button should exist');
+    assertTrue(!!disabledButton, 'Submit button should exist');
     assertTrue(disabledButton.disabled, 'Submit button should be disabled');
     const submitCountWhileDisabled =
         mockSearchboxPageHandler.getCallCount('submitQuery');
@@ -1189,7 +1189,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
     // The submit button is present, enabled, and clicking it actually
     // sends the (empty) query once.
     const submitButton = getSubmitButton(innerComposebox);
-    assertTrue(submitButton !== null, 'Submit button should exist');
+    assertTrue(!!submitButton, 'Submit button should exist');
     assertFalse(submitButton.disabled, 'Submit button should be enabled');
     const submitCountBefore =
         mockSearchboxPageHandler.getCallCount('submitQuery');
@@ -1247,10 +1247,10 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
     await inputComponent.updateComplete;
 
     const submitContainer = getSubmitContainer(innerComposebox);
-    assertTrue(submitContainer !== null, 'Submit container should exist');
+    assertNotEquals(null, submitContainer, 'Submit container should exist');
     const cancelContainer =
         inputComponent.shadowRoot.querySelector('#cancelContainer');
-    assertTrue(cancelContainer !== null, 'Cancel container should exist');
+    assertNotEquals(null, cancelContainer, 'Cancel container should exist');
 
     // The icon-fade containers are opaque only when a composed ancestor
     // reflects [expanding_].
@@ -1352,8 +1352,8 @@ async function createPendingUpload() {
   searchboxCallbackRouterRemote.onContextualInputStatusChanged(
       FAKE_TOKEN_STRING, ContextUploadStatus.kProcessing, null);
   await flushAndSettle();
-  assertTrue(
-      innerComposebox.attachedContext.get(FAKE_TOKEN_STRING) !== undefined,
+  assertNotEquals(
+      undefined, innerComposebox.attachedContext.get(FAKE_TOKEN_STRING),
       'The pending file should be tracked in `attachedContext`');
   assertFalse(
       innerComposebox.fileUploadsComplete,
@@ -1468,7 +1468,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
     await innerComposebox.updateComplete;
 
     const file = innerComposebox.attachedContext.get(FAKE_TOKEN_STRING);
-    assertTrue(file !== undefined, 'The injected file should exist');
+    assertTrue(!!file, 'The injected file should exist');
     assertEquals(FAKE_TOKEN_STRING, file.uuid);
     assertEquals('injected title', file.name);
     assertEquals('injectedinput', file.type);
@@ -1575,7 +1575,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
     await flushAndSettle();
 
     const accepted = innerComposebox.result;
-    assertTrue(accepted !== null, 'The result should be accepted');
+    assertTrue(!!accepted, 'The result should be accepted');
     assertEquals(activeQueryId, accepted.queryId);
     assertEquals(otherQuery, accepted.input);
     assertEquals(2, accepted.matches.length);
@@ -2112,7 +2112,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest UnimodalAndDelete', () => {
         'canSubmitFilesAndInput should be false');
 
     const submitButton = getSubmitButton(innerComposebox);
-    assertTrue(submitButton !== null, 'Submit button should exist');
+    assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton.disabled, 'Button should be disabled');
   });
 
@@ -2132,13 +2132,13 @@ suite('ContextualTasksComposeboxForkInjectInputTest UnimodalAndDelete', () => {
         // Anchor the injected file: text alone enables the button, so
         // a no-op injectInput would otherwise pass this test.
         const file = innerComposebox.attachedContext.get(FAKE_TOKEN_STRING);
-        assertTrue(file !== undefined, 'The injected file should exist');
+        assertTrue(!!file, 'The injected file should exist');
         assertFalse(
             file.supportsUnimodal,
             'The injected file must not support unimodal');
 
         const submitButton = getSubmitButton(innerComposebox);
-        assertTrue(submitButton !== null, 'Submit button should exist');
+        assertTrue(!!submitButton, 'Submit button should exist');
         assertFalse(submitButton.disabled, 'Button should be enabled');
       });
 
@@ -2159,7 +2159,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest UnimodalAndDelete', () => {
         'canSubmitFilesAndInput should be true');
 
     const submitButton = getSubmitButton(innerComposebox);
-    assertTrue(submitButton !== null, 'Submit button should exist');
+    assertTrue(!!submitButton, 'Submit button should exist');
     assertFalse(submitButton.disabled, 'Button should be enabled');
   });
 
@@ -2180,7 +2180,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest UnimodalAndDelete', () => {
         await flushAndSettle();
 
         const submitButton = getSubmitButton(innerComposebox);
-        assertTrue(submitButton !== null, 'Submit button should exist');
+        assertTrue(!!submitButton, 'Submit button should exist');
         assertFalse(submitButton.disabled, 'Button should be enabled');
       });
 
@@ -2196,7 +2196,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest UnimodalAndDelete', () => {
     const carousel =
         innerComposebox.shadowRoot.querySelector<ComposeboxFileCarouselElement>(
             '#carousel');
-    assertTrue(carousel !== null, 'Carousel should be in the DOM');
+    assertTrue(!!carousel, 'Carousel should be in the DOM');
     assertEquals(1, carousel.files.length);
 
     innerComposebox.deleteFile(FAKE_TOKEN_STRING);
@@ -2218,14 +2218,14 @@ suite('ContextualTasksComposeboxForkInjectInputTest UnimodalAndDelete', () => {
         await microtasksFinished();
 
         const file = innerComposebox.attachedContext.get(FAKE_TOKEN_STRING);
-        assertTrue(file !== undefined, 'The injected file should exist');
+        assertTrue(!!file, 'The injected file should exist');
         assertEquals('quoteFilled', file.iconName);
 
         // Avoid using $.carousel since it may be cached.
         const carousel =
             innerComposebox.shadowRoot
                 .querySelector<ComposeboxFileCarouselElement>('#carousel');
-        assertTrue(carousel !== null, 'Carousel should be in the DOM');
+        assertTrue(!!carousel, 'Carousel should be in the DOM');
         assertEquals(1, carousel.files.length);
 
         innerComposebox.deleteFile(FAKE_TOKEN_STRING);
@@ -2249,7 +2249,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest UnimodalAndDelete', () => {
         const carousel =
             innerComposebox.shadowRoot
                 .querySelector<ComposeboxFileCarouselElement>('#carousel');
-        assertTrue(carousel !== null, 'Carousel should be in the DOM');
+        assertTrue(!!carousel, 'Carousel should be in the DOM');
         assertEquals(1, carousel.files.length);
 
         await deleteLastFile(innerComposebox);

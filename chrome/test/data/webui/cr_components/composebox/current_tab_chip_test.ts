@@ -9,7 +9,7 @@ import type {CurrentTabChipElement} from 'chrome://resources/cr_components/compo
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {TabAttachmentSource} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {$$, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -62,7 +62,7 @@ suite('CurrentTabChipTest', function() {
   });
 
   test('is visible when there are tab suggestions', () => {
-    assertTrue(getButton() !== null);
+    assertNotEquals(null, getButton());
   });
 
   test('fires event on click with correct data', async () => {
@@ -81,7 +81,7 @@ suite('CurrentTabChipTest', function() {
     button.click();
 
     const event = await eventPromise;
-    assertTrue(event !== null);
+    assertNotEquals(null, event);
     assertEquals(mockTabInfo.tabId, event.detail.id);
     assertEquals(mockTabInfo.title, event.detail.title);
     assertEquals(mockTabInfo.url, event.detail.url);
@@ -111,7 +111,7 @@ suite('CurrentTabChipTest', function() {
     assertEquals(null, $$(currentTabChip, '#currentTabButton'));
     currentTabChip.currentTab = mockTabInfo;
     await microtasksFinished();
-    assertTrue(getButton() !== null);
+    assertNotEquals(null, getButton());
   });
 
   test('has correct aria-label', () => {

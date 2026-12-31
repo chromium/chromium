@@ -308,7 +308,7 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
     mockTimer.tick(100);
 
     const height1 = composebox.composeboxHeightForTesting;
-    assertTrue(typeof height1 === 'number');
+    assertEquals('number', typeof height1);
     assertTrue(height1 > 0, `height1 should be > 0, but is ${height1}`);
 
     innerComposebox.style.height = '300px';
@@ -326,9 +326,9 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
     mockTimer.tick(100);
 
     const height2 = composebox.composeboxHeightForTesting;
-    assertTrue(typeof height2 === 'number');
-    assertTrue(
-        height1 !== height2, `Height should change: ${height1} vs ${height2}`);
+    assertEquals('number', typeof height2);
+    assertNotEquals(
+        height1, height2, `Height should change: ${height1} vs ${height2}`);
   });
 
   // TODO(crbug.com/523350742): Enable Tooltip tests on Android.
@@ -377,8 +377,8 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
     const innerComposebox = composeboxElement.$.composebox;
 
     // Initially, only resizeObserver_ should exist.
-    assertTrue(composeboxElement.resizeObserverForTesting !== null);
-    assertFalse(contextualTasksApp.tooltipResizeObserverForTesting !== null);
+    assertNotEquals(null, composeboxElement.resizeObserverForTesting);
+    assertEquals(null, contextualTasksApp.tooltipResizeObserverForTesting);
 
     // Force show tooltip.
     loadTimeData.overrideValues({
@@ -397,8 +397,8 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
     contextualTasksApp.updateTooltipVisibilityForTesting();
 
     // Now both observers should exist.
-    assertTrue(composeboxElement.resizeObserverForTesting !== null);
-    assertTrue(contextualTasksApp.tooltipResizeObserverForTesting !== null);
+    assertNotEquals(null, composeboxElement.resizeObserverForTesting);
+    assertNotEquals(null, contextualTasksApp.tooltipResizeObserverForTesting);
 
     // Verify resizeObserver_ still works.
     Object.defineProperty(innerComposebox, 'offsetHeight', {
@@ -1999,7 +1999,7 @@ suite('ContextualTasksComposeboxForkDropdownTest', () => {
     mockTimer.tick(0);
 
     const matchesEl = innerComposebox.getDropdownElement();
-    assertTrue(matchesEl.result !== null, 'Matches should be populated');
+    assertTrue(!!matchesEl.result, 'Matches should be populated');
     assertEquals(2, matchesEl.result.matches.length);
 
     inputElement.dispatchEvent(new KeyboardEvent(
@@ -2036,7 +2036,7 @@ suite('ContextualTasksComposeboxForkDropdownTest', () => {
         }
 
         const submitButton = getSubmitButton(innerComposebox);
-        assertTrue(submitButton !== null);
+        assertTrue(!!submitButton);
         assertFalse(submitButton.disabled);
 
         mockSearchboxPageHandler.reset();

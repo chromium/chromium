@@ -157,9 +157,9 @@ suite('OmniboxComposeboxTest', () => {
           },
         });
 
-        assertFalse(
-            omniboxComposebox.getActiveElement() ===
-            omniboxComposebox.getDropdownElement());
+        assertNotEquals(
+            omniboxComposebox.getDropdownElement(),
+            omniboxComposebox.getActiveElement());
 
         omniboxComposebox.$.composebox.dispatchEvent(event);
 
@@ -358,7 +358,7 @@ suite('OmniboxComposeboxTest', () => {
     // Mock queryAutocomplete on element to verify clearMatches=true.
     let clearMatchesPassed = false;
     omniboxComposebox.queryAutocomplete = (clearMatches?: boolean) => {
-      assertTrue(clearMatches === true);
+      assertEquals(true, clearMatches);
       clearMatchesPassed = true;
     };
 
@@ -819,9 +819,9 @@ suite('OmniboxComposeboxTest', () => {
     let queryAutocompleteCalled = false;
     let queryAutocompleteClearMatches = false;
     omniboxComposebox.queryAutocomplete = (clearMatches?: boolean) => {
-      assertTrue(clearMatches === true);
+      assertEquals(true, clearMatches);
       queryAutocompleteCalled = true;
-      queryAutocompleteClearMatches = clearMatches;
+      queryAutocompleteClearMatches = Boolean(clearMatches);
     };
 
     omniboxComposebox.deleteFile(mockToken, /*fromUserAction=*/ true);
@@ -959,7 +959,7 @@ suite('OmniboxComposeboxTest', () => {
     const originalDeleteFile = omniboxComposebox.deleteFile;
     omniboxComposebox.deleteFile = (token, fromUserAction) => {
       assertEquals(mockToken, token);
-      assertTrue(fromUserAction === true);
+      assertEquals(true, fromUserAction);
       deleteFileCalled = true;
       return null;
     };
@@ -3678,7 +3678,7 @@ suite('OmniboxComposeboxTest', () => {
     test('context element has flex column styling', () => {
       const context =
           omniboxComposebox.shadowRoot.querySelector<HTMLElement>('#context');
-      assertTrue(context !== null);
+      assertTrue(!!context);
       assertEquals('flex', window.getComputedStyle(context).display);
       assertEquals('column', window.getComputedStyle(context).flexDirection);
     });
@@ -3686,9 +3686,9 @@ suite('OmniboxComposeboxTest', () => {
     test('divider-and-dropdown wraps dropdown', () => {
       const container =
           omniboxComposebox.shadowRoot.querySelector('.divider-and-dropdown');
-      assertTrue(container !== null);
+      assertTrue(!!container);
       const dropdown = container.querySelector('#matches');
-      assertTrue(dropdown !== null);
+      assertTrue(!!dropdown);
     });
 
     test('updates has-grid attribute accordingly', async () => {
@@ -3754,7 +3754,7 @@ suite('OmniboxComposeboxTest', () => {
     test('divider-and-dropdown has order 1 when has-grid is set', async () => {
       const container = omniboxComposebox.shadowRoot.querySelector<HTMLElement>(
           '.divider-and-dropdown');
-      assertTrue(container !== null);
+      assertTrue(!!container);
       assertEquals('0', window.getComputedStyle(container).order);
 
       testProxy.page.autocompleteResultChanged(createGridAutocompleteResult());

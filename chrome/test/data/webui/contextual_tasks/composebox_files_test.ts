@@ -247,12 +247,12 @@ suite('ContextualTasksComposeboxFilesTest', () => {
     assertEquals(0, composebox.attachedContext.size);
 
     const submitButton = getSubmitButton(composebox);
-    assertTrue(submitButton !== null, 'Submit button should exist');
+    assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton.disabled, 'Button should be disabled');
 
     const submitContainer: HTMLElement|null = getSubmitContainer(composebox);
-    assertTrue(
-        submitContainer !== null, 'Submit container button should exist');
+    assertNotEquals(
+        null, submitContainer, 'Submit container button should exist');
 
     assertStyle(
         submitContainer, 'cursor', 'not-allowed',
@@ -306,14 +306,14 @@ suite('ContextualTasksComposeboxFilesTest', () => {
         const submitButton = getSubmitButton(composebox);
         const submitContainer: HTMLElement|null =
             getSubmitContainer(composebox);
-        assertTrue(submitButton !== null, 'Submit button should exist');
+        assertTrue(!!submitButton, 'Submit button should exist');
 
         // There are no more deletable files, but the remaining undeletable
         // file supports unimodal search, so submit should be enabled.
         assertFalse(submitButton.disabled, 'Button should be enabled');
 
-        assertTrue(
-            submitContainer !== null, 'Submit container button should exist');
+        assertNotEquals(
+            null, submitContainer, 'Submit container button should exist');
 
         assertStyle(
             submitContainer, 'cursor', 'pointer',
@@ -348,13 +348,13 @@ suite('ContextualTasksComposeboxFilesTest', () => {
         await microtasksFinished();
         assertEquals(2, composebox.attachedContext.size);
 
-        assertTrue(submitButton !== null, 'Submit button should exist');
+        assertTrue(!!submitButton, 'Submit button should exist');
         // There are no more deletable files, but the remaining undeletable
         // files support unimodal search, so submit should be enabled.
         assertFalse(submitButton.disabled, 'Button should be enabled');
 
-        assertTrue(
-            submitContainer !== null, 'Submit container button should exist');
+        assertNotEquals(
+            null, submitContainer, 'Submit container button should exist');
 
         assertStyle(
             submitContainer, 'cursor', 'pointer',
@@ -368,7 +368,7 @@ suite('ContextualTasksComposeboxFilesTest', () => {
   test('image upload calls handler for image', async () => {
     const contextEntrypoint =
         composebox.shadowRoot.querySelector('#contextEntrypoint');
-    assertTrue(contextEntrypoint !== null);
+    assertTrue(!!contextEntrypoint);
     contextEntrypoint.dispatchEvent(new CustomEvent('open-image-upload', {
       detail: {isImage: true},
       bubbles: true,
@@ -384,7 +384,7 @@ suite('ContextualTasksComposeboxFilesTest', () => {
   test('file upload calls handler for file', async () => {
     const contextEntrypoint =
         composebox.shadowRoot.querySelector('#contextEntrypoint');
-    assertTrue(contextEntrypoint !== null);
+    assertTrue(!!contextEntrypoint);
     contextEntrypoint.dispatchEvent(new CustomEvent('open-file-upload', {
       detail: {isImage: false},
       bubbles: true,
@@ -517,8 +517,7 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
           const lensIcon =
               innerComposebox.shadowRoot.querySelector<CrIconButtonElement>(
                   '#lensIcon');
-          assertTrue(
-              lensIcon !== null, 'Lens icon should render in side panel');
+          assertTrue(!!lensIcon, 'Lens icon should render in side panel');
           assertEquals(lensIcon, innerComposebox.getLensButtonElement());
 
           lensIcon.click();
@@ -544,7 +543,7 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
       const lensIcon =
           innerComposebox.shadowRoot.querySelector<CrIconButtonElement>(
               '#lensIcon');
-      assertTrue(lensIcon !== null);
+      assertTrue(!!lensIcon);
       assertTrue(lensIcon.disabled);
     });
   });
@@ -565,15 +564,15 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
 
       const carouselContainer =
           innerComposebox.shadowRoot.querySelector('#carouselContainer');
-      assertTrue(carouselContainer !== null);
+      assertTrue(!!carouselContainer);
       assertEquals(
           'carousel-container', carouselContainer.getAttribute('part'));
       const carousel = innerComposebox.shadowRoot.querySelector('#carousel');
-      assertTrue(carousel !== null);
+      assertTrue(!!carousel);
       assertEquals(
           'cr-composebox-file-carousel', carousel.getAttribute('part'));
       const exportparts = carousel.getAttribute('exportparts');
-      assertTrue(exportparts !== null);
+      assertTrue(!!exportparts);
       const exportedParts = exportparts.split(',').map(p => p.trim());
       assertTrue(exportedParts.includes('thumbnail'));
       assertTrue(exportedParts.includes('thumbnail-title'));

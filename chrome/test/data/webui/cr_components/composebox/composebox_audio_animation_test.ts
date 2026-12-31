@@ -9,7 +9,7 @@ import {bezierEasing, makeSimulatedAudioBump} from 'chrome://resources/cr_compon
 import type {Bump} from 'chrome://resources/cr_components/search/audio_simulation_utils.js';
 import {weightedAverage} from 'chrome://resources/cr_components/search/audio_wave.js';
 import type {AudioWaveElement} from 'chrome://resources/cr_components/search/audio_wave.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {assertAlmostEquals} from './composebox_test_utils.js';
@@ -87,7 +87,7 @@ suite('Composebox audio wave animation', () => {
       assertEquals('number', typeof val);
     }
 
-    assertTrue(audioWaveElement.animationFrameId_ !== null);
+    assertNotEquals(null, audioWaveElement.animationFrameId_);
 
     audioWaveElement.isListening = false;
     await audioWaveElement.updateComplete;
@@ -184,7 +184,7 @@ suite('Composebox audio wave animation', () => {
     await microtasksFinished();
 
     assertTrue(audioWaveElement.isExpanding_);
-    assertTrue(audioWaveElement.animationFrameId_ !== null);
+    assertNotEquals(null, audioWaveElement.animationFrameId_);
 
     audioWaveElement.remove();
     await microtasksFinished();

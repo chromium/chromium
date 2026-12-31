@@ -854,21 +854,24 @@ suite('NewTabPageComposeboxTest', () => {
 
           // Assert accessibility tabbing order:
           // Verify #input comes BEFORE actionButtonsSlot (Voice Search)
-          assertTrue(
+          assertNotEquals(
+              0,
               (input.compareDocumentPosition(actionButtonsSlot) &
-               Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+               Node.DOCUMENT_POSITION_FOLLOWING));
 
           // Verify actionButtonsSlot (Voice Search) comes
           // BEFORE cancelContainer (Clear "X")
-          assertTrue(
+          assertNotEquals(
+              0,
               (actionButtonsSlot.compareDocumentPosition(cancelContainer) &
-               Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+               Node.DOCUMENT_POSITION_FOLLOWING));
 
           // Verify composeboxInput (Voice Search + Clear)
           // comes BEFORE contextEntrypoint (+)
-          assertTrue(
+          assertNotEquals(
+              0,
               (composeboxInput.compareDocumentPosition(contextEntrypoint) &
-               Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+               Node.DOCUMENT_POSITION_FOLLOWING));
         });
 
 

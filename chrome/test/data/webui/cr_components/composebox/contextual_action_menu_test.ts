@@ -19,7 +19,7 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {InputType, ModelMode, ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
@@ -4886,7 +4886,7 @@ suite('ContextualActionMenu', () => {
       assertEquals('320px', computedStyle.width);
 
       // Verify the flyout does not have inline scrollbar-width override.
-      assertFalse(flyout.style.getPropertyValue('scrollbar-width') === 'thin');
+      assertNotEquals('thin', flyout.style.getPropertyValue('scrollbar-width'));
     });
 
     test('Reposition retains share tabs flyout scroll position', async () => {

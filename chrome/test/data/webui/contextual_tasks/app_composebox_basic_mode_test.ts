@@ -6,7 +6,7 @@ import 'chrome://contextual-tasks/app.js';
 
 import type {ContextualTasksOnboardingTooltipElement} from 'chrome://contextual-tasks/onboarding_tooltip.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createContextualTasksAppElement, fixtureUrl, setupTestHandler} from './contextual_tasks_test_utils.js';
@@ -91,8 +91,8 @@ suite('ContextualTasksAppComposeboxBasicModeTest', function() {
           const flexCenterStyleRestored = getComputedStyle(flexCenterContainer);
 
           // Verify z-index is not stuck
-          assertFalse(threadFrameStyleRestored.zIndex === '1');
-          assertFalse(flexCenterStyleRestored.zIndex === '0');
+          assertNotEquals('1', threadFrameStyleRestored.zIndex);
+          assertNotEquals('0', flexCenterStyleRestored.zIndex);
         });
 
     // TODO(merced): Flakey on Linux DBG, so disabled while I debug.
@@ -146,8 +146,8 @@ suite('ContextualTasksAppComposeboxBasicModeTest', function() {
           const flexCenterStyle = getComputedStyle(flexCenterContainer);
 
           // Verify z-index is not set to basic mode values
-          assertFalse(threadFrameStyle.zIndex === '1');
-          assertFalse(flexCenterStyle.zIndex === '0');
+          assertNotEquals('1', threadFrameStyle.zIndex);
+          assertNotEquals('0', flexCenterStyle.zIndex);
         });
 
     test(
