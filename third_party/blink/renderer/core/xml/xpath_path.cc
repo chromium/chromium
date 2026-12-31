@@ -27,11 +27,14 @@
 
 #include "third_party/blink/renderer/core/xml/xpath_path.h"
 
+#include "third_party/blink/renderer/core/dom/attr.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/xml/xpath_predicate.h"
 #include "third_party/blink/renderer/core/xml/xpath_step.h"
 #include "third_party/blink/renderer/core/xml/xpath_value.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 
 namespace blink {
 namespace xpath {
@@ -101,6 +104,14 @@ Value LocationPath::Evaluate(EvaluationContext& evaluation_context) const {
   // logical treatment of where you would expect the "root" to be.
   Node* context = evaluation_context.node;
   if (absolute_ && context->getNodeType() != Node::kDocumentNode) {
+    // XPath treats the owner element as the attribute's parent, but DOM
+    // traversal stops at the attribute itself.
+    if (auto* attr = DynamicTo<Attr>(context)) {
+      context = attr->ownerElement();
+      if (!context) {
+        return Value(NodeSet::Create(), Value::kAdopt);
+      }
+    }
     if (context->isConnected() && !context->IsInShadowTree()) {
       context = context->ownerDocument();
     } else {
