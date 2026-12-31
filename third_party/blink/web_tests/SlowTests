@@ -737,8 +737,6 @@ crbug.com/1046784 [ Release Win ] inspector-protocol/dom/set-outer-html-body.js 
 crbug.com/1046784 [ Debug ] inspector-protocol/css/styles-inline-element-style-changes-should-not-force-style-recalc.js [ Slow ]
 crbug.com/1046784 [ Linux Release ] inspector-protocol/css/styles-inline-element-style-changes-should-not-force-style-recalc.js [ Slow ]
 crbug.com/1046784 [ Release Win ] inspector-protocol/css/styles-inline-element-style-changes-should-not-force-style-recalc.js [ Slow ]
-crbug.com/1046784 [ Linux ] http/tests/devtools/coverage/coverage-suspended.js [ Slow ]
-crbug.com/1046784 [ Release Win ] http/tests/devtools/coverage/coverage-suspended.js [ Slow ]
 crbug.com/1046784 [ Linux ] inspector-protocol/dom/set-outer-html.js [ Slow ]
 crbug.com/1046784 [ Release Win ] inspector-protocol/dom/set-outer-html.js [ Slow ]
 crbug.com/1046784 [ Linux ] http/tests/devtools/bindings/navigator-frame-attach-detach.js [ Slow ]
