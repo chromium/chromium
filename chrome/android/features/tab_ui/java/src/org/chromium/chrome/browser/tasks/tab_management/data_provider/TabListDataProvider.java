@@ -117,6 +117,7 @@ public abstract class TabListDataProvider {
      */
     public void requestDataReset() {
         attachToModels(mTabModelListSupplier.get());
+        mLoadingTabModels.removeIf(model -> model.isTabStateInitialized());
         rebuildItems();
         List<TabListItem> unmodifiableItems = Collections.unmodifiableList(mItems);
         notifyObservers(obs -> obs.onDataReset(unmodifiableItems));
@@ -184,6 +185,7 @@ public abstract class TabListDataProvider {
         for (TabModel model : mLoadingTabModels) {
             if (model.isTabStateInitialized()) restoredModels.add(model);
         }
+        if (restoredModels.isEmpty()) return;
         mLoadingTabModels.removeAll(restoredModels);
 
         if (mAttachedTabModels.size() <= 1) {

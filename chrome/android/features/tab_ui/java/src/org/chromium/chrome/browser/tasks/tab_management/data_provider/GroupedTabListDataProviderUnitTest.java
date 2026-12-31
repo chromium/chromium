@@ -1541,15 +1541,42 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
 
     @Test
     public void testRestoreCompleted_RequestsDataReset() {
+        when(mTabModel.isTabStateInitialized()).thenReturn(false);
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1);
         groupTabs(TAB_GROUP_ID, mTab2, mTab3);
         setModelTabs(mTab1, mTab2, mTab3);
 
+        when(mTabModel.isTabStateInitialized()).thenReturn(true);
         mTabModelObserver.restoreCompleted();
 
         assertResetWithItems(
                 item(TAB1_ID),
                 group(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true));
+    }
+
+    @Test
+    public void testRestoreCompleted_AlreadyInitialized_Ignored() {
+        setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1);
+
+        mTabModelObserver.restoreCompleted();
+
+        verifyNoInteractions(mObserver);
+    }
+
+    @Test
+    public void testRestoreCompleted_AfterManualResetLoaded_Ignored() {
+        when(mTabModel.isTabStateInitialized()).thenReturn(false);
+        setUpProviderWithTabs(/* supportsGroupExpansion= */ false);
+
+        setModelTabs(mTab1);
+        when(mTabModel.isTabStateInitialized()).thenReturn(true);
+        mProvider.requestDataReset();
+        assertResetWithItems(item(TAB1_ID));
+        clearInvocations(mObserver);
+
+        mTabModelObserver.restoreCompleted();
+
+        verifyNoInteractions(mObserver);
     }
 
     @Test
