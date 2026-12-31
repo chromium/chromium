@@ -1,7 +1,7 @@
 Name: BoringSSL
 URL: https://boringssl.googlesource.com/boringssl
 Version: N/A
-Revision: 47799ac88633d954558aa9b9d85007786c69a229
+Revision: 698c3e8957d90731def1633e5ffe3445385e04d4
 Update Mechanism: Autoroll
 License: Apache-2.0, BSD-3-Clause
 License File: src/LICENSE
