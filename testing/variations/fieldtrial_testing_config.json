@@ -11504,6 +11504,27 @@
             ]
         }
     ],
+    "GoogleSearchHostOverride": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "GoogleSearchHostOverrideHostname": "ipv4.google.com"
+                    },
+                    "enable_features": [
+                        "GoogleSearchHostOverride"
+                    ]
+                }
+            ]
+        }
+    ],
     "GpuInitOptimization": [
         {
             "platforms": [
