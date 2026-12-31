@@ -168,8 +168,12 @@ class AgentServiceTest : public testing::Test {
       conversation.id = std::move(id);
       conversations.push_back(std::move(conversation));
     }
-    EXPECT_TRUE(
-        service->SetConversations(extension->id(), std::move(conversations)));
+    std::vector<Agent> agents(service->agents().begin(),
+                              service->agents().end());
+    auto it = std::ranges::find(agents, extension->id(), &Agent::extension_id);
+    CHECK(it != agents.end());
+    it->conversations = std::move(conversations);
+    service->SetAgentsForTesting(std::move(agents));
     return extension->id();
   }
 
@@ -511,9 +515,8 @@ TEST_F(AgentServiceTest, PermissionsManagerResolvesOwnAgentConversationsOnly) {
   LoadExtension(agent_a);
   LoadExtension(agent_b);
 
-  Agent::Conversation conversation;
-  conversation.id = "conv-a";
-  ASSERT_TRUE(service->SetConversations(agent_a->id(), {conversation}));
+  ASSERT_TRUE(
+      service->StartTask(agent_a->id(), "conv-a", Agent::Conversation::Task()));
 
   AgentPermissionsManager* manager_a =
       service->GetPermissionsManager(agent_a->id());
@@ -679,60 +682,34 @@ TEST_F(AgentServiceTest, PermissionsManagerNotifiedOnTaskShrinkStopAndRemoval) {
   read_only.allowed_read_tabs = {tabs::TabHandle(1)};
   ASSERT_TRUE(service->UpdateTaskPermissions(id, "conv-1", read_only));
   EXPECT_TRUE(changes1.empty());
-  task_environment_.RunUntilIdle();
-  ASSERT_EQ(changes1.size(), 1u);
+  ASSERT_TRUE(base::test::RunUntil([&] { return changes1.size() == 1u; }));
   EXPECT_EQ(changes1[0].first,
             NavigableAccessLevels({{"nav-1", TabAccessLevel::kRead}}));
   EXPECT_EQ(changes1[0].second, "Task permissions changed.");
   EXPECT_TRUE(changes2.empty());
 
-  // Stopping conv-1's task revokes remaining read access on session-1.
+  // Stopping conv-1's task revokes remaining read access on session-1 and
+  // detaches the session so restarting the same task ID cannot re-enable it.
   ASSERT_TRUE(service->StopTask(id, "conv-1"));
   EXPECT_EQ(changes1.size(), 1u);
-  task_environment_.RunUntilIdle();
-  ASSERT_EQ(changes1.size(), 2u);
+  ASSERT_TRUE(base::test::RunUntil([&] { return changes1.size() == 2u; }));
   EXPECT_EQ(changes1[1].first,
             NavigableAccessLevels({{"nav-1", TabAccessLevel::kNone}}));
   EXPECT_EQ(changes1[1].second, "The task stopped.");
   EXPECT_TRUE(changes2.empty());
 
-  // A metadata-only SetConversations() update (e.g. title change) or removing
-  // an unrelated conversation does not reconcile untouched conversations, even
-  // if a previously granted navigable is no longer resolvable (e.g. its tab
-  // closed in the meantime).
-  navigables_.erase("nav-2");
-  Agent::Conversation conv1_kept;
-  conv1_kept.id = "conv-1";
-  Agent::Conversation conv2_renamed;
-  conv2_renamed.id = "conv-2";
-  ASSERT_TRUE(service->SetConversations(id, {conv1_kept, conv2_renamed}));
-  ASSERT_TRUE(service->SetConversations(id, {conv2_renamed}));
-  task_environment_.RunUntilIdle();
-  EXPECT_TRUE(changes2.empty());
+  ASSERT_TRUE(service->StartTask(id, "conv-1", task1));
+  EXPECT_FALSE(
+      RequestAccess(manager, "session-1", {{"nav-1", TabAccessLevel::kWrite}})
+          .approved);
 
-  // Replacing conv-2's active task via SetConversations() reconciles conv-2
-  // with the task-changed reason. Restore nav-2 so we specifically verify a
-  // write->read permission shrink on task replacement.
-  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
-  Agent::Conversation conv2_replaced = conv2_renamed;
-  conv2_replaced.active_task = MakeTask({}, {tabs::TabHandle(2)});
-  ASSERT_TRUE(service->SetConversations(id, {conv2_replaced}));
-  EXPECT_TRUE(changes2.empty());
-  task_environment_.RunUntilIdle();
-  ASSERT_EQ(changes2.size(), 1u);
+  // Stopping conv-2's task revokes session-2's remaining access.
+  ASSERT_TRUE(service->StopTask(id, "conv-2"));
+  EXPECT_EQ(changes2.size(), 0u);
+  ASSERT_TRUE(base::test::RunUntil([&] { return changes2.size() == 1u; }));
   EXPECT_EQ(changes2[0].first,
-            NavigableAccessLevels({{"nav-2", TabAccessLevel::kRead}}));
-  EXPECT_EQ(changes2[0].second, "The task changed.");
-
-  // Dropping conv-2 via SetConversations() revokes session-2's remaining access
-  // with the conversation-ended reason.
-  ASSERT_TRUE(service->SetConversations(id, {}));
-  EXPECT_EQ(changes2.size(), 1u);
-  task_environment_.RunUntilIdle();
-  ASSERT_EQ(changes2.size(), 2u);
-  EXPECT_EQ(changes2[1].first,
             NavigableAccessLevels({{"nav-2", TabAccessLevel::kNone}}));
-  EXPECT_EQ(changes2[1].second, "The conversation ended.");
+  EXPECT_EQ(changes2[0].second, "The task stopped.");
 }
 
 TEST_F(AgentServiceTest, SetAgentsForTesting) {
@@ -756,114 +733,13 @@ TEST_F(AgentServiceTest, SetAgentsForTesting) {
   EXPECT_EQ(1, observer.change_count());
 }
 
-TEST_F(AgentServiceTest, SetConversations) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-
-  scoped_refptr<const extensions::Extension> agent_extension =
-      extensions::ExtensionBuilder("Test Agent")
-          .SetManifestKey("agent", base::DictValue())
-          .Build();
-  LoadExtension(agent_extension);
-
-  TestObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  EXPECT_FALSE(service->SetConversations("unknown-extension-id", {}));
-  EXPECT_EQ(0, observer.change_count());
-
-  Agent::Conversation first;
-  first.id = "first";
-  EXPECT_TRUE(service->SetConversations(agent_extension->id(), {first}));
-  EXPECT_EQ(1, observer.change_count());
-  const Agent* agent = service->GetAgent(agent_extension->id());
-  ASSERT_NE(nullptr, agent);
-  EXPECT_THAT(agent->conversations, testing::ElementsAre(testing::Field(
-                                        &Agent::Conversation::id, "first")));
-
-  // Setting the same conversations again succeeds without notifying.
-  EXPECT_TRUE(service->SetConversations(agent_extension->id(), {first}));
-  EXPECT_EQ(1, observer.change_count());
-
-  Agent::Conversation second;
-  second.id = "second";
-  EXPECT_TRUE(service->SetConversations(agent_extension->id(), {second}));
-  EXPECT_EQ(2, observer.change_count());
-  agent = service->GetAgent(agent_extension->id());
-  ASSERT_NE(nullptr, agent);
-  EXPECT_THAT(agent->conversations, testing::ElementsAre(testing::Field(
-                                        &Agent::Conversation::id, "second")));
-}
-
-TEST_F(AgentServiceTest, SetConversationsPreservesActiveTask) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-
-  scoped_refptr<const extensions::Extension> agent_extension =
-      extensions::ExtensionBuilder("Test Agent")
-          .SetManifestKey("agent", base::DictValue())
-          .Build();
-  LoadExtension(agent_extension);
-
-  Agent::Conversation::Task task;
-  task.title = u"Book flights";
-  task.description = u"Compare flight prices";
-  task.permissions.allowed_read_tabs = {tabs::TabHandle(1), tabs::TabHandle(2)};
-  task.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
-  task.permissions.allowed_origins = {
-      url::Origin::Create(GURL("https://example.com")),
-      url::Origin::Create(GURL("https://chromium.org")),
-  };
-
-  Agent::Conversation first;
-  first.id = "first";
-  first.active_task = task;
-
-  Agent::Conversation second;
-  second.id = "second";
-
-  ASSERT_TRUE(
-      service->SetConversations(agent_extension->id(), {first, second}));
-
-  TestObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  // Replacing with an incoming conversation that leaves `active_task` unset
-  // preserves the existing task and does not notify when nothing else changed.
-  Agent::Conversation first_without_task;
-  first_without_task.id = "first";
-  EXPECT_TRUE(service->SetConversations(agent_extension->id(),
-                                        {first_without_task, second}));
-  EXPECT_EQ(0, observer.change_count());
-  const Agent* agent = service->GetAgent(agent_extension->id());
-  ASSERT_NE(nullptr, agent);
-  EXPECT_THAT(agent->conversations, testing::ElementsAre(first, second));
-
-  // Removing a conversation drops its active task; re-adding the same ID
-  // starts with no active task.
-  EXPECT_TRUE(service->SetConversations(agent_extension->id(), {second}));
-  EXPECT_EQ(1, observer.change_count());
-  EXPECT_THAT(agent->conversations, testing::ElementsAre(second));
-
-  EXPECT_TRUE(service->SetConversations(agent_extension->id(),
-                                        {first_without_task, second}));
-  EXPECT_EQ(2, observer.change_count());
-  ASSERT_EQ(2u, agent->conversations.size());
-  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
-}
-
 TEST_F(AgentServiceTest, StartTask) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
-  const extensions::ExtensionId id =
-      LoadAgentWithConversations(service, {"first", "second"});
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
   const Agent* agent = service->GetAgent(id);
   ASSERT_NE(nullptr, agent);
-  ASSERT_EQ(2u, agent->conversations.size());
+  EXPECT_TRUE(agent->conversations.empty());
 
   TestObserver observer;
   base::ScopedObservation<AgentService, AgentService::Observer> observation(
@@ -873,21 +749,26 @@ TEST_F(AgentServiceTest, StartTask) {
   const Agent::Conversation::Task first_task = MakeSampleTask();
 
   EXPECT_FALSE(service->StartTask("unknown-extension-id", "first", first_task));
-  EXPECT_FALSE(service->StartTask(id, "missing", first_task));
+  EXPECT_FALSE(service->StartTask(id, "", first_task));
   EXPECT_EQ(0, observer.change_count());
-  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
-  EXPECT_EQ(std::nullopt, agent->conversations[1].active_task);
+  EXPECT_TRUE(agent->conversations.empty());
 
+  // Starting a task creates its entry automatically.
   EXPECT_TRUE(service->StartTask(id, "first", first_task));
   EXPECT_EQ(1, observer.change_count());
+  ASSERT_EQ(1u, agent->conversations.size());
+  EXPECT_EQ("first", agent->conversations[0].id);
   EXPECT_EQ(first_task, agent->conversations[0].active_task);
-  EXPECT_EQ(std::nullopt, agent->conversations[1].active_task);
 
   // Starting a task while one is already active fails without replacing it.
   Agent::Conversation::Task second_task;
   EXPECT_FALSE(service->StartTask(id, "first", second_task));
   EXPECT_EQ(1, observer.change_count());
   EXPECT_EQ(first_task, agent->conversations[0].active_task);
+
+  EXPECT_TRUE(service->StartTask(id, "second", second_task));
+  EXPECT_EQ(2, observer.change_count());
+  ASSERT_EQ(2u, agent->conversations.size());
 }
 
 TEST_F(AgentServiceTest, UpdateTaskPermissions) {
@@ -963,14 +844,15 @@ TEST_F(AgentServiceTest, StopTask) {
 
   EXPECT_TRUE(service->StopTask(id, "first"));
   EXPECT_EQ(2, observer.change_count());
-  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
+  EXPECT_TRUE(agent->conversations.empty());
 
-  // A new task can start on the same conversation after stopping the old one.
+  // A new task can start with the same ID after stopping the old one.
   Agent::Conversation::Task next_task;
   next_task.title = u"Plan itinerary";
   next_task.description = u"Draft a 3-day schedule";
   EXPECT_TRUE(service->StartTask(id, "first", next_task));
   EXPECT_EQ(3, observer.change_count());
+  ASSERT_EQ(1u, agent->conversations.size());
   EXPECT_EQ(next_task, agent->conversations[0].active_task);
 }
 
@@ -1227,9 +1109,6 @@ TEST_F(AgentServiceOriginGatingTest,
           .SetManifestKey("agent", base::DictValue())
           .Build();
   LoadExtension(ext2);
-  Agent::Conversation conv_other;
-  conv_other.id = "other-conv";
-  ASSERT_TRUE(service->SetConversations(ext2->id(), {conv_other}));
 
   const tabs::TabHandle kTab(1);
   const tabs::TabHandle kOtherTab(2);
@@ -1793,8 +1672,8 @@ TEST_F(AgentServiceOriginGatingTest,
                     .active_task->permissions.allowed_origins.empty());
   }
 
-  // 4) StopTask and SetConversations fail closed (false) for both API and
-  // renderer reviews that were already in flight.
+  // 4) StopTask fails closed (false) for both API and renderer reviews that
+  // were already in flight.
   {
     base::test::TestFuture<bool> api_res;
     base::test::TestFuture<bool> renderer_res;
@@ -1808,7 +1687,7 @@ TEST_F(AgentServiceOriginGatingTest,
         /*is_api_initiated=*/false, renderer_res.GetCallback());
     ASSERT_FALSE(api_req.empty());
     ASSERT_FALSE(renderer_req.empty());
-    ASSERT_TRUE(service->SetConversations(id, {}));
+    ASSERT_TRUE(service->StopTask(id, "c1"));
     EXPECT_FALSE(api_res.IsReady());
     EXPECT_FALSE(renderer_res.IsReady());
     EXPECT_FALSE(api_res.Get());
@@ -1818,9 +1697,6 @@ TEST_F(AgentServiceOriginGatingTest,
   // 5) OnExtensionUnloaded fails closed (false) for pending reviews of the
   // unloaded agent.
   {
-    Agent::Conversation c2;
-    c2.id = "c2";
-    ASSERT_TRUE(service->SetConversations(id, {c2}));
     Agent::Conversation::Task t2;
     t2.permissions.allowed_write_tabs = {kOtherTab};
     ASSERT_TRUE(service->StartTask(id, "c2", t2));
@@ -1872,9 +1748,6 @@ TEST(AgentServiceNavigationReviewTimeoutTest, SelfCriticTimeoutFailsClosed) {
   registry->AddEnabled(extension);
   registry->TriggerOnLoaded(extension.get());
 
-  Agent::Conversation conv;
-  conv.id = "c1";
-  ASSERT_TRUE(service->SetConversations(extension->id(), {conv}));
   const tabs::TabHandle kWriteTab(1);
   Agent::Conversation::Task task;
   task.permissions.allowed_write_tabs = {kWriteTab};
@@ -2069,30 +1942,8 @@ TEST_F(AgentServiceTest, TabStatesPruningAcrossPermissionsAndTaskLifecycle) {
   ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", updated));
   EXPECT_EQ(State::kWorking, state(tab1));
 
-  // SetConversations preserves active_task overrides when incoming active_task
-  // is unset, and prunes unpermitted tab_states when an active_task is passed.
-  Agent::Conversation c1_renamed;
-  c1_renamed.id = "c1";
-  ASSERT_TRUE(service->SetConversations(id, {c1_renamed}));
-  EXPECT_EQ(State::kReading, state(tab2));
-  EXPECT_EQ(State::kWorking, state(tab3));
-
-  Agent::Conversation c1_with_task;
-  c1_with_task.id = "c1";
-  c1_with_task.active_task = MakeTask({tab3}, {tab2});
-  c1_with_task.active_task->tab_states = {{tab1, Activity::kReading},
-                                          {tab2, Activity::kPaused},
-                                          {tab3, Activity::kPaused}};
-  ASSERT_TRUE(service->SetConversations(id, {c1_with_task}));
-  EXPECT_EQ(State::kIdle, state(tab1));
-  EXPECT_EQ(State::kIdle, state(tab2));
-  EXPECT_EQ(State::kPausedByAgent, state(tab3));
-  const base::flat_map<tabs::TabHandle, Activity> expected_after_set = {
-      {tab3, Activity::kPaused}};
-  EXPECT_EQ(expected_after_set,
-            service->GetAgent(id)->conversations[0].active_task->tab_states);
-
-  // StopTask clears all task states (including kReading) and user pauses.
+  // StopTask clears all task states (including kReading) and user pauses so
+  // restarting a task begins in kWorking.
   ASSERT_TRUE(set_states({{tab2, AgentTabStateRequest::kReading},
                           {tab3, AgentTabStateRequest::kWorking}}));
   ASSERT_TRUE(service->PauseTabActuation(tab3));
@@ -2100,17 +1951,6 @@ TEST_F(AgentServiceTest, TabStatesPruningAcrossPermissionsAndTaskLifecycle) {
   EXPECT_EQ(State::kIdle, state(tab2));
   EXPECT_EQ(State::kIdle, state(tab3));
 
-  // Removing a conversation via SetConversations prunes user pause so
-  // re-adding it and starting a task begins in kWorking.
-  ASSERT_TRUE(service->StartTask(id, "c1", MakeTask({tab3})));
-  ASSERT_TRUE(service->PauseTabActuation(tab3));
-  EXPECT_EQ(State::kPausedByUser, state(tab3));
-  ASSERT_TRUE(service->SetConversations(id, {}));
-  EXPECT_EQ(State::kIdle, state(tab3));
-
-  Agent::Conversation c1_restored;
-  c1_restored.id = "c1";
-  ASSERT_TRUE(service->SetConversations(id, {c1_restored}));
   ASSERT_TRUE(service->StartTask(id, "c1", MakeTask({tab3})));
   EXPECT_EQ(State::kWorking, state(tab3));
 
@@ -2230,15 +2070,8 @@ TEST_F(AgentServiceTest, GetTabIndicatorInfoAndAgentDoneTabs) {
   EXPECT_EQ(id_a, done_info.extension_id);
   EXPECT_EQ(State::kDone, service->GetTabActivityState(read_tab));
 
-  // Metadata updates via SetConversations preserve agent_done_tabs_;
-  // setting kIdle clears only the targeted tab; StartTask leaves other tabs'
+  // Setting kIdle clears only the targeted tab; StartTask leaves other tabs'
   // done state alone.
-  Agent::Conversation updated;
-  updated.id = "c1";
-  ASSERT_TRUE(service->SetConversations(id_a, {updated}));
-  EXPECT_EQ(State::kDone, service->GetTabActivityState(write_tab));
-  EXPECT_EQ(State::kDone, service->GetTabActivityState(read_tab));
-
   ASSERT_TRUE(service->SetAgentTabStates(
       id_a, {{write_tab, AgentTabStateRequest::kIdle}}));
   EXPECT_EQ(State::kIdle, service->GetTabActivityState(write_tab));
@@ -2328,11 +2161,6 @@ TEST_F(AgentServiceTest, RegisterAndGetAgentForTabGroup) {
   EXPECT_EQ(nullptr,
             service->GetAgentForTabGroup(tabs::TabCollectionHandle::Null()));
   EXPECT_EQ(nullptr, service->GetAgentForTabGroup(unknown_group));
-  EXPECT_EQ(service->GetAgent(id_a), service->GetAgentForTabGroup(group_a));
-  EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
-
-  // Updating or dropping conversations preserves registered tab groups.
-  ASSERT_TRUE(service->SetConversations(id_a, {}));
   EXPECT_EQ(service->GetAgent(id_a), service->GetAgentForTabGroup(group_a));
   EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
 
@@ -2553,13 +2381,7 @@ TEST_F(AgentServiceTest, RecordAgentCreatedTab) {
   EXPECT_FALSE(
       service->IsTabCreatedByAgent(agent_a->id(), tabs::TabHandle::Null()));
 
-  // Set up two conversations with active tasks on `agent_a`.
-  Agent::Conversation conv1;
-  conv1.id = "conv-1";
-  Agent::Conversation conv2;
-  conv2.id = "conv-2";
-  ASSERT_TRUE(service->SetConversations(agent_a->id(), {conv1, conv2}));
-
+  // Set up two active tasks on `agent_a`.
   Agent::Conversation::Task task1;
   task1.title = u"Task 1";
   task1.permissions.allowed_read_tabs = {kTab1};
@@ -2688,8 +2510,7 @@ TEST_F(AgentServiceTest, RecordAgentCreatedTabClearedOnUserNavigation) {
   tab_strip.CloseAllTabs();
 }
 
-TEST_F(AgentServiceTest,
-       SetConversationsAndSetAgentsForTestingPrunePaneConversations) {
+TEST_F(AgentServiceTest, StopTaskAndSetAgentsForTestingPrunePaneConversations) {
   content::RenderViewHostTestEnabler rvh_test_enabler;
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
@@ -2698,6 +2519,8 @@ TEST_F(AgentServiceTest,
 
   const extensions::ExtensionId agent_id =
       LoadAgentWithConversations(service, {"c1", "c2"});
+  ASSERT_TRUE(service->StartTask(agent_id, "c1", MakeSampleTask()));
+  ASSERT_TRUE(service->StartTask(agent_id, "c2", MakeSampleTask()));
 
   CreatePaneOptions opts1;
   opts1.url = GURL("chrome-extension://" + agent_id + "/1.html");
@@ -2713,11 +2536,9 @@ TEST_F(AgentServiceTest,
   auto pane2 = pane_manager->CreatePane(agent_id, std::move(opts2));
   ASSERT_TRUE(pane2.has_value()) << pane2.error();
 
-  // Removing `c1` via `SetConversations()` clears `pane1`'s conversation ID
-  // while keeping `pane2` attached to `c2`.
-  Agent::Conversation c2;
-  c2.id = "c2";
-  ASSERT_TRUE(service->SetConversations(agent_id, {c2}));
+  // Stopping `c1` clears `pane1`'s conversation ID while keeping `pane2`
+  // attached to `c2`.
+  ASSERT_TRUE(service->StopTask(agent_id, "c1"));
   EXPECT_EQ(std::nullopt,
             pane_manager->GetPane(pane1->pane_id)->conversation_id);
   EXPECT_EQ("c2", pane_manager->GetPane(pane2->pane_id)->conversation_id);
@@ -3106,9 +2927,6 @@ TEST_F(AgentServiceTest, FlyoutUrlBadgeAndEntryPointAction) {
   EXPECT_TRUE(service->SetFlyoutUrl(agent_id, GURL()));
   EXPECT_TRUE(service->GetAgent(agent_id)->flyout_url.is_empty());
 
-  // Clear initial conversation so badge drives idle agent status.
-  ASSERT_TRUE(service->SetConversations(agent_id, {}));
-
   // SetBadge rejects non-positive counts and ignores count for kWorking.
   Agent::Badge invalid_badge;
   invalid_badge.type = Agent::Badge::Type::kDone;
@@ -3135,9 +2953,6 @@ TEST_F(AgentServiceTest, FlyoutUrlBadgeAndEntryPointAction) {
 
   // Chrome's active-actuation indicator takes precedence over ClearBadge() and
   // lower-priority badges.
-  Agent::Conversation conv;
-  conv.id = "c1";
-  ASSERT_TRUE(service->SetConversations(agent_id, {conv}));
   Agent::Conversation::Task task;
   task.title = u"Actuate";
   task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};
@@ -3219,7 +3034,7 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
           .Build();
   LoadExtension(extension);
 
-  // StartStandaloneTask works without a prior SetConversations() call.
+  // StartTask works without pre-creating a conversation entry.
   Agent::Conversation::Task task;
   task.title = u"Research";
   task.description = u"Compare options";
@@ -3234,11 +3049,11 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
   task.permissions.allowed_origin_sources[agent_only] =
       OriginPermissionSource::kAgent;
 
-  ASSERT_TRUE(service->StartStandaloneTask(extension->id(), "task-1", task));
+  ASSERT_TRUE(service->StartTask(extension->id(), "task-1", task));
   // Duplicate active taskId is rejected.
-  EXPECT_FALSE(service->StartStandaloneTask(extension->id(), "task-1", task));
+  EXPECT_FALSE(service->StartTask(extension->id(), "task-1", task));
 
-  // While the standalone task is active, toolbar status reflects kOngoing.
+  // While the task is active, toolbar status reflects kOngoing.
   const Agent* agent = service->GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
   EXPECT_EQ(Agent::Status::kOngoing, agent->GetStatus());
@@ -3251,13 +3066,6 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
   EXPECT_TRUE(
       RequestAccess(manager, "sess-1", {{"nav-2", TabAccessLevel::kWrite}})
           .approved);
-
-  // Legacy SetConversations() preserves live standalone tasks.
-  Agent::Conversation legacy_conv;
-  legacy_conv.id = "legacy-1";
-  ASSERT_TRUE(service->SetConversations(extension->id(), {legacy_conv}));
-  EXPECT_EQ(Agent::Status::kOngoing, agent->GetStatus());
-  EXPECT_EQ(1u, service->GetActiveTasks(extension->id()).size());
 
   std::vector<ActiveTaskInfo> active = service->GetActiveTasks(extension->id());
   ASSERT_EQ(1u, active.size());
@@ -3279,33 +3087,23 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
   EXPECT_THAT(live_snap->allowed_origins,
               testing::UnorderedElementsAre(example));
 
-  // StopTask removes the implicit standalone entry (so status returns to
-  // kIdle and conversations do not leak) and detaches BiDi sessions
-  // permanently.
+  // StopTask removes the entry (so status returns to kIdle and entries do not
+  // leak) and detaches BiDi sessions permanently.
   ASSERT_TRUE(service->StopTask(extension->id(), "task-1"));
   EXPECT_TRUE(service->GetActiveTasks(extension->id()).empty());
-  EXPECT_EQ(1u, agent->conversations.size());
-  EXPECT_EQ("legacy-1", agent->conversations[0].id);
+  EXPECT_TRUE(agent->conversations.empty());
   EXPECT_EQ(Agent::Status::kIdle, agent->GetStatus());
   EXPECT_FALSE(service->GetTaskPermissionsSnapshot(extension->id(), "task-1")
                    .has_value());
 
   // Restarting with the same taskId does NOT re-enable the detached session.
-  ASSERT_TRUE(service->StartStandaloneTask(extension->id(), "task-1", task));
+  ASSERT_TRUE(service->StartTask(extension->id(), "task-1", task));
   EXPECT_FALSE(
       RequestAccess(manager, "sess-1", {{"nav-2", TabAccessLevel::kWrite}})
           .approved);
   EXPECT_FALSE(manager->AttachSession("sess-1", "task-1"));
-  // A legacy SetConversations() reusing the standalone task's ID without an
-  // `active_task` must preserve `is_standalone_task` so StopTask() still
-  // removes the entry.
-  Agent::Conversation matching_conv;
-  matching_conv.id = "task-1";
-  ASSERT_TRUE(
-      service->SetConversations(extension->id(), {legacy_conv, matching_conv}));
   ASSERT_TRUE(service->StopTask(extension->id(), "task-1"));
-  EXPECT_EQ(1u, agent->conversations.size());
-  EXPECT_EQ("legacy-1", agent->conversations[0].id);
+  EXPECT_TRUE(agent->conversations.empty());
   EXPECT_FALSE(service->GetTaskPermissionsSnapshot(extension->id(), "task-1")
                    .has_value());
 }
@@ -3362,7 +3160,7 @@ TEST_F(AgentServiceTest, TaskEventsPauseResumeRevokeAndStop) {
   Agent::Conversation::Task task;
   task.title = u"Work";
   task.permissions.allowed_write_tabs = {write_tab};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t1", task));
+  ASSERT_TRUE(service->StartTask(id, "t1", task));
   observer.log.clear();
 
   // Pause & resume emit kUserPaused and kUserResumed after OnAgentsChanged().
@@ -3425,17 +3223,17 @@ TEST_F(AgentServiceTest, TaskEventsPauseResumeRevokeAndStop) {
   EXPECT_THAT(observer.log,
               testing::ElementsAre("agents_changed", "task_stopped:t1"));
 
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t2", task));
+  ASSERT_TRUE(service->StartTask(id, "t2", task));
   ASSERT_TRUE(
       service->StopTaskWithReason(id, "t2", TaskStopReason::kPolicyRevoked));
   ASSERT_EQ(2u, observer.stopped_events.size());
   EXPECT_EQ(TaskStopReason::kPolicyRevoked, observer.stopped_events[1].reason);
 
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t3", task));
+  ASSERT_TRUE(service->StartTask(id, "t3", task));
   ASSERT_TRUE(service->StopTask(id, "t3"));
   EXPECT_EQ(2u, observer.stopped_events.size());
 
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t4", task));
+  ASSERT_TRUE(service->StartTask(id, "t4", task));
   UnloadExtension(extension);
   EXPECT_EQ(2u, observer.stopped_events.size());
 }
@@ -3458,15 +3256,14 @@ TEST_F(AgentServiceTest, TaskEventsPolicyChangesFilteredToAffectedTasks) {
 
   Agent::Conversation::Task empty_task;
   empty_task.title = u"Empty";
-  ASSERT_TRUE(service->StartStandaloneTask(empty_agent, "empty", empty_task));
+  ASSERT_TRUE(service->StartTask(empty_agent, "empty", empty_task));
 
   Agent::Conversation::Task origin_task;
   origin_task.title = u"Origin";
   origin_task.permissions.allowed_origins = {example};
   origin_task.permissions.allowed_origin_sources[example] =
       OriginPermissionSource::kAgent;
-  ASSERT_TRUE(
-      service->StartStandaloneTask(origin_agent, "origin", origin_task));
+  ASSERT_TRUE(service->StartTask(origin_agent, "origin", origin_task));
   observer.log.clear();
 
   // Unrelated origin edits and disallowing an already-untrusted kAgent origin
@@ -3550,7 +3347,7 @@ TEST_F(AgentServiceOriginGatingTest, TaskEventsTabCloseSubscriptionLifecycle) {
   Agent::Conversation::Task task;
   task.title = u"Work";
   task.permissions.allowed_write_tabs = {write_handle};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t1", task));
+  ASSERT_TRUE(service->StartTask(id, "t1", task));
   EXPECT_FALSE(detach_callbacks.empty());
 
   // Moving a tab to another window keeps permission and subscription intact.
@@ -3663,7 +3460,7 @@ TEST_F(AgentServiceTest, SetAgentTabStatesValidationAndTransitions) {
   task.title = u"Work";
   task.permissions.allowed_write_tabs = {write_tab};
   task.permissions.allowed_read_tabs = {read_tab};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t1", task));
+  ASSERT_TRUE(service->StartTask(id, "t1", task));
   observer.log.clear();
 
   // Unknown agent is rejected; empty map is a no-op without notifying.
@@ -3713,13 +3510,13 @@ TEST_F(AgentServiceTest, SetAgentTabStatesValidationAndTransitions) {
   Agent::Conversation::Task t_read;
   t_read.title = u"Read";
   t_read.permissions.allowed_read_tabs = {shared_tab};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t-read", t_read));
+  ASSERT_TRUE(service->StartTask(id, "t-read", t_read));
   ASSERT_TRUE(service->SetAgentTabStates(
       id, {{shared_tab, AgentTabStateRequest::kNeedsAttention}}));
   Agent::Conversation::Task t_write;
   t_write.title = u"Write";
   t_write.permissions.allowed_write_tabs = {shared_tab};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t-write", t_write));
+  ASSERT_TRUE(service->StartTask(id, "t-write", t_write));
   ASSERT_TRUE(service->SetAgentTabStates(
       id, {{shared_tab, AgentTabStateRequest::kPaused}}));
   EXPECT_EQ(TabActivityState::kPausedByAgent,
@@ -3791,7 +3588,7 @@ TEST_F(AgentServiceTest, AgentDoneTabsCleanupOnCloseUnloadAndReset) {
   Agent::Conversation::Task read_task;
   read_task.title = u"Read";
   read_task.permissions.allowed_read_tabs = {handle};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t-read", read_task));
+  ASSERT_TRUE(service->StartTask(id, "t-read", read_task));
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(handle));
   ASSERT_TRUE(service->StopTask(id, "t-read"));
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(handle));
@@ -3802,7 +3599,7 @@ TEST_F(AgentServiceTest, AgentDoneTabsCleanupOnCloseUnloadAndReset) {
   Agent::Conversation::Task write_task;
   write_task.title = u"Write";
   write_task.permissions.allowed_write_tabs = {handle};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "t-write", write_task));
+  ASSERT_TRUE(service->StartTask(id, "t-write", write_task));
   ASSERT_TRUE(
       service->SetAgentTabStates(id, {{handle, AgentTabStateRequest::kDone}}));
   EXPECT_EQ(TabActivityState::kWorking, service->GetTabActivityState(handle));
@@ -3833,12 +3630,6 @@ TEST_F(AgentServiceTest, HeadlessTabManagerLifecycleOnStopAndUnload) {
           .Build();
   LoadExtension(extension);
   const extensions::ExtensionId id = extension->id();
-
-  Agent::Conversation c1;
-  c1.id = "c1";
-  Agent::Conversation c2;
-  c2.id = "c2";
-  ASSERT_TRUE(service->SetConversations(id, {c1, c2}));
 
   // Creating a headless tab requires an active task.
   EXPECT_FALSE(manager->Create(id, "c1").has_value());
@@ -3877,7 +3668,7 @@ TEST_F(AgentServiceTest, HeadlessTabsCloseAfterSessionTeardown) {
   const extensions::ExtensionId id = extension->id();
 
   navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
-  ASSERT_TRUE(service->StartStandaloneTask(id, "standalone", MakeSampleTask()));
+  ASSERT_TRUE(service->StartTask(id, "standalone", MakeSampleTask()));
   AgentPermissionsManager* perms =
       RegisterAndAttachSession(service, id, "s-standalone", "standalone");
   ASSERT_NE(nullptr, perms);
@@ -3887,9 +3678,6 @@ TEST_F(AgentServiceTest, HeadlessTabsCloseAfterSessionTeardown) {
   auto h_standalone = manager->Create(id, "standalone");
   ASSERT_TRUE(h_standalone.has_value()) << h_standalone.error();
 
-  Agent::Conversation c1;
-  c1.id = "c1";
-  ASSERT_TRUE(service->SetConversations(id, {c1}));
   ASSERT_TRUE(service->StartTask(id, "c1", MakeSampleTask()));
   ASSERT_NE(nullptr, RegisterAndAttachSession(service, id, "s-c1", "c1"));
   ASSERT_TRUE(RequestAccess(perms, "s-c1", {{"nav-2", TabAccessLevel::kWrite}})
@@ -3941,9 +3729,8 @@ TEST_F(AgentServiceTest, HeadlessTabsCloseAfterSessionTeardown) {
   EXPECT_TRUE(observer.standalone_grants_cleared);
   EXPECT_FALSE(manager->Get(id, h_standalone->id).has_value());
 
-  // SetConversations() reconciles removed sessions before closing headless
-  // tabs.
-  ASSERT_TRUE(service->SetConversations(id, {}));
+  // StopTask() detaches sessions before closing headless tabs.
+  ASSERT_TRUE(service->StopTask(id, "c1"));
   EXPECT_TRUE(observer.conv_grants_cleared);
   EXPECT_FALSE(manager->Get(id, h_c1->id).has_value());
 }

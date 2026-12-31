@@ -452,6 +452,10 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   EXPECT_EQ(kAgentIdA, coordinator()->displayed_pane()->agent_id);
   EXPECT_EQ("conv-1", coordinator()->displayed_pane()->conversation_id);
 
+  // Start `conv-2` so switching and later stopping it exercises pane pruning.
+  ASSERT_TRUE(agent_service()->StartTask(kAgentIdA, "conv-2",
+                                         Agent::Conversation::Task()));
+
   // Switching the pane's conversation synchronously updates `displayed_pane()`.
   auto switched =
       pane_manager()->SetPaneConversation(kAgentIdA, pane->pane_id, "conv-2");
@@ -459,11 +463,9 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   ASSERT_TRUE(coordinator()->displayed_pane().has_value());
   EXPECT_EQ("conv-2", coordinator()->displayed_pane()->conversation_id);
 
-  // Dropping `conv-2` via `SetConversations()` prunes `displayed_pane()` while
+  // Stopping `conv-2` removes its entry and prunes `displayed_pane()` while
   // keeping the side panel open.
-  Agent::Conversation remaining;
-  remaining.id = "conv-1";
-  ASSERT_TRUE(agent_service()->SetConversations(kAgentIdA, {remaining}));
+  ASSERT_TRUE(agent_service()->StopTask(kAgentIdA, "conv-2"));
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
   ASSERT_TRUE(coordinator()->displayed_pane().has_value());
   EXPECT_EQ(std::nullopt, coordinator()->displayed_pane()->conversation_id);
@@ -969,11 +971,9 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   EXPECT_EQ(bubble, controller->bubble_for_testing());
   EXPECT_EQ(2u, bubble->tab_list_container_for_testing()->children().size());
 
-  // Dropping conv-2 prunes the pane's conversation back to std::nullopt,
+  // Stopping conv-2 prunes the pane's conversation back to std::nullopt,
   // falling back to the union of remaining tasks (conv-1's preserved 1 tab).
-  Agent::Conversation remaining;
-  remaining.id = "conv-1";
-  ASSERT_TRUE(agent_service()->SetConversations(kAgentIdA, {remaining}));
+  ASSERT_TRUE(agent_service()->StopTask(kAgentIdA, "conv-2"));
   EXPECT_EQ(u"1 tab", chip->GetText());
   EXPECT_EQ(bubble, controller->bubble_for_testing());
   EXPECT_EQ(1u, bubble->tab_list_container_for_testing()->children().size());
@@ -1381,10 +1381,6 @@ IN_PROC_BROWSER_TEST_F(
     }
     return nullptr;
   };
-
-  // Clear fixture conversations so the notification center button stays hidden
-  // and container visibility reflects only the agent buttons.
-  ASSERT_TRUE(agent_service()->SetConversations(kAgentIdA, {}));
 
   prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdA, false);
   prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdB, false);

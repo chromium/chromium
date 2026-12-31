@@ -608,13 +608,6 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
 
   auto* agent_service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(agent_service);
-  Agent::Conversation conversation;
-  conversation.id = "conv-1";
-  std::vector<Agent::Conversation> conversations;
-  conversations.push_back(std::move(conversation));
-  ASSERT_TRUE(agent_service->SetConversations(extension->id(),
-                                              std::move(conversations)));
-
   Agent::Conversation::Task task;
   task.title = u"Test Task";
   ASSERT_TRUE(

@@ -86,13 +86,12 @@ TEST(AgentConversationSummaryTest, CountsDeliveredNotificationsAcrossAgents) {
 }
 
 TEST(AgentConversationSummaryTest, IgnoresActiveTasksWithoutNotifications) {
-  Agent::Conversation standalone;
-  standalone.id = "task-1";
-  standalone.active_task.emplace();
-  standalone.is_standalone_task = true;
+  Agent::Conversation task_entry;
+  task_entry.id = "task-1";
+  task_entry.active_task.emplace();
   std::vector<Agent> agents;
   agents.push_back(
-      CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(standalone)}));
+      CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(task_entry)}));
   EXPECT_TRUE(SummarizeConversations(agents, nullptr).IsEmpty());
 }
 

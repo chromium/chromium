@@ -127,9 +127,6 @@ class AgentNavigationThrottleBrowserTest
 
   void StartTaskForExtension(const extensions::ExtensionId& extension_id,
                              Agent::Conversation::Permissions permissions) {
-    Agent::Conversation conversation;
-    conversation.id = "conv-1";
-    ASSERT_TRUE(service()->SetConversations(extension_id, {conversation}));
     Agent::Conversation::Task task;
     task.permissions = std::move(permissions);
     ASSERT_TRUE(service()->StartTask(extension_id, "conv-1", std::move(task)));

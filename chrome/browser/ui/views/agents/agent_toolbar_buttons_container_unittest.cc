@@ -1688,9 +1688,6 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
   // While Chrome has an active-actuation task, its working label takes
   // precedence over any partner badge tooltip.
-  Agent::Conversation conv;
-  conv.id = "c1";
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {conv}));
   Agent::Conversation::Task task;
   task.title = u"Actuate";
   task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};

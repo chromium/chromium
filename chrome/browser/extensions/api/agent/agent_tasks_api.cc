@@ -651,10 +651,11 @@ ExtensionFunction::ResponseAction AgentTasksStartTaskFunction::Run() {
     return RespondNow(
         ArgumentList(api::agent_tasks::StartTask::Results::Create(result)));
   }
-  if (!existing && static_cast<size_t>(std::ranges::count_if(
-                       context.agent->conversations,
-                       &agents::Agent::Conversation::is_standalone_task)) >=
-                       agents::AgentService::kMaxStandaloneTasksPerAgent) {
+  if (!existing &&
+      static_cast<size_t>(std::ranges::count_if(
+          context.agent->conversations, [](const auto& conversation) {
+            return conversation.active_task.has_value();
+          })) >= agents::AgentService::kMaxActiveTasksPerAgent) {
     return RespondNow(Error(kTooManyActiveTasksError));
   }
 
@@ -672,8 +673,8 @@ ExtensionFunction::ResponseAction AgentTasksStartTaskFunction::Run() {
                         requested.allowed_origins, task.permissions);
     task.permissions.allowed_read_tabs = split.implicit.allowed_read_tabs;
     task.permissions.allowed_write_tabs = split.implicit.allowed_write_tabs;
-    if (!context.service->StartStandaloneTask(extension_id(), context.task_id,
-                                              std::move(task))) {
+    if (!context.service->StartTask(extension_id(), context.task_id,
+                                    std::move(task))) {
       const agents::Agent::Conversation* current =
           agent_api_utils::FindConversation(*context.agent, context.task_id);
       if (current && current->active_task.has_value()) {
@@ -752,8 +753,8 @@ void AgentTasksStartTaskFunction::OnPermissionDecision(
                         implicit_permissions, &user_granted, task.permissions,
                         applied_implicit);
 
-  if (!context->service->StartStandaloneTask(extension_id(), context->task_id,
-                                             std::move(task))) {
+  if (!context->service->StartTask(extension_id(), context->task_id,
+                                   std::move(task))) {
     const agents::Agent::Conversation* current =
         agent_api_utils::FindConversation(*context->agent, context->task_id);
     if (current && current->active_task.has_value()) {

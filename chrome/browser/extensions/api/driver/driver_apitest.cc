@@ -635,11 +635,6 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
       service->GetPermissionsManager(extension->id());
   ASSERT_TRUE(permissions);
 
-  agents::Agent::Conversation conversation;
-  conversation.id = "conv-1";
-  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
-  ASSERT_TRUE(permissions->AttachSession(*session_id, "conv-1"));
-
   // Include the incognito and DevTools tab handles in the task so a denial for
   // their navigables proves the resolver rejected them.
   agents::Agent::Conversation::Task task;
@@ -649,6 +644,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
       devtools_tab->GetHandle(),
   };
   ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", task));
+  ASSERT_TRUE(permissions->AttachSession(*session_id, "conv-1"));
 
   const std::string top_id =
       tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
@@ -798,16 +794,12 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
       service->GetPermissionsManager(extension->id());
   ASSERT_TRUE(permissions);
 
-  agents::Agent::Conversation conversation;
-  conversation.id = "conv-1";
-  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
-  ASSERT_TRUE(permissions->AttachSession(session_id, "conv-1"));
-
   agents::Agent::Conversation::Task task;
   task.permissions.allowed_read_tabs = {
       tabs::TabInterface::GetFromContents(tab)->GetHandle(),
   };
   ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", task));
+  ASSERT_TRUE(permissions->AttachSession(session_id, "conv-1"));
 
   // Requesting `write` on a read-only tab is refused by the manager.
   base::DictValue write_grant;
@@ -883,9 +875,6 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, GatesBidiNavigateByTaskOrigins) {
   agents::AgentService* service =
       agents::AgentServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
-  agents::Agent::Conversation conversation;
-  conversation.id = "conv-1";
-  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
   agents::Agent::Conversation::Task task;
   task.permissions.allowed_write_tabs = {
       tabs::TabInterface::GetFromContents(tab)->GetHandle()};
@@ -987,16 +976,12 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
       service->GetPermissionsManager(extension->id());
   ASSERT_TRUE(permissions);
 
-  agents::Agent::Conversation conversation;
-  conversation.id = "conv-1";
-  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
-  ASSERT_TRUE(permissions->AttachSession(session_id, "conv-1"));
-
   const tabs::TabHandle tab_handle =
       tabs::TabInterface::GetFromContents(tab)->GetHandle();
   agents::Agent::Conversation::Task task;
   task.permissions.allowed_write_tabs = {tab_handle};
   ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", task));
+  ASSERT_TRUE(permissions->AttachSession(session_id, "conv-1"));
 
   // Request separate read and write grants on the tab so downgrading write to
   // read removes only the write grant.

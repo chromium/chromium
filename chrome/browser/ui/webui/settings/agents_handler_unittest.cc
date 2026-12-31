@@ -231,11 +231,10 @@ TEST_F(AgentsHandlerTest, AgentsChangedNotifiesPageAndDeduplicatesUpdates) {
   EXPECT_EQ(result[0]->title, "Alpha");
   EXPECT_FALSE(result[0]->icon_url.has_value());
 
-  // Unrelated conversation updates do not trigger redundant notifications.
-  agents::Agent::Conversation conversation;
-  conversation.id = "conv-1";
-  ASSERT_TRUE(GetAgentService()->SetConversations(
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(conversation)}));
+  // Unrelated task updates do not trigger redundant notifications.
+  ASSERT_TRUE(
+      GetAgentService()->StartTask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "task-1",
+                                   agents::Agent::Conversation::Task()));
   mock_page().FlushForTesting();
 
   // Loading an icon on an existing agent (same id and title) triggers a
@@ -252,13 +251,11 @@ TEST_F(AgentsHandlerTest, AgentsChangedNotifiesPageAndDeduplicatesUpdates) {
   EXPECT_THAT(result[0]->icon_url->spec(),
               StartsWith("data:image/png;base64,"));
 
-  // Unrelated conversation updates after an image icon is loaded also do not
-  // trigger redundant notifications (confirming `icon_generation_id` stays
-  // stable).
-  agents::Agent::Conversation second_conversation;
-  second_conversation.id = "conv-2";
-  ASSERT_TRUE(GetAgentService()->SetConversations(
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(second_conversation)}));
+  // Unrelated task updates after an image icon is loaded also do not trigger
+  // redundant notifications (confirming `icon_generation_id` stays stable).
+  ASSERT_TRUE(
+      GetAgentService()->StartTask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "task-2",
+                                   agents::Agent::Conversation::Task()));
   mock_page().FlushForTesting();
 }
 

@@ -152,8 +152,6 @@ BrowserWindowInterface* GetActiveBrowserForProfile(Profile* profile) {
 
 constexpr char kTaskStoppedReason[] = "The task stopped.";
 constexpr char kTaskPermissionsChangedReason[] = "Task permissions changed.";
-constexpr char kTaskReplacedReason[] = "The task changed.";
-constexpr char kConversationEndedReason[] = "The conversation ended.";
 constexpr char kTabClosedReason[] = "The tab was closed.";
 #if !BUILDFLAG(IS_ANDROID)
 constexpr char kTabAdoptedAsHeadlessReason[] =
@@ -715,121 +713,34 @@ bool AgentService::HasExclusiveActiveWriteAccess(
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-bool AgentService::SetConversations(
-    const extensions::ExtensionId& extension_id,
-    std::vector<Agent::Conversation> conversations) {
+bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
+                             std::string_view conversation_id,
+                             Agent::Conversation::Task task) {
+  if (conversation_id.empty()) {
+    return false;
+  }
   Agent* agent = GetMutableAgent(extension_id);
   if (!agent) {
     return false;
   }
-  base::flat_map<std::string_view, const Agent::Conversation*> previous;
-  previous.reserve(agent->conversations.size());
-  for (const Agent::Conversation& existing : agent->conversations) {
-    previous.emplace(existing.id, &existing);
-  }
-  base::flat_set<std::string> replaced_task_ids;
-  for (Agent::Conversation& conversation : conversations) {
-    auto it = previous.find(conversation.id);
-    const bool preserved_active_task = !conversation.active_task &&
-                                       it != previous.end() &&
-                                       it->second->active_task;
-    if (preserved_active_task) {
-      conversation.active_task = it->second->active_task;
-      if (it->second->is_standalone_task) {
-        conversation.is_standalone_task = true;
-      }
-    } else if (it != previous.end() && it->second->active_task &&
-               conversation.active_task) {
-      replaced_task_ids.insert(conversation.id);
-    }
-    if (conversation.active_task) {
-      PruneAllowedOriginSources(conversation.active_task->permissions);
-      PruneTaskTabStates(*conversation.active_task);
-    }
-  }
-  // Preserve live standalone tasks not explicitly replaced by `conversations`
-  // so legacy `SetConversations()` calls do not drop active v4 tasks.
-  base::flat_set<std::string_view> incoming_ids;
-  incoming_ids.reserve(conversations.size());
-  for (const Agent::Conversation& conversation : conversations) {
-    incoming_ids.insert(conversation.id);
-  }
-  std::vector<Agent::Conversation> preserved_standalone;
-  for (const Agent::Conversation& existing : agent->conversations) {
-    if (existing.is_standalone_task && existing.active_task &&
-        !incoming_ids.contains(existing.id)) {
-      preserved_standalone.push_back(existing);
-    }
-  }
-  for (Agent::Conversation& standalone : preserved_standalone) {
-    conversations.push_back(std::move(standalone));
-  }
-  if (agent->conversations != conversations) {
-    std::vector<Agent::Conversation> previous_conversations =
-        std::exchange(agent->conversations, std::move(conversations));
-    PrunePausedActuationTabs();
-    SyncActiveTaskTabSubscriptions();
-#if !BUILDFLAG(IS_ANDROID)
-    if (pane_manager_) {
-      pane_manager_->PruneStaleConversations(extension_id);
-      pane_manager_->SyncActiveTaskProtection();
-    }
-#endif  // !BUILDFLAG(IS_ANDROID)
-    if (AgentPermissionsManager* manager =
-            GetPermissionsManager(extension_id)) {
-      base::flat_set<std::string_view> current_ids;
-      current_ids.reserve(agent->conversations.size());
-      for (const Agent::Conversation& conversation : agent->conversations) {
-        current_ids.insert(conversation.id);
-      }
-      for (const Agent::Conversation& existing : previous_conversations) {
-        if (!current_ids.contains(existing.id)) {
-          manager->ReconcileSessions(existing.id, kConversationEndedReason);
-        } else if (replaced_task_ids.contains(existing.id)) {
-          manager->ReconcileSessions(existing.id, kTaskReplacedReason);
-        }
-      }
-    }
-    base::flat_set<std::string_view> active_conversation_ids;
-    for (const Agent::Conversation& conversation : agent->conversations) {
-      active_conversation_ids.insert(conversation.id);
-    }
-    std::vector<std::string> canceled_conversation_ids;
-    for (const Agent::Conversation& existing : previous_conversations) {
-      if (!active_conversation_ids.contains(existing.id) ||
-          replaced_task_ids.contains(existing.id)) {
-        canceled_conversation_ids.push_back(existing.id);
-      }
-    }
-    // Copied because observers may mutate `agents_`.
-    const extensions::ExtensionId extension_id_copy(extension_id);
-    base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
-    for (const std::string& canceled_id : canceled_conversation_ids) {
-      if (!weak_this) {
-        return true;
-      }
-#if !BUILDFLAG(IS_ANDROID)
-      if (headless_tab_manager_) {
-        headless_tab_manager_->CloseTabsForTask(extension_id_copy, canceled_id);
-      }
-#endif  // !BUILDFLAG(IS_ANDROID)
-      CancelPendingNavigationReviewsForTask(extension_id_copy, canceled_id);
-    }
-    if (!weak_this) {
-      return true;
-    }
-    observers_.Notify(&Observer::OnAgentsChanged);
-  }
-  return true;
-}
-
-bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
-                             std::string_view conversation_id,
-                             Agent::Conversation::Task task) {
+  const std::string conversation_id_copy(conversation_id);
   Agent::Conversation* conversation =
-      GetMutableConversation(extension_id, conversation_id);
-  if (!conversation || conversation->active_task) {
+      GetMutableConversation(extension_id, conversation_id_copy);
+  if (conversation && conversation->active_task) {
     return false;
+  }
+  const size_t active_count = static_cast<size_t>(std::ranges::count_if(
+      agent->conversations, [](const Agent::Conversation& entry) {
+        return entry.active_task.has_value();
+      }));
+  if (active_count >= kMaxActiveTasksPerAgent) {
+    return false;
+  }
+  if (!conversation) {
+    Agent::Conversation entry;
+    entry.id = conversation_id_copy;
+    agent->conversations.push_back(std::move(entry));
+    conversation = &agent->conversations.back();
   }
   task.tab_states.clear();
   task.input_unlocked_tabs.clear();
@@ -856,37 +767,6 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
 #endif  // !BUILDFLAG(IS_ANDROID)
   observers_.Notify(&Observer::OnAgentsChanged);
   return true;
-}
-
-bool AgentService::StartStandaloneTask(
-    const extensions::ExtensionId& extension_id,
-    std::string_view task_id,
-    Agent::Conversation::Task task) {
-  if (task_id.empty()) {
-    return false;
-  }
-  Agent* agent = GetMutableAgent(extension_id);
-  if (!agent) {
-    return false;
-  }
-  const std::string task_id_copy(task_id);
-  Agent::Conversation* conversation =
-      GetMutableConversation(extension_id, task_id_copy);
-  if (conversation && conversation->active_task) {
-    return false;
-  }
-  if (!conversation) {
-    const size_t standalone_count = static_cast<size_t>(std::ranges::count_if(
-        agent->conversations, &Agent::Conversation::is_standalone_task));
-    if (standalone_count >= kMaxStandaloneTasksPerAgent) {
-      return false;
-    }
-    Agent::Conversation implicit;
-    implicit.id = task_id_copy;
-    implicit.is_standalone_task = true;
-    agent->conversations.push_back(std::move(implicit));
-  }
-  return StartTask(extension_id, task_id_copy, std::move(task));
 }
 
 std::optional<TaskPermissionsSnapshot> AgentService::GetTaskPermissionsSnapshot(
@@ -1199,40 +1079,27 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
   if (!conversation || !conversation->active_task) {
     return false;
   }
-  // Copy `conversation_id` before potentially erasing the standalone entry from
-  // `agent->conversations` (callers may pass a `std::string_view` pointing into
-  // `conversation->id`).
+  // Copy `conversation_id` before erasing the entry from `agent->conversations`
+  // (callers may pass a `std::string_view` pointing into `conversation->id`).
   const std::string conversation_id_copy(conversation_id);
-  const bool was_standalone_task = conversation->is_standalone_task;
-
-  if (was_standalone_task) {
-    Agent* agent = GetMutableAgent(extension_id);
-    CHECK(agent);
-    std::erase_if(agent->conversations, [&](const Agent::Conversation& entry) {
-      return entry.id == conversation_id_copy;
-    });
-  } else {
-    conversation->active_task.reset();
-  }
+  Agent* agent = GetMutableAgent(extension_id);
+  CHECK(agent);
+  std::erase_if(agent->conversations, [&](const Agent::Conversation& entry) {
+    return entry.id == conversation_id_copy;
+  });
   PrunePausedActuationTabs();
   SyncActiveTaskTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
   if (pane_manager_) {
-    if (was_standalone_task) {
-      pane_manager_->PruneStaleConversations(extension_id);
-    }
+    pane_manager_->PruneStaleConversations(extension_id);
     pane_manager_->SyncActiveTaskProtection();
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
   if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
-    if (was_standalone_task) {
-      // Standalone v4 tasks detach their BiDi sessions on stop so reusing
-      // `taskId` cannot silently re-enable a previously attached session.
-      manager->DetachSessionsForConversation(conversation_id_copy,
-                                             kTaskStoppedReason);
-    } else {
-      manager->ReconcileSessions(conversation_id_copy, kTaskStoppedReason);
-    }
+    // Detach BiDi sessions on stop so reusing `taskId` cannot silently
+    // re-enable a previously attached session.
+    manager->DetachSessionsForConversation(conversation_id_copy,
+                                           kTaskStoppedReason);
   }
 #if !BUILDFLAG(IS_ANDROID)
   // Close headless tabs after detaching/reconciling sessions so BiDi grants are
@@ -1254,8 +1121,7 @@ bool AgentService::StopTaskWithReason(
     const extensions::ExtensionId& extension_id,
     std::string_view conversation_id,
     TaskStopReason reason) {
-  // Copy before `StopTask()`, which may erase a standalone conversation entry
-  // owning `conversation_id`.
+  // Copy before `StopTask()`, which erases the entry owning `conversation_id`.
   const extensions::ExtensionId extension_id_copy(extension_id);
   const std::string conversation_id_copy(conversation_id);
   if (!StopTask(extension_id_copy, conversation_id_copy)) {

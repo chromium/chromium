@@ -150,10 +150,6 @@ struct Agent {
     std::string id;
     // The currently active task in this conversation, if any.
     std::optional<Task> active_task;
-    // True for implicit task-only entries created by
-    // `AgentService::StartStandaloneTask()`. Removed by `StopTask()` so
-    // standalone tasks do not leave permanent `kOngoing` entries behind.
-    bool is_standalone_task = false;
   };
 
   // Optional toolbar/tabstrip icon badge set via

@@ -255,36 +255,20 @@ class AgentService : public KeyedService,
   const AgentHeadlessTabManager* GetHeadlessTabManager() const;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  // Replaces the conversations for the agent backed by `extension_id`, and
-  // notifies observers if they changed. For each incoming conversation,
-  // preserves any existing `active_task` (and its `is_standalone_task` flag)
-  // from the previously stored conversation with the same ID when left unset.
-  // Active standalone tasks omitted from `conversations` are also preserved.
-  // Returns false if there is no such agent.
-  bool SetConversations(const extensions::ExtensionId& extension_id,
-                        std::vector<Agent::Conversation> conversations);
+  // Maximum number of concurrent active tasks per agent.
+  static constexpr size_t kMaxActiveTasksPerAgent = 100;
 
-  // Sets the active task on the conversation identified by `conversation_id`
-  // for the agent backed by `extension_id`, and notifies observers. Any
-  // pre-populated `tab_states` on `task` are cleared. Returns false without
-  // changing state if there is no such agent or conversation, or if the
-  // conversation already has an active task.
+  // Starts a task identified by `conversation_id` for `extension_id`, creating
+  // a conversation entry keyed by `conversation_id` when none exists yet (or
+  // attaching to an existing entry without an active task), and notifies
+  // observers. Any pre-populated `tab_states` or `input_unlocked_tabs` on
+  // `task` are cleared. Returns false without modifying state if
+  // `extension_id` is unknown, `conversation_id` is empty, a task with
+  // `conversation_id` is already active, or the agent has already reached
+  // `kMaxActiveTasksPerAgent` concurrent active tasks.
   bool StartTask(const extensions::ExtensionId& extension_id,
                  std::string_view conversation_id,
                  Agent::Conversation::Task task);
-
-  // Maximum number of concurrent standalone tasks per agent.
-  static constexpr size_t kMaxStandaloneTasksPerAgent = 100;
-
-  // Starts a task identified by `task_id` for `extension_id` without requiring
-  // a prior `SetConversations()` call, creating an implicit conversation entry
-  // keyed by `task_id` when none exists yet. Returns false without modifying
-  // state if `extension_id` is unknown, `task_id` is empty, a task with
-  // `task_id` is already active, or the agent has already reached
-  // `kMaxStandaloneTasksPerAgent` concurrent standalone tasks.
-  bool StartStandaloneTask(const extensions::ExtensionId& extension_id,
-                           std::string_view task_id,
-                           Agent::Conversation::Task task);
 
   // Returns the live effective granted capabilities for an active task, or
   // `std::nullopt` if no such active task exists.
@@ -362,11 +346,10 @@ class AgentService : public KeyedService,
   void RevokePersistedTabPermission(const extensions::ExtensionId& extension_id,
                                     tabs::TabHandle tab);
 
-  // Clears the active task and its permissions on the conversation identified
-  // by `conversation_id` for the agent backed by `extension_id`, and notifies
-  // observers. For standalone tasks, the implicit conversation entry is removed
-  // and its attached sessions are permanently detached. Returns false without
-  // changing state if there is no such agent, conversation, or active task.
+  // Stops the active task identified by `conversation_id` for the agent backed
+  // by `extension_id`, removes its entry, permanently detaches its attached
+  // sessions, and notifies observers. Returns false without changing state if
+  // there is no such agent or active task.
   bool StopTask(const extensions::ExtensionId& extension_id,
                 std::string_view conversation_id);
 
