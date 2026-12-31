@@ -276,6 +276,12 @@ struct NavigationResponseContext : public OriginGatingDecisionContext {
   bool skip_prompt;
   base::ScopedUmaHistogramTimer timer;
   std::optional<std::string> response_mime_type;
+  // Defers action-batch completion while a server navigation confirmation is in
+  // flight. Stored on the context so `OnComputedGatingDecision()` releases it
+  // only after `callback` runs (so `ActorNavigationThrottle` can call
+  // `FailCurrentTool()` first), and so cancelling the evaluation destroys
+  // `ActiveEvaluation::callback` (its drop guard) before `context`.
+  ToolDelegate::DeferredActionCompletionCallback deferred_completion;
 };
 
 // Context for page-action gating. Carries the tab's `WebContents` so that
@@ -1110,7 +1116,7 @@ void ExecutionEngine::OnComputedGatingDecision(
 
   RecordNavigationGatingDecision(MapGatingDecisionToEngineDecision(decision));
 
-  const auto* response_context =
+  auto* response_context =
       static_cast<NavigationResponseContext*>(context.get());
   CHECK(response_context);
   if (decision.attribution == DecisionSource::kCacheWithoutUserConfirmation ||
@@ -1135,8 +1141,13 @@ void ExecutionEngine::OnComputedGatingDecision(
                response_context->response_mime_type.value_or("null"))
           .Build());
 
+  ToolDelegate::DeferredActionCompletionCallback deferred_completion =
+      std::move(response_context->deferred_completion);
   std::move(callback).Run(
       MapGatingDecisionToBlockReason(decision, destination_origin.GetURL()));
+  if (deferred_completion) {
+    std::move(deferred_completion).Run(std::nullopt);
+  }
 }
 
 void ExecutionEngine::LogNavigationGating(
@@ -1233,6 +1244,21 @@ void ExecutionEngine::OnNoVerdict(
       return;
     }
     CHECK(navigation_response_context);
+    // Defer action-batch completion while a server navigation confirmation is
+    // in flight so an `ObservationDelayController` timeout on a click-triggered
+    // navigation cannot invalidate `GetActSequenceWeakPtr()` and cancel the
+    // pending navigation before the confirmation arrives.
+    // TODO(crbug.com/591850700): With `kActorStabilizeOncePerBundle`, a
+    // cross-origin navigation hitting `WillProcessResponse` during
+    // `InterActionDelay` or `SettlePendingObservation()` runs outside
+    // `State::kToolInvoke` / `!executing_request_`, so
+    // `BeginDeferredActionCompletion()` is a no-op; unify with act-scoped
+    // deferral before rolling out bundling.
+    if (kGlicConfirmNavigationToNewOrigins.Get() &&
+        !kGlicPromptUserForNavigationToNewOrigins.Get() && task_->delegate()) {
+      navigation_response_context->deferred_completion =
+          BeginDeferredActionCompletion();
+    }
     HandleNavigationToNewOrigin(
         destination_origin, navigation_response_context->ukm_source_id,
         std::move(navigation_response_context->timer), std::move(callback));
@@ -1287,6 +1313,7 @@ void ExecutionEngine::SendNavigationConfirmationRequest(
     std::move(callback).Run(std::move(response));
     return;
   }
+
   task_->delegate()->RequestToConfirmNavigation(task_->id(), destination,
                                                 std::move(callback));
 }

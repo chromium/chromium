@@ -4181,6 +4181,125 @@ TEST_F(ExecutionEngineNavigationGatingTest,
   }
 }
 
+// Starts a `FakeToolRequest` that triggers `ShouldNavigationCommit` to
+// `destination_url`, waits for `RequestToConfirmNavigation` to hold the
+// confirmation callback in `*out_confirm_callback` while the tool is still
+// running, and then finishes the tool so `ExecutionEngine` defers completion
+// on the in-flight navigation confirmation.
+void StartDeferredNavigationConfirmationAct(
+    base::test::TaskEnvironment& task_environment,
+    ActorTask& task,
+    MockActorTaskDelegate& mock_delegate,
+    ActorSurfaceHandle surface,
+    const GURL& destination_url,
+    content::MockNavigationHandle& navigation_handle,
+    ExecutionEngine::NavigationDecisionCallback nav_callback,
+    ActorTaskDelegate::NavigationConfirmationCallback* out_confirm_callback,
+    ActResultFuture* out_act_result) {
+  EXPECT_CALL(mock_delegate, RequestToConfirmNavigation(
+                                 _, url::Origin::Create(destination_url), _))
+      .WillOnce([out_confirm_callback](
+                    TaskId, const url::Origin&,
+                    ActorTaskDelegate::NavigationConfirmationCallback cb) {
+        *out_confirm_callback = std::move(cb);
+      });
+
+  DeprecatedToolCallback tool_callback;
+  auto request = std::make_unique<FakeToolRequest>(
+      base::BindLambdaForTesting([&task, &navigation_handle, &tool_callback,
+                                  nav_callback = std::move(nav_callback)](
+                                     DeprecatedToolCallback callback) mutable {
+        task.GetExecutionEngine().ShouldNavigationCommit(
+            navigation_handle, std::move(nav_callback));
+        tool_callback = std::move(callback);
+      }),
+      base::DoNothing(), surface);
+
+  task.Act(ToRequestList(std::unique_ptr<ToolRequest>(std::move(request))),
+           out_act_result->GetCallback());
+  task_environment.RunUntilIdle();
+  ASSERT_TRUE(tool_callback);
+  ASSERT_TRUE(*out_confirm_callback);
+
+  // Complete the tool while the navigation confirmation is still in flight;
+  // `BeginDeferredActionCompletion()` must defer `Act()` completion.
+  std::move(tool_callback)
+      .Run(MakeOkResult(/*requires_page_stabilization=*/false));
+  task_environment.RunUntilIdle();
+}
+
+TEST_F(ExecutionEngineNavigationGatingTest,
+       NavigationConfirmationDroppedCancelsNavBeforeReleasingCompletion) {
+  const GURL kInitialUrl("https://a.test/");
+  const GURL kDestinationUrl("https://b.test/");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kInitialUrl);
+  ActorTaskDelegate::NavigationConfirmationCallback confirm_callback;
+  content::MockNavigationHandle cross_origin_handle(kDestinationUrl,
+                                                    main_rfh());
+  ActResultFuture act_result;
+  std::optional<MayActOnUrlBlockReason> nav_block_reason;
+  bool act_ready_when_nav_cancelled = true;
+
+  ASSERT_NO_FATAL_FAILURE(StartDeferredNavigationConfirmationAct(
+      *task_environment(), *task_, mock_actor_task_delegate_,
+      ActorSurfaceHandle::From(GetTab()->GetHandle()), kDestinationUrl,
+      cross_origin_handle,
+      base::BindLambdaForTesting([&](MayActOnUrlBlockReason reason) {
+        nav_block_reason = reason;
+        act_ready_when_nav_cancelled = act_result.IsReady();
+      }),
+      &confirm_callback, &act_result));
+  EXPECT_FALSE(act_result.IsReady());
+  EXPECT_FALSE(nav_block_reason.has_value());
+
+  // Dropping the confirmation callback without running it must destroy
+  // `PendingNavigationConfirmation::callback` (cancelling the pending
+  // navigation) before `deferred_completion` releases `Act()`.
+  confirm_callback.Reset();
+  EXPECT_EQ(nav_block_reason, MayActOnUrlBlockReason::kTaskCancelled);
+  EXPECT_FALSE(act_ready_when_nav_cancelled);
+
+  task_environment()->RunUntilIdle();
+  ExpectOkResult(act_result);
+}
+
+TEST_F(ExecutionEngineNavigationGatingTest,
+       NavigationConfirmationDeniedAfterFailCurrentToolPropagatesFailure) {
+  const GURL kInitialUrl("https://a.test/");
+  const GURL kDestinationUrl("https://b.test/");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kInitialUrl);
+  ActorTaskDelegate::NavigationConfirmationCallback confirm_callback;
+  content::MockNavigationHandle cross_origin_handle(kDestinationUrl,
+                                                    main_rfh());
+  ActResultFuture act_result;
+  std::optional<MayActOnUrlBlockReason> nav_block_reason;
+  bool act_ready_when_nav_denied = true;
+
+  ASSERT_NO_FATAL_FAILURE(StartDeferredNavigationConfirmationAct(
+      *task_environment(), *task_, mock_actor_task_delegate_,
+      ActorSurfaceHandle::From(GetTab()->GetHandle()), kDestinationUrl,
+      cross_origin_handle,
+      base::BindLambdaForTesting([&](MayActOnUrlBlockReason reason) {
+        nav_block_reason = reason;
+        task_->GetExecutionEngine().FailCurrentTool(
+            mojom::ActionResultCode::kUrlBlocked);
+        act_ready_when_nav_denied = act_result.IsReady();
+      }),
+      &confirm_callback, &act_result));
+  EXPECT_FALSE(act_result.IsReady());
+
+  std::move(confirm_callback)
+      .Run(webui::mojom::NavigationConfirmationResponse::New(
+          webui::mojom::ConfirmationRequestResult::NewPermissionGranted(
+              false)));
+  task_environment()->RunUntilIdle();
+  EXPECT_EQ(nav_block_reason, MayActOnUrlBlockReason::kOptimizationGuideBlock);
+  EXPECT_FALSE(act_ready_when_nav_denied);
+  ExpectErrorResult(act_result, mojom::ActionResultCode::kUrlBlocked);
+}
+
 class ExecutionEngineUrlGatingTest : public ChromeRenderViewHostTestHarness {
  public:
   ExecutionEngineUrlGatingTest() = default;
