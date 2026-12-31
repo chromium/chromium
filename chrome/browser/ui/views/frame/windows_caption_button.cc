@@ -25,6 +25,7 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/scoped_canvas.h"
+#include "ui/views/accessibility/view_accessibility.h"
 
 WindowsCaptionButton::WindowsCaptionButton(
     PressedCallback callback,

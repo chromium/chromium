@@ -42,6 +42,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/display/display_switches.h"
+#include "ui/views/accessibility/view_accessibility.h"
 
 namespace actor::ui {
 namespace {
