@@ -21,6 +21,7 @@
 #include "ash/shelf/shelf.h"
 #include "ash/shell.h"
 #include "ash/style/rounded_label_widget.h"
+#include "ash/wm/always_on_top_controller.h"
 #include "ash/wm/desks/desk.h"
 #include "ash/wm/desks/desk_textfield.h"
 #include "ash/wm/desks/desks_util.h"
@@ -290,6 +291,8 @@ void OverviewSession::Init(
   params.z_order = ui::ZOrderLevel::kFloatingWindow;
   params.init_properties_container.SetProperty(kExcludeInMruKey, true);
   overview_focus_widget_ = std::make_unique<views::Widget>(std::move(params));
+  AlwaysOnTopController::SetDisallowReparent(
+      overview_focus_widget_->GetNativeWindow());
   overview_focus_widget_->SetContentsView(
       views::Builder<views::View>()
           .SetAccessibleName(std::u16string(),
@@ -1250,6 +1253,10 @@ void OverviewSession::UpdateFrameThrottling() {
 
 base::WeakPtr<OverviewSession> OverviewSession::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
+}
+
+base::AutoReset<bool> OverviewSession::ScopedIgnoreActivations() {
+  return base::AutoReset<bool>(&ignore_activations_, true);
 }
 
 void OverviewSession::OnDeskActivationChanged(const Desk* activated,

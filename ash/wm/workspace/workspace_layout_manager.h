@@ -162,6 +162,13 @@ class ASH_EXPORT WorkspaceLayoutManager : public aura::LayoutManager,
   // has changed.
   void UpdateFullscreenState();
 
+  // Calls `UpdateFullscreenState()` for layout, visibility, and stacking
+  // changes on `child`, skipping `kOverviewUiKey` widgets. Because
+  // `GetTopMostWindowInContainer()` ignores `kOverviewUiKey` windows, those
+  // non-activation updates cannot affect fullscreen state; activation changes
+  // still recompute it in `OnWindowActivated()`.
+  void MaybeUpdateFullscreenState(const aura::Window* child);
+
   // Updates the always-on-top state for windows managed by this layout
   // manager.
   void UpdateAlwaysOnTop(aura::Window* active_desk_fullscreen_window);

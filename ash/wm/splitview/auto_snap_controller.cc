@@ -151,9 +151,11 @@ bool AutoSnapController::AutoSnapWindowIfNeeded(aura::Window* window) {
 
   OverviewController* overview_controller = OverviewController::Get();
   if (auto* overview_session = overview_controller->overview_session();
-      overview_session && overview_session->is_shutting_down()) {
-    // `OverviewSession::Shutdown()` may restore window activation and trigger
-    // this; do not auto snap in this case.
+      overview_session && (overview_session->is_shutting_down() ||
+                           overview_session->ignore_activations())) {
+    // `OverviewSession::Shutdown()` and `ignore_activations()` windows
+    // (session init, item insertion, and overview widget updates) may trigger
+    // side-effect window activations; do not auto snap in these cases.
     return false;
   }
 

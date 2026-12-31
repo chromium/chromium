@@ -22,6 +22,7 @@
 #include "ash/wm/splitview/split_view_controller.h"
 #include "ash/wm/splitview/split_view_drag_indicators.h"
 #include "ash/wm/splitview/split_view_observer.h"
+#include "base/auto_reset.h"
 #include "base/containers/flat_set.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -329,6 +330,10 @@ class ASH_EXPORT OverviewSession : public display::DisplayObserver,
   void UpdateFrameThrottling();
 
   base::WeakPtr<OverviewSession> GetWeakPtr();
+
+  // Temporarily ignores window activations until the returned `base::AutoReset`
+  // is destroyed.
+  [[nodiscard]] base::AutoReset<bool> ScopedIgnoreActivations();
 
   // DesksController::Observer:
   void OnDeskActivationChanged(const Desk* activated,

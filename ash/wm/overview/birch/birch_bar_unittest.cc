@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <array>
+#include <memory>
+#include <string>
 #include <utility>
 
 #include "ash/birch/birch_item.h"
@@ -15,41 +17,60 @@
 #include "ash/display/screen_orientation_controller_test_api.h"
 #include "ash/public/cpp/shelf_prefs.h"
 #include "ash/public/cpp/shelf_types.h"
+#include "ash/public/cpp/shell_window_ids.h"
 #include "ash/public/cpp/test/test_image_downloader.h"
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/root_window_controller.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shelf/shelf.h"
 #include "ash/shell.h"
+#include "ash/shell_observer.h"
 #include "ash/style/switch.h"
 #include "ash/system/time/calendar_unittest_utils.h"
 #include "ash/system/toast/anchored_nudge_manager_impl.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/wallpaper/views/wallpaper_widget_controller.h"
 #include "ash/wm/coral/coral_test_util.h"
+#include "ash/wm/desks/desks_util.h"
+#include "ash/wm/fullscreen_window_finder.h"
 #include "ash/wm/overview/birch/birch_bar_context_menu_model.h"
 #include "ash/wm/overview/birch/birch_bar_controller.h"
 #include "ash/wm/overview/birch/birch_bar_menu_model_adapter.h"
 #include "ash/wm/overview/birch/birch_bar_view.h"
 #include "ash/wm/overview/birch/birch_chip_button.h"
 #include "ash/wm/overview/birch/birch_chip_context_menu_model.h"
+#include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_grid.h"
 #include "ash/wm/overview/overview_grid_test_api.h"
 #include "ash/wm/overview/overview_session.h"
 #include "ash/wm/overview/overview_test_util.h"
 #include "ash/wm/overview/overview_utils.h"
+#include "ash/wm/splitview/split_view_controller.h"
 #include "ash/wm/splitview/split_view_types.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
+#include "ash/wm/window_util.h"
+#include "ash/wm/wm_metrics.h"
+#include "base/auto_reset.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_clock_override.h"
+#include "base/uuid.h"
 #include "components/account_id/account_id.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
+#include "ui/aura/window.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/base/ui_base_types.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animator.h"
 #include "ui/compositor/test/layer_animation_stopped_waiter.h"
 #include "ui/display/manager/display_manager.h"
 #include "ui/display/screen.h"
@@ -60,6 +81,8 @@
 #include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
+#include "ui/wm/core/window_util.h"
 
 namespace ash {
 
@@ -117,6 +140,40 @@ class TestBirchItem : public BirchItem {
         PrimaryIconType::kIcon, SecondaryIconType::kNoIcon,
         ui::ImageModel::FromVectorIcon(kSettingsIcon, SK_ColorBLACK, 20));
   }
+};
+
+void ExpectUnactivatedAndActivate(aura::Window* target) {
+  EXPECT_FALSE(wm::IsActiveWindow(target));
+  wm::ActivateWindow(target);
+  EXPECT_TRUE(wm::IsActiveWindow(target));
+}
+
+// Counts `ShellObserver::OnFullscreenStateChanged()` calls and tracks whether
+// any occurred while the root had an active fullscreen window.
+class FullscreenChangeCounter : public ShellObserver {
+ public:
+  FullscreenChangeCounter() { observation_.Observe(Shell::Get()); }
+  FullscreenChangeCounter(const FullscreenChangeCounter&) = delete;
+  FullscreenChangeCounter& operator=(const FullscreenChangeCounter&) = delete;
+  ~FullscreenChangeCounter() override = default;
+
+  int count() const { return count_; }
+  int root_fullscreen_count() const { return root_fullscreen_count_; }
+
+  // ShellObserver:
+  void OnFullscreenStateChanged(bool is_fullscreen,
+                                aura::Window* container) override {
+    ++count_;
+    if (is_fullscreen &&
+        GetWindowForFullscreenModeInRoot(container->GetRootWindow())) {
+      ++root_fullscreen_count_;
+    }
+  }
+
+ private:
+  int count_ = 0;
+  int root_fullscreen_count_ = 0;
+  base::ScopedObservation<Shell, ShellObserver> observation_{this};
 };
 
 }  // namespace
@@ -541,6 +598,221 @@ TEST_F(BirchBarTest, HideBirchBarInPartialSplitScreen) {
   // Dismiss the split screen, the birch bar should be shown.
   window_1.reset();
   EXPECT_TRUE(grid_test_api.birch_bar_view());
+}
+
+// Verifies that side-effect activations while updating birch or overview desk
+// bar widgets outside split view do not exit overview and restore overview
+// focus so selecting the window still exits overview. crbug.com/597766040.
+TEST_F(BirchBarTest,
+       ActivationDuringBirchAndDeskBarUpdatesDoesNotExitOverview) {
+  auto window_1 = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 100});
+  auto window_2 = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 200});
+  auto window_3 = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 300});
+  EnterOverview();
+
+  aura::Window* root_window = Shell::GetPrimaryRootWindow();
+  aura::Window* desk_container =
+      desks_util::GetActiveDeskContainerForRoot(root_window);
+  OverviewController* overview_controller = OverviewController::Get();
+  OverviewSession* session = GetOverviewSession();
+  SplitViewController::Get(root_window)
+      ->SnapWindow(window_1.get(), SnapPosition::kPrimary);
+  ASSERT_TRUE(overview_controller->InOverviewSession());
+  ASSERT_FALSE(OverviewGridTestApi(root_window).birch_bar_view());
+  wm::ActivateWindow(session->GetOverviewFocusWindow());
+  ASSERT_NE(window_util::GetActiveWindow(), window_2.get());
+  ASSERT_NE(window_util::GetActiveWindow(), window_3.get());
+
+  // Ending split view recreates `BirchBarWidget` and re-shows
+  // `OverviewDeskBarWidget`; distinct targets keep both activations live.
+  {
+    aura::test::NiceMockWindowObserver observer(desk_container);
+    EXPECT_CALL(observer, OnWindowAdded(testing::_))
+        .Times(testing::AnyNumber());
+    EXPECT_CALL(observer, OnWindowVisibilityChanged(testing::_, testing::_))
+        .Times(testing::AnyNumber());
+    EXPECT_CALL(observer, OnWindowAdded(testing::Property(
+                              &aura::Window::GetName, "BirchBarWidget")))
+        .WillOnce([&] { ExpectUnactivatedAndActivate(window_2.get()); })
+        .RetiresOnSaturation();
+    EXPECT_CALL(observer, OnWindowVisibilityChanged(
+                              testing::Property(&aura::Window::GetName,
+                                                "OverviewDeskBarWidget"),
+                              true))
+        .WillOnce([&] { ExpectUnactivatedAndActivate(window_3.get()); })
+        .RetiresOnSaturation();
+    window_1.reset();
+  }
+  ASSERT_TRUE(overview_controller->InOverviewSession());
+  ASSERT_TRUE(OverviewGridTestApi(root_window).birch_bar_view());
+
+  // Destroying `BirchBarWidget` via the pref toggle must ignore side-effect
+  // activations and restore `GetOverviewFocusWindow()`.
+  ASSERT_NE(window_util::GetActiveWindow(), window_2.get());
+  {
+    aura::test::NiceMockWindowObserver observer(desk_container);
+    EXPECT_CALL(observer, OnWindowRemoved(testing::_))
+        .Times(testing::AnyNumber());
+    EXPECT_CALL(observer, OnWindowRemoved(testing::Property(
+                              &aura::Window::GetName, "BirchBarWidget")))
+        .WillOnce([&] { ExpectUnactivatedAndActivate(window_2.get()); })
+        .RetiresOnSaturation();
+    GetPrefService()->SetBoolean(prefs::kBirchShowSuggestions, false);
+  }
+  ASSERT_TRUE(overview_controller->InOverviewSession());
+  EXPECT_FALSE(OverviewGridTestApi(root_window).birch_bar_view());
+  EXPECT_EQ(window_util::GetActiveWindow(), session->GetOverviewFocusWindow());
+  session->SelectWindow(session->GetOverviewItemForWindow(window_2.get()));
+  EXPECT_FALSE(overview_controller->InOverviewSession());
+}
+
+// Verifies that creating `OverviewDeskBarWidget` on tablet-mode exit ignores
+// side-effect activations and keeps desk-bar focus rather than `window`.
+TEST_F(BirchBarTest, ActivationDuringMaybeInitDesksWidgetDoesNotExitOverview) {
+  auto window = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 100});
+  TabletModeController* tablet_mode = Shell::Get()->tablet_mode_controller();
+  tablet_mode->SetEnabledForTest(true);
+  EnterOverview();
+  aura::Window* root_window = Shell::GetPrimaryRootWindow();
+  ASSERT_FALSE(GetOverviewGridForRoot(root_window)->desks_widget());
+  ASSERT_NE(window_util::GetActiveWindow(), window.get());
+
+  {
+    aura::test::NiceMockWindowObserver observer(
+        desks_util::GetActiveDeskContainerForRoot(root_window));
+    EXPECT_CALL(observer, OnWindowVisibilityChanged(testing::_, testing::_))
+        .Times(testing::AnyNumber());
+    EXPECT_CALL(observer, OnWindowVisibilityChanged(
+                              testing::Property(&aura::Window::GetName,
+                                                "OverviewDeskBarWidget"),
+                              true))
+        .WillOnce([&] { ExpectUnactivatedAndActivate(window.get()); })
+        .RetiresOnSaturation();
+    tablet_mode->SetEnabledForTest(false);
+  }
+  ASSERT_TRUE(OverviewController::Get()->InOverviewSession());
+  views::Widget* desks_widget =
+      GetOverviewGridForRoot(root_window)->desks_widget();
+  ASSERT_TRUE(desks_widget);
+  EXPECT_EQ(window_util::GetActiveWindow(), desks_widget->GetNativeWindow());
+}
+
+// Verifies the transient-parent fullscreen scenario from crbug.com/597766040:
+// adding `BirchBarWidget` on split-view exit must not trigger
+// `WorkspaceLayoutManager::UpdateFullscreenState()`.
+TEST_F(BirchBarTest, SplitViewExitWithFullscreenTransientChainKeepsOverview) {
+  auto fullscreen_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP, {0, 0, 400, 300});
+  fullscreen_window->SetProperty(aura::client::kZOrderingKey,
+                                 ui::ZOrderLevel::kFloatingWindow);
+  fullscreen_window->SetProperty(aura::client::kShowStateKey,
+                                 ui::mojom::WindowShowState::kFullscreen);
+  auto snapped_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 100, 200, 200});
+  auto overview_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP, {120, 120, 200, 200});
+  auto floating_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP, {50, 50, 150, 150});
+  floating_window->SetProperty(aura::client::kZOrderingKey,
+                               ui::ZOrderLevel::kFloatingWindow);
+  EnterOverview();
+
+  aura::Window* root_window = Shell::GetPrimaryRootWindow();
+  SplitViewController* split_view = SplitViewController::Get(root_window);
+  split_view->SnapWindow(snapped_window.get(), SnapPosition::kPrimary,
+                         WindowSnapActionSource::kNotSpecified,
+                         /*activate_window=*/true);
+  ASSERT_FALSE(OverviewGridTestApi(root_window).birch_bar_view());
+  ASSERT_TRUE(wm::IsActiveWindow(snapped_window.get()));
+
+  // Link `snapped_window` across containers so no restack updates fullscreen
+  // state early, leaving the desk's `is_fullscreen_` stale on `EndSplitView()`.
+  FullscreenChangeCounter fullscreen_counter;
+  ::wm::AddTransientChild(fullscreen_window.get(), snapped_window.get());
+  ASSERT_EQ(0, fullscreen_counter.count());
+  ASSERT_EQ(ui::ZOrderLevel::kFloatingWindow,
+            floating_window->GetProperty(aura::client::kZOrderingKey));
+  ASSERT_EQ(fullscreen_window.get(),
+            GetWindowForFullscreenModeForContext(
+                desks_util::GetActiveDeskContainerForRoot(root_window)));
+  split_view->EndSplitView();
+
+  // The only fullscreen notification fires after `OverviewModeFocusWidget` is
+  // activated, when `GetWindowForFullscreenModeInRoot()` is null.
+  EXPECT_EQ(1, fullscreen_counter.count());
+  EXPECT_EQ(0, fullscreen_counter.root_fullscreen_count());
+  ASSERT_TRUE(OverviewController::Get()->InOverviewSession());
+  EXPECT_TRUE(OverviewGridTestApi(root_window).birch_bar_view());
+  EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow,
+            floating_window->GetProperty(aura::client::kZOrderingKey));
+}
+
+// Verifies that hiding the active `saved_desk_library_widget()` on fade-out
+// ignores side-effect activation and restores `GetOverviewFocusWindow()`.
+TEST_F(BirchBarTest, SavedDeskFadeOutIgnoresSideEffectActivation) {
+  auto window = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 100});
+  auto floating_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP, {50, 50, 150, 150});
+  floating_window->SetProperty(aura::client::kZOrderingKey,
+                               ui::ZOrderLevel::kFloatingWindow);
+  EnterOverview();
+  aura::Window* root_window = Shell::GetPrimaryRootWindow();
+  OverviewSession* session = GetOverviewSession();
+  floating_window->parent()->StackChildAtTop(floating_window.get());
+  session->ShowSavedDeskLibrary(base::Uuid(), u"", root_window);
+  views::Widget* library =
+      GetOverviewGridForRoot(root_window)->saved_desk_library_widget();
+  ASSERT_TRUE(library);
+  wm::ActivateWindow(library->GetNativeWindow());
+  ASSERT_TRUE(library->IsActive());
+
+  // Complete fade-out after `HideSavedDeskLibrary()` returns so
+  // `OnSavedDeskGridFadedOut()` hides the active library widget on its own.
+  gfx::ScopedAnimationDurationScaleMode non_zero(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+  session->HideSavedDeskLibrary();
+  ASSERT_FALSE(session->ignore_activations());
+  ASSERT_TRUE(library->IsActive());
+  library->GetLayer()->GetAnimator()->StopAnimating();
+  EXPECT_TRUE(OverviewController::Get()->InOverviewSession());
+  EXPECT_EQ(window_util::GetActiveWindow(), session->GetOverviewFocusWindow());
+}
+
+// Verifies that `AutoSnapController` skips auto-snapping while
+// `OverviewSession::ignore_activations()` is set.
+TEST_F(BirchBarTest, AutoSnapIgnoresActivationWhileOverviewIgnoresActivations) {
+  auto window_1 = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 100});
+  auto window_2 = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 200});
+  EnterOverview();
+  aura::Window* root_window = Shell::GetPrimaryRootWindow();
+  OverviewController* overview_controller = OverviewController::Get();
+  OverviewSession* session = GetOverviewSession();
+  SplitViewController* split_view = SplitViewController::Get(root_window);
+  split_view->SnapWindow(window_1.get(), SnapPosition::kPrimary);
+  ASSERT_TRUE(overview_controller->InOverviewSession());
+  wm::ActivateWindow(session->GetOverviewFocusWindow());
+  ASSERT_NE(window_util::GetActiveWindow(), window_2.get());
+  {
+    const base::AutoReset<bool> ignore = session->ScopedIgnoreActivations();
+    wm::ActivateWindow(window_2.get());
+  }
+  EXPECT_TRUE(overview_controller->InOverviewSession());
+  EXPECT_EQ(SplitViewController::State::kPrimarySnapped, split_view->state());
+}
+
+// Verifies that `WindowState::DisableZOrdering()` style z-order demotion keeps
+// `OverviewModeFocusWidget` in `AlwaysOnTopContainer`.
+TEST_F(BirchBarTest,
+       OverviewFocusWidgetStaysInAlwaysOnTopContainerOnZOrderDemotion) {
+  auto window = CreateWindowWithAppType(AppType::SYSTEM_APP, {100, 100});
+  EnterOverview();
+  aura::Window* focus_window = GetOverviewSession()->GetOverviewFocusWindow();
+  ASSERT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            focus_window->parent()->GetId());
+  focus_window->SetProperty(aura::client::kZOrderingKey,
+                            ui::ZOrderLevel::kNormal);
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            focus_window->parent()->GetId());
 }
 
 TEST_F(BirchBarTest, ShowBirchBarInTabletMode) {

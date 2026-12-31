@@ -1605,6 +1605,73 @@ TEST_F(WorkspaceLayoutManagerSoloTest,
             GetWindowForFullscreenModeForContext(fullscreen_window.get()));
 }
 
+// Verifies that overview UI widgets (`kOverviewUiKey`) neither shadow a
+// fullscreen window in `GetWindowForFullscreenModeForContext()` nor trigger
+// `WorkspaceLayoutManager::UpdateFullscreenState()`. Regression test for
+// crbug.com/597766040.
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       OverviewUiWindowDoesNotAffectFullscreenState) {
+  std::unique_ptr<aura::Window> fullscreen_window =
+      CreateToplevelTestWindow({0, 0, 400, 300});
+  fullscreen_window->SetProperty(aura::client::kShowStateKey,
+                                 ui::mojom::WindowShowState::kFullscreen);
+  wm::DeactivateWindow(fullscreen_window.get());
+  ASSERT_EQ(fullscreen_window.get(),
+            GetWindowForFullscreenModeForContext(fullscreen_window.get()));
+
+  TestShellObserver observer;
+  const int initial_calls = observer.call_count();
+  aura::Window* root_window = Shell::GetPrimaryRootWindow();
+
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  params.context = root_window;
+  params.init_properties_container.SetProperty(kOverviewUiKey, true);
+  auto overview_widget = std::make_unique<views::Widget>(std::move(params));
+  overview_widget->ShowInactive();
+
+  aura::Window* overview_window = overview_widget->GetNativeWindow();
+  EXPECT_EQ(fullscreen_window.get(),
+            GetWindowForFullscreenModeForContext(fullscreen_window.get()));
+  EXPECT_EQ(observer.call_count(), initial_calls);
+
+  overview_window->parent()->StackChildAtBottom(overview_window);
+  overview_window->parent()->StackChildAtTop(overview_window);
+  overview_widget->Hide();
+  overview_widget->ShowInactive();
+  overview_widget.reset();
+  EXPECT_EQ(fullscreen_window.get(),
+            GetWindowForFullscreenModeForContext(fullscreen_window.get()));
+  EXPECT_EQ(observer.call_count(), initial_calls);
+
+  // Also verify that even if a transient-parent change made the active desk's
+  // fullscreen status stale (`is_fullscreen_` false while the topmost window
+  // now has a fullscreen transient parent), adding or removing an overview UI
+  // widget still does not fire `OnFullscreenStateChanged()`.
+  fullscreen_window->SetProperty(aura::client::kZOrderingKey,
+                                 ui::ZOrderLevel::kFloatingWindow);
+  std::unique_ptr<aura::Window> top_window =
+      CreateToplevelTestWindow({50, 50, 200, 200});
+  wm::DeactivateWindow(top_window.get());
+  ASSERT_EQ(nullptr, GetWindowForFullscreenModeForContext(top_window.get()));
+  const int calls_before_transient = observer.call_count();
+
+  ::wm::AddTransientChild(fullscreen_window.get(), top_window.get());
+  ASSERT_EQ(fullscreen_window.get(),
+            GetWindowForFullscreenModeForContext(top_window.get()));
+
+  views::Widget::InitParams params2(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  params2.context = root_window;
+  params2.init_properties_container.SetProperty(kOverviewUiKey, true);
+  auto overview_widget2 = std::make_unique<views::Widget>(std::move(params2));
+  overview_widget2->ShowInactive();
+  overview_widget2.reset();
+  EXPECT_EQ(observer.call_count(), calls_before_transient);
+}
+
 // Similary, pinned window causes always_on_top_ windows to stack below.
 TEST_F(WorkspaceLayoutManagerSoloTest, PinnedSuspendsAlwaysOnTop) {
   gfx::Rect bounds(100, 100, 200, 200);

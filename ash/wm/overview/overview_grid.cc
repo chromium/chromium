@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -83,6 +84,7 @@
 #include "ash/wm/workspace/backdrop_controller.h"
 #include "ash/wm/workspace/workspace_layout_manager.h"
 #include "ash/wm/workspace_controller.h"
+#include "base/auto_reset.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -111,6 +113,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/wm/core/coordinate_conversion.h"
+#include "ui/wm/core/window_util.h"
 
 namespace ash {
 namespace {
@@ -194,6 +197,45 @@ constexpr char kOverviewScrollHistogram[] =
     "Ash.Overview.Scroll.PresentationTime.TabletMode";
 constexpr char kOverviewScrollMaxLatencyHistogram[] =
     "Ash.Overview.Scroll.PresentationTime.MaxLatency.TabletMode";
+
+// Holds `OverviewSession::ScopedIgnoreActivations()` during an overview widget
+// update and restores focus to `GetOverviewFocusWindow()` before releasing the
+// scope if a swallowed activation left an overview item active. `session` may
+// be null; if non-null, it must outlive `this`.
+class ScopedIgnoreOverviewActivations {
+ public:
+  explicit ScopedIgnoreOverviewActivations(OverviewSession* session)
+      : session_(session),
+        had_active_overview_window_(
+            session &&
+            session->IsWindowInOverview(window_util::GetActiveWindow())) {
+    if (session_) {
+      ignore_activations_.emplace(session_->ScopedIgnoreActivations());
+    }
+  }
+  ScopedIgnoreOverviewActivations(const ScopedIgnoreOverviewActivations&) =
+      delete;
+  ScopedIgnoreOverviewActivations& operator=(
+      const ScopedIgnoreOverviewActivations&) = delete;
+  ~ScopedIgnoreOverviewActivations() {
+    if (!session_ || session_->is_shutting_down() ||
+        had_active_overview_window_) {
+      return;
+    }
+    if (aura::Window* active = window_util::GetActiveWindow();
+        active && session_->IsWindowInOverview(active)) {
+      if (aura::Window* focus_window = session_->GetOverviewFocusWindow();
+          focus_window && focus_window->IsVisible()) {
+        wm::ActivateWindow(focus_window);
+      }
+    }
+  }
+
+ private:
+  const raw_ptr<OverviewSession> session_;
+  const bool had_active_overview_window_;
+  std::optional<base::AutoReset<bool>> ignore_activations_;
+};
 
 template <const char* clamshell_single_name,
           const char* clamshell_multi_name,
@@ -2370,6 +2412,10 @@ void OverviewGrid::MaybeInitBirchBarWidget(bool by_user) {
     return;
   }
 
+  // Ignore side-effect window activations while creating or stacking the birch
+  // bar so overview does not exit or auto-snap mid-update.
+  ScopedIgnoreOverviewActivations ignore_activations(overview_session_);
+
   birch_bar_widget_ = BirchBarView::CreateBirchBarWidget(root_window_);
   birch_bar_view_ =
       views::AsViewClass<BirchBarView>(birch_bar_widget_->GetContentsView());
@@ -2413,6 +2459,10 @@ void OverviewGrid::ShutdownBirchBarWidgetByUser() {
 }
 
 void OverviewGrid::DestroyBirchBarWidget(bool by_user) {
+  // Ignore side-effect activations while destroying the birch bar.
+  // `OverviewGrid::Shutdown()` clears `overview_session_` before calling here.
+  ScopedIgnoreOverviewActivations ignore_activations(overview_session_);
+
   // The birch bar controller may be destroyed when shutting down Overview.
   if (auto* birch_bar_controller = BirchBarController::Get()) {
     birch_bar_controller->OnBarDestroying(birch_bar_view_);
@@ -2633,6 +2683,9 @@ void OverviewGrid::MaybeInitDesksWidget() {
   if (!ShouldInitDesksWidget()) {
     return;
   }
+
+  // Ignore side-effect activations while creating and showing the desks bar.
+  ScopedIgnoreOverviewActivations ignore_activations(overview_session_);
 
   base::ScopedUmaHistogramTimer latency_recorder(
       "Ash.Overview.DeskBarInitLatency");
@@ -3083,11 +3136,28 @@ void OverviewGrid::OnSaveDeskForLaterButtonPressed() {
 }
 
 void OverviewGrid::OnSavedDeskGridFadedOut() {
+  if (!overview_session_) {
+    return;
+  }
+
+  // Ignore side-effect activations when hiding `saved_desk_library_widget_`
+  // after `OverviewSession::HideSavedDeskLibrary()` has returned.
+  ScopedIgnoreOverviewActivations ignore_activations(overview_session_);
+
   for (auto& overview_mode_item : item_list_) {
     overview_mode_item->RevertHideForSavedDeskLibrary(/*animate=*/true);
   }
 
+  // Restore focus to `GetOverviewFocusWindow()` when hiding the active library
+  // so fallback activation cannot leave an unrelated window active in overview.
+  const bool was_active = saved_desk_library_widget_->IsActive();
   saved_desk_library_widget_->Hide();
+  if (was_active) {
+    if (aura::Window* focus_window =
+            overview_session_->GetOverviewFocusWindow()) {
+      wm::ActivateWindow(focus_window);
+    }
+  }
 
   desks_bar_view_->UpdateButtonsForSavedDeskGrid();
   UpdateSaveDeskButtons();
@@ -3160,6 +3230,10 @@ void OverviewGrid::OnBirchBarLayoutChanged(
 }
 
 void OverviewGrid::RefreshDesksWidgets(bool visible) {
+  // Ignore side-effect activations while hiding or showing overview desk
+  // widgets.
+  ScopedIgnoreOverviewActivations ignore_activations(overview_session_);
+
   if (!visible) {
     views::Widget::Widgets desks_widgets = {
         desks_widget_.get(), saved_desk_library_widget_.get(),

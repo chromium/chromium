@@ -147,7 +147,7 @@ void WorkspaceLayoutManager::OnWindowAddedToLayout(aura::Window* child) {
   child->AddObserver(this);
   window_state->AddObserver(this);
   UpdateShelfVisibility();
-  UpdateFullscreenState();
+  MaybeUpdateFullscreenState(child);
   UpdateWindowWorkspace(child, VisibleOnAllDesksFeedback::kQuiet);
 
   backdrop_controller_->OnWindowAddedToLayout(child);
@@ -179,7 +179,7 @@ void WorkspaceLayoutManager::OnWillRemoveWindowFromLayout(aura::Window* child) {
 
 void WorkspaceLayoutManager::OnWindowRemovedFromLayout(aura::Window* child) {
   UpdateShelfVisibility();
-  UpdateFullscreenState();
+  MaybeUpdateFullscreenState(child);
   backdrop_controller_->OnWindowRemovedFromLayout(child);
 }
 
@@ -194,7 +194,7 @@ void WorkspaceLayoutManager::OnChildWindowVisibilityChanged(aura::Window* child,
     window_positioner::RearrangeVisibleWindowOnShow(child);
   else
     window_positioner::RearrangeVisibleWindowOnHideOrRemove(child);
-  UpdateFullscreenState();
+  MaybeUpdateFullscreenState(child);
   UpdateShelfVisibility();
   backdrop_controller_->OnChildWindowVisibilityChanged(child);
 }
@@ -226,7 +226,8 @@ void WorkspaceLayoutManager::OnWindowHierarchyChanged(
   }
   // If the window is already tracked by the workspace this update would be
   // redundant as the fullscreen and shelf state would have been handled in
-  // OnWindowAddedToLayout.
+  // `OnWindowAddedToLayout()` (except `kOverviewUiKey` widgets, which
+  // `MaybeUpdateFullscreenState()` skips and `OnWindowActivated()` handles).
   if (windows_.contains(params.target)) {
     return;
   }
@@ -280,7 +281,7 @@ void WorkspaceLayoutManager::OnWindowPropertyChanged(aura::Window* window,
 
 void WorkspaceLayoutManager::OnWindowStackingChanged(aura::Window* window) {
   UpdateShelfVisibility();
-  UpdateFullscreenState();
+  MaybeUpdateFullscreenState(window);
   backdrop_controller_->OnWindowStackingChanged(window);
 }
 
@@ -570,6 +571,13 @@ void WorkspaceLayoutManager::UpdateFullscreenState() {
 
   is_fullscreen_ = is_fullscreen;
   Shell::Get()->NotifyFullscreenStateChanged(is_fullscreen, window_);
+}
+
+void WorkspaceLayoutManager::MaybeUpdateFullscreenState(
+    const aura::Window* child) {
+  if (!child->GetProperty(kOverviewUiKey)) {
+    UpdateFullscreenState();
+  }
 }
 
 void WorkspaceLayoutManager::UpdateAlwaysOnTop(

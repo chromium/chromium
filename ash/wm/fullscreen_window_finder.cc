@@ -9,6 +9,7 @@
 #include "ash/public/cpp/shell_window_ids.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/switchable_windows.h"
+#include "ash/wm/window_properties.h"
 #include "ash/wm/window_state.h"
 #include "ash/wm/window_util.h"
 #include "ui/aura/window.h"
@@ -36,16 +37,18 @@ aura::Window* GetActiveWindowInSwitchableContainer() {
   return active_window;
 }
 
-// Given |container|, returns its topmost visible and positionable child.
+// Given `container`, returns its topmost visible, positionable non-overview UI
+// child.
 aura::Window* GetTopMostWindowInContainer(aura::Window* container) {
   DCHECK(container);
   DCHECK(IsSwitchableContainer(container));
 
   for (aura::Window* child : std::views::reverse(container->children())) {
     // `child` may be type `aura::client::WINDOW_TYPE_CONTROL` which has no
-    // WindowState.
+    // `WindowState`. Skip overview UI widgets because they are shell chrome.
     if (WindowState::Get(child) &&
         WindowState::Get(child)->IsUserPositionable() &&
+        !child->GetProperty(kOverviewUiKey) &&
         child->layer()->GetTargetVisibility()) {
       return child;
     }
