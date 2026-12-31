@@ -752,8 +752,7 @@ void GeminiBrowserAgent::StartGeminiFlow(UIViewController* base_view_controller,
     CHECK(gemini_container_mediator_);
     [gemini_container_mediator_ updateWithStartupState:startup_state];
     [HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands)
-        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
-                                      kUserInitiatedFinishedByCode
+        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
                          animated:YES];
     ForceShowFloatyIfInvoked();
     ios::provider::UpdateGeminiViewState(
@@ -1240,8 +1239,7 @@ void GeminiBrowserAgent::OnGeminiLiveUserDidBargeIn() {
 void GeminiBrowserAgent::OnModeChanged(ios::provider::GeminiViewMode mode) {
   if (IsFullscreenInitialized()) {
     [HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands)
-        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
-                                      kUserInitiatedFinishedByCode
+        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
                          animated:YES];
   }
 
@@ -1678,12 +1676,9 @@ void GeminiBrowserAgent::PrepareFloatyToBeShown() {
   CGPoint current_offset = scroll_view_proxy.contentOffset;
   [scroll_view_proxy setContentOffset:current_offset animated:NO];
 
-  [HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands)
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
-                                    kUserInitiatedFinishedByCode
-                       animated:YES];
   fullscreen_disabler_ = std::make_unique<ScopedFullscreenDisabler>(
-      HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands));
+      HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands),
+      FullscreenModeTransitionTrigger::kDisabledByGemini);
 }
 
 bool GeminiBrowserAgent::IsFullscreenInitialized() {

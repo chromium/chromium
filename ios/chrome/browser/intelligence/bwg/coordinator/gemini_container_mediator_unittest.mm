@@ -2894,7 +2894,7 @@ TEST_F(GeminiContainerMediatorTest,
 
   [[mock_gemini_handler_ reject] dismissGeminiFlowWithCompletion:[OCMArg any]];
   OCMExpect([mock_fullscreen_handler_
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
                        animated:YES]);
   NSString* expected_title =
       l10n_util::GetNSString(IDS_IOS_GEMINI_LIVE_CONTINUE_SESSION_SNACKBAR);
@@ -2947,7 +2947,7 @@ TEST_F(GeminiContainerMediatorTest,
 
   [[mock_gemini_handler_ reject] dismissGeminiFlowWithCompletion:[OCMArg any]];
   OCMExpect([mock_fullscreen_handler_
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
                        animated:YES]);
   [[mock_snackbar_handler_ reject] showSnackbarMessage:[OCMArg any]];
 
@@ -3264,7 +3264,7 @@ TEST_F(GeminiContainerMediatorTest, TestThinkingToRespondingExitsFullscreen) {
   // Transitioning to responding auto-expands to medium detent, which should
   // exit fullscreen via `fullscreenHandler`.
   OCMExpect([strict_fullscreen_handler
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
                        animated:YES]);
   [mediator_
       didUpdateProcessingStatus:ios::provider::GeminiClientMode::kResponding
@@ -3713,10 +3713,10 @@ TEST_F(GeminiContainerMediatorTest,
 
   __block BOOL fullscreen_exited = NO;
   __block BOOL exited_before_ready = NO;
-  OCMExpect([strict_fullscreen_handler
-                exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
-                                              kForcedByCode
-                                 animated:YES])
+  OCMExpect(
+      [strict_fullscreen_handler
+          exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
+                           animated:YES])
       .andDo(^(NSInvocation* invocation) {
         fullscreen_exited = YES;
       });
@@ -3745,7 +3745,7 @@ TEST_F(GeminiContainerMediatorTest,
 
   // Re-invoking via startup state should exit fullscreen.
   OCMExpect([strict_fullscreen_handler
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
                        animated:YES]);
   OCMExpect([mock_container_handler_
       animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);

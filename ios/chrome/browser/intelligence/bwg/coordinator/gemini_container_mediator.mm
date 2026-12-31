@@ -1175,7 +1175,7 @@ class GeminiContainerMediatorTabHelperObserver
 // Exits fullscreen mode.
 - (void)exitFullscreen {
   [self.fullscreenHandler
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kGemini
                        animated:YES];
 }
 

@@ -43,6 +43,7 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_coordinator.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
@@ -1463,6 +1464,83 @@ TEST_F(GeminiBrowserAgentTest, TestFloatyReenablesFullscreenWhenUIAppears) {
   gemini_browser_agent_->OnViewStateChanged(
       ios::provider::GeminiViewState::kHidden);
   EXPECT_TRUE(IsFullscreenEnabled());
+}
+
+// Tests that invoking the floaty disables fullscreen with `kDisabledByGemini`
+// (blocking re-entry until `OnGeminiUIDidAppear()` releases the disabler),
+// while mode changes and re-invoking `StartGeminiFlow()` exit fullscreen with
+// `kGemini` without disabling subsequent fullscreen transitions.
+TEST_F(GeminiBrowserAgentTest, TestFloatyUsesGeminiFullscreenTriggers) {
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_NE(nullptr, fullscreen_agent);
+  id<FullscreenCommands> fullscreen_handler =
+      HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands);
+  base::HistogramTester histogram_tester;
+
+  // Disabled flow: invoking floaty while collapsed exits fullscreen with
+  // `kDisabledByGemini` and blocks re-entering fullscreen until the UI appears.
+  [fullscreen_handler enterFullscreenWithTrigger:
+                          FullscreenModeTransitionTrigger::kUserControlled
+                                        animated:NO];
+  ASSERT_EQ(FullscreenState::kUICollapsed, fullscreen_agent->State());
+
+  InvokeFloaty([[GeminiConfiguration alloc] init]);
+  EXPECT_EQ(FullscreenState::kUIExpanded, fullscreen_agent->State());
+  EXPECT_FALSE(IsFullscreenEnabled());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kDisabledByGemini, 1);
+
+  // Attempting to enter fullscreen while disabled is a no-op.
+  [fullscreen_handler enterFullscreenWithTrigger:
+                          FullscreenModeTransitionTrigger::kUserControlled
+                                        animated:NO];
+  EXPECT_EQ(FullscreenState::kUIExpanded, fullscreen_agent->State());
+
+  // Releasing the disabler allows entering fullscreen again.
+  gemini_browser_agent_->OnGeminiUIDidAppear();
+  EXPECT_TRUE(IsFullscreenEnabled());
+  [fullscreen_handler enterFullscreenWithTrigger:
+                          FullscreenModeTransitionTrigger::kUserControlled
+                                        animated:NO];
+  ASSERT_EQ(FullscreenState::kUICollapsed, fullscreen_agent->State());
+
+  // Regular exit flow (`OnModeChanged`): exits with `kGemini` without
+  // disabling fullscreen, so fullscreen can immediately be re-entered.
+  gemini_browser_agent_->OnModeChanged(ios::provider::GeminiViewMode::kFloaty);
+  EXPECT_EQ(FullscreenState::kUIExpanded, fullscreen_agent->State());
+  EXPECT_TRUE(IsFullscreenEnabled());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kGemini, 1);
+
+  [fullscreen_handler enterFullscreenWithTrigger:
+                          FullscreenModeTransitionTrigger::kUserControlled
+                                        animated:NO];
+  ASSERT_EQ(FullscreenState::kUICollapsed, fullscreen_agent->State());
+
+  // Regular exit flow (`StartGeminiFlow` while floaty is already invoked):
+  // exits with `kGemini` without disabling fullscreen.
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::OverflowMenu];
+  gemini_browser_agent_->StartGeminiFlow([[UIViewController alloc] init],
+                                         startup_state);
+  EXPECT_EQ(FullscreenState::kUIExpanded, fullscreen_agent->State());
+  EXPECT_TRUE(IsFullscreenEnabled());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kGemini, 2);
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kDisabledByGemini, 1);
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 3);
+
+  [fullscreen_handler enterFullscreenWithTrigger:
+                          FullscreenModeTransitionTrigger::kUserControlled
+                                        animated:NO];
+  EXPECT_EQ(FullscreenState::kUICollapsed, fullscreen_agent->State());
 }
 
 // Tests that switching from live to floaty mode on an eligible page keeps the
