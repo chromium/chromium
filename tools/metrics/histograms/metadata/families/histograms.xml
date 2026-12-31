@@ -1050,24 +1050,30 @@ Current expiration date for histograms owned by cros-families-eng@google.com:
   <owner>tju@google.com</owner>
   <owner>chrome-kids-eng@google.com</owner>
   <summary>
-    Records account supervision status for open regular user profiles on
-    ChromeOS, Linux, macOS, Windows, Android, and iOS. Recorded when opening
-    each current-session UMA log (or on log close if no eligible profile emitted
-    when the log opened), emitting one sample per open regular profile with
-    resolved capabilities at that moment (and nothing when none qualifies, such
-    as when only the Profile Picker or Guest windows are open, or on logs opened
-    with no open browser windows or unresolved capabilities before Desktop clean
-    shutdown). Signed-out profiles and accounts not subject to parental controls
-    record Unsupervised; accounts subject to parental controls, most commonly
-    Family Link though other account-based supervision systems may also apply,
-    record Supervised. Profiles whose account capabilities have not loaded yet,
-    as well as Incognito, Guest, System, ChromeOS Demo, Managed Guest, and Kiosk
-    sessions, and non-user ChromeOS contexts, are skipped. Emitted via
-    ProfileMetricsService to the unsuffixed base histogram on all platforms for
-    server-side collation, and to .Profile* variants on Linux, macOS, Windows,
-    and Android (ChromeOS and iOS emit only the base histogram). May be missing
-    on some UMA records, such as initial stability logs, independent logs, or
-    records persisted from a previous browsing session. {Profile}
+    Records account supervision status for open regular user profiles.
+
+    Recorded when opening each current-session UMA log, and again on log close
+    for any remaining eligible open regular profiles not yet recorded in that
+    log (such as newly opened or late-resolving profiles), emitting at most one
+    sample per profile per log (and nothing when none qualifies, such as when
+    only the Profile Picker or Guest windows are open, or when all profiles
+    still have unresolved capabilities or no open browser windows before Desktop
+    clean shutdown).
+
+    Signed-out profiles and accounts not subject to parental controls record
+    Unsupervised; accounts subject to parental controls, most commonly Family
+    Link though other account-based supervision systems may also apply, record
+    Supervised. Profiles whose account capabilities have not loaded yet, as well
+    as Incognito, Guest, System, ChromeOS Demo, Managed Guest, and Kiosk
+    sessions, and non-user ChromeOS contexts, are skipped.
+
+    Emitted via ProfileMetricsService to the unsuffixed base histogram on all
+    platforms for server-side collation, and to .Profile* variants on Linux,
+    macOS, Windows, and Android (ChromeOS and iOS emit only the base histogram).
+    May be missing on some UMA records, such as initial stability logs,
+    independent logs, or records persisted from a previous browsing session.
+
+    {Profile}
   </summary>
   <token key="Profile" variants="ProfileIndex"/>
 </histogram>

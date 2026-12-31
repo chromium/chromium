@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/metrics/model/ios_supervised_user_session_metrics_provider.h"
 
 #import <memory>
+#import <utility>
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
@@ -93,19 +94,32 @@ class IOSSupervisedUserSessionMetricsProviderTest : public PlatformTest {
 
   TestProfileIOS* AddManagedTestProfile(id<SystemIdentity> managed_identity,
                                         bool is_subject_to_parental_controls) {
-    TestProfileIOS::Builder builder;
-    builder.AddTestingFactory(ChildAccountServiceFactory::GetInstance(),
-                              ChildAccountServiceFactory::GetDefaultFactory());
-    TestProfileIOS* profile = AddManagedProfileWithBuilder(
-        profile_manager_, managed_identity, std::move(builder));
+    TestProfileIOS* profile =
+        AddManagedTestProfileWithBuilder(managed_identity);
     SetParentalControlsForPrimaryAccount(profile,
                                          is_subject_to_parental_controls);
     return profile;
   }
 
+  TestProfileIOS* AddManagedTestProfileWithUnknownCapabilities(
+      id<SystemIdentity> managed_identity) {
+    FakeSystemIdentityManager::FromSystemIdentityManager(
+        GetApplicationContext()->GetSystemIdentityManager())
+        ->AddIdentityWithUnknownCapabilities(managed_identity);
+    return AddManagedTestProfileWithBuilder(managed_identity);
+  }
+
   ProfileIOS* personal_profile() { return personal_profile_.get(); }
 
  private:
+  TestProfileIOS* AddManagedTestProfileWithBuilder(
+      id<SystemIdentity> managed_identity) {
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(ChildAccountServiceFactory::GetInstance(),
+                              ChildAccountServiceFactory::GetDefaultFactory());
+    return AddManagedProfileWithBuilder(profile_manager_, managed_identity,
+                                        std::move(builder));
+  }
   TestProfileIOS::Builder CreateProfileBuilder() {
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
@@ -238,6 +252,87 @@ TEST_F(IOSSupervisedUserSessionMetricsProviderTest,
   histogram_tester.ExpectUniqueSample(
       supervised_user::kSupervisedByAccountHistogramName,
       supervised_user::AccountSupervisionState::kUnsupervised, 2);
+}
+
+// Verifies that device supervision emits at current-session log close on iOS.
+TEST_F(IOSSupervisedUserSessionMetricsProviderTest,
+       EmitsDeviceSupervisionAtLogClose) {
+  base::HistogramTester histogram_tester;
+  ProvideCurrentSessionData();
+  histogram_tester.ExpectUniqueSample(
+      supervised_user::kSupervisedByDeviceHistogramName, false, 1);
+}
+
+// Verifies that a late-resolving profile emits on log close without
+// double-emitting an already-recorded profile from the same log.
+TEST_F(IOSSupervisedUserSessionMetricsProviderTest,
+       EmitsLateResolvingProfileWithoutDoubleEmittingReadyProfile) {
+  TestProfileIOS* late_profile = AddManagedTestProfileWithUnknownCapabilities(
+      [FakeSystemIdentity fakeManagedIdentity]);
+
+  {
+    base::HistogramTester histogram_tester;
+    metrics_provider()->OnDidCreateMetricsLog();
+    histogram_tester.ExpectUniqueSample(
+        supervised_user::kSupervisedByAccountHistogramName,
+        supervised_user::AccountSupervisionState::kUnsupervised, 1);
+
+    SetParentalControlsForPrimaryAccount(
+        late_profile, /*is_subject_to_parental_controls=*/true);
+    ProvideCurrentSessionData();
+    histogram_tester.ExpectBucketCount(
+        supervised_user::kSupervisedByAccountHistogramName,
+        supervised_user::AccountSupervisionState::kUnsupervised, 1);
+    histogram_tester.ExpectBucketCount(
+        supervised_user::kSupervisedByAccountHistogramName,
+        supervised_user::AccountSupervisionState::kSupervised, 1);
+    histogram_tester.ExpectTotalCount(
+        supervised_user::kSupervisedByAccountHistogramName, 2);
+    histogram_tester.ExpectUniqueSample(
+        supervised_user::kSupervisedByDeviceHistogramName, false, 1);
+  }
+
+  base::HistogramTester histogram_tester;
+  metrics_provider()->OnDidCreateMetricsLog();
+  ProvideCurrentSessionData();
+  histogram_tester.ExpectBucketCount(
+      supervised_user::kSupervisedByAccountHistogramName,
+      supervised_user::AccountSupervisionState::kUnsupervised, 1);
+  histogram_tester.ExpectBucketCount(
+      supervised_user::kSupervisedByAccountHistogramName,
+      supervised_user::AccountSupervisionState::kSupervised, 1);
+  histogram_tester.ExpectTotalCount(
+      supervised_user::kSupervisedByAccountHistogramName, 2);
+  histogram_tester.ExpectUniqueSample(
+      supervised_user::kSupervisedByDeviceHistogramName, false, 1);
+}
+
+// Verifies that a profile loaded mid-log emits on log close without
+// double-emitting profiles already recorded when the log opened.
+TEST_F(IOSSupervisedUserSessionMetricsProviderTest,
+       EmitsMidLogLoadedProfileWithoutDoubleEmittingReadyProfile) {
+  SignIn(personal_profile(), [FakeSystemIdentity fakeIdentity1],
+         /*is_subject_to_parental_controls=*/true);
+
+  base::HistogramTester histogram_tester;
+  metrics_provider()->OnDidCreateMetricsLog();
+  histogram_tester.ExpectUniqueSample(
+      supervised_user::kSupervisedByAccountHistogramName,
+      supervised_user::AccountSupervisionState::kSupervised, 1);
+
+  AddManagedTestProfile([FakeSystemIdentity fakeManagedIdentity],
+                        /*is_subject_to_parental_controls=*/false);
+  ProvideCurrentSessionData();
+  histogram_tester.ExpectBucketCount(
+      supervised_user::kSupervisedByAccountHistogramName,
+      supervised_user::AccountSupervisionState::kSupervised, 1);
+  histogram_tester.ExpectBucketCount(
+      supervised_user::kSupervisedByAccountHistogramName,
+      supervised_user::AccountSupervisionState::kUnsupervised, 1);
+  histogram_tester.ExpectTotalCount(
+      supervised_user::kSupervisedByAccountHistogramName, 2);
+  histogram_tester.ExpectUniqueSample(
+      supervised_user::kSupervisedByDeviceHistogramName, false, 1);
 }
 
 }  // namespace

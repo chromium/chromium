@@ -24,37 +24,65 @@
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
-SupervisedUserSessionMetricsProvider::SupervisedUserSessionMetricsProvider() =
-    default;
+namespace {
 
-SupervisedUserSessionMetricsProvider::~SupervisedUserSessionMetricsProvider() =
-    default;
-
-bool SupervisedUserSessionMetricsProvider::ProvideHistograms() {
+bool ShouldSkipSupervisionMetrics() {
   if (!g_browser_process) {
-    return false;
+    return true;
   }
 
 #if BUILDFLAG(IS_CHROMEOS)
   // Demo, Managed Guest, and Kiosk sessions run as non-personal managed or
-  // ephemeral device modes where family account supervision does not apply,
-  // even though `profiles::IsRegularUserProfile()` returns true for their
-  // profiles. Skip emission and return true so `MetricsProvider` does not retry
-  // on log close.
+  // ephemeral device modes where family supervision does not apply, even
+  // though `profiles::IsRegularUserProfile()` returns true for their profiles.
   if (profiles::IsDemoSession() || chromeos::IsManagedGuestSession() ||
       chromeos::IsKioskSession()) {
     return true;
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  ProfileManager* profile_manager = g_browser_process->profile_manager();
-  if (!profile_manager) {
-    return false;
+  return false;
+}
+
+}  // namespace
+
+SupervisedUserSessionMetricsProvider::SupervisedUserSessionMetricsProvider() =
+    default;
+
+SupervisedUserSessionMetricsProvider::~SupervisedUserSessionMetricsProvider() =
+    default;
+
+void SupervisedUserSessionMetricsProvider::OnDidCreateMetricsLog() {
+  emitted_profile_paths_.clear();
+  if (ShouldSkipSupervisionMetrics()) {
+    return;
   }
 
-  bool did_emit = false;
+  EmitAccountSupervisionHistograms();
+}
+
+void SupervisedUserSessionMetricsProvider::ProvideCurrentSessionData(
+    metrics::ChromeUserMetricsExtension* uma_proto) {
+  if (ShouldSkipSupervisionMetrics()) {
+    return;
+  }
+
+  EmitAccountSupervisionHistograms();
+  supervised_user::RecordDeviceSupervisionState(
+      g_browser_process->device_parental_controls());
+}
+
+void SupervisedUserSessionMetricsProvider::EmitAccountSupervisionHistograms() {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  if (!profile_manager) {
+    return;
+  }
+
   for (Profile* profile : profile_manager->GetLoadedProfiles()) {
     if (!profile || !profiles::IsRegularUserProfile(profile)) {
+      continue;
+    }
+    if (emitted_profile_paths_.contains(profile->GetPath())) {
       continue;
     }
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
@@ -78,10 +106,10 @@ bool SupervisedUserSessionMetricsProvider::ProvideHistograms() {
     CHECK(profile_metrics_service);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-    did_emit |= supervised_user::RecordAccountSupervisionState(
-        IdentityManagerFactory::GetForProfile(profile),
-        profile_metrics_service);
+    if (supervised_user::RecordAccountSupervisionState(
+            IdentityManagerFactory::GetForProfile(profile),
+            profile_metrics_service)) {
+      emitted_profile_paths_.insert(profile->GetPath());
+    }
   }
-
-  return did_emit;
 }

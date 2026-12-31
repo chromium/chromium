@@ -5,11 +5,18 @@
 #ifndef IOS_CHROME_BROWSER_METRICS_MODEL_IOS_SUPERVISED_USER_SESSION_METRICS_PROVIDER_H_
 #define IOS_CHROME_BROWSER_METRICS_MODEL_IOS_SUPERVISED_USER_SESSION_METRICS_PROVIDER_H_
 
+#include "base/containers/flat_set.h"
+#include "base/files/file_path.h"
 #include "components/metrics/metrics_provider.h"
 
-// Emits session-level account supervision histograms for active UMA logs on
-// iOS in `ProvideHistograms()`, retrying on log close if no loaded profile
-// could emit when the log opened.
+namespace metrics {
+class ChromeUserMetricsExtension;
+}  // namespace metrics
+
+// Emits session-level account and device supervision histograms for active UMA
+// logs on iOS. Account supervision emits on log open and retries remaining
+// loaded profiles (newly loaded or late-resolving) on log close without double
+// emitting; device supervision emits once on log close.
 class IOSSupervisedUserSessionMetricsProvider
     : public metrics::MetricsProvider {
  public:
@@ -21,7 +28,14 @@ class IOSSupervisedUserSessionMetricsProvider
   ~IOSSupervisedUserSessionMetricsProvider() override;
 
   // metrics::MetricsProvider:
-  bool ProvideHistograms() override;
+  void OnDidCreateMetricsLog() override;
+  void ProvideCurrentSessionData(
+      metrics::ChromeUserMetricsExtension* uma_proto) override;
+
+ private:
+  void EmitAccountSupervisionHistograms();
+
+  base::flat_set<base::FilePath> emitted_profile_paths_;
 };
 
 #endif  // IOS_CHROME_BROWSER_METRICS_MODEL_IOS_SUPERVISED_USER_SESSION_METRICS_PROVIDER_H_

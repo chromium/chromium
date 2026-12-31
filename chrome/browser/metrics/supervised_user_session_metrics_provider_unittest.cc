@@ -39,7 +39,9 @@
 #include "chromeos/ash/components/login/login_state/login_state.h"
 #include "components/account_id/account_id.h"
 #include "components/user_manager/scoped_user_manager.h"
-#elif !BUILDFLAG(IS_ANDROID)
+#elif BUILDFLAG(IS_ANDROID)
+#include "components/supervised_user/core/browser/android/android_parental_controls.h"
+#else
 #include "base/callback_list.h"
 #include "chrome/browser/ui/browser_manager_service.h"
 #include "chrome/browser/ui/browser_manager_service_factory.h"
@@ -177,12 +179,13 @@ class SupervisedUserSessionMetricsProviderTest : public testing::Test {
 };
 
 TEST_F(SupervisedUserSessionMetricsProviderTest,
-       DoesNotEmitWithoutOpenRegularProfilesAndRetriesOnClose) {
+       DoesNotEmitAccountWithoutOpenRegularProfilesWhileEmittingDeviceState) {
   base::HistogramTester histogram_tester;
-  EXPECT_FALSE(metrics_provider()->ProvideHistograms());
   metrics_provider()->OnDidCreateMetricsLog();
   ProvideCurrentSessionData();
   histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 0);
+  histogram_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, false,
+                                      1);
 }
 
 TEST_F(SupervisedUserSessionMetricsProviderTest, IgnoresGuestProfile) {
@@ -192,6 +195,8 @@ TEST_F(SupervisedUserSessionMetricsProviderTest, IgnoresGuestProfile) {
   metrics_provider()->OnDidCreateMetricsLog();
   ProvideCurrentSessionData();
   histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 0);
+  histogram_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, false,
+                                      1);
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -204,6 +209,8 @@ TEST_F(SupervisedUserSessionMetricsProviderTest, IgnoresAshSigninProfile) {
   metrics_provider()->OnDidCreateMetricsLog();
   ProvideCurrentSessionData();
   histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 0);
+  histogram_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, false,
+                                      1);
 }
 
 TEST_F(SupervisedUserSessionMetricsProviderTest, SkipsEmissionInDemoSession) {
@@ -214,6 +221,7 @@ TEST_F(SupervisedUserSessionMetricsProviderTest, SkipsEmissionInDemoSession) {
   metrics_provider()->OnDidCreateMetricsLog();
   ProvideCurrentSessionData();
   histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 0);
+  histogram_tester.ExpectTotalCount(kSupervisedByDeviceHistogramName, 0);
 }
 
 TEST_F(SupervisedUserSessionMetricsProviderTest,
@@ -230,6 +238,7 @@ TEST_F(SupervisedUserSessionMetricsProviderTest,
   metrics_provider()->OnDidCreateMetricsLog();
   ProvideCurrentSessionData();
   histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 0);
+  histogram_tester.ExpectTotalCount(kSupervisedByDeviceHistogramName, 0);
 }
 
 TEST_F(SupervisedUserSessionMetricsProviderTest, SkipsEmissionInKioskSession) {
@@ -245,6 +254,7 @@ TEST_F(SupervisedUserSessionMetricsProviderTest, SkipsEmissionInKioskSession) {
   metrics_provider()->OnDidCreateMetricsLog();
   ProvideCurrentSessionData();
   histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 0);
+  histogram_tester.ExpectTotalCount(kSupervisedByDeviceHistogramName, 0);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -387,15 +397,126 @@ TEST_F(SupervisedUserSessionMetricsProviderTest,
         AccountSupervisionState::kSupervised, 1);
   }
 
-  // A subsequent log opened after all windows closed emits nothing.
+  // A subsequent log opened after all windows closed emits nothing for
+  // account supervision while still recording device supervision on close.
   {
     base::HistogramTester histogram_tester;
     metrics_provider()->OnDidCreateMetricsLog();
     ProvideCurrentSessionData();
     histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 0);
+    histogram_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, false,
+                                        1);
   }
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(SupervisedUserSessionMetricsProviderTest,
+       EmitsLateResolvingAndMidLogProfilesWithoutDoubleEmitting) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      metrics::features::kPerProfileMetrics);
+
+#if BUILDFLAG(IS_CHROMEOS)
+  const char* const kFirstProfileName = "test-user";
+#else
+  const char* const kFirstProfileName = chrome::kInitialProfile;
+#endif
+  [[maybe_unused]] Profile* ready_profile =
+      CreateTestingProfile(kFirstProfileName);
+  Profile* late_profile = CreateTestingProfile("Profile 1");
+  signin::IdentityManager* late_identity_manager =
+      IdentityManagerFactory::GetForProfile(late_profile);
+  AccountInfo late_account = signin::MakePrimaryAccountAvailable(
+      late_identity_manager, kTestEmail1, signin::ConsentLevel::kSignin);
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+  ScopedTestBrowser ready_browser(ready_profile);
+  ScopedTestBrowser late_browser(late_profile);
+#endif
+
+  {
+    base::HistogramTester histogram_tester;
+    metrics_provider()->OnDidCreateMetricsLog();
+
+    // Only the ready profile emits when the log opens.
+    histogram_tester.ExpectUniqueSample(kSupervisedByAccountHistogramName,
+                                        AccountSupervisionState::kUnsupervised,
+                                        1);
+    histogram_tester.ExpectUniqueSample(
+        base::StrCat({kSupervisedByAccountHistogramName, ".Profile0"}),
+        AccountSupervisionState::kUnsupervised, kExpectedPerProfileSampleCount);
+    histogram_tester.ExpectTotalCount(
+        base::StrCat({kSupervisedByAccountHistogramName, ".Profile1"}), 0);
+
+    // Resolving capabilities on `late_profile` and opening a new profile
+    // mid-log records only those remaining profiles at log close without
+    // double-emitting `ready_profile`.
+    SetParentalCapabilities(late_profile, late_account,
+                            /*is_subject_to_parental_controls=*/true);
+    Profile* mid_log_profile = CreateTestingProfile("Profile 2");
+    SignInWithCapabilities(mid_log_profile, kTestEmail2,
+                           /*is_subject_to_parental_controls=*/false);
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+    ScopedTestBrowser mid_log_browser(mid_log_profile);
+#endif
+
+    ProvideCurrentSessionData();
+    histogram_tester.ExpectBucketCount(kSupervisedByAccountHistogramName,
+                                       AccountSupervisionState::kUnsupervised,
+                                       2);
+    histogram_tester.ExpectBucketCount(kSupervisedByAccountHistogramName,
+                                       AccountSupervisionState::kSupervised, 1);
+    histogram_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 3);
+    histogram_tester.ExpectUniqueSample(
+        base::StrCat({kSupervisedByAccountHistogramName, ".Profile0"}),
+        AccountSupervisionState::kUnsupervised, kExpectedPerProfileSampleCount);
+    histogram_tester.ExpectUniqueSample(
+        base::StrCat({kSupervisedByAccountHistogramName, ".Profile1"}),
+        AccountSupervisionState::kSupervised, kExpectedPerProfileSampleCount);
+    histogram_tester.ExpectUniqueSample(
+        base::StrCat({kSupervisedByAccountHistogramName, ".Profile2"}),
+        AccountSupervisionState::kUnsupervised, kExpectedPerProfileSampleCount);
+    histogram_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, false,
+                                        1);
+
+    // Creating a new log resets the per-log profile set so all three profiles
+    // emit freshly for the next log.
+    base::HistogramTester next_log_tester;
+    metrics_provider()->OnDidCreateMetricsLog();
+    ProvideCurrentSessionData();
+    next_log_tester.ExpectBucketCount(kSupervisedByAccountHistogramName,
+                                      AccountSupervisionState::kUnsupervised,
+                                      2);
+    next_log_tester.ExpectBucketCount(kSupervisedByAccountHistogramName,
+                                      AccountSupervisionState::kSupervised, 1);
+    next_log_tester.ExpectTotalCount(kSupervisedByAccountHistogramName, 3);
+    next_log_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, false,
+                                       1);
+  }
+}
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(SupervisedUserSessionMetricsProviderTest,
+       EmitsAndroidDeviceParentalControlsStateAtLogClose) {
+  TestingBrowserProcess::GetGlobal()
+      ->android_parental_controls()
+      .SetBrowserContentFiltersEnabledForTesting(true);
+  {
+    base::HistogramTester histogram_tester;
+    ProvideCurrentSessionData();
+    histogram_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, true,
+                                        1);
+  }
+
+  TestingBrowserProcess::GetGlobal()
+      ->android_parental_controls()
+      .SetBrowserContentFiltersEnabledForTesting(false);
+  base::HistogramTester histogram_tester;
+  ProvideCurrentSessionData();
+  histogram_tester.ExpectUniqueSample(kSupervisedByDeviceHistogramName, false,
+                                      1);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace supervised_user
