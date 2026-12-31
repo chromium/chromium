@@ -129,14 +129,6 @@ char kTSanDefaultSuppressions[] =
     // write the function-local static.
     "race:ui::*::OzonePlatformX11::GetPlatformRuntimeProperties()::properties\n"
 
-    // https://crbug.com/601201732
-    // Remove once https://crrev.com/c/9055247 lands.
-    "race:blink::FontDescription::use_subpixel_text_positioning_\n"
-
-    // https://crbug.com/601201732
-    // Remove once https://crrev.com/c/9055721 lands.
-    "race:blink::RuntimeEnabledFeaturesBase::feature_states_\n"
-
     // End of suppressions.
     ;  // Please keep this semicolon.
 
