@@ -4,11 +4,16 @@
 
 #include "ui/gtk/input_method_context_impl_gtk.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "base/auto_reset.h"
+#include "base/strings/utf_offset_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/third_party/icu/icu_utf.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/ime/composition_text.h"
@@ -121,6 +126,36 @@ GdkEventKey* GdkEventFromImeKeyEvent(const ui::KeyEvent& key_event) {
   return gdk_event_key;
 }
 
+// Returns the UTF-16 index `count` Unicode characters away from `index` in
+// `text`, or nullopt if that is outside of `text`.
+std::optional<size_t> MoveByCharacters(std::u16string_view text,
+                                       size_t index,
+                                       int count) {
+  if (index > text.size()) {
+    return std::nullopt;
+  }
+  for (; count < 0; ++count) {
+    if (index == 0) {
+      return std::nullopt;
+    }
+    --index;
+    if (CBU16_IS_TRAIL(text[index]) && index > 0 &&
+        CBU16_IS_LEAD(text[index - 1])) {
+      --index;
+    }
+  }
+  for (; count > 0; --count) {
+    if (index == text.size()) {
+      return std::nullopt;
+    }
+    if (CBU16_IS_LEAD(text[index++]) && index < text.size() &&
+        CBU16_IS_TRAIL(text[index])) {
+      ++index;
+    }
+  }
+  return index;
+}
+
 }  // namespace
 
 // Get IME KeyEvent's target window. Assumes root aura::Window is set to
@@ -190,9 +225,10 @@ InputMethodContextImplGtk::InputMethodContextImplGtk(
   connect("preedit-changed", &InputMethodContextImplGtk::OnPreeditChanged);
   connect("preedit-end", &InputMethodContextImplGtk::OnPreeditEnd);
   connect("preedit-start", &InputMethodContextImplGtk::OnPreeditStart);
-  // TODO(shuchen): Handle operations on surrounding text.
-  // "delete-surrounding" and "retrieve-surrounding" signals should be
-  // handled.
+  connect("retrieve-surrounding",
+          &InputMethodContextImplGtk::OnRetrieveSurrounding);
+  connect("delete-surrounding",
+          &InputMethodContextImplGtk::OnDeleteSurrounding);
 
   if (GtkCheckVersion(4)) {
     auto* dummy_window = GetDummyWindow();
@@ -332,9 +368,11 @@ bool InputMethodContextImplGtk::IsPeekKeyEvent(const ui::KeyEvent& key_event) {
 }
 
 void InputMethodContextImplGtk::Reset() {
+  base::AutoReset<bool> resetting(&is_resetting_, true);
 #if BUILDFLAG(USE_XKBCOMMON)
   xkb_composer_.Reset();
 #endif
+  surrounding_text_tracker_.CancelComposition();
   gtk_im_context_reset(gtk_context_);
   gtk_im_context_reset(gtk_simple_context_);
 
@@ -364,6 +402,7 @@ void InputMethodContextImplGtk::UpdateFocus(
     gtk_im_context_focus_out(gtk_context_);
   }
   type_ = new_type;
+  surrounding_text_tracker_.Reset();
   if (new_type != ui::TEXT_INPUT_TYPE_NONE) {
     gtk_im_context_focus_in(gtk_context_);
   }
@@ -398,7 +437,19 @@ void InputMethodContextImplGtk::SetSurroundingText(
     const std::u16string& text,
     const gfx::Range& text_range,
     const gfx::Range& composition_range,
-    const gfx::Range& selection_range) {}
+    const gfx::Range& selection_range) {
+  if (GetIMContext() == gtk_context_ &&
+      selection_range.IsBoundedBy(text_range)) {
+    if (surrounding_text_tracker_.Update(text, text_range.GetMin(),
+                                         selection_range) ==
+            ui::SurroundingTextTracker::UpdateResult::kReset &&
+        composition_range.IsValid() && !composition_range.is_empty() &&
+        composition_range.IsBoundedBy(text_range)) {
+      surrounding_text_tracker_.OnSetCompositionFromExistingText(
+          composition_range);
+    }
+  }
+}
 
 // private:
 
@@ -436,6 +487,11 @@ bool InputMethodContextImplGtk::ComposeWithXkb(GtkIMContext* gtk_context,
 
   const std::u16string& composed = xkb_composer_.composed_character();
   if (!composed.empty()) {
+    if (gtk_context == gtk_context_) {
+      surrounding_text_tracker_.OnInsertText(
+          composed,
+          ui::TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
+    }
     delegate_->OnCommit(composed);
   }
   const std::u16string& preedit_text = xkb_composer_.preedit_string();
@@ -447,11 +503,28 @@ bool InputMethodContextImplGtk::ComposeWithXkb(GtkIMContext* gtk_context,
         ui::ImeTextSpan::Type::kComposition, 0, preedit_text.size(),
         ui::ImeTextSpan::Thickness::kThin,
         ui::ImeTextSpan::UnderlineStyle::kSolid, SK_ColorTRANSPARENT);
+    UpdateTrackedComposition(gtk_context, preedit);
     delegate_->OnPreeditChanged(preedit);
   }
   return true;
 }
 #endif
+
+void InputMethodContextImplGtk::UpdateTrackedComposition(
+    GtkIMContext* context,
+    const ui::CompositionText& composition) {
+  if (context != gtk_context_ || is_resetting_) {
+    return;
+  }
+  if (composition.text.empty()) {
+    surrounding_text_tracker_.OnClearCompositionText();
+  } else {
+    // RenderWidgetHostViewAura collapses composition selection to its end.
+    ui::CompositionText tracked = composition;
+    tracked.selection = gfx::Range(composition.selection.end());
+    surrounding_text_tracker_.OnSetCompositionText(tracked);
+  }
+}
 
 // GtkIMContext event handlers.
 
@@ -463,7 +536,13 @@ void InputMethodContextImplGtk::OnCommit(GtkIMContext* context, gchar* text) {
   if (ime_result_during_filter_) {
     *ime_result_during_filter_ = true;
   }
-  delegate_->OnCommit(base::UTF8ToUTF16(text));
+  const std::u16string text16 = base::UTF8ToUTF16(text);
+  if (context == gtk_context_ && !is_resetting_) {
+    surrounding_text_tracker_.OnInsertText(
+        text16,
+        ui::TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
+  }
+  delegate_->OnCommit(text16);
 }
 
 void InputMethodContextImplGtk::OnPreeditChanged(GtkIMContext* context) {
@@ -484,6 +563,7 @@ void InputMethodContextImplGtk::OnPreeditChanged(GtkIMContext* context) {
   g_free(str);
   pango_attr_list_unref(attrs);
 
+  UpdateTrackedComposition(context, composition_text);
   delegate_->OnPreeditChanged(composition_text);
 }
 
@@ -492,6 +572,7 @@ void InputMethodContextImplGtk::OnPreeditEnd(GtkIMContext* context) {
     return;
   }
 
+  UpdateTrackedComposition(context, ui::CompositionText());
   delegate_->OnPreeditEnd();
 }
 
@@ -501,6 +582,74 @@ void InputMethodContextImplGtk::OnPreeditStart(GtkIMContext* context) {
   }
 
   delegate_->OnPreeditStart();
+}
+
+gboolean InputMethodContextImplGtk::OnRetrieveSurrounding(
+    GtkIMContext* context) {
+  if (context != gtk_context_ || context != GetIMContext()) {
+    return false;
+  }
+
+  const auto& state = surrounding_text_tracker_.predicted_state();
+  if (!state.selection.IsBoundedBy(state.GetSurroundingTextRange())) {
+    return false;
+  }
+  // GTK surrounding text excludes the active preedit string.
+  std::u16string surrounding_text = state.surrounding_text;
+  size_t cursor = state.selection.end() - state.utf16_offset;
+  if (gfx::Range comp =
+          state.composition.Intersect(state.GetSurroundingTextRange());
+      !comp.is_empty()) {
+    const size_t start = comp.GetMin() - state.utf16_offset;
+    const size_t end = comp.GetMax() - state.utf16_offset;
+    surrounding_text.erase(start, end - start);
+    cursor -= std::clamp(cursor, start, end) - start;
+  }
+  std::vector<size_t> offsets = {cursor};
+  std::string text =
+      base::UTF16ToUTF8AndAdjustOffsets(surrounding_text, &offsets);
+  if (offsets[0] == std::string::npos) {
+    return false;
+  }
+  gtk_im_context_set_surrounding(context, text.c_str(), text.size(),
+                                 offsets[0]);
+  return true;
+}
+
+gboolean InputMethodContextImplGtk::OnDeleteSurrounding(GtkIMContext* context,
+                                                        gint offset,
+                                                        gint n_chars) {
+  if (context != gtk_context_ || context != GetIMContext() || n_chars < 0) {
+    return false;
+  }
+
+  // GTK gives `offset` relative to the cursor and `n_chars` in Unicode
+  // characters, but the delegate takes UTF-16 lengths before and after the
+  // selection.
+  const auto& state = surrounding_text_tracker_.predicted_state();
+  // InputMethodAuraLinux ignores deletions while a composition is active.
+  if (!state.composition.is_empty() ||
+      !state.selection.IsBoundedBy(state.GetSurroundingTextRange())) {
+    return false;
+  }
+  const size_t selection_start = state.selection.GetMin() - state.utf16_offset;
+  const size_t selection_end = state.selection.GetMax() - state.utf16_offset;
+  const std::optional<size_t> start =
+      MoveByCharacters(state.surrounding_text,
+                       state.selection.end() - state.utf16_offset, offset);
+  const std::optional<size_t> end =
+      start ? MoveByCharacters(state.surrounding_text, *start, n_chars)
+            : std::nullopt;
+  // The delegate can only delete ranges that contain the selection.
+  if (!end || *start > selection_start || *end < selection_end) {
+    return false;
+  }
+
+  const size_t before = selection_start - *start;
+  const size_t after = *end - selection_end;
+  surrounding_text_tracker_.OnExtendSelectionAndDelete(before, after);
+  delegate_->OnDeleteSurroundingText(before, after);
+  return true;
 }
 
 ui::VirtualKeyboardController*

@@ -14,6 +14,7 @@
 #include "ui/base/glib/glib_integers.h"
 #include "ui/base/glib/scoped_gsignal.h"
 #include "ui/base/ime/linux/linux_input_method_context.h"
+#include "ui/base/ime/surrounding_text_tracker.h"
 #include "ui/gfx/geometry/rect.h"
 
 #if BUILDFLAG(USE_XKBCOMMON)
@@ -58,6 +59,12 @@ class COMPONENT_EXPORT(GTK) InputMethodContextImplGtk
                           const gfx::Range& selection_range) override;
   ui::VirtualKeyboardController* GetVirtualKeyboardController() override;
 
+  GtkIMContext* gtk_context_for_testing() { return gtk_context_; }
+  GtkIMContext* gtk_simple_context_for_testing() { return gtk_simple_context_; }
+  const ui::SurroundingTextTracker::State& predicted_state_for_testing() const {
+    return surrounding_text_tracker_.predicted_state();
+  }
+
 #if BUILDFLAG(USE_XKBCOMMON)
   ui::XkbComposer& xkb_composer_for_testing() { return xkb_composer_; }
 #endif
@@ -71,6 +78,12 @@ class COMPONENT_EXPORT(GTK) InputMethodContextImplGtk
   void OnPreeditChanged(GtkIMContext* context);
   void OnPreeditEnd(GtkIMContext* context);
   void OnPreeditStart(GtkIMContext* context);
+  gboolean OnRetrieveSurrounding(GtkIMContext* context);
+  gboolean OnDeleteSurrounding(GtkIMContext* context,
+                               gint offset,
+                               gint n_chars);
+  void UpdateTrackedComposition(GtkIMContext* context,
+                                const ui::CompositionText& composition);
 
   // Returns the IMContext depending on the currently connected input field
   // type.
@@ -106,6 +119,13 @@ class COMPONENT_EXPORT(GTK) InputMethodContextImplGtk
   // Last known caret bounds relative to the screen coordinates, in DIPs.
   // Effective only on non-simple context.
   gfx::Rect last_caret_bounds_;
+
+  // Surrounding text for `gtk_context_` (not `gtk_simple_context_`), updated
+  // with expected preedit, commit, and deletion changes until client updates.
+  ui::SurroundingTextTracker surrounding_text_tracker_;
+
+  // Suppresses tracker updates for synchronous signals emitted during Reset().
+  bool is_resetting_ = false;
 
   // Points to a local in DispatchKeyEvent() while GTK filters a key event, and
   // is null otherwise. OnCommit() and OnPreeditChanged() set the pointee to

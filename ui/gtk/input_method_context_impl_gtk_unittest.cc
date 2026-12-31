@@ -4,13 +4,17 @@
 
 #include "ui/gtk/input_method_context_impl_gtk.h"
 
+#include <dlfcn.h>
+#include <glib-object.h>
 #include <glib.h>
 
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/callback_helpers.h"
 #include "base/scoped_environment_variable_override.h"
 #include "base/test/task_environment.h"
@@ -59,7 +63,10 @@ class TestInputMethodContextDelegate
     committed_text_ += text;
   }
   void OnConfirmCompositionText(bool keep_selection) override {}
-  void OnDeleteSurroundingText(size_t before, size_t after) override {}
+  void OnDeleteSurroundingText(size_t before, size_t after) override {
+    deleted_before_ = before;
+    deleted_after_ = after;
+  }
   void OnPreeditChanged(const ui::CompositionText& composition_text) override {}
   void OnPreeditEnd() override {}
   void OnPreeditStart() override {}
@@ -71,9 +78,13 @@ class TestInputMethodContextDelegate
 
   const std::u16string& committed_text() const { return committed_text_; }
   void ClearCommittedText() { committed_text_.clear(); }
+  size_t deleted_before() const { return deleted_before_; }
+  size_t deleted_after() const { return deleted_after_; }
 
  private:
   std::u16string committed_text_;
+  size_t deleted_before_ = 0;
+  size_t deleted_after_ = 0;
 };
 
 ui::KeyEvent MakeX11KeyEvent(ui::EventType type,
@@ -133,6 +144,31 @@ base::ScopedClosureRunner MapUnusedKeyCode(uint32_t keysym) {
         }
       },
       orig_per_keycode, std::move(orig_syms)));
+}
+
+// Returns the GTK function `name`. GTK is loaded with dlopen(RTLD_GLOBAL) and
+// is not linked into this test.
+template <typename Fn>
+Fn GetGtkFunction(const char* name) {
+  auto fn = reinterpret_cast<Fn>(dlsym(RTLD_DEFAULT, name));
+  CHECK(fn) << name;
+  return fn;
+}
+
+// Returns the surrounding text and cursor byte index that `context` gives to
+// input methods, or an empty string and -1 if it gives none.
+std::pair<std::string, int> GetSurrounding(GtkIMContext* context) {
+  auto get_surrounding =
+      GetGtkFunction<gboolean (*)(GtkIMContext*, gchar**, gint*)>(
+          "gtk_im_context_get_surrounding");
+  gchar* text = nullptr;
+  gint cursor_index = -1;
+  if (!get_surrounding(context, &text, &cursor_index)) {
+    return {std::string(), -1};
+  }
+  std::string result(text);
+  g_free(text);
+  return {result, cursor_index};
 }
 
 }  // namespace
@@ -336,6 +372,154 @@ TEST(InputMethodContextImplGtkTest, DateTimeFieldIsTreatedAsNone) {
                       ui::TextInputClient::FOCUS_REASON_OTHER);
 
   EXPECT_EQ(context.type_for_testing(), ui::TEXT_INPUT_TYPE_NONE);
+}
+
+// Regression test for crbug.com/40146869: input methods read and delete the
+// text around the cursor with the "retrieve-surrounding" and
+// "delete-surrounding" signals, which count Unicode characters.
+TEST(InputMethodContextImplGtkTest, RetrieveAndDeleteSurrounding) {
+  base::test::TaskEnvironment task_environment;
+  GtkUiPlatformStub platform;
+  TestInputMethodContextDelegate delegate;
+  InputMethodContextImplGtk context(&delegate, &platform);
+  GtkIMContext* gtk_context = context.gtk_context_for_testing();
+  // GTK caches the default IM module, so select it on the context directly.
+  GetGtkFunction<void (*)(GtkIMContext*, const char*)>(
+      "gtk_im_multicontext_set_context_id")(gtk_context,
+                                            "gtk-im-context-simple");
+
+  ui::LinuxInputMethodContext::TextInputClientAttributes attrs;
+  attrs.input_type = ui::TEXT_INPUT_TYPE_TEXT;
+  context.UpdateFocus(/*has_client=*/true, ui::TEXT_INPUT_TYPE_NONE, attrs,
+                      ui::TextInputClient::FOCUS_REASON_OTHER);
+
+  // "a😀b" at offset 10 of the field, with the cursor before "b".
+  context.SetSurroundingText(u"a\U0001F600b", gfx::Range(10, 14),
+                             gfx::Range::InvalidRange(), gfx::Range(13));
+  EXPECT_EQ(GetSurrounding(gtk_context),
+            std::make_pair(std::string("a\U0001F600b"), 5));
+
+  // Deleting one character before the cursor deletes the whole surrogate pair.
+  gboolean handled = false;
+  g_signal_emit_by_name(gtk_context, "delete-surrounding", -1, 1, &handled);
+  EXPECT_TRUE(handled);
+  EXPECT_EQ(delegate.deleted_before(), 2u);
+  EXPECT_EQ(delegate.deleted_after(), 0u);
+
+  // The deletion is reflected before the client reports the new text.
+  EXPECT_EQ(GetSurrounding(gtk_context), std::make_pair(std::string("ab"), 1));
+
+  // A range that does not contain the cursor cannot be deleted.
+  handled = true;
+  g_signal_emit_by_name(gtk_context, "delete-surrounding", 1, 1, &handled);
+  EXPECT_FALSE(handled);
+}
+
+TEST(InputMethodContextImplGtkTest, SurroundingTextTracksPreeditAndFocus) {
+  base::test::TaskEnvironment task_environment;
+  GtkUiPlatformStub platform;
+  TestInputMethodContextDelegate delegate;
+  InputMethodContextImplGtk context(&delegate, &platform);
+  GtkIMContext* gtk_context = context.gtk_context_for_testing();
+  GetGtkFunction<void (*)(GtkIMContext*, const char*)>(
+      "gtk_im_multicontext_set_context_id")(gtk_context,
+                                            "gtk-im-context-simple");
+
+  ui::LinuxInputMethodContext::TextInputClientAttributes attrs;
+  attrs.input_type = ui::TEXT_INPUT_TYPE_TEXT;
+  context.UpdateFocus(/*has_client=*/true, ui::TEXT_INPUT_TYPE_NONE, attrs,
+                      ui::TextInputClient::FOCUS_REASON_OTHER);
+  context.SetSurroundingText(u"ab", gfx::Range(0, 2),
+                             gfx::Range::InvalidRange(), gfx::Range(1));
+
+  // Start a Ctrl+Shift+U hex preedit ("u", "uE", "uE9") between 'a' and 'b'.
+  constexpr uint32_t kCtrlShift = 0x1 | 0x4;  // ShiftMask | ControlMask
+  EXPECT_TRUE(context.DispatchKeyEvent(
+      MakeX11KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_U, ui::DomCode::US_U,
+                      ui::DomKey::FromCharacter('U'), 30, kCtrlShift)));
+  EXPECT_TRUE(context.DispatchKeyEvent(
+      MakeX11KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_E, ui::DomCode::US_E,
+                      ui::DomKey::FromCharacter('E'), 26, kCtrlShift)));
+  EXPECT_TRUE(context.DispatchKeyEvent(MakeX11KeyEvent(
+      ui::EventType::kKeyPressed, ui::VKEY_9, ui::DomCode::DIGIT9,
+      ui::DomKey::FromCharacter('('), 18, kCtrlShift)));
+
+  // Tracker includes the composition; GTK surrounding text excludes it.
+  const std::u16string expected_with_preedit =
+      context.predicted_state_for_testing().surrounding_text;
+  EXPECT_EQ(expected_with_preedit.size(), 5u);
+  EXPECT_EQ(context.predicted_state_for_testing().composition,
+            gfx::Range(1, 4));
+  EXPECT_EQ(GetSurrounding(gtk_context), std::make_pair(std::string("ab"), 1));
+
+  // Client reporting the composition text preserves the composition range.
+  context.SetSurroundingText(expected_with_preedit, gfx::Range(0, 5),
+                             gfx::Range(1, 4), gfx::Range(4));
+  EXPECT_EQ(context.predicted_state_for_testing().composition,
+            gfx::Range(1, 4));
+
+  // Client reporting a different selection during composition (e.g. a CJK
+  // conversion clause where Blink collapses selection or Textfield emphasizes
+  // it) still preserves the composition range and excludes preedit from GTK.
+  context.SetSurroundingText(expected_with_preedit, gfx::Range(0, 5),
+                             gfx::Range(1, 4), gfx::Range(1));
+  EXPECT_EQ(context.predicted_state_for_testing().composition,
+            gfx::Range(1, 4));
+  EXPECT_EQ(GetSurrounding(gtk_context), std::make_pair(std::string("ab"), 1));
+
+  // Deleting surrounding text while composing is rejected.
+  gboolean handled = true;
+  g_signal_emit_by_name(gtk_context, "delete-surrounding", -1, 1, &handled);
+  EXPECT_FALSE(handled);
+
+  // Releasing Shift commits U+00E9, replacing the composition (not appending).
+  EXPECT_TRUE(context.DispatchKeyEvent(MakeX11KeyEvent(
+      ui::EventType::kKeyReleased, ui::VKEY_SHIFT, ui::DomCode::SHIFT_LEFT,
+      ui::DomKey::SHIFT, kShiftLeftKeyCode, kCtrlShift)));
+  EXPECT_EQ(delegate.committed_text(), u"\u00e9");
+  EXPECT_TRUE(context.predicted_state_for_testing().composition.is_empty());
+  EXPECT_EQ(GetSurrounding(gtk_context), std::make_pair(std::string("a\xC3\xA9"
+                                                                    "b"),
+                                                        3));
+
+  // Canceling a preedit clears the composition and keeps committed text.
+  EXPECT_TRUE(context.DispatchKeyEvent(
+      MakeX11KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_U, ui::DomCode::US_U,
+                      ui::DomKey::FromCharacter('U'), 30, kCtrlShift)));
+  EXPECT_FALSE(context.predicted_state_for_testing().composition.is_empty());
+  EXPECT_TRUE(context.DispatchKeyEvent(
+      MakeX11KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_ESCAPE,
+                      ui::DomCode::ESCAPE, ui::DomKey::ESCAPE, 9)));
+  EXPECT_TRUE(context.predicted_state_for_testing().composition.is_empty());
+  EXPECT_EQ(GetSurrounding(gtk_context), std::make_pair(std::string("a\xC3\xA9"
+                                                                    "b"),
+                                                        3));
+
+  // Reset() cancels composition without dropping surrounding text.
+  EXPECT_TRUE(context.DispatchKeyEvent(
+      MakeX11KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_U, ui::DomCode::US_U,
+                      ui::DomKey::FromCharacter('U'), 30, kCtrlShift)));
+  EXPECT_FALSE(context.predicted_state_for_testing().composition.is_empty());
+  context.Reset();
+  EXPECT_TRUE(context.predicted_state_for_testing().composition.is_empty());
+
+  // Focus change resets the tracker.
+  context.UpdateFocus(/*has_client=*/true, ui::TEXT_INPUT_TYPE_TEXT, attrs,
+                      ui::TextInputClient::FOCUS_REASON_OTHER);
+  EXPECT_EQ(GetSurrounding(gtk_context), std::make_pair(std::string(), 0));
+
+  // Simple context (password/NONE) does not pollute the tracker.
+  attrs.input_type = ui::TEXT_INPUT_TYPE_PASSWORD;
+  context.UpdateFocus(/*has_client=*/true, ui::TEXT_INPUT_TYPE_TEXT, attrs,
+                      ui::TextInputClient::FOCUS_REASON_OTHER);
+  context.SetSurroundingText(u"secret", gfx::Range(0, 6),
+                             gfx::Range::InvalidRange(), gfx::Range(6));
+  g_signal_emit_by_name(context.gtk_simple_context_for_testing(), "commit",
+                        "x");
+  EXPECT_TRUE(context.predicted_state_for_testing().surrounding_text.empty());
+  EXPECT_EQ(GetSurrounding(context.gtk_simple_context_for_testing()),
+            std::make_pair(std::string(), -1));
+  EXPECT_EQ(GetSurrounding(gtk_context), std::make_pair(std::string(), -1));
 }
 
 }  // namespace gtk
