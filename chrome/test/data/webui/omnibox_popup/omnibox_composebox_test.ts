@@ -17,7 +17,7 @@ import {WindowProxy} from 'chrome://resources/cr_components/composebox/window_pr
 import {GlowAnimationState} from 'chrome://resources/cr_components/search/constants.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {SuggestInventory} from 'chrome://resources/mojo/components/omnibox/browser/fusebox_action.mojom-webui.js';
-import type {AutocompleteResult, PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote, SearchContext, SelectedFileInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {AutocompleteResult, PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote, SearchContext, SelectedFileInfo, TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {RenderType, SideType, TabAttachmentSource} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createAutocompleteResult, createSearchMatch} from 'chrome://webui-test/cr_components/searchbox/searchbox_test_utils.js';
@@ -4415,6 +4415,17 @@ suite('OmniboxComposeboxWebUIContextMenuTest', () => {
     return menu;
   }
 
+  async function openMenu(): Promise<ContextualEntrypointAndMenuElement> {
+    const menu = getMenu();
+    menu.menuOpenDelayMs = 0;
+    const opened = eventToPromise('context-menu-opened', menu);
+    menu.openMenu();
+    await opened;
+    assertTrue(menu.$.menu.open);
+    assertTrue(!!document.body.style.minHeight);
+    return menu;
+  }
+
   test('RendersMenuInsteadOfNativeMenuButton', () => {
     assertTrue(isVisible(getMenu()));
     assertEquals(getMenu(), omniboxComposebox.getContextEntrypointElement());
@@ -4522,6 +4533,30 @@ suite('OmniboxComposeboxWebUIContextMenuTest', () => {
     assertEquals('', document.body.style.minHeight);
   });
 
+  test('DisablingContextMenuClosesOpenMenu', async () => {
+    const menu = await openMenu();
+
+    omniboxComposebox.contextMenuEnabled = false;
+    await microtasksFinished();
+
+    assertFalse(isVisible(menu));
+    assertFalse(menu.isConnected);
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('ClearingAllowedInputsClosesOpenMenu', async () => {
+    const menu = await openMenu();
+
+    omniboxComposebox.inputState = createDefaultInputState();
+    await microtasksFinished();
+
+    assertFalse(isVisible(menu));
+    assertFalse(menu.isConnected);
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+
   test('EntrypointClickDoesNotReachApp', () => {
     let reached = false;
     omniboxComposebox.addEventListener(
@@ -4545,6 +4580,49 @@ suite('OmniboxComposeboxWebUIContextMenuTest', () => {
     await microtasksFinished();
     assertFalse(menu.$.menu.open);
     assertEquals('', document.body.style.minHeight);
+  });
+
+  test('HidingPageCancelsPendingOpen', async () => {
+    let resolveTabs: (value: {tabs: TabInfo[]}) => void = () => {};
+    testProxy.handler.setResultMapperFor(
+        'getRecentTabs',
+        () => new Promise<{tabs: TabInfo[]}>(resolve => resolveTabs = resolve));
+    const menu = getMenu();
+    // The menu waits for tab suggestions before opening.
+    menu.menuOpenDelayMs = 100000;
+    let opened = false;
+    menu.addEventListener('context-menu-opened', () => opened = true);
+    menu.openMenu();
+    await microtasksFinished();
+    assertFalse(opened);
+    assertEquals(1, testProxy.handler.getCallCount('getRecentTabs'));
+
+    Object.defineProperty(
+        document, 'visibilityState', {value: 'hidden', configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    resolveTabs({tabs: []});
+    await microtasksFinished();
+
+    assertFalse(opened);
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+    assertEquals(0, mockPageHandler.getCallCount('onContextMenuOpened'));
+  });
+
+  test('MenuOpenedWhileHiddenIsClosed', async () => {
+    const menu = getMenu();
+    menu.menuOpenDelayMs = 0;
+    // The popup was hidden before the menu finished opening.
+    Object.defineProperty(
+        document, 'visibilityState', {value: 'hidden', configurable: true});
+    const closed = eventToPromise('context-menu-closed', menu);
+    menu.openMenu();
+    await closed;
+    await microtasksFinished();
+
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+    assertEquals(0, mockPageHandler.getCallCount('onContextMenuOpened'));
   });
 });
 

@@ -109,9 +109,6 @@ export class OmniboxPopupContextualEntrypointElement extends
   protected accessor screenOrigin_: {x: number, y: number}|null = null;
 
   private menuExpander_: ContextMenuExpander = new ContextMenuExpander();
-  // The unbounded element that hosts the omnibox, if any, e.g. when the
-  // omnibox is hosted in the location bar. See `ContextMenuExpander`.
-  private unboundedHost_: HTMLElement|null = null;
   // Identifies the latest tab suggestions request, to drop stale responses.
   private tabSuggestionsRequest_: number = 0;
 
@@ -152,8 +149,7 @@ export class OmniboxPopupContextualEntrypointElement extends
   override connectedCallback() {
     super.connectedCallback();
 
-    this.unboundedHost_ = this.closest<HTMLElement>('[unbounded]');
-    this.inUnboundedHost_ = this.unboundedHost_ !== null;
+    this.inUnboundedHost_ = this.closest('[unbounded]') !== null;
 
     this.popupListenerIds_ = [
       this.browserProxy_.callbackRouter.onShow.addListener(
@@ -491,7 +487,7 @@ export class OmniboxPopupContextualEntrypointElement extends
       target.closeMenu();
       return;
     }
-    this.menuExpander_.onMenuOpened(target, this.unboundedHost_);
+    this.menuExpander_.onMenuOpened(target, this.inUnboundedHost_);
   }
 
   protected onWebUIContextMenuClosed_() {

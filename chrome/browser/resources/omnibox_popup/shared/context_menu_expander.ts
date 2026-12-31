@@ -69,15 +69,15 @@ function waitForViewportHeight(
  * When the omnibox is hosted in an unbounded element (the Unbounded Element
  * API), the page's window stays the size of the location bar. The unbounded
  * element's surface covers the element and its descendants, including the
- * menu, so nothing needs to grow. Unbounded elements can't nest, so the menu
- * can't get its own surface. Instead, pass the unbounded element as
- * `container` to `onMenuOpened()`. This pins the container in place while the
- * menu is open, so that focusing the menu can't scroll the small host
- * document, and closes the menu on clicks outside it, which a non-modal menu
- * doesn't do itself. The host must open the menu non-modally (`nonModal`), so
- * that it renders inside the container rather than in the host window's top
- * layer, and with `useScreenBounds`, so that it isn't limited to the host
- * window.
+ * menu, so nothing needs to grow, and `omnibox_popup_document_style.css` clips
+ * `body` to the viewport so focusing the menu can't scroll the document.
+ * Unbounded elements can't nest, so the menu can't get its own surface.
+ * Instead, pass `inUnboundedHost = true` to `onMenuOpened()`. This skips
+ * growing the document and closes the menu on clicks outside it, which a
+ * non-modal menu doesn't do itself. The host must open the menu non-modally
+ * (`nonModal`), so that it renders inside the unbounded element rather than in
+ * the host window's top layer, and with `useScreenBounds`, so that it isn't
+ * limited to the host window.
  *
  * Hosts must set `keepOpenOnResize` on the menu element, since growing the
  * popup resizes the window, and call `dispose()` when they're removed or
@@ -85,10 +85,6 @@ function waitForViewportHeight(
  */
 export class ContextMenuExpander {
   private target_: ContextualEntrypointAndMenuElement|null = null;
-  // The unbounded element that hosts the omnibox, if any, and the inline
-  // styles it had before it was pinned.
-  private container_: HTMLElement|null = null;
-  private containerStyle_: string|null = null;
   private resizeObserver_: ResizeObserver|null = null;
   private resizeUpdateTimerId_: number|null = null;
   // The document height requested for the current menu, and the height that
@@ -112,18 +108,18 @@ export class ContextMenuExpander {
   }
 
   /**
-   * Call from the `context-menu-opened` event of `target`. `container` is the
-   * unbounded element that hosts the omnibox, if any.
+   * Call from the `context-menu-opened` event of `target`. Pass
+   * `inUnboundedHost = true` when the omnibox is hosted in an unbounded
+   * element.
    */
   onMenuOpened(
       target: ContextualEntrypointAndMenuElement,
-      container: HTMLElement|null = null) {
+      inUnboundedHost: boolean = false) {
     this.reset_();
     this.target_ = target;
     this.listenerController_ = new AbortController();
     const signal = this.listenerController_.signal;
-    if (container) {
-      this.pinContainer_(container);
+    if (inUnboundedHost) {
       document.addEventListener(
           'pointerdown', (e: PointerEvent) => this.onPointerDown_(e),
           {signal, capture: true});
@@ -183,39 +179,6 @@ export class ContextMenuExpander {
     resolvers.forEach(resolve => resolve());
   }
 
-  // Fixes the container where it is, so the document has nothing to scroll.
-  // Focusing the non-modal menu would otherwise scroll the host document,
-  // which is only as tall as the location bar, and move the container's
-  // content out of its surface.
-  private pinContainer_(container: HTMLElement) {
-    // The menu moves focus into itself before reporting that it opened, which
-    // may already have scrolled the container's scroll ancestors. Pin the
-    // container where it is when they aren't scrolled, and unscroll them.
-    const rect = container.getBoundingClientRect();
-    let scrollTop = 0;
-    let scrollLeft = 0;
-    const scrolled: Element[] = [];
-    for (let node: Node|null = container.parentNode; node;
-         node = node instanceof ShadowRoot ? node.host : node.parentNode) {
-      if (node instanceof Element && (node.scrollTop || node.scrollLeft)) {
-        scrollTop += node.scrollTop;
-        scrollLeft += node.scrollLeft;
-        scrolled.push(node);
-      }
-    }
-    this.container_ = container;
-    this.containerStyle_ = container.getAttribute('style');
-    container.style.position = 'fixed';
-    container.style.top = `${rect.top + scrollTop}px`;
-    container.style.left = `${rect.left + scrollLeft}px`;
-    container.style.right = 'auto';
-    container.style.width = `${rect.width}px`;
-    for (const element of scrolled) {
-      element.scrollTop = 0;
-      element.scrollLeft = 0;
-    }
-  }
-
   private onPointerDown_(e: PointerEvent) {
     const target = this.target_;
     // Clicks on the entrypoint toggle the menu themselves, and `target`
@@ -248,6 +211,9 @@ export class ContextMenuExpander {
   }
 
   private reset_() {
+    if (!this.target_) {
+      return;
+    }
     this.generation_++;
     this.resizeObserver_?.disconnect();
     this.resizeObserver_ = null;
@@ -265,15 +231,6 @@ export class ContextMenuExpander {
     this.timedOutHeight_ = 0;
     this.updating_ = false;
     this.pendingUpdate_ = false;
-    if (this.container_) {
-      if (this.containerStyle_ === null) {
-        this.container_.removeAttribute('style');
-      } else {
-        this.container_.setAttribute('style', this.containerStyle_);
-      }
-      this.container_ = null;
-      this.containerStyle_ = null;
-    }
     document.body.style.minHeight = '';
     this.notifyIdle_();
   }

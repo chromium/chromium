@@ -193,7 +193,9 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   private readonly onVisibilityChange_ = () => {
     if (document.visibilityState === 'hidden') {
       // Close the WebUI context menu, if open, so it doesn't keep the popup
-      // grown.
+      // grown. `closeMenu()` also cancels an open that's still waiting for tab
+      // suggestions, which the expander doesn't know about yet.
+      this.closeMenu();
       this.menuExpander_.dispose();
       this.isLensSearchEligible_ = false;
     }
@@ -338,8 +340,10 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
     if (changedPrivateProperties.has('result')) {
       this.toggleAttribute('has-grid', this.hasGridSuggestionsGroup_());
     }
-    if (changedProperties.has('webuiShadowEnabled') &&
-        !this.webuiShadowEnabled) {
+    // Removing the menu, e.g. when the context menu is disabled or the allowed
+    // inputs change, doesn't report that it closed.
+    if (this.webuiContextMenuEnabled_ &&
+        (!this.contextMenuEnabled || !this.showWebuiContextMenu_())) {
       this.menuExpander_.dispose();
     }
 
@@ -474,13 +478,25 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   }
 
   protected onWebuiContextMenuOpened_(e: Event) {
+    const target = e.currentTarget as ContextualEntrypointAndMenuElement;
+    // The menu can finish opening after the popup was hidden, since it waits
+    // for its own updates first. Don't notify the handler or grow the hidden
+    // popup.
+    if (document.visibilityState !== 'visible') {
+      target.closeMenu();
+      return;
+    }
     this.onContextMenuOpened();
-    this.menuExpander_.onMenuOpened(
-        e.currentTarget as ContextualEntrypointAndMenuElement);
+    this.menuExpander_.onMenuOpened(target);
   }
 
   protected onWebuiContextMenuClosed_() {
     this.menuExpander_.onMenuClosed();
+    if (document.visibilityState !== 'visible') {
+      this.contextMenuOpened = false;
+      this.shareTabsFlyoutOpen = false;
+      return;
+    }
     this.onContextMenuClosed();
   }
 

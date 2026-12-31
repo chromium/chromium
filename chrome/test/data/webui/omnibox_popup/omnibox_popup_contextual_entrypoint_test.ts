@@ -1013,8 +1013,9 @@ suite('OmniboxPopupContextualEntrypointWebUIMenuTest', () => {
     await openMenu();
     const dialog = menu.$.menu.getDialog();
 
-    // `ContextMenuExpander` pins the host without growing it or the document.
-    assertEquals('fixed', host.style.position);
+    // `ContextMenuExpander` leaves the host untouched without growing it or
+    // the document.
+    assertEquals('relative', host.style.position);
     assertEquals('', host.style.minHeight);
     assertEquals('', document.body.style.minHeight);
     const anchor = menu.getMenuAnchor()!;
@@ -1027,8 +1028,7 @@ suite('OmniboxPopupContextualEntrypointWebUIMenuTest', () => {
     assertTrue(Math.abs(dialogRect.left - anchorRect.left) <= 1);
     assertTrue(Math.abs(dialogRect.top - anchorRect.bottom) <= 1);
 
-    // Clicking the entrypoint again closes the non-modal menu and restores
-    // the host's style.
+    // Clicking the entrypoint again closes the non-modal menu.
     const closed = eventToPromise('context-menu-closed', menu);
     anchor.click();
     await closed;
