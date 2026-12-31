@@ -20,6 +20,7 @@
 #include "components/page_content_annotations/content/page_context_fetcher_options.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 
 namespace actor {
 

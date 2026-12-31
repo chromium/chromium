@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/check_op.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 
 namespace page_content_annotations {
 

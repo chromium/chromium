@@ -77,6 +77,7 @@ source_set("content") {
     "//components/tabs:public",
     "//components/viz/common",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
     "//skia",
     "//ui/base/unowned_user_data",
     "//ui/gfx/geometry",
@@ -102,10 +103,7 @@ source_set("content") {
       "pdf_content_fetcher.h",
     ]
     public_deps += [ "//pdf/mojom" ]
-    deps += [
-      "//components/pdf/browser",
-      "//mojo/public/cpp/bindings",
-    ]
+    deps += [ "//components/pdf/browser" ]
   }
 }
 
