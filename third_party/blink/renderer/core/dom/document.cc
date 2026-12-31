@@ -7099,18 +7099,28 @@ void Document::WillChangeFrameOwnerProperties(
 
   if (is_display_none != owner->IsDisplayNone())
     DisplayNoneChangedForFrame();
-  // body() may become null as a result of modification event listeners, so we
-  // check before each call.
-  if (margin_width != owner->MarginWidth()) {
-    if (auto* body_element = body()) {
-      body_element->SetIntegralAttribute(html_names::kMarginwidthAttr,
-                                         margin_width);
+  if (RuntimeEnabledFeatures::HTMLBodyMarginAttributePrecedenceEnabled()) {
+    if (margin_width != owner->MarginWidth() ||
+        margin_height != owner->MarginHeight()) {
+      for (HTMLBodyElement& body_element :
+           Traversal<HTMLBodyElement>::DescendantsOf(*this)) {
+        body_element.InvalidatePresentationAttributeStyle();
+      }
     }
-  }
-  if (margin_height != owner->MarginHeight()) {
-    if (auto* body_element = body()) {
-      body_element->SetIntegralAttribute(html_names::kMarginheightAttr,
-                                         margin_height);
+  } else {
+    // body() may become null as a result of modification event listeners, so we
+    // check before each call.
+    if (margin_width != owner->MarginWidth()) {
+      if (auto* body_element = body()) {
+        body_element->SetIntegralAttribute(html_names::kMarginwidthAttr,
+                                           margin_width);
+      }
+    }
+    if (margin_height != owner->MarginHeight()) {
+      if (auto* body_element = body()) {
+        body_element->SetIntegralAttribute(html_names::kMarginheightAttr,
+                                           margin_height);
+      }
     }
   }
   if (scrollbar_mode != owner->ScrollbarMode() && View()) {

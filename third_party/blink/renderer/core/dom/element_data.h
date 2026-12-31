@@ -147,6 +147,7 @@ class CORE_EXPORT ElementData : public GarbageCollected<ElementData> {
 
  private:
   friend class Element;
+  friend class HTMLBodyElement;
   friend class HTMLImageElement;
   friend class HTMLInputElement;
   friend class ShareableElementData;

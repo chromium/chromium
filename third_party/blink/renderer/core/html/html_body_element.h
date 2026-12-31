@@ -47,6 +47,9 @@ class CORE_EXPORT HTMLBodyElement final : public HTMLElement,
   }
   bool IsHTMLBodyElement() const override { return true; }
 
+  // Marks presentation attribute style dirty and schedules a style recalc.
+  void InvalidatePresentationAttributeStyle();
+
   DEFINE_WINDOW_ATTRIBUTE_EVENT_LISTENER(blur, kBlur)
   DEFINE_WINDOW_ATTRIBUTE_EVENT_LISTENER(error, kError)
   DEFINE_WINDOW_ATTRIBUTE_EVENT_LISTENER(focus, kFocus)
@@ -62,6 +65,9 @@ class CORE_EXPORT HTMLBodyElement final : public HTMLElement,
       const QualifiedName&,
       const AtomicString&,
       HeapVector<CSSPropertyValue, 8>&) override;
+  bool HasExtraStyleForPresentationAttribute() const override;
+  void CollectExtraStyleForPresentationAttribute(
+      HeapVector<CSSPropertyValue, 8>&) override;
   void AddHTMLMarginToStyle(HeapVector<CSSPropertyValue, 8>&,
                             CSSPropertyID,
                             const AtomicString& value);
@@ -69,6 +75,7 @@ class CORE_EXPORT HTMLBodyElement final : public HTMLElement,
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
   void RemovedFrom(ContainerNode&) override;
   void DidNotifySubtreeInsertionsToDocument() override;
+  void DidMoveToNewDocument(Document& old_document) override;
 
   bool IsURLAttribute(const Attribute&) const override;
   bool HasLegalLinkAttribute(const QualifiedName&) const override;

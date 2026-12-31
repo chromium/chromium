@@ -4128,6 +4128,14 @@
       status: "test",
     },
     {
+      // Kill switch for body margin attribute precedence and applying
+      // container frame marginwidth/marginheight as presentation hints
+      // without mutating body attributes.
+      // https://crbug.com/41310601
+      name: "HTMLBodyMarginAttributePrecedence",
+      status: "stable",
+    },
+    {
       // Kill switch for parsing <body>, <frame> and <iframe> margin attributes
       // as pixel lengths per the HTML rendering rules.
       // https://crbug.com/554920796

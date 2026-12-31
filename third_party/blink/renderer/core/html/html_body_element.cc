@@ -25,14 +25,17 @@
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 
 #include "third_party/blink/renderer/bindings/core/v8/js_event_handler_for_content_attribute.h"
+#include "third_party/blink/renderer/core/css/css_primitive_value.h"
 #include "third_party/blink/renderer/core/css/css_property_value_set.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/css_value_keywords.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
+#include "third_party/blink/renderer/core/dom/element_data.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/frame_owner.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/html_frame_element_base.h"
@@ -78,12 +81,24 @@ void HTMLBodyElement::CollectStyleForPresentationAttribute(
     HeapVector<CSSPropertyValue, 8>& style) {
   if (name == html_names::kBackgroundAttr) {
     AddHTMLBackgroundImageToStyle(style, value, localName());
-  } else if (name == html_names::kMarginwidthAttr ||
-             name == html_names::kLeftmarginAttr) {
+  } else if (name == html_names::kMarginwidthAttr) {
     AddHTMLMarginToStyle(style, CSSPropertyID::kMarginRight, value);
     AddHTMLMarginToStyle(style, CSSPropertyID::kMarginLeft, value);
-  } else if (name == html_names::kMarginheightAttr ||
-             name == html_names::kTopmarginAttr) {
+  } else if (name == html_names::kLeftmarginAttr) {
+    if (RuntimeEnabledFeatures::HTMLBodyMarginAttributePrecedenceEnabled() &&
+        FastHasAttribute(html_names::kMarginwidthAttr)) {
+      return;
+    }
+    AddHTMLMarginToStyle(style, CSSPropertyID::kMarginRight, value);
+    AddHTMLMarginToStyle(style, CSSPropertyID::kMarginLeft, value);
+  } else if (name == html_names::kMarginheightAttr) {
+    AddHTMLMarginToStyle(style, CSSPropertyID::kMarginBottom, value);
+    AddHTMLMarginToStyle(style, CSSPropertyID::kMarginTop, value);
+  } else if (name == html_names::kTopmarginAttr) {
+    if (RuntimeEnabledFeatures::HTMLBodyMarginAttributePrecedenceEnabled() &&
+        FastHasAttribute(html_names::kMarginheightAttr)) {
+      return;
+    }
     AddHTMLMarginToStyle(style, CSSPropertyID::kMarginBottom, value);
     AddHTMLMarginToStyle(style, CSSPropertyID::kMarginTop, value);
   } else if (name == html_names::kBgcolorAttr) {
@@ -93,6 +108,63 @@ void HTMLBodyElement::CollectStyleForPresentationAttribute(
   } else {
     HTMLElement::CollectStyleForPresentationAttribute(name, value, style);
   }
+}
+
+// Per https://html.spec.whatwg.org/multipage/rendering.html#the-page, when this
+// document is embedded in a container <frame> or <iframe> with a valid
+// marginwidth or marginheight attribute, those attributes apply as
+// presentational hints to this <body> element (without copying them onto the
+// <body> DOM attributes).
+bool HTMLBodyElement::HasExtraStyleForPresentationAttribute() const {
+  if (!RuntimeEnabledFeatures::HTMLBodyMarginAttributePrecedenceEnabled()) {
+    return false;
+  }
+  const FrameOwner* owner =
+      GetDocument().GetFrame() ? GetDocument().GetFrame()->Owner() : nullptr;
+  return owner && (owner->MarginWidth() >= 0 || owner->MarginHeight() >= 0);
+}
+
+void HTMLBodyElement::CollectExtraStyleForPresentationAttribute(
+    HeapVector<CSSPropertyValue, 8>& style) {
+  if (!RuntimeEnabledFeatures::HTMLBodyMarginAttributePrecedenceEnabled()) {
+    return;
+  }
+  const FrameOwner* owner =
+      GetDocument().GetFrame() ? GetDocument().GetFrame()->Owner() : nullptr;
+  if (!owner) {
+    return;
+  }
+  if (!FastHasAttribute(html_names::kMarginwidthAttr) &&
+      !FastHasAttribute(html_names::kLeftmarginAttr)) {
+    int margin_width = owner->MarginWidth();
+    if (margin_width >= 0) {
+      AddPropertyToPresentationAttributeStyle(
+          style, CSSPropertyID::kMarginRight, margin_width,
+          CSSPrimitiveValue::UnitType::kPixels);
+      AddPropertyToPresentationAttributeStyle(
+          style, CSSPropertyID::kMarginLeft, margin_width,
+          CSSPrimitiveValue::UnitType::kPixels);
+    }
+  }
+  if (!FastHasAttribute(html_names::kMarginheightAttr) &&
+      !FastHasAttribute(html_names::kTopmarginAttr)) {
+    int margin_height = owner->MarginHeight();
+    if (margin_height >= 0) {
+      AddPropertyToPresentationAttributeStyle(
+          style, CSSPropertyID::kMarginBottom, margin_height,
+          CSSPrimitiveValue::UnitType::kPixels);
+      AddPropertyToPresentationAttributeStyle(
+          style, CSSPropertyID::kMarginTop, margin_height,
+          CSSPrimitiveValue::UnitType::kPixels);
+    }
+  }
+}
+
+void HTMLBodyElement::InvalidatePresentationAttributeStyle() {
+  EnsureUniqueElementData().SetPresentationAttributeStyleIsDirty(true);
+  SetNeedsStyleRecalc(
+      kLocalStyleChange,
+      StyleChangeReasonForTracing::Create(style_change_reason::kFrame));
 }
 
 void HTMLBodyElement::ParseAttribute(
@@ -234,6 +306,12 @@ void HTMLBodyElement::RemovedFrom(ContainerNode& insertion_point) {
 }
 
 void HTMLBodyElement::DidNotifySubtreeInsertionsToDocument() {
+  if (RuntimeEnabledFeatures::HTMLBodyMarginAttributePrecedenceEnabled()) {
+    if (HasExtraStyleForPresentationAttribute()) {
+      InvalidatePresentationAttributeStyle();
+    }
+    return;
+  }
   // FIXME: It's surprising this is web compatible since it means a
   // marginwidth and marginheight attribute can magically appear on the <body>
   // of all documents embedded through <iframe> or <frame>.
@@ -246,6 +324,14 @@ void HTMLBodyElement::DidNotifySubtreeInsertionsToDocument() {
     if (margin_height != -1) {
       SetIntegralAttribute(html_names::kMarginheightAttr, margin_height);
     }
+  }
+}
+
+void HTMLBodyElement::DidMoveToNewDocument(Document& old_document) {
+  HTMLElement::DidMoveToNewDocument(old_document);
+  if (RuntimeEnabledFeatures::HTMLBodyMarginAttributePrecedenceEnabled() &&
+      HasElementData()) {
+    EnsureUniqueElementData().SetPresentationAttributeStyleIsDirty(true);
   }
 }
 

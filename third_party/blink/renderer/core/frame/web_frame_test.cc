@@ -3044,17 +3044,24 @@ TEST_F(WebFrameTest, FrameOwnerPropertiesMargin) {
                                 base_url_ + "frame_owner_properties.html");
 
   // Check if the LocalFrame has seen the marginwidth and marginheight
-  // properties.
+  // properties without injecting DOM attributes onto <body>.
   Document* child_document = local_frame->GetFrame()->GetDocument();
-  EXPECT_EQ(11, child_document->FirstBodyElement()->GetIntegralAttribute(
-                    html_names::kMarginwidthAttr));
-  EXPECT_EQ(22, child_document->FirstBodyElement()->GetIntegralAttribute(
-                    html_names::kMarginheightAttr));
+  EXPECT_FALSE(child_document->FirstBodyElement()->FastHasAttribute(
+      html_names::kMarginwidthAttr));
+  EXPECT_FALSE(child_document->FirstBodyElement()->FastHasAttribute(
+      html_names::kMarginheightAttr));
 
   LocalFrameView* frame_view = local_frame->GetFrameView();
   frame_view->Resize(800, 600);
   frame_view->SetNeedsLayout();
   frame_view->UpdateAllLifecyclePhasesForTest();
+  const ComputedStyle* body_style =
+      child_document->FirstBodyElement()->GetComputedStyle();
+  ASSERT_NE(nullptr, body_style);
+  EXPECT_EQ(Length::Fixed(11), body_style->MarginLeft());
+  EXPECT_EQ(Length::Fixed(11), body_style->MarginRight());
+  EXPECT_EQ(Length::Fixed(22), body_style->MarginTop());
+  EXPECT_EQ(Length::Fixed(22), body_style->MarginBottom());
   // Expect scrollbars to be enabled by default.
   EXPECT_NE(nullptr, frame_view->LayoutViewport()->HorizontalScrollbar());
   EXPECT_NE(nullptr, frame_view->LayoutViewport()->VerticalScrollbar());

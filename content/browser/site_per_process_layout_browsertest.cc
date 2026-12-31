@@ -1665,8 +1665,17 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
 
   FrameTreeNode* child = root->child_at(0);
 
-  EXPECT_EQ("10", EvalJs(child, "document.body.getAttribute('marginwidth');"));
-  EXPECT_EQ("50", EvalJs(child, "document.body.getAttribute('marginheight');"));
+  EXPECT_EQ(false, EvalJs(child, "document.body.hasAttribute('marginwidth');"));
+  EXPECT_EQ(false,
+            EvalJs(child, "document.body.hasAttribute('marginheight');"));
+  EXPECT_EQ("10px",
+            EvalJs(child, "getComputedStyle(document.body).marginLeft;"));
+  EXPECT_EQ("10px",
+            EvalJs(child, "getComputedStyle(document.body).marginRight;"));
+  EXPECT_EQ("50px",
+            EvalJs(child, "getComputedStyle(document.body).marginTop;"));
+  EXPECT_EQ("50px",
+            EvalJs(child, "getComputedStyle(document.body).marginBottom;"));
 
   // Run the test over variety of parent/child cases.
   GURL urls[] = {// Remote to remote.
@@ -1693,10 +1702,18 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
 
     EXPECT_TRUE(NavigateToURLFromRenderer(child, url));
 
-    EXPECT_EQ(base::NumberToString(current_margin_width),
-              EvalJs(child, "document.body.getAttribute('marginwidth');"));
-    EXPECT_EQ(base::NumberToString(current_margin_height),
-              EvalJs(child, "document.body.getAttribute('marginheight');"));
+    EXPECT_EQ(false,
+              EvalJs(child, "document.body.hasAttribute('marginwidth');"));
+    EXPECT_EQ(false,
+              EvalJs(child, "document.body.hasAttribute('marginheight');"));
+    EXPECT_EQ(base::StringPrintf("%dpx", current_margin_width),
+              EvalJs(child, "getComputedStyle(document.body).marginLeft;"));
+    EXPECT_EQ(base::StringPrintf("%dpx", current_margin_width),
+              EvalJs(child, "getComputedStyle(document.body).marginRight;"));
+    EXPECT_EQ(base::StringPrintf("%dpx", current_margin_height),
+              EvalJs(child, "getComputedStyle(document.body).marginTop;"));
+    EXPECT_EQ(base::StringPrintf("%dpx", current_margin_height),
+              EvalJs(child, "getComputedStyle(document.body).marginBottom;"));
 
     current_margin_width += 5;
     current_margin_height += 10;

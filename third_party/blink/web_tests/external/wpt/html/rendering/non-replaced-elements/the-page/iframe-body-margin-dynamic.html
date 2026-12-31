@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Dynamic iframe and body margin attribute precedence</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#the-page">
+<link rel="help" href="https://github.com/whatwg/html/pull/11881">
+<link rel="help" href="https://github.com/whatwg/html/pull/2489">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function createIframe(t, attrs = {}, bodyHTML = '<body></body>') {
+  const iframe = document.createElement('iframe');
+  for (const [k, v] of Object.entries(attrs)) {
+    iframe.setAttribute(k, v);
+  }
+  iframe.srcdoc = `<!doctype html>${bodyHTML}`;
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  return new Promise(resolve => {
+    iframe.onload = () => resolve(iframe);
+  });
+}
+
+function assertMargins(body, top, right, bottom, left, msg = '') {
+  const style = body.ownerDocument.defaultView.getComputedStyle(body);
+  const prefix = msg ? `${msg}: ` : '';
+  assert_equals(style.marginTop, `${top}px`, `${prefix}marginTop`);
+  assert_equals(style.marginRight, `${right}px`, `${prefix}marginRight`);
+  assert_equals(style.marginBottom, `${bottom}px`, `${prefix}marginBottom`);
+  assert_equals(style.marginLeft, `${left}px`, `${prefix}marginLeft`);
+}
+
+promise_test(async t => {
+  const iframe = await createIframe(t, { marginwidth: '30', marginheight: '40' });
+  const body = iframe.contentDocument.body;
+  assert_equals(body.attributes.length, 0, 'iframe attributes must not be copied to body');
+  assertMargins(body, 40, 30, 40, 30, 'initial iframe margins');
+
+  iframe.setAttribute('marginwidth', '50');
+  iframe.setAttribute('marginheight', '60');
+  assert_equals(body.attributes.length, 0, 'updating iframe attributes must not mutate body');
+  assertMargins(body, 60, 50, 60, 50, 'updated iframe margins');
+
+  iframe.setAttribute('marginwidth', 'invalid');
+  iframe.removeAttribute('marginheight');
+  assert_equals(body.attributes.length, 0);
+  assertMargins(body, 8, 8, 8, 8, 'invalid/removed iframe margins revert to default');
+}, 'Dynamic iframe marginwidth/marginheight updates without copying attributes to body');
+
+promise_test(async t => {
+  const iframe = await createIframe(
+    t,
+    { marginwidth: '10', marginheight: '15' },
+    '<body leftmargin="20" marginwidth="30" topmargin="25" marginheight="35"></body>'
+  );
+  const body = iframe.contentDocument.body;
+  assertMargins(body, 35, 30, 35, 30, 'body marginwidth/marginheight beat leftmargin/topmargin regardless of attribute order');
+
+  body.removeAttribute('marginwidth');
+  body.removeAttribute('marginheight');
+  assertMargins(body, 25, 20, 25, 20, 'removing marginwidth/marginheight falls back to leftmargin/topmargin');
+
+  body.removeAttribute('leftmargin');
+  body.removeAttribute('topmargin');
+  assertMargins(body, 15, 10, 15, 10, 'removing leftmargin/topmargin falls back to iframe marginwidth/marginheight');
+
+  body.setAttribute('leftmargin', '45');
+  body.setAttribute('topmargin', '55');
+  assertMargins(body, 55, 45, 55, 45, 'adding leftmargin/topmargin overrides iframe margins');
+
+  body.setAttribute('marginwidth', '65');
+  body.setAttribute('marginheight', '75');
+  assertMargins(body, 75, 65, 75, 65, 'adding marginwidth/marginheight overrides leftmargin/topmargin');
+}, 'Dynamic precedence between body marginwidth/height, left/topmargin, and iframe marginwidth/height');
+
+promise_test(async t => {
+  const iframe = await createIframe(
+    t,
+    { marginwidth: '10', marginheight: '15' },
+    '<body marginwidth="invalid" leftmargin="20" marginheight="invalid" topmargin="25"></body>'
+  );
+  const body = iframe.contentDocument.body;
+  assertMargins(body, 8, 8, 8, 8, 'unparseable body marginwidth/marginheight uses default 8px instead of falling back');
+
+  body.removeAttribute('marginwidth');
+  body.removeAttribute('marginheight');
+  assertMargins(body, 25, 20, 25, 20, 'valid leftmargin/topmargin applies once marginwidth/marginheight removed');
+
+  body.setAttribute('leftmargin', 'invalid');
+  body.setAttribute('topmargin', 'invalid');
+  assertMargins(body, 8, 8, 8, 8, 'unparseable body leftmargin/topmargin uses default 8px instead of iframe margins');
+}, 'Unparseable higher-precedence body attributes use default 8px rather than falling back');
+
+promise_test(async t => {
+  const iframe = await createIframe(
+    t,
+    { marginwidth: '30', marginheight: '40' },
+    '<body rightmargin="100" bottommargin="100"></body>'
+  );
+  const body = iframe.contentDocument.body;
+  assertMargins(body, 40, 30, 40, 30, 'rightmargin/bottommargin are ignored and do not override iframe margins');
+}, 'Body rightmargin and bottommargin are ignored even inside an iframe');
+
+promise_test(async t => {
+  const iframe = await createIframe(t, { marginwidth: '50', marginheight: '60' });
+  const body = iframe.contentDocument.body;
+  assertMargins(body, 60, 50, 60, 50, 'margins inside iframe');
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  t.add_cleanup(() => container.remove());
+  container.appendChild(body);
+  assertMargins(body, 8, 8, 8, 8, 'margins reset to default after moving body to parent document');
+}, 'Moving body element from iframe to parent document clears iframe margins');
+</script>
+</body>
