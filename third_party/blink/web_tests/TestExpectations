@@ -8959,3 +8959,6 @@ crbug.com/601983899 [ Android ] external/wpt/webdriver/tests/bidi/browsing_conte
 crbug.com/601983029 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/navigate/error.py [ Failure Pass ]
 crbug.com/601983469 [ Linux ] external/wpt/webdriver/tests/bidi/integration/cookies_with_network_events.py [ Failure Pass ]
 crbug.com/601983469 [ Android ] external/wpt/webdriver/tests/bidi/integration/cookies_with_network_events.py [ Failure Pass ]
+crbug.com/601992823 [ Android ] external/wpt/webdriver/tests/classic/perform_actions/pointer_modifier_click.py [ Failure Pass ]
+crbug.com/601993736 [ Debug Linux ] external/wpt/webdriver/tests/bidi/script/call_function/realm.py [ Failure Pass ]
+crbug.com/601993736 [ Android ] external/wpt/webdriver/tests/bidi/script/call_function/realm.py [ Failure Pass ]
