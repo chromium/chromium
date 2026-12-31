@@ -72,6 +72,11 @@ ASH_PUBLIC_EXPORT extern const aura::WindowProperty<bool>* const
 ASH_PUBLIC_EXPORT extern const aura::WindowProperty<int32_t>* const
     kClientAccessibilityIdKey;
 
+// The number of `ScopedDecorationHider` alive for the window. The window's
+// decoration (e.g. shadow) is hidden while this is positive.
+ASH_PUBLIC_EXPORT extern const aura::WindowProperty<int>* const
+    kDecorationHiderCountKey;
+
 // A property key to exclude the window in MruTracker.
 ASH_PUBLIC_EXPORT extern const aura::WindowProperty<bool>* const
     kExcludeInMruKey;

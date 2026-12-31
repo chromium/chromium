@@ -8,9 +8,9 @@
 #include <optional>
 #include <utility>
 
+#include "ash/public/cpp/window_properties.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
-#include "ash/wm/window_properties.h"
 #include "chromeos/ui/base/app_types.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/test/mock_window_observer.h"

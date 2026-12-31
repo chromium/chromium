@@ -8,24 +8,30 @@
 #include <string>
 
 #include "ash/public/cpp/arc_resize_lock_type.h"
-#include "ash/public/cpp/resize_shadow_type.h"
 #include "ash/public/cpp/window_properties.h"
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ash/experiences/arc/arc_features.h"
+#include "chromeos/ash/experiences/arc/compat_mode/arc_resize_lock_shadow.h"
 #include "chromeos/ash/experiences/arc/compat_mode/metrics.h"
 #include "chromeos/ash/experiences/arc/compat_mode/test/compat_mode_test_base.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
-#include "testing/gmock/include/gmock/gmock.h"
+#include "chromeos/ui/base/window_state_type.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
-#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
 #include "ui/base/class_property.h"
+#include "ui/compositor/layer.h"
+#include "ui/decoration/decoration.h"
+#include "ui/display/tablet_state.h"
+#include "ui/display/test/test_screen.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 
 namespace arc {
 namespace {
@@ -85,12 +91,19 @@ class ArcResizeLockManagerTest : public CompatModeTestBase {
   // CompatModeTestBase:
   void SetUp() override {
     CompatModeTestBase::SetUp();
-    arc_resize_lock_manager_.SetPrefDelegate(pref_delegate());
+    arc_resize_lock_manager_ = std::make_unique<TestArcResizeLockManager>();
+    arc_resize_lock_manager_->SetPrefDelegate(pref_delegate());
 
     auto controller = std::make_unique<TestCompatModeButtonController>();
     test_compat_mode_button_controller_ = controller.get();
-    arc_resize_lock_manager_.compat_mode_button_controller_ =
+    arc_resize_lock_manager_->compat_mode_button_controller_ =
         std::move(controller);
+  }
+
+  void TearDown() override {
+    test_compat_mode_button_controller_ = nullptr;
+    arc_resize_lock_manager_.reset();
+    CompatModeTestBase::TearDown();
   }
 
   std::unique_ptr<aura::Window> CreateFakeWindow(bool is_arc) {
@@ -105,8 +118,12 @@ class ArcResizeLockManagerTest : public CompatModeTestBase {
   }
 
   bool IsResizeLockEnabled(const aura::Window* window) const {
-    return arc_resize_lock_manager_.resize_lock_enabled_windows_.contains(
-        window);
+    return arc_resize_lock_manager_->resize_lock_shadows_.contains(window);
+  }
+
+  const ui::Decoration* GetResizeLockShadow(const aura::Window* window) const {
+    return base::FindPtrOrNull(arc_resize_lock_manager_->resize_lock_shadows_,
+                               window);
   }
 
   bool IsUpdateCompatModeButtonCalled(const aura::Window* window) const {
@@ -119,11 +136,11 @@ class ArcResizeLockManagerTest : public CompatModeTestBase {
 
   void SetShowSplashCallback(
       base::RepeatingCallback<void(aura::Window*)> callback) {
-    arc_resize_lock_manager_.set_show_splash_callback(std::move(callback));
+    arc_resize_lock_manager_->set_show_splash_callback(std::move(callback));
   }
 
  private:
-  TestArcResizeLockManager arc_resize_lock_manager_;
+  std::unique_ptr<TestArcResizeLockManager> arc_resize_lock_manager_;
 
   // Owned by |arc_resize_lock_manager_|.
   raw_ptr<TestCompatModeButtonController> test_compat_mode_button_controller_;
@@ -303,55 +320,89 @@ TEST_F(ArcResizeLockManagerTest, TestMetricsForInitialResizeLockState) {
   histogram_tester.ExpectTotalCount(initial_state_histogram, 2);
 }
 
-// Tests that resize shadow type is properly updated according to the resize
-// lock type.
-TEST_F(ArcResizeLockManagerTest, TestShadowPropertyChange) {
+// Tests that the shadow of a resize-locked window tracks the window.
+TEST_F(ArcResizeLockManagerTest, TestResizeLockShadow) {
   auto arc_window = CreateFakeWindow(true);
+  arc_window->SetBounds(gfx::Rect(10, 20, 300, 200));
   arc_window->SetProperty(ash::kAppIDKey, std::string("app-id"));
+  EXPECT_FALSE(GetResizeLockShadow(arc_window.get()));
 
-  bool resize_shadow_updated = false;
-  aura::test::NiceMockWindowObserver observer(arc_window.get());
-  EXPECT_CALL(observer, OnWindowPropertyChanged)
-      .WillRepeatedly([&](aura::Window* window, const void* key, intptr_t) {
-        if (key == ash::kResizeShadowTypeKey) {
-          resize_shadow_updated = true;
-        }
-      });
-
-  // Unlocked by default.
-  EXPECT_EQ(arc_window->GetProperty(ash::kResizeShadowTypeKey),
-            ash::ResizeShadowType::kUnlock);
-
-  // Locked for resize locked windows.
-  resize_shadow_updated = false;
   arc_window->SetProperty(ash::kArcResizeLockTypeKey,
                           ash::ArcResizeLockType::RESIZE_DISABLED_TOGGLABLE);
-  EXPECT_EQ(arc_window->GetProperty(ash::kResizeShadowTypeKey),
-            ash::ResizeShadowType::kLock);
-  EXPECT_TRUE(resize_shadow_updated);
-  // No redundant property update.
-  resize_shadow_updated = false;
-  arc_window->SetProperty(ash::kArcResizeLockTypeKey,
-                          ash::ArcResizeLockType::RESIZE_DISABLED_TOGGLABLE);
-  EXPECT_FALSE(resize_shadow_updated);
-  // Any resize lock type change must trigger resize shadow update.
-  resize_shadow_updated = false;
+  const ui::Decoration* unrounded = GetResizeLockShadow(arc_window.get());
+  ASSERT_TRUE(unrounded);
+  ASSERT_EQ(1u, arc_window->layer()->children().size());
+  EXPECT_EQ(unrounded->layer(), arc_window->layer()->children().front());
+  EXPECT_EQ(6, unrounded->GetSourceAs<ArcResizeLockShadow>()->corner_radius());
+  EXPECT_EQ(gfx::RoundedCornersF(), unrounded->rounded_corners());
+  EXPECT_TRUE(unrounded->layer()->GetTargetVisibility());
+  EXPECT_EQ(gfx::Rect(-6, -6, 312, 212), unrounded->layer()->bounds());
+
+  // Hidden while maximized, snapped in tablet mode, or while a decoration hider
+  // is active.
+  arc_window->SetProperty(chromeos::kWindowStateTypeKey,
+                          chromeos::WindowStateType::kMaximized);
+  EXPECT_FALSE(unrounded->layer()->GetTargetVisibility());
+  arc_window->SetProperty(chromeos::kWindowStateTypeKey,
+                          chromeos::WindowStateType::kPrimarySnapped);
+  EXPECT_TRUE(unrounded->layer()->GetTargetVisibility());
+  display::test::TestScreen::Get()->OverrideTabletStateForTesting(
+      display::TabletState::kInTabletMode);
+  EXPECT_FALSE(unrounded->layer()->GetTargetVisibility());
+  display::test::TestScreen::Get()->OverrideTabletStateForTesting(
+      display::TabletState::kInClamshellMode);
+  EXPECT_TRUE(unrounded->layer()->GetTargetVisibility());
+  arc_window->SetProperty(chromeos::kWindowStateTypeKey,
+                          chromeos::WindowStateType::kNormal);
+  EXPECT_TRUE(unrounded->layer()->GetTargetVisibility());
+  arc_window->SetProperty(ash::kDecorationHiderCountKey, 1);
+  EXPECT_FALSE(unrounded->layer()->GetTargetVisibility());
+  arc_window->SetProperty(ash::kDecorationHiderCountKey, 0);
+  EXPECT_TRUE(unrounded->layer()->GetTargetVisibility());
+  EXPECT_EQ(unrounded, GetResizeLockShadow(arc_window.get()));
+
+  // Small rounded corners keep the existing shadow and update rounded corners.
+  arc_window->SetProperty(aura::client::kWindowRoundedCornersKey,
+                          gfx::RoundedCornersF(2, 2, 0, 0));
+  EXPECT_EQ(unrounded, GetResizeLockShadow(arc_window.get()));
+  EXPECT_EQ(gfx::RoundedCornersF(2, 2, 0, 0), unrounded->rounded_corners());
+
+  // Recreated when the window switches between small and large rounded corners.
+  arc_window->SetProperty(aura::client::kWindowRoundedCornersKey,
+                          gfx::RoundedCornersF(12));
+  const ui::Decoration* rounded = GetResizeLockShadow(arc_window.get());
+  ASSERT_TRUE(rounded);
+  ASSERT_EQ(1u, arc_window->layer()->children().size());
+  EXPECT_EQ(rounded->layer(), arc_window->layer()->children().front());
+  EXPECT_EQ(16, rounded->GetSourceAs<ArcResizeLockShadow>()->corner_radius());
+  EXPECT_EQ(gfx::RoundedCornersF(12), rounded->rounded_corners());
+  EXPECT_TRUE(rounded->layer()->GetTargetVisibility());
+
+  arc_window->SetBounds(gfx::Rect(10, 20, 400, 300));
+  EXPECT_EQ(rounded, GetResizeLockShadow(arc_window.get()));
+  EXPECT_EQ(gfx::Rect(-6, -6, 412, 312), rounded->layer()->bounds());
+
+  arc_window->SetProperty(chromeos::kWindowHasRoundedCornersKey, false);
+  const ui::Decoration* restored_unrounded =
+      GetResizeLockShadow(arc_window.get());
+  ASSERT_TRUE(restored_unrounded);
+  ASSERT_EQ(1u, arc_window->layer()->children().size());
+  EXPECT_EQ(restored_unrounded->layer(),
+            arc_window->layer()->children().front());
+  EXPECT_EQ(
+      6,
+      restored_unrounded->GetSourceAs<ArcResizeLockShadow>()->corner_radius());
+  EXPECT_EQ(gfx::RoundedCornersF(), restored_unrounded->rounded_corners());
+  EXPECT_EQ(gfx::Rect(-6, -6, 412, 312), restored_unrounded->layer()->bounds());
+  EXPECT_TRUE(restored_unrounded->layer()->GetTargetVisibility());
+
+  // Preserved across locked states and removed when unlocked.
   arc_window->SetProperty(ash::kArcResizeLockTypeKey,
                           ash::ArcResizeLockType::RESIZE_DISABLED_NONTOGGLABLE);
-  EXPECT_TRUE(resize_shadow_updated);
-
-  // Unlocked for non-resize locked windows.
-  resize_shadow_updated = false;
+  EXPECT_EQ(restored_unrounded, GetResizeLockShadow(arc_window.get()));
   arc_window->SetProperty(ash::kArcResizeLockTypeKey,
-                          ash::ArcResizeLockType::NONE);
-  EXPECT_EQ(arc_window->GetProperty(ash::kResizeShadowTypeKey),
-            ash::ResizeShadowType::kUnlock);
-  EXPECT_TRUE(resize_shadow_updated);
-  // No redundant property update.
-  resize_shadow_updated = false;
-  arc_window->SetProperty(ash::kArcResizeLockTypeKey,
-                          ash::ArcResizeLockType::NONE);
-  EXPECT_FALSE(resize_shadow_updated);
+                          ash::ArcResizeLockType::RESIZE_ENABLED_TOGGLABLE);
+  EXPECT_FALSE(GetResizeLockShadow(arc_window.get()));
 }
 
 // Tests that the manager works properly even when window gets destroyed.

@@ -4,13 +4,13 @@
 
 #include "chromeos/ash/experiences/arc/compat_mode/arc_resize_lock_manager.h"
 
+#include <memory>
+
 #include "ash/game_dashboard/game_dashboard_controller.h"
 #include "ash/public/cpp/app_types_util.h"
 #include "ash/public/cpp/arc_resize_lock_type.h"
-#include "ash/public/cpp/resize_shadow_type.h"
 #include "ash/public/cpp/window_properties.h"
 #include "ash/shell.h"
-#include "ash/wm/resize_shadow_controller.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -19,6 +19,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chromeos/ash/experiences/arc/arc_browser_context_keyed_service_factory_base.h"
 #include "chromeos/ash/experiences/arc/arc_features.h"
+#include "chromeos/ash/experiences/arc/compat_mode/arc_resize_lock_shadow.h"
 #include "chromeos/ash/experiences/arc/compat_mode/arc_splash_screen_dialog_view.h"
 #include "chromeos/ash/experiences/arc/compat_mode/arc_window_property_util.h"
 #include "chromeos/ash/experiences/arc/compat_mode/compat_mode_button_controller.h"
@@ -26,8 +27,15 @@
 #include "chromeos/ash/experiences/arc/compat_mode/overlay_dialog.h"
 #include "chromeos/ash/experiences/arc/compat_mode/touch_mode_mouse_rewriter.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "chromeos/ui/frame/frame_utils.h"
+#include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/compositor/layer.h"
+#include "ui/decoration/decoration.h"
+#include "ui/display/tablet_state.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/wm/public/activation_client.h"
 
 namespace arc {
@@ -118,11 +126,18 @@ class WindowActivationObserver : public wm::ActivationChangeObserver,
   base::ScopedObservation<aura::Window, aura::WindowObserver> observer_{this};
 };
 
-
-
 bool ShouldEnableResizeLock(ash::ArcResizeLockType type) {
   return type != ash::ArcResizeLockType::NONE &&
          type != ash::ArcResizeLockType::RESIZE_ENABLED_TOGGLABLE;
+}
+
+gfx::RoundedCornersF GetWindowRoundedCorners(const aura::Window* window) {
+  if (!window->GetProperty(chromeos::kWindowHasRoundedCornersKey)) {
+    return gfx::RoundedCornersF();
+  }
+  const gfx::RoundedCornersF* radii =
+      window->GetProperty(aura::client::kWindowRoundedCornersKey);
+  return radii ? *radii : gfx::RoundedCornersF();
 }
 
 }  // namespace
@@ -201,6 +216,13 @@ void ArcResizeLockManager::OnWindowPropertyChanged(aura::Window* window,
     return;
   }
 
+  if (key == chromeos::kWindowStateTypeKey ||
+      key == ash::kDecorationHiderCountKey ||
+      chromeos::CanPropertyEffectWindowRoundedCorners(key)) {
+    UpdateShadow(window);
+    return;
+  }
+
   if (key != ash::kArcResizeLockTypeKey) {
     return;
   }
@@ -252,14 +274,25 @@ void ArcResizeLockManager::OnWindowBoundsChanged(
     const gfx::Rect& old_bounds,
     const gfx::Rect& new_bounds,
     ui::PropertyChangeReason reason) {
+  if (auto it = resize_lock_shadows_.find(window);
+      it != resize_lock_shadows_.end()) {
+    it->second->SetContentBounds(gfx::Rect(new_bounds.size()));
+  }
   compat_mode_button_controller_->Update(window);
 }
 
 void ArcResizeLockManager::OnWindowDestroying(aura::Window* window) {
   pending_app_id_callbacks_.erase(window);
-  resize_lock_enabled_windows_.erase(window);
+  resize_lock_shadows_.erase(window);
   if (window_observations_.IsObservingSource(window)) {
     window_observations_.RemoveObservation(window);
+  }
+}
+
+void ArcResizeLockManager::OnDisplayTabletStateChanged(
+    display::TabletState state) {
+  for (auto& entry : resize_lock_shadows_) {
+    UpdateShadow(entry.first);
   }
 }
 
@@ -271,16 +304,14 @@ void ArcResizeLockManager::SetPrefDelegate(
 }
 
 void ArcResizeLockManager::EnableResizeLock(aura::Window* window) {
-  const bool inserted = resize_lock_enabled_windows_.insert(window).second;
-  if (!inserted) {
+  if (!resize_lock_shadows_.try_emplace(window).second) {
     return;
   }
+  UpdateShadow(window);
 
   // TODO(tetsui): Reconsider the trigger condition after experimenting i.e.
   // whether it is reasonable to have it enabled when ResizeLock is enabled.
-  if (touch_mode_mouse_rewriter_) {
-    touch_mode_mouse_rewriter_->EnableForWindow(window);
-  }
+  touch_mode_mouse_rewriter_->EnableForWindow(window);
 
   const auto app_id = GetAppId(window);
   DCHECK(app_id);
@@ -313,20 +344,11 @@ void ArcResizeLockManager::EnableResizeLock(aura::Window* window) {
 }
 
 void ArcResizeLockManager::DisableResizeLock(aura::Window* window) {
-  const bool erased = resize_lock_enabled_windows_.erase(window);
-  if (!erased) {
+  if (!resize_lock_shadows_.erase(window)) {
     return;
   }
-  window->SetProperty(ash::kResizeShadowTypeKey,
-                      ash::ResizeShadowType::kUnlock);
-  // Hide shadow effect on window. ash::Shell may not exist in tests.
-  if (ash::Shell::HasInstance()) {
-    ash::Shell::Get()->resize_shadow_controller()->HideShadow(window);
-  }
 
-  if (touch_mode_mouse_rewriter_) {
-    touch_mode_mouse_rewriter_->DisableForWindow(window);
-  }
+  touch_mode_mouse_rewriter_->DisableForWindow(window);
 
   window->ClearProperty(ash::kUnresizableSnappedSizeKey);
 }
@@ -358,30 +380,37 @@ void ArcResizeLockManager::UpdateResizeLockState(aura::Window* window) {
   // As we updated the resize lock state above, we need to update compat mode
   // button.
   compat_mode_button_controller_->Update(window);
-
-  // Even if resize lock doesn't get enabled or disabled, we need to ensure to
-  // update this as resize shadow can be updated in an intermediate state when
-  // exo commites the next state.
-  UpdateShadow(window);
 }
 
 void ArcResizeLockManager::UpdateShadow(aura::Window* window) {
-  const auto resize_lock_type = window->GetProperty(ash::kArcResizeLockTypeKey);
-  const bool resize_lock_enabled =
-      resize_lock_type == ash::ArcResizeLockType::RESIZE_DISABLED_TOGGLABLE ||
-      resize_lock_type == ash::ArcResizeLockType::RESIZE_DISABLED_NONTOGGLABLE;
-  const auto resize_shadow_type = resize_lock_enabled
-                                      ? ash::ResizeShadowType::kLock
-                                      : ash::ResizeShadowType::kUnlock;
-  window->SetProperty(ash::kResizeShadowTypeKey, resize_shadow_type);
-  // ash::Shell may not exist in tests.
-  if (ash::Shell::HasInstance()) {
-    if (resize_lock_enabled) {
-      ash::Shell::Get()->resize_shadow_controller()->ShowShadow(window);
-    } else {
-      ash::Shell::Get()->resize_shadow_controller()->HideShadow(window);
-    }
+  auto it = resize_lock_shadows_.find(window);
+  if (it == resize_lock_shadows_.end()) {
+    return;
   }
+
+  CHECK(window->GetProperty(aura::client::kUseWindowBoundsForShadow));
+
+  static constexpr int kSmallShadowCornerRadius = 6;
+  static constexpr int kLargeShadowCornerRadius = 16;
+
+  const gfx::RoundedCornersF window_radii = GetWindowRoundedCorners(window);
+  const int shadow_corner_radius =
+      chromeos::HasLargeRoundedCorners(window_radii) ? kLargeShadowCornerRadius
+                                                     : kSmallShadowCornerRadius;
+
+  std::unique_ptr<ui::Decoration>& shadow = it->second;
+  if (!shadow || shadow->GetSourceAs<ArcResizeLockShadow>()->corner_radius() !=
+                     shadow_corner_radius) {
+    shadow = ArcResizeLockShadow::Create(shadow_corner_radius);
+    window->layer()->Add(shadow->layer());
+    window->layer()->StackAtBottom(shadow->layer());
+  }
+
+  shadow->SetRoundedCorners(window_radii);
+  shadow->SetContentBounds(gfx::Rect(window->bounds().size()));
+  shadow->layer()->SetVisible(
+      window->GetProperty(ash::kDecorationHiderCountKey) == 0 &&
+      chromeos::ShouldShowResizeBorder(window));
 }
 
 void ArcResizeLockManager::RunWhenAppIdReady(aura::Window* window,

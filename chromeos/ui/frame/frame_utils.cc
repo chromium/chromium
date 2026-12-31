@@ -179,4 +179,9 @@ bool CanPropertyEffectWindowRoundedCorners(const void* class_property_key) {
          class_property_key == aura::client::kWindowRoundedCornersKey;
 }
 
+bool HasLargeRoundedCorners(const gfx::RoundedCornersF& radii) {
+  return std::max({radii.upper_left(), radii.upper_right(), radii.lower_right(),
+                   radii.lower_left()}) > kRoundedWindowSmallCornerRadius;
+}
+
 }  // namespace chromeos

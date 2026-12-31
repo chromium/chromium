@@ -6,7 +6,7 @@
 
 #include <utility>
 
-#include "ash/wm/window_properties.h"
+#include "ash/public/cpp/window_properties.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "ui/aura/window.h"

@@ -52,6 +52,11 @@ gfx::RoundedCornersF GetWindowRoundedCorners();
 COMPONENT_EXPORT(CHROMEOS_UI_FRAME)
 bool CanPropertyEffectWindowRoundedCorners(const void* class_property_key);
 
+// Returns true if any corner in `radii` exceeds
+// `kRoundedWindowSmallCornerRadius`.
+COMPONENT_EXPORT(CHROMEOS_UI_FRAME)
+bool HasLargeRoundedCorners(const gfx::RoundedCornersF& radii);
+
 }  // namespace chromeos
 
 #endif  // CHROMEOS_UI_FRAME_FRAME_UTILS_H_

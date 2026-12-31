@@ -4,9 +4,9 @@
 
 #include "ash/wm/wm_decoration_controller_delegate.h"
 
+#include "ash/public/cpp/window_properties.h"
 #include "ash/root_window_controller.h"
 #include "ash/wm/splitview/split_view_controller.h"
-#include "ash/wm/window_properties.h"
 #include "ash/wm/window_state.h"
 #include "chromeos/ui/base/window_properties.h"
 #include "ui/aura/client/aura_constants.h"
