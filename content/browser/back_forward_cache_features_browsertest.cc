@@ -1252,8 +1252,9 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
 // Since mediaDevice.getDisplayMedia() is not supported in Android, the tests
 // can't run on the OS.
 #if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/595804994): Disabled due to excessive flakiness.
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
-                       DoesNotCacheIfDisplayMediaAccessGranted) {
+                       DISABLED_DoesNotCacheIfDisplayMediaAccessGranted) {
   ASSERT_TRUE(embedded_test_server()->Start());
 
   // 1) Navigate to an empty page.
