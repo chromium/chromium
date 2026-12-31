@@ -5,6 +5,9 @@
 #ifndef CONTENT_BROWSER_DEVTOOLS_PROTOCOL_AUDITS_HANDLER_H_
 #define CONTENT_BROWSER_DEVTOOLS_PROTOCOL_AUDITS_HANDLER_H_
 
+#include <cstdint>
+
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/devtools/protocol/audits.h"
 #include "content/browser/devtools/protocol/devtools_domain_handler.h"
@@ -40,6 +43,8 @@ class AuditsHandler final : public DevToolsDomainHandler,
   void OnIssueAdded(const protocol::Audits::InspectorIssue& issue);
 
  private:
+  void OnStoredIssue(base::span<const uint8_t> bytes);
+
   std::unique_ptr<Audits::Frontend> frontend_;
   bool enabled_ = false;
   raw_ptr<RenderFrameHostImpl> host_;

@@ -5,11 +5,15 @@
 #ifndef CONTENT_BROWSER_DEVTOOLS_DEVTOOLS_ISSUE_STORAGE_H_
 #define CONTENT_BROWSER_DEVTOOLS_DEVTOOLS_ISSUE_STORAGE_H_
 
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "base/containers/circular_deque.h"
-#include "base/unguessable_token.h"
+#include "base/containers/heap_array.h"
+#include "base/containers/span.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/page_user_data.h"
-#include "content/public/browser/web_contents_observer.h"
 
 namespace content {
 
@@ -28,15 +32,11 @@ class DevToolsIssueStorage
   // Adds the given `issue` to the storage, associating it with the provided
   // `render_frame_host`.
   //
-  // Ownership of `issue` is transferred to the storage.
-  //
-  // Returns a const reference to the stored issue.
-  // WARNING: The returned reference is only valid as long as the issue remains
-  // in the DevToolsIssueStorage.
-  const protocol::Audits::InspectorIssue& AddInspectorIssue(
-      RenderFrameHost* render_frame_host,
-      std::unique_ptr<protocol::Audits::InspectorIssue> issue);
-  std::vector<const protocol::Audits::InspectorIssue*> FindIssuesForAgentOf(
+  void AddInspectorIssue(RenderFrameHost* render_frame_host,
+                         const protocol::Audits::InspectorIssue& issue);
+
+  // The returned spans are valid only while their issues remain in storage.
+  std::vector<base::span<const uint8_t>> FindIssuesForAgentOf(
       RenderFrameHost* render_frame_host) const;
 
  private:
@@ -45,9 +45,9 @@ class DevToolsIssueStorage
   PAGE_USER_DATA_KEY_DECL();
 
   using RenderFrameHostAssociatedIssue =
-      std::pair<GlobalRenderFrameHostId,
-                std::unique_ptr<protocol::Audits::InspectorIssue>>;
+      std::pair<GlobalRenderFrameHostId, base::HeapArray<uint8_t>>;
   base::circular_deque<RenderFrameHostAssociatedIssue> issues_;
+  std::vector<uint8_t> scratch_;
   int total_added_issues_ = 0;
 };
 

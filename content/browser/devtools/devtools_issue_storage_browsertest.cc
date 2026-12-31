@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
@@ -34,6 +36,7 @@
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/dns/mock_host_resolver.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
+#include "third_party/inspector_protocol/crdtp/protocol_core.h"
 
 namespace content {
 
@@ -121,6 +124,65 @@ IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,
   ReportDummyIssue(main_frame_host());
   // Verify we have received the SameSite issue.
   WaitForDummyIssueNotification();
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,
+                       ReplaysNewestCookieIssuesInOrder) {
+  ASSERT_TRUE(NavigateToURL(shell(), GURL("about:blank")));
+
+  namespace audits = protocol::Audits;
+  constexpr char kCookieUrl[] = "https://third-party.example/resource";
+  auto warnings = std::make_unique<protocol::Array<protocol::String>>();
+  warnings->push_back(audits::CookieWarningReasonEnum::WarnThirdPartyPhaseout);
+  auto cookie_details =
+      audits::CookieIssueDetails::Create()
+          .SetCookieExclusionReasons(
+              std::make_unique<protocol::Array<protocol::String>>())
+          .SetCookieWarningReasons(std::move(warnings))
+          .SetOperation(audits::CookieOperationEnum::ReadCookie)
+          .SetCookieUrl(kCookieUrl)
+          .SetSiteForCookies("https://example.com/")
+          .SetRequest(audits::AffectedRequest::Create()
+                          .SetRequestId("1234.1")
+                          .SetUrl(kCookieUrl)
+                          .Build())
+          .SetCookie(audits::AffectedCookie::Create()
+                         .SetName("session")
+                         .SetDomain("third-party.example")
+                         .SetPath("/")
+                         .Build())
+          .Build();
+  auto issue =
+      audits::InspectorIssue::Create()
+          .SetCode(audits::InspectorIssueCodeEnum::CookieIssue)
+          .SetDetails(audits::InspectorIssueDetails::Create()
+                          .SetCookieIssueDetails(std::move(cookie_details))
+                          .Build())
+          .Build();
+  base::DictValue expected;
+  ASSERT_TRUE(crdtp::ConvertProtocolValue(*issue, &expected));
+
+  constexpr int kRetainedIssueCount = 1000;
+  for (int i = 0; i <= kRetainedIssueCount; ++i) {
+    auto reported_issue = issue->Clone();
+    reported_issue->SetIssueId(base::StringPrintf("%032d", i));
+    devtools_instrumentation::ReportBrowserInitiatedIssue(
+        main_frame_host(), std::move(reported_issue));
+  }
+
+  Attach();
+  SendCommandSync("Audits.enable");
+  for (int i = 1; i <= kRetainedIssueCount; ++i) {
+    SCOPED_TRACE(i);
+    ASSERT_TRUE(HasExistingNotification("Audits.issueAdded"));
+    base::DictValue notification =
+        WaitForNotification("Audits.issueAdded", true);
+    const base::DictValue* replayed = notification.FindDict("issue");
+    ASSERT_TRUE(replayed);
+    expected.Set("issueId", base::StringPrintf("%032d", i));
+    EXPECT_EQ(expected, *replayed);
+  }
+  EXPECT_FALSE(HasExistingNotification("Audits.issueAdded"));
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,

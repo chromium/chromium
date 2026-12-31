@@ -5,12 +5,14 @@
 #include "content/browser/devtools/devtools_issue_storage.h"
 
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 
 #include "base/debug/crash_logging.h"
 #include "content/browser/devtools/protocol/audits.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/page_transition_types.h"
@@ -18,6 +20,13 @@
 namespace content {
 
 static const unsigned kMaxIssueCount = 1000;
+
+namespace {
+
+// Don't retain a large serialization buffer after an unusually large issue.
+constexpr size_t kMaxRetainedScratchCapacity = 4096;
+
+}  // namespace
 
 PAGE_USER_DATA_KEY_IMPL(DevToolsIssueStorage);
 
@@ -36,9 +45,9 @@ DevToolsIssueStorage::~DevToolsIssueStorage() {
   issues_.clear();
 }
 
-const protocol::Audits::InspectorIssue& DevToolsIssueStorage::AddInspectorIssue(
+void DevToolsIssueStorage::AddInspectorIssue(
     RenderFrameHost* rfh,
-    std::unique_ptr<protocol::Audits::InspectorIssue> issue) {
+    const protocol::Audits::InspectorIssue& issue) {
   CHECK(BrowserThread::CurrentlyOn(BrowserThread::UI));
 
   CHECK_LE(issues_.size(), kMaxIssueCount, base::NotFatalUntil::M159);
@@ -46,11 +55,16 @@ const protocol::Audits::InspectorIssue& DevToolsIssueStorage::AddInspectorIssue(
     issues_.pop_front();
   }
   total_added_issues_++;
-  issues_.emplace_back(rfh->GetGlobalId(), std::move(issue));
-  return *issues_.back().second.get();
+  issue.AppendSerialized(&scratch_);
+  issues_.emplace_back(rfh->GetGlobalId(),
+                       base::HeapArray<uint8_t>::CopiedFrom(scratch_));
+  scratch_.clear();
+  if (scratch_.capacity() > kMaxRetainedScratchCapacity) {
+    std::vector<uint8_t>().swap(scratch_);
+  }
 }
 
-std::vector<const protocol::Audits::InspectorIssue*>
+std::vector<base::span<const uint8_t>>
 DevToolsIssueStorage::FindIssuesForAgentOf(
     RenderFrameHost* render_frame_host) const {
   CHECK(BrowserThread::CurrentlyOn(BrowserThread::UI));
@@ -69,7 +83,7 @@ DevToolsIssueStorage::FindIssuesForAgentOf(
   CHECK(agent_host, base::NotFatalUntil::M159);
   bool is_main_agent = render_frame_host_impl == main_rfh;
 
-  std::vector<const protocol::Audits::InspectorIssue*> issues;
+  std::vector<base::span<const uint8_t>> issues;
   for (const auto& entry : issues_) {
     bool should_add;
     RenderFrameHostImpl* issue_rfh = RenderFrameHostImpl::FromID(entry.first);
@@ -84,8 +98,9 @@ DevToolsIssueStorage::FindIssuesForAgentOf(
       should_add =
           RenderFrameDevToolsAgentHost::GetFor(issue_rfh) == agent_host;
     }
-    if (should_add)
-      issues.push_back(entry.second.get());
+    if (should_add) {
+      issues.push_back(entry.second.as_span());
+    }
   }
   return issues;
 }

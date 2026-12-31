@@ -2578,16 +2578,15 @@ void ReportCookieIssue(
 
 namespace {
 
-const protocol::Audits::InspectorIssue& AddIssueToIssueStorage(
-    RenderFrameHost* rfh,
-    std::unique_ptr<protocol::Audits::InspectorIssue> issue) {
+void AddIssueToIssueStorage(RenderFrameHost* rfh,
+                            const protocol::Audits::InspectorIssue& issue) {
   // We only utilize a central storage on the page. Each issue is still
   // associated with the originating |RenderFrameHost| though.
   DevToolsIssueStorage* issue_storage =
       DevToolsIssueStorage::GetOrCreateForPage(
           rfh->GetOutermostMainFrame()->GetPage());
 
-  return issue_storage->AddInspectorIssue(rfh, std::move(issue));
+  issue_storage->AddInspectorIssue(rfh, issue);
 }
 
 }  // namespace
@@ -2738,8 +2737,8 @@ void ReportBrowserInitiatedIssue(
     return;
   }
 
-  const auto& issue_ptr = AddIssueToIssueStorage(frame, std::move(issue));
-  DispatchToAgents(ftn, &protocol::AuditsHandler::OnIssueAdded, issue_ptr);
+  AddIssueToIssueStorage(frame, *issue);
+  DispatchToAgents(ftn, &protocol::AuditsHandler::OnIssueAdded, *issue);
 }
 
 void BuildAndReportBrowserInitiatedIssue(
