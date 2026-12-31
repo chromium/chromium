@@ -5,6 +5,12 @@
 <link rel="match" href="../css/reference/ref-filled-green-100px-square.xht">
 
 <style>
+    /* Quirks mode ignores the default top margin of a <p> at the start of the
+       body. Set it explicitly to match the standards-mode reference. */
+    p {
+        margin-top: 1em;
+    }
+
     .container {
         width: 100px;
         background: green;

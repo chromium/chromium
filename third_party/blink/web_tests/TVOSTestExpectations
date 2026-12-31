@@ -1658,7 +1658,6 @@ crbug.com/554992299 [ tvOS26-simulator ] external/wpt/pointerevents/pointerevent
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/pointerevents/pointerevent_touch-action-pan-x-pan-y-pan-y_touch.html [ Skip Timeout ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/pointerevents/pointerlock/pointerevent_pointerrawupdate_in_pointerlock.https.html [ Skip Timeout ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/preload/preload-resource-match.https.html [ Failure ]
-crbug.com/554992299 [ tvOS26-simulator ] external/wpt/quirks/line-height-preserved-segment-break.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/quirks/percentage-height-calculation.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/quirks/tables-inherit-color-from-body-quirk-003.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/quirks/tables-inherit-color-from-body-quirk-004.html [ Failure ]
