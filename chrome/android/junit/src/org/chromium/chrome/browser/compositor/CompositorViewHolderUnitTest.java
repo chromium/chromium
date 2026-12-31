@@ -85,6 +85,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ActivityTabProvider;
@@ -1694,6 +1695,73 @@ public class CompositorViewHolderUnitTest {
         // With no frame swapped, the fallback timeout must still remove the background.
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verifyBackgroundRemoved();
+    }
+
+    @Test
+    public void testShutDown_cancelsPendingTempBackgroundTimeout() {
+        // Arrange: confirm the temporary background removal is still pending.
+        verifyBackgroundNotRemoved();
+        verify(mControlContainer, never()).setCompositorBackgroundInitialized();
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.TabStrip.TempBackgroundTimedOut")
+                        .build();
+
+        // Act: shut down before the timeout fires, then drain all delayed tasks.
+        mCompositorViewHolder.shutDown();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        // Assert: the timeout callback was cancelled and did not touch the background or histogram.
+        assertNotNull(mCompositorView.getBackground());
+        verify(mControlContainer, never()).setCompositorBackgroundInitialized();
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testShutDown_cancelsQueuedTempBackgroundRemovalAfterBufferSwap() {
+        // Arrange: finish a buffer swap so background removal is queued, without draining it yet.
+        verifyBackgroundNotRemoved();
+        mCompositorViewHolder.onCompositorLayout();
+        mCompositorViewHolder.didSwapFrame();
+        mCompositorViewHolder.didSwapBuffers();
+        assertNotNull(mCompositorView.getBackground());
+        verify(mControlContainer, never()).setCompositorBackgroundInitialized();
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.TabStrip.TempBackgroundTimedOut")
+                        .build();
+
+        // Act: shut down before the queued removal or timeout runs, then drain all tasks.
+        mCompositorViewHolder.shutDown();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        // Assert: neither the queued removal nor the timeout callback ran.
+        assertNotNull(mCompositorView.getBackground());
+        verify(mControlContainer, never()).setCompositorBackgroundInitialized();
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testShutDown_ignoresTempBackgroundRemovalOnLateBufferSwap() {
+        // Arrange: advance the removal callback to the buffer-swap stage before shutting down.
+        verifyBackgroundNotRemoved();
+        mCompositorViewHolder.onCompositorLayout();
+        mCompositorViewHolder.didSwapFrame();
+        verify(mControlContainer, never()).setCompositorBackgroundInitialized();
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.TabStrip.TempBackgroundTimedOut")
+                        .build();
+
+        // Act: shut down, then trigger the late buffer swap and drain all tasks.
+        mCompositorViewHolder.shutDown();
+        mCompositorViewHolder.didSwapBuffers();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        // Assert: the late swap callback is ignored after destroy().
+        assertNotNull(mCompositorView.getBackground());
+        verify(mControlContainer, never()).setCompositorBackgroundInitialized();
+        histogramWatcher.assertExpected();
     }
 
     @Test

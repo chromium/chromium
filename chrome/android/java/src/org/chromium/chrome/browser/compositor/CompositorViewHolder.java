@@ -621,8 +621,9 @@ public class CompositorViewHolder extends FrameLayout
     public void shutDown() {
         mFullscreenTracker.destroy();
         mVirtualKeyboardHandler.destroy();
-
         mAdjusterForBrowserControls.destroy();
+        mTempBackgroundRemover.destroy();
+
         // The selector is null if native initialization did not finish.
         if (mTabModelSelector != null) {
             mTabModelSelector.getCurrentTabSupplier().removeObserver(mOnCurrentTabChanged);

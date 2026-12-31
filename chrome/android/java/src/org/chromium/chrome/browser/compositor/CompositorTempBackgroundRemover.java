@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.compositor;
 
 import android.os.Handler;
+import android.os.Looper;
 
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
@@ -26,6 +27,8 @@ final class CompositorTempBackgroundRemover {
     private final Supplier<CompositorView> mCompositorViewSupplier;
     private final Supplier<@Nullable ControlContainer> mControlContainerSupplier;
 
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+
     /** Whether a temporary background removal is currently scheduled and not yet executed. */
     private boolean mIsPending;
 
@@ -36,6 +39,12 @@ final class CompositorTempBackgroundRemover {
         mLayoutManagerHost = layoutManagerHost;
         mCompositorViewSupplier = compositorViewSupplier;
         mControlContainerSupplier = controlContainerSupplier;
+    }
+
+    /** Cancels any pending temporary background removal and timeout callbacks. */
+    void destroy() {
+        mIsPending = false;
+        mHandler.removeCallbacksAndMessages(null);
     }
 
     /**
@@ -51,24 +60,23 @@ final class CompositorTempBackgroundRemover {
         // composited frame has been drawn. We'll also post a runnable to remove the background
         // after a timeout, if the requested render is still not yet effective.
         mLayoutManagerHost.requestRender(this::removeTempBackground);
-        new Handler()
-                .postDelayed(
-                        () -> {
-                            if (!mIsPending) {
-                                // The background was already removed, so mark that we did not time
-                                // out.
-                                RecordHistogram.recordBooleanHistogram(
-                                        "Android.TabStrip.TempBackgroundTimedOut", false);
-                                return;
-                            }
+        mHandler.postDelayed(
+                () -> {
+                    if (!mIsPending) {
+                        // The background was already removed, so mark that we did not time
+                        // out.
+                        RecordHistogram.recordBooleanHistogram(
+                                "Android.TabStrip.TempBackgroundTimedOut", false);
+                        return;
+                    }
 
-                            // The background has not yet been removed, so mark that we timed out
-                            // and remove the background now.
-                            RecordHistogram.recordBooleanHistogram(
-                                    "Android.TabStrip.TempBackgroundTimedOut", true);
-                            removeTempBackground();
-                        },
-                        BACKGROUND_REMOVAL_TIMEOUT_MS);
+                    // The background has not yet been removed, so mark that we timed out
+                    // and remove the background now.
+                    RecordHistogram.recordBooleanHistogram(
+                            "Android.TabStrip.TempBackgroundTimedOut", true);
+                    removeTempBackground();
+                },
+                BACKGROUND_REMOVAL_TIMEOUT_MS);
     }
 
     private void removeTempBackground() {
@@ -77,14 +85,13 @@ final class CompositorTempBackgroundRemover {
         if (!mIsPending) return;
 
         mIsPending = false;
-        new Handler()
-                .post(
-                        () -> {
-                            mCompositorViewSupplier.get().setBackgroundResource(0);
-                            ControlContainer controlContainer = mControlContainerSupplier.get();
-                            if (controlContainer != null) {
-                                controlContainer.setCompositorBackgroundInitialized();
-                            }
-                        });
+        mHandler.post(
+                () -> {
+                    mCompositorViewSupplier.get().setBackgroundResource(0);
+                    ControlContainer controlContainer = mControlContainerSupplier.get();
+                    if (controlContainer != null) {
+                        controlContainer.setCompositorBackgroundInitialized();
+                    }
+                });
     }
 }
