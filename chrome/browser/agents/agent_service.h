@@ -161,24 +161,6 @@ class AgentService : public KeyedService,
     std::optional<base::Time> last_activity_time;
   };
 
-  // An action the user took in an agent's flyout.
-  struct FlyoutAction {
-    enum class Type {
-      kNewConversation,
-      kChatAboutTab,
-      kOpenConversation,
-      kOpenShortcut,
-    };
-
-    Type type = Type::kNewConversation;
-    // The agent-provided ID of the conversation or shortcut, for
-    // kOpenConversation and kOpenShortcut. Must be empty for other types.
-    std::string id;
-    // The extension API ID of the tab to chat about, for kChatAboutTab. Unset
-    // if there is no such tab. Must be unset for other types.
-    std::optional<int> tab_id;
-  };
-
   // An entry-point action the user took on an agent's toolbar/tabstrip icon,
   // dispatched to `chrome.agent.action.onEntryPointAction`.
   struct EntryPointAction {
@@ -204,11 +186,6 @@ class AgentService : public KeyedService,
    public:
     // Called when an agent is added, removed, or updated.
     virtual void OnAgentsChanged() = 0;
-
-    // Called when the user takes `action` in the flyout of the agent backed by
-    // `extension_id`.
-    virtual void OnFlyoutAction(const extensions::ExtensionId& extension_id,
-                                const FlyoutAction& action) {}
 
     // Called when the user triggers `action` on the toolbar/tabstrip icon of
     // the agent backed by `extension_id`.
@@ -570,11 +547,6 @@ class AgentService : public KeyedService,
                          tabs::TabHandle tab,
                          bool locked);
 
-  // Replaces the shortcuts for the agent backed by `extension_id`, and notifies
-  // observers if they changed. Returns false if there is no such agent.
-  bool SetShortcuts(const extensions::ExtensionId& extension_id,
-                    std::vector<Agent::Shortcut> shortcuts);
-
   // Sets the extension flyout URL for the agent backed by `extension_id`
   // (overrides `agent.default_flyout`), or clears it when `flyout_url` is
   // empty. Returns false without changing state if there is no such agent or if
@@ -602,13 +574,6 @@ class AgentService : public KeyedService,
   // `action.tab_id` is set for a type other than `kChatAboutTab`.
   bool NotifyEntryPointAction(const extensions::ExtensionId& extension_id,
                               const EntryPointAction& action);
-
-  // Notifies observers that the user took `action` in the flyout of the agent
-  // backed by `extension_id`. Returns false without notifying if there is no
-  // such agent, if `action` names a conversation or shortcut the agent doesn't
-  // have, or if `action` sets a field that its type doesn't use.
-  bool NotifyFlyoutAction(const extensions::ExtensionId& extension_id,
-                          const FlyoutAction& action);
 
   // Returns whether agent permission requests are auto-approved without
   // prompting the user.

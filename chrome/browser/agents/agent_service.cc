@@ -1876,19 +1876,6 @@ bool AgentService::SetTabInputLocked(
   return true;
 }
 
-bool AgentService::SetShortcuts(const extensions::ExtensionId& extension_id,
-                                std::vector<Agent::Shortcut> shortcuts) {
-  Agent* agent = GetMutableAgent(extension_id);
-  if (!agent) {
-    return false;
-  }
-  if (agent->shortcuts != shortcuts) {
-    agent->shortcuts = std::move(shortcuts);
-    observers_.Notify(&Observer::OnAgentsChanged);
-  }
-  return true;
-}
-
 bool AgentService::SetFlyoutUrl(const extensions::ExtensionId& extension_id,
                                 GURL flyout_url) {
   Agent* agent = GetMutableAgent(extension_id);
@@ -1954,51 +1941,6 @@ bool AgentService::NotifyEntryPointAction(
     return false;
   }
   observers_.Notify(&Observer::OnEntryPointAction, extension_id, action);
-  return true;
-}
-
-bool AgentService::NotifyFlyoutAction(
-    const extensions::ExtensionId& extension_id,
-    const FlyoutAction& action) {
-  Agent* agent = GetMutableAgent(extension_id);
-  if (!agent) {
-    return false;
-  }
-  // Only kChatAboutTab carries a tab.
-  if (action.tab_id && action.type != FlyoutAction::Type::kChatAboutTab) {
-    return false;
-  }
-  Agent::Conversation* opened_conversation = nullptr;
-  switch (action.type) {
-    case FlyoutAction::Type::kNewConversation:
-    case FlyoutAction::Type::kChatAboutTab:
-      // These don't name a conversation or shortcut. Observers forward a
-      // non-empty `id` to the agent, so don't let one through unvalidated.
-      if (!action.id.empty()) {
-        return false;
-      }
-      break;
-    case FlyoutAction::Type::kOpenConversation: {
-      auto it = std::ranges::find(agent->conversations, action.id,
-                                  &Agent::Conversation::id);
-      if (it == agent->conversations.end()) {
-        return false;
-      }
-      opened_conversation = &*it;
-      break;
-    }
-    case FlyoutAction::Type::kOpenShortcut:
-      if (!std::ranges::contains(agent->shortcuts, action.id,
-                                 &Agent::Shortcut::id)) {
-        return false;
-      }
-      break;
-  }
-  if (opened_conversation && opened_conversation->unseen) {
-    opened_conversation->unseen = false;
-    observers_.Notify(&Observer::OnAgentsChanged);
-  }
-  observers_.Notify(&Observer::OnFlyoutAction, extension_id, action);
   return true;
 }
 

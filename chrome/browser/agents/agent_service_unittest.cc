@@ -334,7 +334,6 @@ TEST_F(AgentServiceTest, AgentDefaultsToPlaceholderIcon) {
   EXPECT_TRUE(agent.title.empty());
   EXPECT_FALSE(agent.website_url.is_valid());
   EXPECT_TRUE(agent.conversations.empty());
-  EXPECT_TRUE(agent.shortcuts.empty());
 }
 
 TEST_F(AgentServiceTest, PopulatesFromEnabledAgentExtensions) {
@@ -1205,121 +1204,6 @@ TEST_F(AgentServiceTest, StopTask) {
   EXPECT_EQ(next_task, agent->conversations[0].active_task);
 }
 
-TEST_F(AgentServiceTest, SetShortcuts) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-
-  scoped_refptr<const extensions::Extension> agent_extension =
-      extensions::ExtensionBuilder("Test Agent")
-          .SetManifestKey("agent", base::DictValue())
-          .Build();
-  LoadExtension(agent_extension);
-
-  TestObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  EXPECT_FALSE(service->SetShortcuts("unknown-extension-id", {}));
-  EXPECT_EQ(0, observer.change_count());
-
-  Agent::Shortcut first;
-  first.id = "first";
-  first.title = u"First";
-  EXPECT_TRUE(service->SetShortcuts(agent_extension->id(), {first}));
-  EXPECT_EQ(1, observer.change_count());
-  const Agent* agent = service->GetAgent(agent_extension->id());
-  ASSERT_NE(nullptr, agent);
-  EXPECT_THAT(agent->shortcuts, testing::ElementsAre(testing::Field(
-                                    &Agent::Shortcut::title, u"First")));
-
-  // Setting the same shortcuts again succeeds without notifying.
-  EXPECT_TRUE(service->SetShortcuts(agent_extension->id(), {first}));
-  EXPECT_EQ(1, observer.change_count());
-
-  Agent::Shortcut second;
-  second.id = "second";
-  second.title = u"Second";
-  EXPECT_TRUE(service->SetShortcuts(agent_extension->id(), {second}));
-  EXPECT_EQ(2, observer.change_count());
-  agent = service->GetAgent(agent_extension->id());
-  ASSERT_NE(nullptr, agent);
-  EXPECT_THAT(agent->shortcuts, testing::ElementsAre(testing::Field(
-                                    &Agent::Shortcut::title, u"Second")));
-}
-
-TEST_F(AgentServiceTest, NotifyFlyoutAction) {
-  using FlyoutAction = AgentService::FlyoutAction;
-  class FlyoutObserver : public AgentService::Observer {
-   public:
-    void OnAgentsChanged() override {}
-    void OnFlyoutAction(const extensions::ExtensionId& extension_id,
-                        const FlyoutAction& action) override {
-      actions.emplace_back(extension_id, action.type, action.id);
-    }
-    std::vector<
-        std::tuple<extensions::ExtensionId, FlyoutAction::Type, std::string>>
-        actions;
-  };
-
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-  scoped_refptr<const extensions::Extension> agent_extension =
-      extensions::ExtensionBuilder("Test Agent")
-          .SetManifestKey("agent", base::DictValue())
-          .Build();
-  LoadExtension(agent_extension);
-  const extensions::ExtensionId& id = agent_extension->id();
-  Agent::Conversation conversation;
-  conversation.id = "c";
-  service->SetConversations(id, {conversation});
-  Agent::Shortcut shortcut;
-  shortcut.id = "s";
-  service->SetShortcuts(id, {shortcut});
-
-  FlyoutObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  EXPECT_TRUE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kNewConversation}));
-  EXPECT_TRUE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kChatAboutTab, .tab_id = 1}));
-  EXPECT_TRUE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kOpenConversation, .id = "c"}));
-  EXPECT_TRUE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kOpenShortcut, .id = "s"}));
-  // Unknown agents and IDs are ignored.
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
-      {.type = FlyoutAction::Type::kNewConversation}));
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kOpenConversation, .id = "s"}));
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kOpenShortcut, .id = "c"}));
-  // Fields that the action's type doesn't use are rejected.
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kNewConversation, .id = "c"}));
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kChatAboutTab, .id = "c", .tab_id = 1}));
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kNewConversation, .tab_id = 1}));
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      id,
-      {.type = FlyoutAction::Type::kOpenConversation, .id = "c", .tab_id = 1}));
-  EXPECT_FALSE(service->NotifyFlyoutAction(
-      id, {.type = FlyoutAction::Type::kOpenShortcut, .id = "s", .tab_id = 1}));
-
-  EXPECT_THAT(
-      observer.actions,
-      testing::ElementsAre(
-          std::make_tuple(id, FlyoutAction::Type::kNewConversation, ""),
-          std::make_tuple(id, FlyoutAction::Type::kChatAboutTab, ""),
-          std::make_tuple(id, FlyoutAction::Type::kOpenConversation, "c"),
-          std::make_tuple(id, FlyoutAction::Type::kOpenShortcut, "s")));
-}
-
 TEST_F(AgentServiceTest, LoadsExtensionIcon) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
@@ -1555,51 +1439,6 @@ TEST_F(AgentServiceTest, TracksAndClearsUnseenCompletedConversations) {
             service->GetAgent(id)->GetStatus());
 }
 
-TEST_F(AgentServiceTest, NotifyFlyoutActionMarksOpenedConversationSeen) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-
-  scoped_refptr<const extensions::Extension> agent_extension =
-      extensions::ExtensionBuilder("Test Agent")
-          .SetManifestKey("agent", base::DictValue())
-          .Build();
-  LoadExtension(agent_extension);
-  const extensions::ExtensionId& id = agent_extension->id();
-
-  Agent::Conversation c1;
-  c1.id = "c1";
-  c1.status = Agent::Conversation::Status::kFinished;
-  Agent::Conversation c2;
-  c2.id = "c2";
-  c2.status = Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service->SetConversations(id, {c1, c2}));
-  ASSERT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-  ASSERT_TRUE(service->GetAgent(id)->conversations[1].unseen);
-
-  TestObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  // Opening c1 marks only c1 as seen and notifies OnAgentsChanged.
-  EXPECT_TRUE(service->NotifyFlyoutAction(
-      id, {.type = AgentService::FlyoutAction::Type::kOpenConversation,
-           .id = "c1"}));
-  EXPECT_EQ(1, observer.change_count());
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_TRUE(service->GetAgent(id)->conversations[1].unseen);
-  EXPECT_EQ(Agent::Status::kUnseenCompleted,
-            service->GetAgent(id)->GetStatus());
-
-  // Opening c2 clears the last unseen conversation.
-  EXPECT_TRUE(service->NotifyFlyoutAction(
-      id, {.type = AgentService::FlyoutAction::Type::kOpenConversation,
-           .id = "c2"}));
-  EXPECT_EQ(2, observer.change_count());
-  EXPECT_FALSE(service->GetAgent(id)->conversations[1].unseen);
-  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
-}
-
 TEST_F(AgentServiceTest, UpdateConversationTracksUnseenState) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
@@ -1731,21 +1570,6 @@ TEST_F(AgentServiceTest,
   ASSERT_TRUE(service->UpdateConversation(id, "c1", update));
 
   EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-}
-
-TEST_F(AgentServiceTest, NotifyFlyoutActionMarksOpenedFailedConversationSeen) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
-  ASSERT_TRUE(service->SetConversations(
-      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
-  ASSERT_EQ(Agent::Status::kFailed, service->GetAgent(id)->GetStatus());
-
-  ASSERT_TRUE(service->NotifyFlyoutAction(
-      id, {.type = AgentService::FlyoutAction::Type::kOpenConversation,
-           .id = "c1"}));
-
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
 }
 
 TEST_F(AgentServiceTest, MarkConversationsSeenClearsUnseenFailedConversation) {

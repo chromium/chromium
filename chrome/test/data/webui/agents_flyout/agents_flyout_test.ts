@@ -4,7 +4,7 @@
 
 import 'chrome://agents-flyout/app.js';
 
-import type {Agent, Conversation, Notification, PageRemote} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
+import type {Agent, Notification, PageRemote} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import {browserProxyFactory, ConversationStatus} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import type {AgentsFlyoutAppElement} from 'chrome://agents-flyout/app.js';
 import {formatConversationTime, getFlyoutConversations} from 'chrome://agents-flyout/conversation_utils.js';
@@ -14,19 +14,6 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPageHandler} from './test_page_handler.js';
 
-function createConversation(overrides: Partial<Conversation> = {}):
-    Conversation {
-  return {
-    id: 'conversation',
-    lastActivityTime: new Date(2026, 0, 1),
-    title: 'Title',
-    subtitle: 'Subtitle',
-    status: ConversationStatus.kOngoing,
-    unseen: false,
-    ...overrides,
-  };
-}
-
 function createNotification(overrides: Partial<Notification> = {}):
     Notification {
   return {
@@ -34,7 +21,7 @@ function createNotification(overrides: Partial<Notification> = {}):
     timestamp: new Date(2026, 0, 1),
     title: 'Notification title',
     body: '',
-    status: ConversationStatus.kFinished,
+    status: ConversationStatus.kOngoing,
     ...overrides,
   };
 }
@@ -42,9 +29,7 @@ function createNotification(overrides: Partial<Notification> = {}):
 function createAgent(overrides: Partial<Agent> = {}): Agent {
   return {
     extensionId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    conversations: [createConversation()],
-    shortcuts: [{id: 'shortcut', title: 'Shortcut'}],
-    notifications: [],
+    notifications: [createNotification()],
     ...overrides,
   };
 }
@@ -100,18 +85,18 @@ suite('AgentsFlyoutApp', function() {
         emptyState.querySelector('.empty-subtitle')!.textContent.trim());
   });
 
-  function createConversationsWithEveryStatus(): Conversation[] {
+  function createNotificationsWithEveryStatus(): Notification[] {
     return [
-      createConversation({status: ConversationStatus.kOngoing}),
-      createConversation({status: ConversationStatus.kNeedsHumanInput}),
-      createConversation({status: ConversationStatus.kFinished, unseen: true}),
-      createConversation({status: ConversationStatus.kFailed, unseen: true}),
+      createNotification({status: ConversationStatus.kOngoing}),
+      createNotification({status: ConversationStatus.kNeedsHumanInput}),
+      createNotification({status: ConversationStatus.kFinished}),
+      createNotification({status: ConversationStatus.kFailed}),
     ];
   }
 
   test('RendersStatusIcons', async function() {
     await createApp(
-        [createAgent({conversations: createConversationsWithEveryStatus()})]);
+        [createAgent({notifications: createNotificationsWithEveryStatus()})]);
     assertDeepEquals(
         [
           'spinner status ongoing',
@@ -126,7 +111,7 @@ suite('AgentsFlyoutApp', function() {
 
   test('RendersStatusIconNames', async function() {
     await createApp(
-        [createAgent({conversations: createConversationsWithEveryStatus()})]);
+        [createAgent({notifications: createNotificationsWithEveryStatus()})]);
     assertDeepEquals(
         [
           null,
@@ -141,7 +126,7 @@ suite('AgentsFlyoutApp', function() {
 
   test('RendersStatusLabels', async function() {
     await createApp(
-        [createAgent({conversations: createConversationsWithEveryStatus()})]);
+        [createAgent({notifications: createNotificationsWithEveryStatus()})]);
     assertDeepEquals(
         [
           loadTimeData.getString('statusOngoing'),
@@ -163,17 +148,17 @@ suite('AgentsFlyoutApp', function() {
   });
 
   test('ScrollsLongConversationList', async function() {
-    const conversations: Conversation[] = [];
+    const notifications: Notification[] = [];
     for (let i = 0; i < 30; i++) {
-      conversations.push(createConversation({id: `conversation${i}`}));
+      notifications.push(createNotification({id: `notification${i}`}));
     }
-    await createApp([createAgent({conversations})]);
+    await createApp([createAgent({notifications})]);
 
     const list = app.shadowRoot.querySelector<HTMLElement>('#conversations');
     assertTrue(!!list);
     assertEquals(30, app.shadowRoot.querySelectorAll('.conversation').length);
     // The list is capped and scrolls, so that the flyout doesn't grow with the
-    // number of conversations.
+    // number of notifications.
     assertTrue(list.scrollHeight > list.clientHeight);
     assertEquals('auto', getComputedStyle(list).overflowY);
 
@@ -209,13 +194,13 @@ suite('AgentsFlyoutApp', function() {
 
   test('RefetchesAndShowsUIWhenVisible', async function() {
     await createApp(
-        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
+        [createAgent({notifications: [createNotification({title: 'Old'})]})]);
     await handler.whenCalled('showUI');
     assertDeepEquals(['Old'], getTitles());
 
     handler.reset();
     handler.setAgents(
-        [createAgent({conversations: [createConversation({title: 'New'})]})]);
+        [createAgent({notifications: [createNotification({title: 'New'})]})]);
     document.dispatchEvent(new Event('visibilitychange'));
     await handler.whenCalled('getAgents');
     await handler.whenCalled('showUI');
@@ -233,35 +218,35 @@ suite('AgentsFlyoutApp', function() {
     assertTrue(!!app.shadowRoot.querySelector('#emptyState'));
   });
 
-  test('ShowsOnlySelectedAgentConversations', async function() {
+  test('ShowsOnlySelectedAgentNotifications', async function() {
     setExtensionId('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
     await createApp([
-      createAgent({conversations: [createConversation({title: 'A'})]}),
+      createAgent({notifications: [createNotification({title: 'A'})]}),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        conversations: [createConversation({title: 'B'})],
+        notifications: [createNotification({title: 'B'})],
       }),
     ]);
     assertDeepEquals(['B'], getTitles());
   });
 
-  test('ShowsConversationsOfAllAgentsWithoutExtensionId', async function() {
+  test('ShowsNotificationsOfAllAgentsWithoutExtensionId', async function() {
     await createApp([
-      createAgent({conversations: [createConversation({title: 'A'})]}),
+      createAgent({notifications: [createNotification({title: 'A'})]}),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        conversations: [createConversation({title: 'B'})],
+        notifications: [createNotification({title: 'B'})],
       }),
     ]);
     assertDeepEquals(['A', 'B'], getTitles());
   });
 
-  test('UpdatesConversationsWhenAgentsChange', async function() {
+  test('UpdatesNotificationsWhenAgentsChange', async function() {
     await createApp(
-        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
+        [createAgent({notifications: [createNotification({title: 'Old'})]})]);
 
     page.onAgentsChanged(
-        [createAgent({conversations: [createConversation({title: 'New'})]})]);
+        [createAgent({notifications: [createNotification({title: 'New'})]})]);
     await page.$.flushForTesting();
     await microtasksFinished();
     assertDeepEquals(['New'], getTitles());
@@ -279,14 +264,14 @@ suite('AgentsFlyoutApp', function() {
 
   test('KeepsChangedAgentsOverOlderFetchReply', async function() {
     handler.setAgents(
-        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
+        [createAgent({notifications: [createNotification({title: 'Old'})]})]);
     handler.deferGetAgents();
     app = document.createElement('agents-flyout-app');
     document.body.appendChild(app);
     await handler.whenCalled('getAgents');
 
     page.onAgentsChanged(
-        [createAgent({conversations: [createConversation({title: 'New'})]})]);
+        [createAgent({notifications: [createNotification({title: 'New'})]})]);
     await page.$.flushForTesting();
     handler.resolveGetAgents();
     await handler.whenCalled('showUI');
@@ -298,10 +283,10 @@ suite('AgentsFlyoutApp', function() {
     await createApp([]);
 
     page.onAgentsChanged([
-      createAgent({conversations: [createConversation({title: 'A'})]}),
+      createAgent({notifications: [createNotification({title: 'A'})]}),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        conversations: [createConversation({title: 'B'})],
+        notifications: [createNotification({title: 'B'})],
       }),
     ]);
     await page.$.flushForTesting();
@@ -309,78 +294,46 @@ suite('AgentsFlyoutApp', function() {
     assertDeepEquals(['B'], getTitles());
   });
 
-  test('StopsUpdatingConversationsWhenDisconnected', async function() {
+  test('StopsUpdatingNotificationsWhenDisconnected', async function() {
     await createApp(
-        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
+        [createAgent({notifications: [createNotification({title: 'Old'})]})]);
     app.remove();
 
     page.onAgentsChanged(
-        [createAgent({conversations: [createConversation({title: 'New'})]})]);
+        [createAgent({notifications: [createNotification({title: 'New'})]})]);
     await page.$.flushForTesting();
     await microtasksFinished();
     assertDeepEquals(['Old'], getTitles());
   });
 
-  test('HidesSeenFinishedAndFailedConversations', async function() {
-    await createApp([createAgent({
-      conversations: [
-        createConversation(
-            {title: 'Seen finished', status: ConversationStatus.kFinished}),
-        createConversation(
-            {title: 'Seen failed', status: ConversationStatus.kFailed}),
-        createConversation({
-          title: 'Unseen finished',
-          status: ConversationStatus.kFinished,
-          unseen: true,
-        }),
-        createConversation({
-          title: 'Unseen failed',
-          status: ConversationStatus.kFailed,
-          unseen: true,
-        }),
-        createConversation(
-            {title: 'Ongoing', status: ConversationStatus.kOngoing}),
-        createConversation({
-          title: 'Needs input',
-          status: ConversationStatus.kNeedsHumanInput,
-        }),
-      ],
-    })]);
-    assertDeepEquals(
-        ['Unseen finished', 'Unseen failed', 'Ongoing', 'Needs input'],
-        getTitles());
-  });
-
-  test('SortsConversationsByNewestActivity', async function() {
+  test('SortsNotificationsByNewestTimestamp', async function() {
     await createApp([
       createAgent({
-        conversations: [
-          createConversation({
+        notifications: [
+          createNotification({
             title: 'Needs input',
             status: ConversationStatus.kNeedsHumanInput,
-            lastActivityTime: new Date(2026, 0),
+            timestamp: new Date(2026, 0),
           }),
-          createConversation({
+          createNotification({
             title: 'Finished',
             status: ConversationStatus.kFinished,
-            unseen: true,
-            lastActivityTime: new Date(2026, 2),
+            timestamp: new Date(2026, 2),
           }),
         ],
       }),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        conversations: [
-          createConversation({
+        notifications: [
+          createNotification({
             title: 'Failed',
             status: ConversationStatus.kFailed,
-            unseen: true,
-            lastActivityTime: new Date(2026, 1),
+            timestamp: new Date(2026, 1),
           }),
-          createConversation({
+          createNotification({
             title: 'Ongoing',
             status: ConversationStatus.kOngoing,
-            lastActivityTime: new Date(2026, 3),
+            timestamp: new Date(2026, 3),
           }),
         ],
       }),
@@ -389,34 +342,16 @@ suite('AgentsFlyoutApp', function() {
         ['Ongoing', 'Finished', 'Failed', 'Needs input'], getTitles());
   });
 
-  test('SortsConversationsWithoutValidDatesLast', async function() {
+  test('SortsNotificationsWithoutValidDatesLast', async function() {
     await createApp([createAgent({
-      conversations: [
-        createConversation({title: 'No date', lastActivityTime: null}),
-        createConversation({title: 'Old', lastActivityTime: new Date(2020, 0)}),
-        createConversation(
-            {title: 'Invalid date', lastActivityTime: new Date(NaN)}),
-        createConversation({title: 'New', lastActivityTime: new Date(2026, 0)}),
-        createConversation(
-            {title: 'Also new', lastActivityTime: new Date(2026, 0)}),
+      notifications: [
+        createNotification({title: 'Old', timestamp: new Date(2020, 0)}),
+        createNotification({title: 'Invalid date', timestamp: new Date(NaN)}),
+        createNotification({title: 'New', timestamp: new Date(2026, 0)}),
+        createNotification({title: 'Also new', timestamp: new Date(2026, 0)}),
       ],
     })]);
-    assertDeepEquals(
-        ['New', 'Also new', 'Old', 'No date', 'Invalid date'], getTitles());
-  });
-
-  test('ShowsEmptyStateWhenNoConversationsAreShown', async function() {
-    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-    await createApp([createAgent({
-      conversations: [
-        createConversation(
-            {title: 'Seen finished', status: ConversationStatus.kFinished}),
-        createConversation(
-            {title: 'Seen failed', status: ConversationStatus.kFailed}),
-      ],
-    })]);
-    assertFalse(!!app.shadowRoot.querySelector('#conversations'));
-    assertTrue(!!app.shadowRoot.querySelector('#emptyState'));
+    assertDeepEquals(['New', 'Also new', 'Old', 'Invalid date'], getTitles());
   });
 
   test('DoesNotShowEmptyStateBeforeAgentsLoad', async function() {
@@ -436,47 +371,47 @@ suite('AgentsFlyoutApp', function() {
     assertFalse(!!app.shadowRoot.querySelector('#emptyState'));
   });
 
-  test('OmitsEmptyConversationList', async function() {
-    await createApp([createAgent({conversations: []})]);
+  test('OmitsEmptyNotificationList', async function() {
+    await createApp([createAgent({notifications: []})]);
     assertFalse(!!app.shadowRoot.querySelector('#conversations'));
     assertTrue(!!app.shadowRoot.querySelector('#emptyState'));
   });
 
-  test('ClickingConversationNotifiesHandler', async function() {
+  test('ClickingNotificationNotifiesHandler', async function() {
     setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     await createApp([createAgent({
-      conversations: [
-        createConversation({id: 'c1'}),
-        createConversation({id: 'c2'}),
+      notifications: [
+        createNotification({id: 'n1'}),
+        createNotification({id: 'n2'}),
       ],
     })]);
     app.shadowRoot.querySelectorAll<HTMLElement>('.conversation')[1]!.click();
     assertDeepEquals(
-        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'c2'],
-        await handler.whenCalled('openConversation'));
+        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'n2'],
+        await handler.whenCalled('clickNotification'));
   });
 
-  test('ClickingConversationNotifiesHandlerWithItsAgent', async function() {
+  test('ClickingNotificationNotifiesHandlerWithItsAgent', async function() {
     await createApp([
-      createAgent({conversations: [createConversation({id: 'a1'})]}),
+      createAgent({notifications: [createNotification({id: 'a1'})]}),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        conversations: [createConversation({
+        notifications: [createNotification({
           id: 'b1',
-          lastActivityTime: new Date(2026, 1),
+          timestamp: new Date(2026, 1),
         })],
       }),
     ]);
     app.shadowRoot.querySelectorAll<HTMLElement>('.conversation')[0]!.click();
     assertDeepEquals(
         ['bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'b1'],
-        await handler.whenCalled('openConversation'));
+        await handler.whenCalled('clickNotification'));
   });
 
   test('RendersUntrustedStringsAsText', async function() {
     const markup = '<img src="x" onerror="alert(1)">';
     await createApp(
-        [createAgent({conversations: [createConversation({title: markup})]})]);
+        [createAgent({notifications: [createNotification({title: markup})]})]);
     assertEquals(
         markup, app.shadowRoot.querySelector('.title')!.textContent.trim());
     assertFalse(!!app.shadowRoot.querySelector('.title img'));
@@ -516,14 +451,14 @@ suite('AgentsFlyoutApp', function() {
     assertTrue(!!app.shadowRoot.querySelector('.conversation .status'));
   });
 
-  test('ShowsIconOfEachConversationAgent', async function() {
+  test('ShowsIconOfEachNotificationAgent', async function() {
     await createApp([
-      createAgent({conversations: [createConversation({id: 'a1'})]}),
+      createAgent({notifications: [createNotification({id: 'a1'})]}),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        conversations: [createConversation({
+        notifications: [createNotification({
           id: 'b1',
-          lastActivityTime: new Date(2026, 1),
+          timestamp: new Date(2026, 1),
         })],
       }),
     ]);
@@ -537,22 +472,22 @@ suite('AgentsFlyoutApp', function() {
             icon => icon.getAttribute('src')));
   });
 
-  test('ShowsTimeOfFinishedConversation', async function() {
+  test('ShowsTimeOfFinishedNotification', async function() {
     await createApp([createAgent({
-      conversations: [createConversation({
+      notifications: [createNotification({
         status: ConversationStatus.kFinished,
-        unseen: true,
-        lastActivityTime: new Date(2020, 0, 15),
+        timestamp: new Date(2020, 0, 15),
       })],
     })]);
     assertEquals(
         'Jan 15', app.shadowRoot.querySelector('.time')!.textContent.trim());
   });
 
-  test('HidesTimeOfOngoingConversation', async function() {
+  test('HidesTimeOfOngoingNotification', async function() {
     await createApp([createAgent({
-      conversations: [createConversation({
-        lastActivityTime: new Date(2020, 0, 15),
+      notifications: [createNotification({
+        status: ConversationStatus.kOngoing,
+        timestamp: new Date(2020, 0, 15),
       })],
     })]);
     assertFalse(!!app.shadowRoot.querySelector('.time'));
@@ -560,7 +495,6 @@ suite('AgentsFlyoutApp', function() {
 
   test('RendersAndClicksDeliveredNotifications', async function() {
     await createApp([createAgent({
-      conversations: [],
       notifications: [
         createNotification({
           id: 'notif-with-body',
@@ -604,7 +538,6 @@ suite('AgentsFlyoutApp', function() {
     assertDeepEquals(
         ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'notif-with-body'],
         await handler.whenCalled('clickNotification'));
-    assertEquals(0, handler.getCallCount('openConversation'));
   });
 });
 
@@ -616,11 +549,6 @@ suite('FormatConversationTime', function() {
         null,
         formatConversationTime(
             new Date(2026, 11, 17, 11, 55), ConversationStatus.kOngoing, now));
-  });
-
-  test('HidesMissingTime', function() {
-    assertEquals(
-        null, formatConversationTime(null, ConversationStatus.kFinished, now));
   });
 
   test('HidesInvalidTime', function() {
@@ -697,20 +625,18 @@ suite('GetFlyoutConversations', function() {
     const now = new Date(2026, 11, 17, 12, 0);
     const conversations = getFlyoutConversations(
         [createAgent({
-          conversations: [
-            createConversation({
+          notifications: [
+            createNotification({
               status: ConversationStatus.kFinished,
-              unseen: true,
-              lastActivityTime: new Date(2026, 11, 17, 11, 55),
+              timestamp: new Date(2026, 11, 17, 11, 55),
             }),
-            createConversation({
+            createNotification({
               status: ConversationStatus.kOngoing,
-              lastActivityTime: new Date(2026, 11, 17, 11, 50),
+              timestamp: new Date(2026, 11, 17, 11, 50),
             }),
-            createConversation({
+            createNotification({
               status: ConversationStatus.kFailed,
-              unseen: true,
-              lastActivityTime: new Date(2026, 11, 15, 23, 0),
+              timestamp: new Date(2026, 11, 15, 23, 0),
             }),
           ],
         })],

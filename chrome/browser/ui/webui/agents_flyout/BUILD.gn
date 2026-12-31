@@ -34,12 +34,9 @@ source_set("impl") {
     "//chrome/browser/agents:notification_manager",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/agents_flyout:resources",
-    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/webui:theme_source",
-    "//chrome/browser/ui/webui:webui_util",
     "//chrome/common",
-    "//components/sessions",
-    "//components/tabs:public",
+    "//extensions/common",
     "//ui/webui",
   ]
 }
@@ -60,6 +57,5 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//testing/gmock",
     "//testing/gtest",
-    "//url",
   ]
 }

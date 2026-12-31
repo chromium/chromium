@@ -18,6 +18,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
@@ -303,39 +304,40 @@ IN_PROC_BROWSER_TEST_F(
       AgentFlyoutBubbleController::Target::ForAgent(kExtensionIdA)));
 }
 
-// Records the flyout actions that AgentService reports.
-class FlyoutActionRecorder : public AgentService::Observer {
+// Records delivered notification clicks dispatched by AgentNotificationManager.
+class NotificationClickRecorder : public AgentNotificationManager::Observer {
  public:
-  // AgentService::Observer:
-  void OnAgentsChanged() override {}
-  void OnFlyoutAction(const extensions::ExtensionId& extension_id,
-                      const AgentService::FlyoutAction& action) override {
-    extension_ids.push_back(extension_id);
-    actions.push_back(action);
+  void OnNotificationClicked(const extensions::ExtensionId& extension_id,
+                             const std::string& notification_id) override {
+    clicked.emplace_back(extension_id, notification_id);
   }
 
-  std::vector<extensions::ExtensionId> extension_ids;
-  std::vector<AgentService::FlyoutAction> actions;
+  std::vector<std::pair<extensions::ExtensionId, std::string>> clicked;
 };
 
-// Clicking a conversation in the flyout reports it to the agent, and closes
+// Clicking a notification in the flyout reports it to the agent, and closes
 // the flyout through its embedder.
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
-                       OpenConversationReportsConversationAndClosesFlyout) {
+                       ClickNotificationReportsClickAndClosesFlyout) {
   AgentService* service =
       AgentServiceFactory::GetForProfile(browser()->GetProfile());
   std::vector<Agent> agents;
   agents.emplace_back(kExtensionIdA);
   agents.back().title = u"Test Agent";
-  Agent::Conversation conversation;
-  conversation.id = "conversation";
-  conversation.title = u"Conversation";
-  agents.back().conversations.push_back(std::move(conversation));
   service->SetAgentsForTesting(std::move(agents));
-  FlyoutActionRecorder recorder;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &recorder);
-  observation.Observe(service);
+
+  AgentNotificationManager* manager = service->GetNotificationManager();
+  ASSERT_NE(nullptr, manager);
+  AgentNotificationContent content;
+  content.id = "notification";
+  content.title = u"Notification";
+  ASSERT_TRUE(manager->Deliver(kExtensionIdA, std::move(content)).has_value());
+
+  NotificationClickRecorder recorder;
+  base::ScopedObservation<AgentNotificationManager,
+                          AgentNotificationManager::Observer>
+      observation(&recorder);
+  observation.Observe(manager);
 
   AgentFlyoutBubbleController controller(browser());
   controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
@@ -347,12 +349,10 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                           ->web_contents(),
                       "document.querySelector('agents-flyout-app').shadowRoot"
                       ".querySelector('.conversation').click();"));
-  ASSERT_TRUE(base::test::RunUntil([&] { return !recorder.actions.empty(); }));
-  ASSERT_EQ(1u, recorder.actions.size());
-  EXPECT_EQ(kExtensionIdA, recorder.extension_ids[0]);
-  EXPECT_EQ(AgentService::FlyoutAction::Type::kOpenConversation,
-            recorder.actions[0].type);
-  EXPECT_EQ("conversation", recorder.actions[0].id);
+  ASSERT_TRUE(base::test::RunUntil([&] { return !recorder.clicked.empty(); }));
+  ASSERT_EQ(1u, recorder.clicked.size());
+  EXPECT_EQ(kExtensionIdA, recorder.clicked[0].first);
+  EXPECT_EQ("notification", recorder.clicked[0].second);
 
   EXPECT_TRUE(base::test::RunUntil([&] { return !controller.IsShowing(); }));
 }

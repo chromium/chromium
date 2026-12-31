@@ -129,13 +129,6 @@ Agent::Conversation::Conversation(Conversation&&) = default;
 Agent::Conversation& Agent::Conversation::operator=(Conversation&&) = default;
 Agent::Conversation::~Conversation() = default;
 
-Agent::Shortcut::Shortcut() = default;
-Agent::Shortcut::Shortcut(const Shortcut&) = default;
-Agent::Shortcut& Agent::Shortcut::operator=(const Shortcut&) = default;
-Agent::Shortcut::Shortcut(Shortcut&&) = default;
-Agent::Shortcut& Agent::Shortcut::operator=(Shortcut&&) = default;
-Agent::Shortcut::~Shortcut() = default;
-
 Agent::Badge::Badge() = default;
 Agent::Badge::Badge(const Badge&) = default;
 Agent::Badge& Agent::Badge::operator=(const Badge&) = default;

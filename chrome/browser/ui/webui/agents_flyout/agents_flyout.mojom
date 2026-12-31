@@ -6,46 +6,13 @@ module agents_flyout.mojom;
 
 import "mojo/public/mojom/base/time.mojom";
 
-// Mirrors agents::Agent::Conversation::Status.
+// Semantic indicator status mapped from
+// agents::AgentNotificationIndicatorType.
 enum ConversationStatus {
   kOngoing,
   kNeedsHumanInput,
   kFinished,
   kFailed,
-};
-
-// A recent conversation between the user and an agent.
-//
-// Trust: sent by the browser process, but everything except `unseen` comes
-// from the agent extension and is untrusted. The page must render the strings
-// only as text (through Lit bindings), never as HTML or URLs.
-struct Conversation {
-  // Agent-provided and opaque. The page only passes it back to identify the
-  // conversation to the same agent.
-  string id;
-  // When the conversation last had activity. Unset if the time is null or
-  // infinite.
-  mojo_base.mojom.JSTime? last_activity_time;
-  string title;
-  string subtitle;
-  ConversationStatus status;
-  // Whether this completed or failed conversation has not yet been seen by
-  // the user, set by the browser (AgentService). Always false for ongoing
-  // conversations and conversations needing input.
-  bool unseen;
-};
-
-// An agent-provided item shown in the flyout's shortcuts section.
-//
-// Trust: sent by the browser process, but the contents come from the agent
-// extension and are untrusted. The page must render the title only as text
-// (through Lit bindings), never as HTML or a URL.
-// TODO(erikchen): Add the shortcut icon.
-struct Shortcut {
-  // Agent-provided and opaque. The page only passes it back to identify the
-  // shortcut to the same agent.
-  string id;
-  string title;
 };
 
 // An active user-facing notification delivered via
@@ -76,8 +43,6 @@ struct Notification {
 struct Agent {
   // The ID of the agent's extension, set by the browser.
   string extension_id;
-  array<Conversation> conversations;
-  array<Shortcut> shortcuts;
   array<Notification> notifications;
 };
 
@@ -105,24 +70,12 @@ interface PageHandler {
   // Notifies the embedder that the page is ready to be shown.
   ShowUI();
 
-  // The methods below are called when the user clicks the corresponding item
-  // in the flyout. Each forwards the action to the agent backed by
-  // `extension_id` and closes the flyout.
+  // Dispatches a click on the delivered notification with `notification_id`
+  // for the agent backed by `extension_id` and closes the flyout.
   //
-  // Trust: the browser forwards an action only if `extension_id` names an
-  // existing agent and the conversation, shortcut, or notification ID belongs
-  // to that agent, and only to that agent's own extension. The IDs are opaque
-  // to the browser and are only echoed back to the agent that owns them.
-
-  // Starts a new conversation.
-  NewConversation(string extension_id);
-  // Starts a conversation about the active tab of the flyout's window.
-  ChatAboutTab(string extension_id);
-  // Opens the conversation with `conversation_id`.
-  OpenConversation(string extension_id, string conversation_id);
-  // Opens the shortcut with `shortcut_id`.
-  OpenShortcut(string extension_id, string shortcut_id);
-  // Dispatches a click on the delivered notification with `notification_id` and
-  // closes the flyout.
+  // Trust: the browser forwards the click only if `extension_id` names an
+  // existing agent and `notification_id` belongs to that agent, and only to
+  // that agent's own extension. The ID is opaque to the browser and is only
+  // echoed back to the agent that owns it.
   ClickNotification(string extension_id, string notification_id);
 };

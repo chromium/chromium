@@ -57,9 +57,6 @@ void DispatchAgentButtonClick(BrowserWindowInterface* browser,
     case prefs::LeftClickAction::kNewFullScreenChat:
       close_flyout();
       agent_service.MarkConversationsSeen(extension_id);
-      agent_service.NotifyFlyoutAction(
-          extension_id,
-          {.type = AgentService::FlyoutAction::Type::kNewConversation});
       if (browser && browser->GetSessionID().is_valid()) {
         agent_service.NotifyEntryPointAction(
             extension_id,
@@ -79,10 +76,6 @@ void DispatchAgentButtonClick(BrowserWindowInterface* browser,
           tab_id = session_id.id();
         }
       }
-      agent_service.NotifyFlyoutAction(
-          extension_id,
-          {.type = AgentService::FlyoutAction::Type::kChatAboutTab,
-           .tab_id = tab_id});
       if (browser && browser->GetSessionID().is_valid()) {
         agent_service.NotifyEntryPointAction(
             extension_id,

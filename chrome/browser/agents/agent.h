@@ -198,23 +198,6 @@ struct Agent {
     bool is_standalone_task = false;
   };
 
-  // An additional item shown in the agent's flyout menu.
-  struct Shortcut {
-    Shortcut();
-    Shortcut(const Shortcut&);
-    Shortcut& operator=(const Shortcut&);
-    Shortcut(Shortcut&&);
-    Shortcut& operator=(Shortcut&&);
-    ~Shortcut();
-
-    friend bool operator==(const Shortcut&, const Shortcut&) = default;
-
-    // Identifies the shortcut among its agent's shortcuts. Chosen by the agent.
-    std::string id;
-    ui::ImageModel icon;
-    std::u16string title;
-  };
-
   // Optional toolbar/tabstrip icon badge set via
   // `chrome.agent.action.setBadge`.
   struct Badge {
@@ -299,7 +282,6 @@ struct Agent {
   // Optional partner-controlled badge set via `chrome.agent.action.setBadge()`.
   std::optional<Badge> badge;
   std::vector<Conversation> conversations;
-  std::vector<Shortcut> shortcuts;
   // Tab groups created by this agent via `chrome.tabs.group()`. Managed by
   // `AgentService` so tab-strip UI can render the agent's icon and styling.
   base::flat_set<tabs::TabCollectionHandle> tab_group_handles;

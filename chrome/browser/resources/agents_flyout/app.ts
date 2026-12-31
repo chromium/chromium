@@ -126,12 +126,8 @@ export class AgentsFlyoutAppElement extends CrLitElement {
   protected onConversationClick_(e: Event) {
     const item = this.conversations_[this.getIndex_(e)];
     assert(item);
-    const handler = browserProxyFactory.getInstance().handler;
-    if (item.isNotification) {
-      handler.clickNotification(item.extensionId, item.conversation.id);
-    } else {
-      handler.openConversation(item.extensionId, item.conversation.id);
-    }
+    browserProxyFactory.getInstance().handler.clickNotification(
+        item.extensionId, item.notification.id);
   }
 
   // Returns the index of the clicked list item, from its `data-index`.

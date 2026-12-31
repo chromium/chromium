@@ -198,12 +198,6 @@ bool AgentToolbarButtonsContainer::IsPersistentFlyoutShowingOrRecentlyDismissed(
          flyout_.WasRecentlyClosedByDeactivation(target);
 }
 
-void AgentToolbarButtonsContainer::NotifyFlyoutAction(
-    const extensions::ExtensionId& extension_id,
-    const AgentService::FlyoutAction& action) {
-  agent_service_->NotifyFlyoutAction(extension_id, action);
-}
-
 void AgentToolbarButtonsContainer::NotifyEntryPointAction(
     const extensions::ExtensionId& extension_id,
     const AgentService::EntryPointAction& action) {

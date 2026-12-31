@@ -14,8 +14,7 @@ ${this.conversations_.length ? html`
   <ul id="conversations">
     <!-- TODO(erikchen): Support keyboard navigation. -->
     ${this.conversations_.map(
-        ({extensionId, conversation: item, formattedTime, isNotification},
-         index) => html`
+        ({extensionId, notification: item, formattedTime}, index) => html`
       <li class="conversation" data-index="${index}"
           @click="${this.onConversationClick_}">
         <div class="icon-container">
@@ -23,11 +22,13 @@ ${this.conversations_.length ? html`
               srcset="${this.getAgentIconSrcSet_(extensionId)}" alt="">
           ${item.status === ConversationStatus.kOngoing ? html`
             <div class="spinner status ongoing" aria-hidden="true"></div>
-          ` : html`${item.status !== null ? html`
-            <cr-icon class="status ${this.getStatusClass_(item.status)}"
-                icon="${this.getStatusIcon_(item.status)}" aria-hidden="true">
-            </cr-icon>
-          ` : nothing}`}
+          ` : html`
+            ${item.status !== null ? html`
+              <cr-icon class="status ${this.getStatusClass_(item.status)}"
+                  icon="${this.getStatusIcon_(item.status)}" aria-hidden="true">
+              </cr-icon>
+            ` : nothing}
+          `}
         </div>
         <div class="text">
           <div class="title-row">
@@ -36,11 +37,13 @@ ${this.conversations_.length ? html`
               <span class="time">${formattedTime}</span>
             ` : nothing}
           </div>
-          ${isNotification && item.subtitle ? html`
-            <div class="label">${item.subtitle}</div>
-          ` : html`${item.status !== null ? html`
-            <div class="label">${this.getStatusLabel_(item.status)}</div>
-          ` : nothing}`}
+          ${item.body ? html`
+            <div class="label">${item.body}</div>
+          ` : html`
+            ${item.status !== null ? html`
+              <div class="label">${this.getStatusLabel_(item.status)}</div>
+            ` : nothing}
+          `}
         </div>
       </li>
     `)}

@@ -40,26 +40,18 @@ constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 class RecordingActionObserver : public AgentService::Observer {
  public:
   void OnAgentsChanged() override {}
-  void OnFlyoutAction(const extensions::ExtensionId& extension_id,
-                      const AgentService::FlyoutAction& action) override {
-    last_flyout_action_ = action;
-  }
   void OnEntryPointAction(
       const extensions::ExtensionId& extension_id,
       const AgentService::EntryPointAction& action) override {
     last_entry_point_action_ = action;
   }
 
-  const std::optional<AgentService::FlyoutAction>& last_flyout_action() const {
-    return last_flyout_action_;
-  }
   const std::optional<AgentService::EntryPointAction>& last_entry_point_action()
       const {
     return last_entry_point_action_;
   }
 
  private:
-  std::optional<AgentService::FlyoutAction> last_flyout_action_;
   std::optional<AgentService::EntryPointAction> last_entry_point_action_;
 };
 
@@ -127,9 +119,6 @@ TEST_F(AgentButtonClickHandlerTest,
   EXPECT_EQ(1, toggle_count);
   EXPECT_EQ(Agent::Status::kIdle,
             service_->GetAgent(kExtensionId)->GetStatus());
-  ASSERT_TRUE(observer_.last_flyout_action());
-  EXPECT_EQ(AgentService::FlyoutAction::Type::kNewConversation,
-            observer_.last_flyout_action()->type);
   ASSERT_TRUE(observer_.last_entry_point_action());
   EXPECT_EQ(AgentService::EntryPointAction::Type::kNewConversation,
             observer_.last_entry_point_action()->type);
@@ -145,7 +134,6 @@ TEST_F(AgentButtonClickHandlerTest, DisabledFlyoutClosesAndNotifiesClick) {
 
   EXPECT_EQ(1, close_count);
   EXPECT_EQ(0, toggle_count);
-  EXPECT_FALSE(observer_.last_flyout_action().has_value());
   ASSERT_TRUE(observer_.last_entry_point_action());
   EXPECT_EQ(AgentService::EntryPointAction::Type::kClick,
             observer_.last_entry_point_action()->type);
@@ -213,10 +201,6 @@ TEST_F(AgentButtonClickHandlerTest, ChatAboutCurrentTabForwardsActiveTabId) {
   EXPECT_EQ(0, toggle_count);
   EXPECT_EQ(Agent::Status::kIdle,
             service_->GetAgent(kExtensionId)->GetStatus());
-  ASSERT_TRUE(observer_.last_flyout_action());
-  EXPECT_EQ(AgentService::FlyoutAction::Type::kChatAboutTab,
-            observer_.last_flyout_action()->type);
-  EXPECT_EQ(expected_tab_id.id(), observer_.last_flyout_action()->tab_id);
   ASSERT_TRUE(observer_.last_entry_point_action());
   EXPECT_EQ(AgentService::EntryPointAction::Type::kChatAboutTab,
             observer_.last_entry_point_action()->type);

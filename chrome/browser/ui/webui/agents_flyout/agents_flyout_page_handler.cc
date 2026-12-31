@@ -18,23 +18,6 @@
 
 namespace {
 
-agents_flyout::mojom::ConversationStatus ToMojo(
-    agents::Agent::Conversation::Status status) {
-  using Status = agents::Agent::Conversation::Status;
-  using MojoStatus = agents_flyout::mojom::ConversationStatus;
-  switch (status) {
-    case Status::kOngoing:
-      return MojoStatus::kOngoing;
-    case Status::kNeedsHumanInput:
-      return MojoStatus::kNeedsHumanInput;
-    case Status::kFinished:
-      return MojoStatus::kFinished;
-    case Status::kFailed:
-      return MojoStatus::kFailed;
-  }
-  NOTREACHED();
-}
-
 std::optional<agents_flyout::mojom::ConversationStatus>
 ToMojoNotificationStatus(
     std::optional<agents::AgentNotificationIndicatorType> type) {
@@ -61,24 +44,6 @@ agents_flyout::mojom::AgentPtr ToMojo(
     const agents::AgentNotificationManager* notification_manager) {
   auto mojo_agent = agents_flyout::mojom::Agent::New();
   mojo_agent->extension_id = agent.extension_id;
-  for (const agents::Agent::Conversation& conversation : agent.conversations) {
-    if (conversation.is_standalone_task) {
-      continue;
-    }
-    mojo_agent->conversations.push_back(agents_flyout::mojom::Conversation::New(
-        conversation.id,
-        conversation.last_activity_time.is_null() ||
-                conversation.last_activity_time.is_inf()
-            ? std::nullopt
-            : std::make_optional(conversation.last_activity_time),
-        base::UTF16ToUTF8(conversation.title),
-        base::UTF16ToUTF8(conversation.subtitle), ToMojo(conversation.status),
-        conversation.unseen));
-  }
-  for (const agents::Agent::Shortcut& shortcut : agent.shortcuts) {
-    mojo_agent->shortcuts.push_back(agents_flyout::mojom::Shortcut::New(
-        shortcut.id, base::UTF16ToUTF8(shortcut.title)));
-  }
   if (notification_manager) {
     for (const agents::AgentDeliveredNotification& notification :
          notification_manager->GetDelivered(agent.extension_id)) {
@@ -114,17 +79,19 @@ AgentsFlyoutPageHandler::AgentsFlyoutPageHandler(
     mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver,
     Profile& profile,
     base::RepeatingClosure show_ui_callback,
-    base::RepeatingClosure close_ui_callback,
-    base::RepeatingCallback<std::optional<int>()> get_active_tab_id_callback)
+    base::RepeatingClosure close_ui_callback)
     : page_(std::move(page)),
       receiver_(this, std::move(receiver)),
       profile_(profile),
       show_ui_callback_(std::move(show_ui_callback)),
-      close_ui_callback_(std::move(close_ui_callback)),
-      get_active_tab_id_callback_(std::move(get_active_tab_id_callback)) {
+      close_ui_callback_(std::move(close_ui_callback)) {
   if (agents::AgentService* agent_service =
           agents::AgentServiceFactory::GetForProfile(&profile_.get())) {
     agent_service_observation_.Observe(agent_service);
+    if (agents::AgentNotificationManager* notification_manager =
+            agent_service->GetNotificationManager()) {
+      notification_manager_observation_.Observe(notification_manager);
+    }
   }
 }
 
@@ -136,36 +103,6 @@ void AgentsFlyoutPageHandler::GetAgents(GetAgentsCallback callback) {
 
 void AgentsFlyoutPageHandler::ShowUI() {
   show_ui_callback_.Run();
-}
-
-void AgentsFlyoutPageHandler::NewConversation(const std::string& extension_id) {
-  NotifyFlyoutActionAndClose(
-      extension_id,
-      {.type = agents::AgentService::FlyoutAction::Type::kNewConversation});
-}
-
-void AgentsFlyoutPageHandler::ChatAboutTab(const std::string& extension_id) {
-  NotifyFlyoutActionAndClose(
-      extension_id,
-      {.type = agents::AgentService::FlyoutAction::Type::kChatAboutTab,
-       .tab_id = get_active_tab_id_callback_.Run()});
-}
-
-void AgentsFlyoutPageHandler::OpenConversation(
-    const std::string& extension_id,
-    const std::string& conversation_id) {
-  NotifyFlyoutActionAndClose(
-      extension_id,
-      {.type = agents::AgentService::FlyoutAction::Type::kOpenConversation,
-       .id = conversation_id});
-}
-
-void AgentsFlyoutPageHandler::OpenShortcut(const std::string& extension_id,
-                                           const std::string& shortcut_id) {
-  NotifyFlyoutActionAndClose(
-      extension_id,
-      {.type = agents::AgentService::FlyoutAction::Type::kOpenShortcut,
-       .id = shortcut_id});
 }
 
 void AgentsFlyoutPageHandler::ClickNotification(
@@ -185,13 +122,7 @@ void AgentsFlyoutPageHandler::OnAgentsChanged() {
   page_->OnAgentsChanged(GetMojoAgents(profile_.get()));
 }
 
-void AgentsFlyoutPageHandler::NotifyFlyoutActionAndClose(
-    const std::string& extension_id,
-    agents::AgentService::FlyoutAction action) {
-  // AgentService ignores unknown agents and IDs.
-  if (agents::AgentService* agent_service =
-          agents::AgentServiceFactory::GetForProfile(&profile_.get())) {
-    agent_service->NotifyFlyoutAction(extension_id, action);
-  }
-  close_ui_callback_.Run();
+void AgentsFlyoutPageHandler::OnNotificationsChanged(
+    const extensions::ExtensionId& extension_id) {
+  page_->OnAgentsChanged(GetMojoAgents(profile_.get()));
 }

@@ -101,11 +101,6 @@ class AgentToolbarButtonsContainer : public views::View,
 
   AgentService& agent_service() { return *agent_service_; }
 
-  // Forwards a flyout action (such as starting a new conversation or chatting
-  // about the active tab) to the agent's extension.
-  void NotifyFlyoutAction(const extensions::ExtensionId& extension_id,
-                          const AgentService::FlyoutAction& action);
-
   // Forwards an entry-point action on the agent's toolbar/tabstrip icon to
   // `chrome.agent.action.onEntryPointAction`.
   void NotifyEntryPointAction(const extensions::ExtensionId& extension_id,

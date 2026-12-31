@@ -573,11 +573,6 @@ TEST_F(AgentToolbarButtonsContainerTest, SpacesButtons) {
 class TestActionObserver : public AgentService::Observer {
  public:
   void OnAgentsChanged() override {}
-  void OnFlyoutAction(const extensions::ExtensionId& extension_id,
-                      const AgentService::FlyoutAction& action) override {
-    last_extension_id_ = extension_id;
-    last_action_ = action;
-  }
   void OnEntryPointAction(
       const extensions::ExtensionId& extension_id,
       const AgentService::EntryPointAction& action) override {
@@ -585,12 +580,6 @@ class TestActionObserver : public AgentService::Observer {
     last_entry_point_action_ = action;
   }
 
-  const extensions::ExtensionId& last_extension_id() const {
-    return last_extension_id_;
-  }
-  const std::optional<AgentService::FlyoutAction>& last_action() const {
-    return last_action_;
-  }
   const extensions::ExtensionId& last_entry_point_extension_id() const {
     return last_entry_point_extension_id_;
   }
@@ -600,8 +589,6 @@ class TestActionObserver : public AgentService::Observer {
   }
 
  private:
-  extensions::ExtensionId last_extension_id_;
-  std::optional<AgentService::FlyoutAction> last_action_;
   extensions::ExtensionId last_entry_point_extension_id_;
   std::optional<AgentService::EntryPointAction> last_entry_point_action_;
 };
@@ -620,10 +607,6 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesNewFullScreenChat) {
       .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                   gfx::Point(), ui::EventTimeForNow(), 0, 0));
   EXPECT_FALSE(container->flyout_for_testing().IsShowing());
-  EXPECT_EQ(kExtensionIdA, observer.last_extension_id());
-  ASSERT_TRUE(observer.last_action().has_value());
-  EXPECT_EQ(AgentService::FlyoutAction::Type::kNewConversation,
-            observer.last_action()->type);
   EXPECT_EQ(kExtensionIdA, observer.last_entry_point_extension_id());
   ASSERT_TRUE(observer.last_entry_point_action().has_value());
   EXPECT_EQ(AgentService::EntryPointAction::Type::kNewConversation,
@@ -662,11 +645,6 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesChatAboutCurrentTab) {
       .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                   gfx::Point(), ui::EventTimeForNow(), 0, 0));
   EXPECT_FALSE(container->flyout_for_testing().IsShowing());
-  EXPECT_EQ(kExtensionIdA, observer.last_extension_id());
-  ASSERT_TRUE(observer.last_action().has_value());
-  EXPECT_EQ(AgentService::FlyoutAction::Type::kChatAboutTab,
-            observer.last_action()->type);
-  EXPECT_EQ(expected_tab_id.id(), observer.last_action()->tab_id);
   EXPECT_EQ(kExtensionIdA, observer.last_entry_point_extension_id());
   ASSERT_TRUE(observer.last_entry_point_action().has_value());
   EXPECT_EQ(AgentService::EntryPointAction::Type::kChatAboutTab,
@@ -801,7 +779,7 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickClosesSidePanelWhenActive) {
   views::test::ButtonTestApi(GetButton(container, 0))
       .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                   gfx::Point(), ui::EventTimeForNow(), 0, 0));
-  EXPECT_FALSE(observer.last_action().has_value());
+  EXPECT_FALSE(observer.last_entry_point_action().has_value());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
