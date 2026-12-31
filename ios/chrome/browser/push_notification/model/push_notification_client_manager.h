@@ -67,11 +67,10 @@ class PushNotificationClientManager {
 
   // Actionable Notifications are push notifications that provide the user
   // with predetermined actions that the user can select to manipulate the
-  // application without ever entering the application. This function register
-  // each PushNotificationClient's Actionable Notifications. To ensure that the
-  // notifications are properly registered, this function must invoked
-  // during application startup.
-  void RegisterActionableNotifications();
+  // application without ever entering the application. Returns the actionable
+  // `UNNotificationCategory` objects for every client owned by this manager
+  // without registering them with iOS.
+  NSSet<UNNotificationCategory*>* GetActionableNotificationCategories() const;
 
   // Returns the client that can handle events related to the given
   // `notification`.

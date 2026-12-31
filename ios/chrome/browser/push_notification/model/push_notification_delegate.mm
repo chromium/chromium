@@ -661,18 +661,14 @@ bool IsSceneReady(SceneState* scene_state) {
 
   // Gracefully handle the case where a clientManager couldn't be retrieved
   // (e.g., if the Profile is `nullptr` or its service isn't available).
-  if (clientManager) {
-    // Registers Chrome's PushNotificationClients' Actionable Notifications
-    // with iOS.
-    clientManager->RegisterActionableNotifications();
-  } else {
+  if (!clientManager) {
     RecordClientManagerAccessFailure(
         PushNotificationClientManagerFailurePoint::kDidRegisterWithAPNS);
   }
 
   // Registers Chrome's PushNotificationClients' Actionable Notifications with
   // iOS.
-  self.appWideClientManager->RegisterActionableNotifications();
+  [self registerActionableNotificationsWithProfileClientManager:clientManager];
 
   PushNotificationConfiguration* config =
       [[PushNotificationConfiguration alloc] init];
@@ -842,6 +838,30 @@ bool IsSceneReady(SceneState* scene_state) {
 }
 
 #pragma mark - Private
+
+// Registers the Actionable Notification categories of `profileClientManager`
+// and of the app-wide client manager with iOS.
+// `-[UNUserNotificationCenter setNotificationCategories:]` replaces the app's
+// entire category set rather than merging into it, so the categories of both
+// managers must be combined and registered in a single call. If
+// `profileClientManager` is null (e.g. cold start before a profile has loaded),
+// skips registration so persisted per-profile categories (including
+// `UNNotificationCategoryOptionCustomDismissAction`) are not cleared.
+- (void)registerActionableNotificationsWithProfileClientManager:
+    (const PushNotificationClientManager*)profileClientManager {
+  if (!profileClientManager) {
+    return;
+  }
+
+  NSMutableSet<UNNotificationCategory*>* categories =
+      [[NSMutableSet alloc] init];
+  [categories
+      unionSet:profileClientManager->GetActionableNotificationCategories()];
+  [categories unionSet:self.appWideClientManager
+                           ->GetActionableNotificationCategories()];
+
+  [PushNotificationUtil registerActionableNotifications:categories];
+}
 
 // Handles a notification that is about to be presented.
 - (void)handleWillPresentNotification:(UNNotification*)notification

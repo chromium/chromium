@@ -123,19 +123,20 @@ PushNotificationClientManager::HandleNotificationReception(
   return UIBackgroundFetchResultNoData;
 }
 
-void PushNotificationClientManager::RegisterActionableNotifications() {
-  NSMutableSet* categorySet = [[NSMutableSet alloc] init];
+NSSet<UNNotificationCategory*>*
+PushNotificationClientManager::GetActionableNotificationCategories() const {
+  NSMutableSet<UNNotificationCategory*>* category_set =
+      [[NSMutableSet alloc] init];
 
-  for (auto& client : clients_) {
+  for (const auto& client : clients_) {
     NSArray<UNNotificationCategory*>* client_categories =
         client.second->RegisterActionableNotifications();
-
-    for (id category in client_categories) {
-      [categorySet addObject:category];
+    if (client_categories) {
+      [category_set addObjectsFromArray:client_categories];
     }
   }
 
-  [PushNotificationUtil registerActionableNotifications:categorySet];
+  return category_set;
 }
 
 std::vector<PushNotificationClientId>

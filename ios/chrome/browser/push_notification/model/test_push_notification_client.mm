@@ -30,8 +30,7 @@ TestPushNotificationClient::HandleNotificationReception(
 
 NSArray<UNNotificationCategory*>*
 TestPushNotificationClient::RegisterActionableNotifications() {
-  // Add actional notifications as new notification types are added.
-  return @[];
+  return actionable_notification_categories_;
 }
 
 bool TestPushNotificationClient::HasNotificationReceivedInteraction() {
@@ -54,4 +53,9 @@ bool TestPushNotificationClient::IsBrowserReady() {
 void TestPushNotificationClient::SetCanHandleNotification(
     bool can_handle_notification) {
   can_handle_notification_ = can_handle_notification;
+}
+
+void TestPushNotificationClient::SetActionableNotificationCategories(
+    NSArray<UNNotificationCategory*>* categories) {
+  actionable_notification_categories_ = categories;
 }

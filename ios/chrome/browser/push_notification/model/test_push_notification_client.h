@@ -29,11 +29,15 @@ class TestPushNotificationClient : public PushNotificationClient {
   void OnSceneActiveForegroundBrowserReady() override;
   bool IsBrowserReady();
   void SetCanHandleNotification(bool can_handle_notification);
+  // Sets the categories returned by `RegisterActionableNotifications()`.
+  void SetActionableNotificationCategories(
+      NSArray<UNNotificationCategory*>* categories);
 
  private:
   std::optional<UIBackgroundFetchResult> fetch_result_ = std::nullopt;
   bool has_notification_received_interaction_ = false;
   bool is_browser_ready_ = false;
   bool can_handle_notification_ = false;
+  NSArray<UNNotificationCategory*>* actionable_notification_categories_ = @[];
 };
 #endif  // IOS_CHROME_BROWSER_PUSH_NOTIFICATION_MODEL_TEST_PUSH_NOTIFICATION_CLIENT_H_

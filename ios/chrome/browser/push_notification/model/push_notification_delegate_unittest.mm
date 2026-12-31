@@ -14,6 +14,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/scoped_run_loop_timeout.h"
+#import "base/values.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/change_profile_commands.h"
@@ -26,9 +27,11 @@
 #import "ios/chrome/browser/push_notification/model/push_notification_client_manager.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_profile_service.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_profile_service_factory.h"
+#import "ios/chrome/browser/push_notification/model/push_notification_service.h"
 #import "ios/chrome/browser/push_notification/model/test_push_notification_client.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
@@ -43,6 +46,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/testing/scoped_block_swizzler.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -272,6 +276,21 @@ class PushNotificationDelegateTest : public PlatformTest {
                      forSelector:
                          @selector(
                              showNotificationsSettingsAndHighlightClient:)];
+  }
+
+  // Marks `profile_` as signed in with cached notification permissions so
+  // `-applicationDidRegisterWithAPNS:profile:` does not return early.
+  void SignInProfileForAPNSRegistration() {
+    profile_manager_.GetProfileAttributesStorage()
+        ->UpdateAttributesForProfileWithName(
+            profile_->GetProfileName(),
+            base::BindOnce([](ProfileAttributesIOS& attr) {
+              attr.SetAuthenticationInfo(GaiaId("12345"), "test@example.com");
+              // `ProfileAttributesIOS` drops empty dicts, so populate one
+              // entry to keep the cached permissions map non-empty.
+              attr.SetNotificationPermissions(
+                  base::DictValue().Set(kCommerceNotificationKey, true));
+            }));
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -728,4 +747,116 @@ TEST_F(PushNotificationDelegateTest,
 
   [fake_handler shutdown];
   [mock_delegate stopMocking];
+}
+
+// Tests that the Actionable Notification categories of the per-profile and
+// app-wide client managers are registered with iOS together in a single
+// `setNotificationCategories:` call.
+TEST_F(PushNotificationDelegateTest,
+       RegistersProfileAndAppWideCategoriesInSingleCall) {
+  SignInProfileForAPNSRegistration();
+
+  // Use a synthetic ID past `kMaxValue` so the test clients never collide with
+  // any production `PushNotificationClientId`.
+  constexpr PushNotificationClientId kTestClientId =
+      static_cast<PushNotificationClientId>(
+          static_cast<int>(PushNotificationClientId::kMaxValue) + 1);
+
+  PushNotificationClientManager* profile_client_manager =
+      PushNotificationProfileServiceFactory::GetForProfile(profile_)
+          ->GetPushNotificationClientManager();
+  ASSERT_TRUE(profile_client_manager);
+  PushNotificationClientManager* app_wide_client_manager =
+      GetApplicationContext()
+          ->GetPushNotificationService()
+          ->GetPushNotificationClientManager();
+  ASSERT_TRUE(app_wide_client_manager);
+
+  auto profile_client = std::make_unique<TestPushNotificationClient>(
+      static_cast<size_t>(kTestClientId));
+  profile_client->SetActionableNotificationCategories(@[
+    [UNNotificationCategory
+        categoryWithIdentifier:@"ProfileCategory"
+                       actions:@[]
+             intentIdentifiers:@[]
+                       options:UNNotificationCategoryOptionCustomDismissAction]
+  ]);
+  profile_client_manager->AddPushNotificationClient(std::move(profile_client));
+
+  auto app_wide_client = std::make_unique<TestPushNotificationClient>(
+      static_cast<size_t>(kTestClientId));
+  app_wide_client->SetActionableNotificationCategories(
+      @[ [UNNotificationCategory
+          categoryWithIdentifier:@"AppWideCategory"
+                         actions:@[]
+               intentIdentifiers:@[]
+                         options:UNNotificationCategoryOptionNone] ]);
+  app_wide_client_manager->AddPushNotificationClient(
+      std::move(app_wide_client));
+  // The app-wide client manager outlives this test, so remove the test client
+  // even if an assertion fails early.
+  base::ScopedClosureRunner cleanup_app_wide_client(base::BindOnce(
+      [](PushNotificationClientManager* manager,
+         PushNotificationClientId client_id) {
+        manager->RemovePushNotificationClient(client_id);
+      },
+      app_wide_client_manager, kTestClientId));
+
+  // The registered set must contain every category of both managers,
+  // including the production clients' categories, and preserve options such as
+  // `UNNotificationCategoryOptionCustomDismissAction`.
+  NSMutableSet<NSString*>* expected_identifiers = [NSMutableSet set];
+  for (UNNotificationCategory* category in profile_client_manager
+           ->GetActionableNotificationCategories()) {
+    [expected_identifiers addObject:category.identifier];
+  }
+  for (UNNotificationCategory* category in app_wide_client_manager
+           ->GetActionableNotificationCategories()) {
+    [expected_identifiers addObject:category.identifier];
+  }
+  EXPECT_TRUE([expected_identifiers containsObject:@"ProfileCategory"]);
+  EXPECT_TRUE([expected_identifiers containsObject:@"AppWideCategory"]);
+  NSSet<NSString*>* expected = [expected_identifiers copy];
+
+  id check_categories =
+      [OCMArg checkWithBlock:^BOOL(NSSet<UNNotificationCategory*>* categories) {
+        NSMutableSet<NSString*>* registered_identifiers = [NSMutableSet set];
+        UNNotificationCategory* registered_profile_category = nil;
+        for (UNNotificationCategory* category in categories) {
+          [registered_identifiers addObject:category.identifier];
+          if ([category.identifier isEqualToString:@"ProfileCategory"]) {
+            registered_profile_category = category;
+          }
+        }
+        EXPECT_NSEQ(expected, registered_identifiers);
+        EXPECT_NE(nil, registered_profile_category);
+        EXPECT_TRUE(registered_profile_category.options &
+                    UNNotificationCategoryOptionCustomDismissAction);
+        return YES;
+      }];
+  OCMExpect(
+      [user_notification_center_ setNotificationCategories:check_categories]);
+  // Reject any second call so a duplicate registration cannot wipe the first.
+  OCMReject([user_notification_center_ setNotificationCategories:OCMOCK_ANY]);
+
+  [delegate_ applicationDidRegisterWithAPNS:[NSData data] profile:profile_];
+
+  EXPECT_OCMOCK_VERIFY((id)user_notification_center_);
+}
+
+// Tests that category registration is skipped when `profile` is null (e.g. cold
+// start before a profile has loaded), so persisted per-profile categories are
+// not wiped out with an incomplete set.
+TEST_F(PushNotificationDelegateTest,
+       SkipsCategoryRegistrationWhenProfileIsNull) {
+  SignInProfileForAPNSRegistration();
+  base::HistogramTester histogram_tester;
+  OCMReject([user_notification_center_ setNotificationCategories:OCMOCK_ANY]);
+
+  [delegate_ applicationDidRegisterWithAPNS:[NSData data] profile:nullptr];
+
+  histogram_tester.ExpectBucketCount(
+      kClientManagerAccessFailureHistogram,
+      PushNotificationClientManagerFailurePoint::kDidRegisterWithAPNS, 1);
+  EXPECT_OCMOCK_VERIFY((id)user_notification_center_);
 }

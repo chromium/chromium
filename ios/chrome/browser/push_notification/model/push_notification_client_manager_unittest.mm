@@ -10,6 +10,8 @@
 #import "ios/chrome/browser/push_notification/model/push_notification_client.h"
 #import "ios/chrome/browser/push_notification/model/test_push_notification_client.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/testing/scoped_block_swizzler.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -116,4 +118,42 @@ TEST_F(PushNotificationClientManagerTest, GetClientForNotification) {
 
   EXPECT_EQ(manager_->GetClientForNotification(mock_notification),
             GetClient(manager_, 1));
+}
+
+// Tests that GetActionableNotificationCategories() returns the union of every
+// client's categories without registering them with iOS.
+TEST_F(PushNotificationClientManagerTest, GetActionableNotificationCategories) {
+  id mock_center = OCMClassMock([UNUserNotificationCenter class]);
+  UNUserNotificationCenter* (^swizzle_block)() = ^UNUserNotificationCenter*() {
+    return mock_center;
+  };
+  ScopedBlockSwizzler swizzler([UNUserNotificationCenter class],
+                               @selector(currentNotificationCenter),
+                               swizzle_block);
+  OCMReject([mock_center setNotificationCategories:OCMOCK_ANY]);
+
+  GenerateClients(manager_, 3);
+  UNNotificationCategory* category_a = [UNNotificationCategory
+      categoryWithIdentifier:@"A"
+                     actions:@[]
+           intentIdentifiers:@[]
+                     options:UNNotificationCategoryOptionNone];
+  UNNotificationCategory* category_b = [UNNotificationCategory
+      categoryWithIdentifier:@"B"
+                     actions:@[]
+           intentIdentifiers:@[]
+                     options:UNNotificationCategoryOptionNone];
+  GetClient(manager_, 0)->SetActionableNotificationCategories(@[ category_a ]);
+  // Exercise a client returning nil (e.g.
+  // CrossPlatformPromosNotificationClient).
+  GetClient(manager_, 1)->SetActionableNotificationCategories(nil);
+  GetClient(manager_, 2)->SetActionableNotificationCategories(@[ category_b ]);
+
+  NSSet<UNNotificationCategory*>* categories =
+      manager_->GetActionableNotificationCategories();
+
+  NSSet<UNNotificationCategory*>* expected =
+      [NSSet setWithObjects:category_a, category_b, nil];
+  EXPECT_NSEQ(expected, categories);
+  EXPECT_OCMOCK_VERIFY(mock_center);
 }
