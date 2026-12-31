@@ -362,8 +362,7 @@ void StandaloneTrustedVaultBackend::FetchKeys(
                      /*status_for_uma=*/std::nullopt);
     return;
   }
-  if (!primary_account_.has_value() ||
-      primary_account_->gaia != account_info.gaia) {
+  if (!IsPrimaryAccount(account_info.gaia)) {
     // Keys download attempt is not possible because there is no primary
     // account.
     FulfillFetchKeys(account_info.gaia, security_domain, std::move(callback),
@@ -463,8 +462,7 @@ void StandaloneTrustedVaultBackend::StoreKeysInternal(
     storage_->SetVaultKeys(gaia_id, security_domain, keys, last_key_version);
     storage_->SetKeysMarkedAsStaleByConsumer(gaia_id, security_domain, false);
   });
-  if (primary_account_.has_value() && primary_account_->gaia == gaia_id &&
-      reset_domain_state) {
+  if (IsPrimaryAccount(gaia_id) && reset_domain_state) {
     CancelOngoingRegistrations(security_domain);
     ResetDomainStateHandler(security_domain);
   }
@@ -758,8 +756,7 @@ void StandaloneTrustedVaultBackend::CanEnroll(
     std::move(cb).Run(false);
     return;
   }
-  if (!primary_account_.has_value() ||
-      primary_account_->gaia != account_info.gaia) {
+  if (!IsPrimaryAccount(account_info.gaia)) {
     RecordTrustedVaultCanEnrollOutcome(
         security_domain, TrustedVaultCanEnrollOutcomeForUMA::kNoPrimaryAccount);
     std::move(cb).Run(false);
@@ -807,8 +804,7 @@ void StandaloneTrustedVaultBackend::Enroll(const CoreAccountInfo& account_info,
     std::move(cb).Run(std::vector<uint8_t>(), -1);
     return;
   }
-  if (!primary_account_.has_value() ||
-      primary_account_->gaia != account_info.gaia) {
+  if (!IsPrimaryAccount(account_info.gaia)) {
     RecordTrustedVaultEnrollOutcome(
         security_domain, TrustedVaultEnrollOutcomeForUMA::kNoPrimaryAccount);
     std::move(cb).Run(std::vector<uint8_t>(), -1);
@@ -874,8 +870,7 @@ void StandaloneTrustedVaultBackend::ClearLocalDataForAccount(
   // resetting the primary account, this is not the case for ChromeOS and Butter
   // mode. Trigger recovery factor registration immediately for the primary
   // account as it can succeed in these cases.
-  if (primary_account_.has_value() &&
-      primary_account_->gaia == account_info.gaia) {
+  if (IsPrimaryAccount(account_info.gaia)) {
     if (base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset)) {
       CancelOngoingRegistrations(security_domain);
       ResetDomainStateHandler(security_domain);
@@ -888,8 +883,7 @@ void StandaloneTrustedVaultBackend::ClearLocalDataForAccount(
 TrustedVaultGpmPinClient::GetCachedPinStateResult
 StandaloneTrustedVaultBackend::GetCachedGpmPinState(
     const CoreAccountInfo& account_info) const {
-  if (account_info.gaia.empty() || !primary_account_.has_value() ||
-      primary_account_->gaia != account_info.gaia) {
+  if (account_info.gaia.empty() || !IsPrimaryAccount(account_info.gaia)) {
     return base::unexpected(
         TrustedVaultGpmPinClient::CachedPinStateError::kNotPrimaryAccount);
   }
@@ -906,6 +900,11 @@ StandaloneTrustedVaultBackend::GetCachedGpmPinState(
         }
         NOTREACHED();
       });
+}
+
+bool StandaloneTrustedVaultBackend::IsPrimaryAccount(
+    const GaiaId& gaia_id) const {
+  return primary_account_.has_value() && primary_account_->gaia == gaia_id;
 }
 
 void StandaloneTrustedVaultBackend::CancelOngoingRegistrations(

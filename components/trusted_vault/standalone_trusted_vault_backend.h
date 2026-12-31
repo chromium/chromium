@@ -284,6 +284,10 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
       const std::vector<std::vector<uint8_t>>& new_keys,
       int new_last_key_version) const;
 
+  // Returns true if `primary_account_` is set and its Gaia ID matches
+  // `gaia_id`.
+  bool IsPrimaryAccount(const GaiaId& gaia_id) const;
+
   // Cancels any ongoing registration attempts for `security_domain` across all
   // local recovery factors for the current primary account.
   void CancelOngoingRegistrations(SecurityDomainId security_domain);
