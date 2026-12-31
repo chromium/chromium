@@ -2320,7 +2320,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/google/flatbuffers.git' + '@' + '0eece1ac88cc05b524632552654a9c007227f90b',
 
   'src/third_party/fontconfig/src': {
-      'url': Var('chromium_git') + '/external/fontconfig.git' + '@' + '2be020f4742399522b8a4cb8e8146dd1d6fe7656',
+      'url': Var('chromium_git') + '/external/fontconfig.git' + '@' + '9d6f717ab78ead65c70ffd8b8e170e88d1db3d0d',
       'condition': 'checkout_linux',
   },
 

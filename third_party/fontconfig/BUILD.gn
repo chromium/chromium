@@ -46,6 +46,7 @@ if (use_bundled_fontconfig) {
     crate_root = "src/fc-fontations/mod.rs"
     sources = [
       "src/fc-fontations/attributes.rs",
+      "src/fc-fontations/bdf.rs",
       "src/fc-fontations/bitmap.rs",
       "src/fc-fontations/capabilities.rs",
       "src/fc-fontations/charset.rs",
@@ -57,9 +58,11 @@ if (use_bundled_fontconfig) {
       "src/fc-fontations/names.rs",
       "src/fc-fontations/pattern_bindings/fc_wrapper.rs",
       "src/fc-fontations/pattern_bindings/mod.rs",
+      "src/fc-fontations/pcf.rs",
       "src/fc-fontations/postscript.rs",
       "src/fc-fontations/style_consts.rs",
       "src/fc-fontations/type1.rs",
+      "src/fc-fontations/winfnt.rs",
       "src/fc-fontations/woff.rs",
       "src/fc-fontations/zapf.rs",
     ]
