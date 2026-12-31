@@ -14,6 +14,8 @@ source_set("remote_actor") {
     "remote_actor_desktop_utils.h",
     "remote_actor_manual_auth_flow.cc",
     "remote_actor_manual_auth_flow.h",
+    "remote_actor_rate_limiter.cc",
+    "remote_actor_rate_limiter.h",
     "remote_actor_sharing_flow.cc",
     "remote_actor_sharing_flow.h",
   ]
@@ -60,6 +62,7 @@ source_set("unit_tests") {
   sources = [
     "remote_actor_credential_sharing_impl_unittest.cc",
     "remote_actor_credential_sharing_service_factory_unittest.cc",
+    "remote_actor_rate_limiter_unittest.cc",
   ]
   deps = [
     ":remote_actor",

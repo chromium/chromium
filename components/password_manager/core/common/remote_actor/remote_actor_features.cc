@@ -7,6 +7,8 @@
 #include <string>
 
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 
 namespace password_manager::features {
@@ -59,6 +61,28 @@ BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
 // clamped to `kFailed` and callbacks receive only the single boolean argument.
 BASE_FEATURE(kRemoteActorCredentialSharingErrorDetails,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Kill switch for per-actor browser-side rate limiting on Desktop
+// `chrome.requestAgentAuthentication()` and
+// `chrome.requestAgentManualAuthentication()` requests. Enabled by default.
+BASE_FEATURE(kRemoteActorCredentialSharingRateLimiting,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Maximum number of requests allowed per remote actor per API within
+// `kRemoteActorCredentialSharingRateLimitWindow`. Non-positive values disable
+// rate limiting.
+BASE_FEATURE_PARAM(int,
+                   kRemoteActorCredentialSharingRateLimitMaxRequests,
+                   &kRemoteActorCredentialSharingRateLimiting,
+                   2);
+
+// Sliding window duration for `kRemoteActorCredentialSharingRateLimiting`.
+// Non-positive durations disable rate limiting.
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kRemoteActorCredentialSharingRateLimitWindow,
+                   &kRemoteActorCredentialSharingRateLimiting,
+                   base::Minutes(1));
+
 // Kill switch for isolating enabled hardcoded remote actor origins (and their
 // non-OAC host subtrees, per `AddFutureIsolatedOrigins()`) in dedicated
 // processes on Desktop so they cannot share a renderer process with other
@@ -184,6 +208,15 @@ bool RemoteActorCredentialSharingErrorDetailsEnabled() {
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   return base::FeatureList::IsEnabled(
       kRemoteActorCredentialSharingErrorDetails);
+#else
+  return false;
+#endif
+}
+
+bool RemoteActorCredentialSharingRateLimitingEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return base::FeatureList::IsEnabled(
+      kRemoteActorCredentialSharingRateLimiting);
 #else
   return false;
 #endif

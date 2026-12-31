@@ -9,6 +9,7 @@
 
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 
 namespace password_manager::features {
@@ -22,6 +23,11 @@ BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation);
 #if !BUILDFLAG(IS_IOS)
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingErrorDetails);
+BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingRateLimiting);
+BASE_DECLARE_FEATURE_PARAM(int,
+                           kRemoteActorCredentialSharingRateLimitMaxRequests);
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
+                           kRemoteActorCredentialSharingRateLimitWindow);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingOriginIsolation);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSearchIframe);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSkipReauthAlreadyConsented);
@@ -78,6 +84,12 @@ bool RemoteActorCredentialSharingRequireUserActivationEnabled();
 // outcomes and passes a `{status, reason?}` second callback argument on Desktop
 // (`kRemoteActorCredentialSharingErrorDetails`, disabled by default).
 bool RemoteActorCredentialSharingErrorDetailsEnabled();
+
+// Kill switch controlling whether Desktop `chrome.requestAgentAuthentication()`
+// and `chrome.requestAgentManualAuthentication()` requests are rate limited per
+// remote actor (`kRemoteActorCredentialSharingRateLimiting`, enabled by
+// default). Always returns false on Android and iOS.
+bool RemoteActorCredentialSharingRateLimitingEnabled();
 
 // Returns whether hardcoded remote actor origins should be isolated in
 // dedicated processes on Desktop
