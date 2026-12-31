@@ -136,8 +136,8 @@ IN_PROC_BROWSER_TEST_F(NewTabPageTest, DoodleShareDialog) {
   RunTest("new_tab_page/doodle_share_dialog_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(NewTabPageTest, Footer) {
-  RunTest("new_tab_page/footer_test.js", "mocha.run()");
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, ManagementNotice) {
+  RunTest("new_tab_page/management_notice_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(NewTabPageTest, BackgroundManager) {

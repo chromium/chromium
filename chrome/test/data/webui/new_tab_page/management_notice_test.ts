@@ -4,8 +4,8 @@
 
 import 'chrome://new-tab-page/lazy_load.js';
 
-import type {FooterElement, NewTabFooterDocumentRemote} from 'chrome://new-tab-page/lazy_load.js';
-import {FooterClickElement, FooterVariant, NewTabFooterHandlerRemote, newTabFooterProxyFactory} from 'chrome://new-tab-page/lazy_load.js';
+import type {ManagementNoticeElement, NewTabFooterDocumentRemote} from 'chrome://new-tab-page/lazy_load.js';
+import {FooterClickElement, ManagementNoticeVariant, NewTabFooterHandlerRemote, newTabFooterProxyFactory} from 'chrome://new-tab-page/lazy_load.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -36,8 +36,8 @@ const ATTRIBUTION_URL = 'https://example.com/';
 const ATTRIBUTION_LINE_1 = 'Photo by Artist';
 const ATTRIBUTION_LINE_2 = 'Nature Collection';
 
-suite('NewTabPageFooterTest', () => {
-  let footer: FooterElement;
+suite('NewTabPageManagementNoticeTest', () => {
+  let noticeElement: ManagementNoticeElement;
   let handler: TestMock<NewTabFooterHandlerRemote>;
   let callbackRouterRemote: NewTabFooterDocumentRemote;
   let metrics: MetricsTracker;
@@ -52,8 +52,8 @@ suite('NewTabPageFooterTest', () => {
     });
     metrics = fakeMetricsPrivate();
 
-    footer = document.createElement('ntp-footer');
-    document.body.appendChild(footer);
+    noticeElement = document.createElement('ntp-management-notice');
+    document.body.appendChild(noticeElement);
     await microtasksFinished();
   });
 
@@ -65,16 +65,16 @@ suite('NewTabPageFooterTest', () => {
   }
 
   async function setBackgroundAttribution(line1: string, line2 = '', url = '') {
-    footer.backgroundAttribution1 = line1;
-    footer.backgroundAttribution2 = line2;
-    footer.backgroundAttributionUrl = url;
+    noticeElement.backgroundAttribution1 = line1;
+    noticeElement.backgroundAttribution2 = line2;
+    noticeElement.backgroundAttributionUrl = url;
     await microtasksFinished();
   }
 
   test('requests initial state and hides container without notice', () => {
     assertEquals(1, handler.getCallCount('updateManagementNotice'));
     assertEquals(0, handler.getCallCount('updateBackgroundAttribution'));
-    assertFalse(!!footer.shadowRoot.querySelector('#container'));
+    assertFalse(!!noticeElement.shadowRoot.querySelector('#container'));
   });
 
   test(
@@ -82,31 +82,32 @@ suite('NewTabPageFooterTest', () => {
       async () => {
         await setBackgroundAttribution(
             ATTRIBUTION_LINE_1, ATTRIBUTION_LINE_2, ATTRIBUTION_URL);
-        assertFalse(!!footer.shadowRoot.querySelector('#container'));
+        assertFalse(!!noticeElement.shadowRoot.querySelector('#container'));
 
         const showEventPromise =
-            eventToPromise('management-notice-changed', footer);
+            eventToPromise('management-notice-changed', noticeElement);
         await setManagementNotice(DEFAULT_NOTICE);
         const showEvent =
             await showEventPromise as CustomEvent<{hasNotice: boolean}>;
         assertTrue(showEvent.detail.hasNotice);
-        const link = footer.shadowRoot.querySelector('#managementNoticeLink');
+        const link =
+            noticeElement.shadowRoot.querySelector('#managementNoticeLink');
         assertTrue(!!link);
         assertEquals(DEFAULT_NOTICE.text, link.textContent);
 
         const hideEventPromise =
-            eventToPromise('management-notice-changed', footer);
+            eventToPromise('management-notice-changed', noticeElement);
         await setManagementNotice(null);
         const hideEvent =
             await hideEventPromise as CustomEvent<{hasNotice: boolean}>;
         assertFalse(hideEvent.detail.hasNotice);
-        assertFalse(!!footer.shadowRoot.querySelector('#container'));
+        assertFalse(!!noticeElement.shadowRoot.querySelector('#container'));
       });
 
   test('renders default and custom management notice logo', async () => {
     await setManagementNotice(DEFAULT_NOTICE);
-    const logoContainer =
-        footer.shadowRoot.querySelector('#managementNoticeLogoContainer');
+    const logoContainer = noticeElement.shadowRoot.querySelector(
+        '#managementNoticeLogoContainer');
     assertTrue(!!logoContainer);
     assertFalse(logoContainer.classList.contains('custom-logo'));
     const icon = logoContainer.querySelector('cr-icon');
@@ -130,7 +131,7 @@ suite('NewTabPageFooterTest', () => {
       'clicking management notice link opens page and records metric',
       async () => {
         await setManagementNotice(DEFAULT_NOTICE);
-        const link = footer.shadowRoot.querySelector<HTMLElement>(
+        const link = noticeElement.shadowRoot.querySelector<HTMLElement>(
             '#managementNoticeLink');
         assertTrue(!!link);
 
@@ -148,28 +149,30 @@ suite('NewTabPageFooterTest', () => {
   test('hides attribution when backgroundAttribution1 is empty', async () => {
     await setManagementNotice(DEFAULT_NOTICE);
     await setBackgroundAttribution('', ATTRIBUTION_LINE_2, ATTRIBUTION_URL);
-    assertFalse(!!footer.shadowRoot.querySelector('.divider'));
+    assertFalse(!!noticeElement.shadowRoot.querySelector('.divider'));
     assertFalse(
-        !!footer.shadowRoot.querySelector('#backgroundAttributionLink'));
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionLink'));
     assertFalse(
-        !!footer.shadowRoot.querySelector('#backgroundAttributionText'));
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionText'));
 
     await setBackgroundAttribution(ATTRIBUTION_LINE_1, '', ATTRIBUTION_URL);
-    assertTrue(!!footer.shadowRoot.querySelector('.divider'));
-    assertTrue(!!footer.shadowRoot.querySelector('#backgroundAttributionLink'));
+    assertTrue(!!noticeElement.shadowRoot.querySelector('.divider'));
+    assertTrue(
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionLink'));
 
     await setBackgroundAttribution('', '', ATTRIBUTION_URL);
-    assertFalse(!!footer.shadowRoot.querySelector('.divider'));
+    assertFalse(!!noticeElement.shadowRoot.querySelector('.divider'));
     assertFalse(
-        !!footer.shadowRoot.querySelector('#backgroundAttributionLink'));
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionLink'));
     assertFalse(
-        !!footer.shadowRoot.querySelector('#backgroundAttributionText'));
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionText'));
   });
 
   test('renders single-line and two-line attribution', async () => {
     await setManagementNotice(DEFAULT_NOTICE);
     await setBackgroundAttribution(ATTRIBUTION_LINE_1, '', ATTRIBUTION_URL);
-    const link = footer.shadowRoot.querySelector('#backgroundAttributionLink');
+    const link =
+        noticeElement.shadowRoot.querySelector('#backgroundAttributionLink');
     assertTrue(!!link);
     assertEquals(ATTRIBUTION_LINE_1, link.textContent);
     assertEquals(ATTRIBUTION_LINE_1, link.getAttribute('title'));
@@ -183,16 +186,17 @@ suite('NewTabPageFooterTest', () => {
 
   test('renders non-link attribution text when url is empty', async () => {
     await setManagementNotice(DEFAULT_NOTICE);
-    assertFalse(!!footer.shadowRoot.querySelector('.divider'));
+    assertFalse(!!noticeElement.shadowRoot.querySelector('.divider'));
 
     await setBackgroundAttribution(ATTRIBUTION_LINE_1);
-    assertTrue(!!footer.shadowRoot.querySelector('.divider'));
-    const text = footer.shadowRoot.querySelector('#backgroundAttributionText');
+    assertTrue(!!noticeElement.shadowRoot.querySelector('.divider'));
+    const text =
+        noticeElement.shadowRoot.querySelector('#backgroundAttributionText');
     assertTrue(!!text);
     assertEquals(ATTRIBUTION_LINE_1, text.textContent);
     assertEquals(ATTRIBUTION_LINE_1, text.getAttribute('title'));
     assertFalse(
-        !!footer.shadowRoot.querySelector('#backgroundAttributionLink'));
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionLink'));
 
     await setBackgroundAttribution(ATTRIBUTION_LINE_1, ATTRIBUTION_LINE_2);
     assertEquals('Photo by Artist, Nature Collection', text.textContent);
@@ -201,8 +205,9 @@ suite('NewTabPageFooterTest', () => {
 
     await setBackgroundAttribution(ATTRIBUTION_LINE_1, '', ATTRIBUTION_URL);
     assertFalse(
-        !!footer.shadowRoot.querySelector('#backgroundAttributionText'));
-    const link = footer.shadowRoot.querySelector('#backgroundAttributionLink');
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionText'));
+    const link =
+        noticeElement.shadowRoot.querySelector('#backgroundAttributionLink');
     assertTrue(!!link);
     assertEquals(ATTRIBUTION_LINE_1, link.textContent);
     assertEquals(ATTRIBUTION_LINE_1, link.getAttribute('title'));
@@ -211,7 +216,7 @@ suite('NewTabPageFooterTest', () => {
   test('clicking attribution link opens url and records metric', async () => {
     await setManagementNotice(DEFAULT_NOTICE);
     await setBackgroundAttribution(ATTRIBUTION_LINE_1, '', ATTRIBUTION_URL);
-    const link = footer.shadowRoot.querySelector<HTMLElement>(
+    const link = noticeElement.shadowRoot.querySelector<HTMLElement>(
         '#backgroundAttributionLink');
     assertTrue(!!link);
 
@@ -232,8 +237,8 @@ suite('NewTabPageFooterTest', () => {
     await setManagementNotice(DEFAULT_NOTICE);
     await setBackgroundAttribution(ATTRIBUTION_LINE_1, '', ATTRIBUTION_URL);
 
-    const managementLink =
-        footer.shadowRoot.querySelector<HTMLElement>('#managementNoticeLink');
+    const managementLink = noticeElement.shadowRoot.querySelector<HTMLElement>(
+        '#managementNoticeLink');
     assertTrue(!!managementLink);
     const managementEvent =
         new KeyboardEvent('keydown', {key: 'Enter', cancelable: true});
@@ -245,7 +250,7 @@ suite('NewTabPageFooterTest', () => {
         metrics.count(
             'NewTabPage.Footer.Click', FooterClickElement.MANAGEMENT_NOTICE));
 
-    const attributionLink = footer.shadowRoot.querySelector<HTMLElement>(
+    const attributionLink = noticeElement.shadowRoot.querySelector<HTMLElement>(
         '#backgroundAttributionLink');
     assertTrue(!!attributionLink);
     const attributionEvent =
@@ -267,7 +272,8 @@ suite('NewTabPageFooterTest', () => {
 
     for (const selector
              of ['#managementNoticeLink', '#backgroundAttributionLink']) {
-      const link = footer.shadowRoot.querySelector<HTMLElement>(selector);
+      const link =
+          noticeElement.shadowRoot.querySelector<HTMLElement>(selector);
       assertTrue(!!link);
       for (const key of ['a', ' ']) {
         const event = new KeyboardEvent('keydown', {key, cancelable: true});
@@ -283,7 +289,7 @@ suite('NewTabPageFooterTest', () => {
 
   test('contextmenu uses pointer coordinates and records metric', async () => {
     await setManagementNotice(DEFAULT_NOTICE);
-    const container = footer.shadowRoot.querySelector('#container');
+    const container = noticeElement.shadowRoot.querySelector('#container');
     assertTrue(!!container);
 
     const event = new MouseEvent(
@@ -304,8 +310,8 @@ suite('NewTabPageFooterTest', () => {
     await setManagementNotice(DEFAULT_NOTICE);
     await setBackgroundAttribution('Initial');
 
-    footer.remove();
-    const noticeChanged = capture(footer, 'management-notice-changed');
+    noticeElement.remove();
+    const noticeChanged = capture(noticeElement, 'management-notice-changed');
     await setManagementNotice(null);
     callbackRouterRemote.setBackgroundAttribution(
         {name: 'Ignored', url: ATTRIBUTION_URL});
@@ -313,37 +319,38 @@ suite('NewTabPageFooterTest', () => {
     await microtasksFinished();
 
     assertFalse(noticeChanged.received);
-    document.body.appendChild(footer);
+    document.body.appendChild(noticeElement);
     await microtasksFinished();
     assertEquals(
         DEFAULT_NOTICE.text,
-        footer.shadowRoot.querySelector('#managementNoticeLink')!.textContent);
+        noticeElement.shadowRoot.querySelector(
+                                    '#managementNoticeLink')!.textContent);
     assertEquals(
         'Initial',
-        footer.shadowRoot.querySelector(
-            '#backgroundAttributionText')!.textContent);
+        noticeElement.shadowRoot.querySelector(
+                                    '#backgroundAttributionText')!.textContent);
     assertFalse(
-        !!footer.shadowRoot.querySelector('#backgroundAttributionLink'));
+        !!noticeElement.shadowRoot.querySelector('#backgroundAttributionLink'));
   });
 
   test(
       'supports opaque and transparent variants without hardcoded placement',
       async () => {
         await setManagementNotice(DEFAULT_NOTICE);
-        footer.style.setProperty(
+        noticeElement.style.setProperty(
             '--color-new-tab-page-background', 'rgb(10, 20, 30)');
-        footer.style.setProperty(
+        noticeElement.style.setProperty(
             '--color-new-tab-footer-text', 'rgb(40, 50, 60)');
-        footer.style.setProperty(
+        noticeElement.style.setProperty(
             '--color-new-tab-page-attribution-foreground',
             'rgb(240, 240, 240)');
 
-        const container = footer.shadowRoot.querySelector('#container');
+        const container = noticeElement.shadowRoot.querySelector('#container');
         assertTrue(!!container);
 
-        assertEquals(FooterVariant.OPAQUE, footer.variant);
-        assertEquals('opaque', footer.getAttribute('variant'));
-        assertStyle(footer, 'position', 'static');
+        assertEquals(ManagementNoticeVariant.OPAQUE, noticeElement.variant);
+        assertEquals('opaque', noticeElement.getAttribute('variant'));
+        assertStyle(noticeElement, 'position', 'static');
         assertStyle(container, 'background-color', 'rgb(10, 20, 30)');
         assertStyle(container, 'color', 'rgb(40, 50, 60)');
         assertStyle(container, 'border-radius', '12px');
@@ -351,11 +358,11 @@ suite('NewTabPageFooterTest', () => {
         assertStylePx(container, 'padding-inline-start', 4);
         assertStylePx(container, 'padding-inline-end', 10);
 
-        footer.variant = FooterVariant.TRANSPARENT;
+        noticeElement.variant = ManagementNoticeVariant.TRANSPARENT;
         await microtasksFinished();
 
-        assertEquals('transparent', footer.getAttribute('variant'));
-        assertStyle(footer, 'position', 'static');
+        assertEquals('transparent', noticeElement.getAttribute('variant'));
+        assertStyle(noticeElement, 'position', 'static');
         assertStyle(container, 'background-color', 'rgba(0, 0, 0, 0)');
         assertStyle(container, 'color', 'rgb(240, 240, 240)');
         assertStyle(container, 'border-radius', '0px');
@@ -368,17 +375,19 @@ suite('NewTabPageFooterTest', () => {
       'enforces minimum width for logo under narrow embedder constraint',
       async () => {
         await setManagementNotice(DEFAULT_NOTICE);
-        const container = footer.shadowRoot.querySelector('#container');
+        const container = noticeElement.shadowRoot.querySelector('#container');
         assertTrue(!!container);
-        footer.style.maxWidth = '10px';
+        noticeElement.style.maxWidth = '10px';
 
-        assertEquals(46, Math.round(footer.getBoundingClientRect().width));
+        assertEquals(
+            46, Math.round(noticeElement.getBoundingClientRect().width));
         assertEquals(46, Math.round(container.getBoundingClientRect().width));
 
-        footer.variant = FooterVariant.TRANSPARENT;
+        noticeElement.variant = ManagementNoticeVariant.TRANSPARENT;
         await microtasksFinished();
 
-        assertEquals(32, Math.round(footer.getBoundingClientRect().width));
+        assertEquals(
+            32, Math.round(noticeElement.getBoundingClientRect().width));
         assertEquals(32, Math.round(container.getBoundingClientRect().width));
       });
 
@@ -386,18 +395,20 @@ suite('NewTabPageFooterTest', () => {
       'shrinks text and keeps logo size under embedder constraint',
       async () => {
         await setManagementNotice(DEFAULT_NOTICE);
-        const container = footer.shadowRoot.querySelector('#container');
+        const container = noticeElement.shadowRoot.querySelector('#container');
         assertTrue(!!container);
-        const logoContainer =
-            footer.shadowRoot.querySelector('#managementNoticeLogoContainer');
+        const logoContainer = noticeElement.shadowRoot.querySelector(
+            '#managementNoticeLogoContainer');
         assertTrue(!!logoContainer);
-        const textContainer = footer.shadowRoot.querySelector('#textContainer');
+        const textContainer =
+            noticeElement.shadowRoot.querySelector('#textContainer');
         assertTrue(!!textContainer);
-        assertTrue(footer.getBoundingClientRect().width > 100);
+        assertTrue(noticeElement.getBoundingClientRect().width > 100);
 
-        footer.style.maxWidth = '100px';
+        noticeElement.style.maxWidth = '100px';
 
-        assertEquals(100, Math.round(footer.getBoundingClientRect().width));
+        assertEquals(
+            100, Math.round(noticeElement.getBoundingClientRect().width));
         assertEquals(100, Math.round(container.getBoundingClientRect().width));
         assertEquals(
             32, Math.round(logoContainer.getBoundingClientRect().width));

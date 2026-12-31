@@ -11,18 +11,18 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {getCss} from './footer.css.js';
-import {getHtml} from './footer.html.js';
+import {getCss} from './management_notice.css.js';
+import {getHtml} from './management_notice.html.js';
 import type {ManagementNotice, NewTabFooterDocumentCallbackRouter, NewTabFooterHandlerInterface} from './new_tab_footer.mojom-webui.js';
 import {browserProxyFactory} from './new_tab_footer.mojom-webui.js';
 
-/** Visual styling variations for `<ntp-footer>`. */
-export enum FooterVariant {
+/** Visual styling variations for `<ntp-management-notice>`. */
+export enum ManagementNoticeVariant {
   OPAQUE = 'opaque',
   TRANSPARENT = 'transparent',
 }
 
-const FooterElementBase = I18nMixinLit(CrLitElement);
+const ManagementNoticeElementBase = I18nMixinLit(CrLitElement);
 
 /**
  * Shows the management notice inline on the NTP. Placement is controlled by the
@@ -33,9 +33,9 @@ const FooterElementBase = I18nMixinLit(CrLitElement);
  * embedder (<ntp-app>) shows its own #backgroundImageAttribution. The
  * `management-notice-changed` event tells the embedder which case applies.
  */
-export class FooterElement extends FooterElementBase {
+export class ManagementNoticeElement extends ManagementNoticeElementBase {
   static get is() {
-    return 'ntp-footer';
+    return 'ntp-management-notice';
   }
 
   static override get styles() {
@@ -63,7 +63,7 @@ export class FooterElement extends FooterElementBase {
   accessor backgroundAttribution1: string = '';
   accessor backgroundAttribution2: string = '';
   accessor backgroundAttributionUrl: string = '';
-  accessor variant: FooterVariant = FooterVariant.OPAQUE;
+  accessor variant: ManagementNoticeVariant = ManagementNoticeVariant.OPAQUE;
   protected accessor managementNotice_: ManagementNotice|null = null;
   protected accessor backgroundAttributionName_: string = '';
 
@@ -148,8 +148,8 @@ export class FooterElement extends FooterElementBase {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'ntp-footer': FooterElement;
+    'ntp-management-notice': ManagementNoticeElement;
   }
 }
 
-customElements.define(FooterElement.is, FooterElement);
+customElements.define(ManagementNoticeElement.is, ManagementNoticeElement);

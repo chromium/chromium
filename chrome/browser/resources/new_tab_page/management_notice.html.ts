@@ -4,9 +4,9 @@
 
 import {html, nothing} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {FooterElement} from './footer.js';
+import type {ManagementNoticeElement} from './management_notice.js';
 
-export function getHtml(this: FooterElement) {
+export function getHtml(this: ManagementNoticeElement) {
   return html`<!--_html_template_start_-->
 ${this.managementNotice_ ? html`
   <div id="container" @contextmenu="${this.onContextmenu_}">

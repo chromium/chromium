@@ -14,9 +14,9 @@
 import './action_chips/action_chips.js';
 import './doodle_share_dialog.js';
 import './focus_mode_toggle/focus_mode_toggle.js';
-import './footer.js';
 import './iframe.js';
 import './lens_upload_dialog.js';
+import './management_notice.js';
 import './modules/module_descriptors.js';
 import './modules/modules.js';
 import './modules/widget_platform/browse_widgets.js';
@@ -57,7 +57,6 @@ export type {ActionChipClickDetail} from './action_chips/action_chips.js';
 export {ActionChipsElement, resetRequestTimingRecordedForTesting} from './action_chips/action_chips.js';
 export {DoodleShareDialogElement} from './doodle_share_dialog.js';
 export {FocusModeToggleElement} from './focus_mode_toggle/focus_mode_toggle.js';
-export {FooterElement, FooterVariant} from './footer.js';
 export {IframeElement} from './iframe.js';
 export type {PageRemote as LaunchpadPageRemote} from './launchpad.mojom-webui.js';
 export {browserProxyFactory as launchpadProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP, PageHandlerRemote as LaunchpadPageHandlerRemote} from './launchpad.mojom-webui.js';
@@ -65,6 +64,7 @@ export type {LaunchpadAction, LaunchpadTask, SourceReference as LaunchpadSourceR
 export {TaskStatus as LaunchpadTaskStatus} from './launchpad_types.mojom-webui.js';
 export {LensErrorType, LensFormElement, LensSubmitType} from './lens_form.js';
 export {LensUploadDialogAction, LensUploadDialogElement, LensUploadDialogError} from './lens_upload_dialog.js';
+export {ManagementNoticeElement, ManagementNoticeVariant} from './management_notice.js';
 export {microsoftAuthModuleDescriptor, MicrosoftAuthModuleElement} from './modules/authentication/microsoft_auth_module.js';
 export {CalendarElement} from './modules/calendar/calendar.js';
 export {CalendarEventElement} from './modules/calendar/calendar_event.js';
