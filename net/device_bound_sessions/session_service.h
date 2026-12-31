@@ -292,7 +292,10 @@ class NET_EXPORT SessionService {
   virtual const SignedRefreshChallenge* GetLatestSignedRefreshChallenge(
       const SessionKey& session_key) = 0;
   // Sets the latest signed refresh challenge and relevant signing context for
-  // the `session_key`.
+  // the `session_key`. Does nothing if there is no session for `session_key`,
+  // or if `signed_refresh_challenge` was signed for another audience URL than
+  // the session's, for example because the session was deleted or replaced
+  // while the challenge was being signed.
   virtual void SetLatestSignedRefreshChallenge(
       SessionKey session_key,
       SignedRefreshChallenge signed_refresh_challenge) = 0;

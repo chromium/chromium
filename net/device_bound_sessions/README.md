@@ -69,8 +69,9 @@ Chrome makes two decisions for the overall stability of the system:
 - Sites have a limited number of TPM signing operations. The exact
   parameters here are not particularly important. Our goal is to stop a
   malicious site from overwhelming the TPM without blocking any
-  legitimate use cases. Because we cache signed challenges, this only
-  applies to refreshes with fresh challenges, new session registration
+  legitimate use cases. Because we cache each session's latest signed
+  refresh challenge, this only applies to refreshes with a new challenge
+  or refresh URL (ignoring query and fragment), new session registration
   and `Secure-Session-GenerateKey`. Signing operations are tracked by
   `SessionServiceImpl::signing_quota_`. `RegistrationFetcher` charges the
   quota right before signing with

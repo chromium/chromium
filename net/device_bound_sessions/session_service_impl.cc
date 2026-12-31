@@ -1364,6 +1364,16 @@ SessionServiceImpl::GetLatestSignedRefreshChallenge(
 void SessionServiceImpl::SetLatestSignedRefreshChallenge(
     SessionKey session_key,
     SessionService::SignedRefreshChallenge signed_refresh_challenge) {
+  // While the challenge was being signed, the session may have been deleted
+  // (for example by clearing site data) or replaced by one with another refresh
+  // URL. Only store the entry if the session still has the audience URL that
+  // the challenge was signed for.
+  auto session_it = unpartitioned_sessions_.find(session_key);
+  if (session_it == unpartitioned_sessions_.end() ||
+      GetAudienceUrl(session_it->second->refresh_url()) !=
+          signed_refresh_challenge.audience_url) {
+    return;
+  }
   latest_signed_refresh_challenges_[std::move(session_key)] =
       std::move(signed_refresh_challenge);
 }
@@ -1427,9 +1437,10 @@ void SessionServiceImpl::AddSessionAndNotify(
         session_store_->DeleteSession(session_key);
       }
 
-      // The replaced session's attestation key is gone with it, like in
-      // `DeleteSessionAndNotifyInternal()`.
+      // The replaced session's attestation key and cached signed refresh
+      // challenge are gone with it, like in `DeleteSessionAndNotifyInternal()`.
       sso_key_manager_.StopGenerateKeyRequests(session_key);
+      latest_signed_refresh_challenges_.erase(session_key);
 
       NotifySessionAccess(base::NullCallback(),
                           SessionAccess::AccessType::kTermination, session_key,
@@ -1440,6 +1451,14 @@ void SessionServiceImpl::AddSessionAndNotify(
             /*succeeded=*/true, DeletionReason::kReplaced);
       });
     }
+  } else if (auto signed_challenge_it =
+                 latest_signed_refresh_challenges_.find(session_key);
+             signed_challenge_it != latest_signed_refresh_challenges_.end() &&
+             signed_challenge_it->second.audience_url !=
+                 GetAudienceUrl(session->refresh_url())) {
+    // The fetcher only reuses a signed refresh challenge for the audience URL
+    // it was signed for, so the refreshed session can't use this one.
+    latest_signed_refresh_challenges_.erase(signed_challenge_it);
   }
 
   if (session_store_) {
@@ -1537,6 +1556,8 @@ void SessionServiceImpl::DeleteSessionAndNotifyInternal(
   // these references stay valid even if the calls below re-enter this class.
   const SessionKey& session_key = node.key();
   const Session& session = *node.mapped();
+
+  latest_signed_refresh_challenges_.erase(session_key);
 
   // Delete the session from the store before unblocking the waiting requests,
   // to keep the store in sync with `unpartitioned_sessions_` if they re-enter

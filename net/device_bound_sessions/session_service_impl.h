@@ -627,7 +627,10 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
   // overnight.
   absl::flat_hash_map<net::SchemefulSite, SiteSigningQuota> signing_quota_;
 
-  // The latest signed challenges per session.
+  // The latest signed refresh challenge per session. An entry is only added
+  // while its session is in `unpartitioned_sessions_` and has the entry's
+  // audience URL. It's removed when the session is deleted or replaced, or when
+  // a refresh gives it a refresh URL with another audience URL.
   LatestSignedRefreshChallengesMap latest_signed_refresh_challenges_;
 
   // Holds all currently live registration fetchers.

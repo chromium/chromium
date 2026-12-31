@@ -495,6 +495,14 @@ void ExhaustProviderSigningQuota(SessionServiceImpl& service,
       service.TryConsumeSigningQuota(site, SigningQuotaOperation::kRefresh));
 }
 
+// Returns a signed refresh challenge for `kChallenge`, signed for the audience
+// URL of `kTestRefreshUrl`.
+SessionService::SignedRefreshChallenge CreateTestSignedRefreshChallenge() {
+  return {.signed_challenge = "signed_challenge",
+          .challenge = kChallenge,
+          .audience_url = kTestRefreshUrl};
+}
+
 // Serves a refresh job that never completes, reporting each intercepted
 // request to `on_intercept`. The request stays pending until its owner cancels
 // it, e.g. when the fetcher's watchdog fires.
@@ -2521,6 +2529,7 @@ TEST_F(SessionServiceImplSystemTimeTest, PrunesFutureSignings) {
 }
 
 TEST_F(SessionServiceImplTest, LatestSignedRefreshChallenges) {
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
   SessionKey session_key1{SchemefulSite(GURL(kRefreshUrlString)),
                           Session::Id(kSessionId)};
   SessionKey session_key2{SchemefulSite(GURL(kRefreshUrlString)),
@@ -2543,7 +2552,75 @@ TEST_F(SessionServiceImplTest, LatestSignedRefreshChallenges) {
   EXPECT_EQ(retrieved_challenge->key_id, signed_refresh_challenge.key_id);
   EXPECT_EQ(retrieved_challenge->audience_url,
             signed_refresh_challenge.audience_url);
+
+  // A challenge signed for another audience URL than the session's is ignored,
+  // and so is one for a session that doesn't exist, e.g. because it was deleted
+  // while the challenge was being signed.
+  SessionService::SignedRefreshChallenge other_audience_url_challenge =
+      signed_refresh_challenge;
+  other_audience_url_challenge.audience_url =
+      GURL("https://example.com/other-refresh");
+  service().SetLatestSignedRefreshChallenge(session_key1,
+                                            other_audience_url_challenge);
+  EXPECT_EQ(
+      service().GetLatestSignedRefreshChallenge(session_key1)->audience_url,
+      signed_refresh_challenge.audience_url);
+  service().SetLatestSignedRefreshChallenge(session_key2,
+                                            signed_refresh_challenge);
   EXPECT_EQ(service().GetLatestSignedRefreshChallenge(session_key2), nullptr);
+}
+
+TEST_F(SessionServiceImplTest, LatestSignedRefreshChallengeClearedOnReplace) {
+  SessionKey session_key{SchemefulSite(kTestUrl), Session::Id(kSessionId)};
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+  service().SetLatestSignedRefreshChallenge(session_key,
+                                            CreateTestSignedRefreshChallenge());
+  ASSERT_NE(service().GetLatestSignedRefreshChallenge(session_key), nullptr);
+
+  // A new registration with the same session ID replaces the session.
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+  EXPECT_EQ(service().GetLatestSignedRefreshChallenge(session_key), nullptr);
+}
+
+TEST_F(SessionServiceImplTest, LatestSignedRefreshChallengeClearedOnDelete) {
+  SessionKey session_key{SchemefulSite(kTestUrl), Session::Id(kSessionId)};
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+  service().SetLatestSignedRefreshChallenge(session_key,
+                                            CreateTestSignedRefreshChallenge());
+  ASSERT_NE(service().GetLatestSignedRefreshChallenge(session_key), nullptr);
+
+  service().DeleteSessionAndNotify(DeletionReason::kClearBrowsingData,
+                                   session_key, base::DoNothing());
+  EXPECT_EQ(service().GetLatestSignedRefreshChallenge(session_key), nullptr);
+}
+
+TEST_F(SessionServiceImplTest,
+       LatestSignedRefreshChallengeKeptWhenRefreshChangesOnlyQuery) {
+  SessionKey session_key{SchemefulSite(kTestUrl), Session::Id(kSessionId)};
+  AddSessionsForTesting(
+      {{kSessionId, base::StrCat({kRefreshUrlString, "?v=1"}), kOrigin}});
+  service().SetLatestSignedRefreshChallenge(session_key,
+                                            CreateTestSignedRefreshChallenge());
+  ASSERT_NE(service().GetLatestSignedRefreshChallenge(session_key), nullptr);
+
+  // The refresh endpoint changes only the query of the refresh URL, which the
+  // audience URL leaves out.
+  const GURL kNewRefreshUrl(base::StrCat({kRefreshUrlString, "?v=2"}));
+  auto scoped_test_fetcher = ScopedTestRegistrationFetcher::CreateWithSuccess(
+      kSessionId, kNewRefreshUrl.spec(), kOrigin);
+  std::unique_ptr<URLRequest> request =
+      CreateAllowedRequest(context(), kTestUrl);
+  DbscRequest dbsc_request(request.get());
+  base::test::TestFuture<RefreshResult> future;
+  service().DeferRequestForRefresh(
+      dbsc_request, SessionService::DeferralParams(Session::Id(kSessionId)),
+      future.GetCallback());
+  EXPECT_EQ(future.Take(), RefreshResult::kRefreshed);
+
+  const Session* session = service().GetSession(session_key);
+  ASSERT_TRUE(session);
+  EXPECT_EQ(session->refresh_url(), kNewRefreshUrl);
+  EXPECT_NE(service().GetLatestSignedRefreshChallenge(session_key), nullptr);
 }
 
 // The scenario from crbug.com/564372580, with the real fetcher: a refresh at
@@ -2632,6 +2709,8 @@ TEST_F(SessionServiceImplNoRefreshQuotaTest,
   ASSERT_TRUE(session);
   EXPECT_EQ(session->refresh_url(), kRefreshUrlB);
   EXPECT_EQ(session->cached_challenge(), kChallenge);
+  // Moving the session to B dropped the JWT cached for A.
+  EXPECT_EQ(service().GetLatestSignedRefreshChallenge(session_key), nullptr);
 
   // The refresh at B gets a new JWT, signed for B.
   EXPECT_EQ(refresh(), RefreshResult::kRefreshed);
