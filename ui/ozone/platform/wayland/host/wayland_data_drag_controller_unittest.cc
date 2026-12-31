@@ -2393,6 +2393,38 @@ TEST_P(WaylandDataDragControllerTest, TouchDragEndsTouchSequence) {
   EXPECT_THAT(touch_events, ::testing::ElementsAre(EventType::kTouchCancelled));
 }
 
+// A touch sequence that begins and ends while a mouse drag is in progress must
+// be seen to end by the platform window delegate, either through its release
+// or a cancellation, so that no touch stays active above Ozone.
+TEST_P(WaylandDataDragControllerTest, TouchDuringMouseDragEndsTouchSequence) {
+  FocusAndPressLeftPointerButton(window_.get(), &delegate_);
+
+  std::vector<EventType> touch_events;
+  EXPECT_CALL(delegate_, DispatchEvent(_))
+      .WillRepeatedly([&touch_events](Event* event) {
+        if (event->IsTouchEvent()) {
+          touch_events.push_back(event->type());
+        }
+      });
+
+  ScheduleTestTask(base::BindLambdaForTesting([&]() {
+    // Ensure wl_data_device.enter has been received, ie: the drag session has
+    // effectively started.
+    WaylandTestBase::SyncDisplay();
+    SendTouchDown(window_.get(), &delegate_, 1, {10, 10});
+    SendTouchUp(1);
+    SendDndDropPerformed();
+    SendDndFinished();
+  }));
+  RunMouseDragWithSampleData(window_.get(), DragDropTypes::DRAG_COPY);
+
+  EXPECT_TRUE(connection_->event_source()->GetActiveTouchPointIds().empty());
+  ASSERT_EQ(2u, touch_events.size());
+  EXPECT_EQ(EventType::kTouchPressed, touch_events[0]);
+  EXPECT_THAT(touch_events[1], ::testing::AnyOf(EventType::kTouchReleased,
+                                                EventType::kTouchCancelled));
+}
+
 // Releasing pressed pointer buttons when a drag ends after wl_pointer.leave
 // must not leave the origin window falsely pointer-focused (e.g. when the drop
 // lands on the desktop or another application with no subsequent enter).

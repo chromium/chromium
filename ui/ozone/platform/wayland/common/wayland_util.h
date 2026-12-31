@@ -15,6 +15,7 @@
 #include "base/time/time.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/dragdrop/mojom/drag_drop_types.mojom-shared.h"
 #include "ui/events/platform_event.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -127,11 +128,14 @@ float ClampScale(float scale);
 // platform event was handled and event propagation should stop.
 // `start_drag_ack_received` should be true if the server has acknowledged the
 // client's start_drag request. `cancel_drag_cb` may be run if the drag session
-// needs to be cancelled by the client.
+// needs to be cancelled by the client. `source` is the input driving the drag:
+// only its release is handled, so releases of other input reach the windows.
 bool MaybeHandlePlatformEventForDrag(const ui::PlatformEvent& event,
+                                     ui::mojom::DragEventSource source,
                                      bool start_drag_ack_received,
                                      base::OnceClosure cancel_drag_cb);
-bool EventShouldCancelDrag(const ui::PlatformEvent& event);
+bool EventShouldCancelDrag(const ui::PlatformEvent& event,
+                           ui::mojom::DragEventSource source);
 
 // Logs connection state to UMA.
 void RecordConnectionMetrics(wl_display* display);

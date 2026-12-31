@@ -658,7 +658,8 @@ uint32_t WaylandWindowDragController::DispatchEvent(
   // drag session has effectively started, so as a best-effort heuristic we
   // consider it started once wl_data_device.enter has been received at least
   // once.
-  if (wl::EventShouldCancelDrag(event)) {
+  CHECK(drag_source_);
+  if (wl::EventShouldCancelDrag(event, *drag_source_)) {
     if (!has_received_enter_) {
       CancelDragSession();
       return POST_DISPATCH_PERFORM_DEFAULT;

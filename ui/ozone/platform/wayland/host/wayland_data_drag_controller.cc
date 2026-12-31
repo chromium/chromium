@@ -1138,8 +1138,10 @@ uint32_t WaylandDataDragController::DispatchEvent(const PlatformEvent& event) {
         self->Reset();
       },
       base::Unretained(this), event->time_stamp());
+  CHECK(drag_source_);
   if (wl::MaybeHandlePlatformEventForDrag(
-          event, /*start_drag_ack_received=*/has_received_enter_,
+          event, *drag_source_,
+          /*start_drag_ack_received=*/has_received_enter_,
           std::move(cancel_drag_cb))) {
     return POST_DISPATCH_STOP_PROPAGATION;
   }

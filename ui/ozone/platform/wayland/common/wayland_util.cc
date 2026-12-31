@@ -332,6 +332,7 @@ float ClampScale(float scale) {
 }
 
 bool MaybeHandlePlatformEventForDrag(const ui::PlatformEvent& event,
+                                     ui::mojom::DragEventSource source,
                                      bool start_drag_ack_received,
                                      base::OnceClosure cancel_drag_cb) {
   // Two distinct problematic edge cases are handled here, where mouse button or
@@ -346,7 +347,7 @@ bool MaybeHandlePlatformEventForDrag(const ui::PlatformEvent& event,
   //    in addition to the actual dnd drop events, in which case the event is
   //    suppressed, otherwise it leads to broken UI state, as observed for
   //    example in https://crbug.com/329703410.
-  if (EventShouldCancelDrag(event)) {
+  if (EventShouldCancelDrag(event, source)) {
     if (!start_drag_ack_received) {
       std::move(cancel_drag_cb).Run();
     } else {
@@ -356,10 +357,18 @@ bool MaybeHandlePlatformEventForDrag(const ui::PlatformEvent& event,
   return false;
 }
 
-bool EventShouldCancelDrag(const ui::PlatformEvent& event) {
-  return !event->IsSynthesized() &&
-         (event->type() == ui::EventType::kMouseReleased ||
-          event->type() == ui::EventType::kTouchReleased);
+bool EventShouldCancelDrag(const ui::PlatformEvent& event,
+                           ui::mojom::DragEventSource source) {
+  if (event->IsSynthesized()) {
+    return false;
+  }
+  switch (source) {
+    case ui::mojom::DragEventSource::kMouse:
+      return event->type() == ui::EventType::kMouseReleased;
+    case ui::mojom::DragEventSource::kTouch:
+      return event->type() == ui::EventType::kTouchReleased;
+  }
+  NOTREACHED();
 }
 
 void RecordConnectionMetrics(wl_display* display) {
