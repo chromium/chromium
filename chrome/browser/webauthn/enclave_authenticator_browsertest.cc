@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -30,6 +31,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_tokenizer.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/condition_variable.h"
 #include "base/synchronization/lock.h"
@@ -78,6 +80,8 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/affiliations/core/browser/fake_affiliation_service.h"
+#include "components/cbor/values.h"
+#include "components/cbor/writer.h"
 #include "components/device_event_log/device_event_log.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -93,6 +97,7 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
+#include "components/trusted_vault/gpm_pin_crypto.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/test/mock_trusted_vault_throttling_connection.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
@@ -157,6 +162,37 @@
 namespace {
 
 using trusted_vault::MockTrustedVaultThrottlingConnection;
+
+// Creates a serialized `EnclaveLocalState::WrappedPIN` protobuf suitable for
+// putting into a simulated security domain member in tests.
+std::string MakeWrappedPINForTesting(
+    base::span<const uint8_t> security_domain_secret,
+    std::string_view pin) {
+  std::unique_ptr<webauthn::HashedPIN> hashed = webauthn::HashPINSlowly(pin);
+  std::unique_ptr<webauthn_pb::EnclaveLocalState_WrappedPIN> wrapped_pin =
+      hashed->ToWrappedPIN();
+  static constexpr std::array<uint8_t, 8> kFakeCounterId = {};
+  static constexpr std::array<uint8_t, 16> kFakeVaultHandle = {};
+  static constexpr std::array<uint8_t, 16> kFakeCohortPublicKey = {};
+  static constexpr int32_t kFakeSerialNumber = 1;
+
+  CHECK_EQ(wrapped_pin->claim_key().size(), 32u);
+  cbor::Value::MapValue map;
+  map.emplace(1, base::span<const uint8_t>(hashed->hashed));
+  // 2 used to correspond to the generation.
+  map.emplace(3, base::span<const uint8_t, 32>(
+                     base::as_byte_span(wrapped_pin->claim_key())));
+  map.emplace(4, base::span<const uint8_t>(kFakeCounterId));
+  map.emplace(5, base::span<const uint8_t>(kFakeVaultHandle));
+  map.emplace(6, base::span<const uint8_t>(kFakeCohortPublicKey));
+  map.emplace(7, kFakeSerialNumber);
+  const std::vector<uint8_t> cbor_bytes =
+      cbor::Writer::Write(cbor::Value(std::move(map))).value();
+  const std::vector<uint8_t> encrypted =
+      trusted_vault::EncryptGpmPinPayload(security_domain_secret, cbor_bytes);
+  wrapped_pin->set_wrapped_pin(std::string(base::as_string_view(encrypted)));
+  return wrapped_pin->SerializeAsString();
+}
 
 static constexpr char kMakeCredentialLargeBlob[] = R"((() => {
   return navigator.credentials.create({ publicKey: {
@@ -1471,7 +1507,7 @@ IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
   registration_state_result.gpm_pin_metadata = trusted_vault::GpmPinMetadata(
       "public key",
       trusted_vault::UsableRecoveryPinMetadata(
-          webauthn::MakeWrappedPINForTesting(kSecurityDomainSecret, "123456"),
+          MakeWrappedPINForTesting(kSecurityDomainSecret, "123456"),
           /*expiry=*/base::Time::Now() + base::Seconds(10000)));
   SetMockVaultConnectionOnRequestDelegate(std::move(registration_state_result));
 
@@ -1696,7 +1732,7 @@ IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
   registration_state_result.gpm_pin_metadata = trusted_vault::GpmPinMetadata(
       "public key",
       trusted_vault::UsableRecoveryPinMetadata(
-          webauthn::MakeWrappedPINForTesting(kSecurityDomainSecret, "123456"),
+          MakeWrappedPINForTesting(kSecurityDomainSecret, "123456"),
           /*expiry=*/base::Time::Now() + base::Seconds(10000)));
   SetMockVaultConnectionOnRequestDelegate(std::move(registration_state_result));
 
@@ -4077,7 +4113,7 @@ IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
   registration_state_result.gpm_pin_metadata = trusted_vault::GpmPinMetadata(
       "public key",
       trusted_vault::UsableRecoveryPinMetadata(
-          webauthn::MakeWrappedPINForTesting(*security_domain_secret, newpin),
+          MakeWrappedPINForTesting(*security_domain_secret, newpin),
           /*expiry=*/base::Time::Now() + base::Seconds(10000)));
   SetMockVaultConnectionOnRequestDelegate(std::move(registration_state_result));
 

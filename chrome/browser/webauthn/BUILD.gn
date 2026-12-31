@@ -698,6 +698,7 @@ if (!is_android) {
         "//chrome/browser/ui:browser_window_header",
         "//components/affiliations/core/browser:affiliations",
         "//components/affiliations/core/browser:test_support",
+        "//components/cbor",
         "//components/keyed_service/content",
         "//components/keyed_service/core",
       ]

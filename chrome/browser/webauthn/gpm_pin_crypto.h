@@ -9,11 +9,8 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
-#include <vector>
 
-#include "base/containers/span.h"
 #include "crypto/subtle_passkey.h"
 
 namespace device::enclave {
@@ -64,18 +61,6 @@ std::unique_ptr<HashedPIN> HashPINSlowly(std::string_view pin);
 std::unique_ptr<device::enclave::ClaimedPIN> MakeClaimedPINSlowly(
     std::string_view pin,
     const webauthn_pb::EnclaveLocalState_WrappedPIN& wrapped_pin);
-
-// Encrypts `cbor_bytes` representing an inner wrapped PIN CBOR map with a key
-// derived from `security_domain_secret`.
-std::vector<uint8_t> EncryptWrappedPIN(
-    base::span<const uint8_t> security_domain_secret,
-    base::span<const uint8_t> cbor_bytes);
-
-// Creates a serialized `EnclaveLocalState::WrappedPIN` protobuf suitable for
-// putting into a simulated security domain member in tests.
-std::string MakeWrappedPINForTesting(
-    base::span<const uint8_t> security_domain_secret,
-    std::string_view pin);
 
 }  // namespace webauthn
 

@@ -18,10 +18,7 @@
 #include "base/containers/span.h"
 #include "base/strings/string_view_util.h"
 #include "chrome/browser/webauthn/proto/enclave_local_state.pb.h"
-#include "components/cbor/values.h"
-#include "components/cbor/writer.h"
 #include "crypto/aead.h"
-#include "crypto/hash.h"
 #include "crypto/kdf.h"
 #include "crypto/random.h"
 #include "device/fido/enclave/types.h"
@@ -139,57 +136,6 @@ std::unique_ptr<device::enclave::ClaimedPIN> MakeClaimedPINSlowly(
   return std::make_unique<device::enclave::ClaimedPIN>(
       std::move(ciphertext),
       std::vector<uint8_t>(wrapped_pin_span.begin(), wrapped_pin_span.end()));
-}
-
-std::vector<uint8_t> EncryptWrappedPIN(
-    base::span<const uint8_t> security_domain_secret,
-    base::span<const uint8_t> cbor_bytes) {
-  // This is "KeychainApplicationKey:chrome:GPM PIN data wrapping key".
-  static constexpr uint8_t kKeyPurposePinDataKey[] = {
-      0x4b, 0x65, 0x79, 0x63, 0x68, 0x61, 0x69, 0x6e, 0x41, 0x70, 0x70,
-      0x6c, 0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x4b, 0x65, 0x79,
-      0x3a, 0x63, 0x68, 0x72, 0x6f, 0x6d, 0x65, 0x3a, 0x47, 0x50, 0x4d,
-      0x20, 0x50, 0x49, 0x4e, 0x20, 0x64, 0x61, 0x74, 0x61, 0x20, 0x77,
-      0x72, 0x61, 0x70, 0x70, 0x69, 0x6e, 0x67, 0x20, 0x6b, 0x65, 0x79};
-  const std::array<uint8_t, 32> derived_key = crypto::kdf::Hkdf<32>(
-      crypto::hash::kSha256, security_domain_secret,
-      /*salt=*/base::span<const uint8_t>(), kKeyPurposePinDataKey);
-  crypto::Aead aead(crypto::Aead::AeadAlgorithm::AES_256_GCM, derived_key);
-  std::array<uint8_t, 12> nonce;
-  crypto::RandBytes(nonce);
-  std::vector<uint8_t> wrapped_pin = aead.Seal(
-      cbor_bytes, nonce, /*additional_data=*/base::span<const uint8_t>());
-  wrapped_pin.insert(wrapped_pin.begin(), nonce.begin(), nonce.end());
-  return wrapped_pin;
-}
-
-std::string MakeWrappedPINForTesting(
-    base::span<const uint8_t> security_domain_secret,
-    std::string_view pin) {
-  std::unique_ptr<HashedPIN> hashed = HashPINSlowly(pin);
-  std::unique_ptr<webauthn_pb::EnclaveLocalState_WrappedPIN> wrapped_pin =
-      hashed->ToWrappedPIN();
-  const std::array<uint8_t, 8> kFakeCounterId = {};
-  const std::array<uint8_t, 16> kFakeVaultHandle = {};
-  const std::array<uint8_t, 16> kFakeCohortPublicKey = {};
-  const int32_t kFakeSerialNumber = 1;
-
-  CHECK_EQ(wrapped_pin->claim_key().size(), 32u);
-  cbor::Value::MapValue map;
-  map.emplace(1, base::span<const uint8_t>(hashed->hashed));
-  // 2 used to correspond to the generation.
-  map.emplace(3, base::span<const uint8_t, 32>(
-                     base::as_byte_span(wrapped_pin->claim_key())));
-  map.emplace(4, base::span<const uint8_t>(kFakeCounterId));
-  map.emplace(5, base::span<const uint8_t>(kFakeVaultHandle));
-  map.emplace(6, base::span<const uint8_t>(kFakeCohortPublicKey));
-  map.emplace(7, kFakeSerialNumber);
-  const std::vector<uint8_t> cbor_bytes =
-      cbor::Writer::Write(cbor::Value(std::move(map))).value();
-  const std::vector<uint8_t> encrypted =
-      EncryptWrappedPIN(security_domain_secret, cbor_bytes);
-  wrapped_pin->set_wrapped_pin(std::string(base::as_string_view(encrypted)));
-  return wrapped_pin->SerializeAsString();
 }
 
 }  // namespace webauthn

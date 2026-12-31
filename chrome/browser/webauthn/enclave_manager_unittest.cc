@@ -19,6 +19,7 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -45,7 +46,6 @@
 #include "chrome/browser/webauthn/fake_magic_arch.h"
 #include "chrome/browser/webauthn/fake_recovery_key_store.h"
 #include "chrome/browser/webauthn/fake_security_domain_service.h"
-#include "chrome/browser/webauthn/gpm_pin_crypto.h"
 #include "chrome/browser/webauthn/proto/enclave_local_state.pb.h"
 #include "chrome/browser/webauthn/test_util.h"
 #include "chrome/browser/webauthn/unexportable_key_utils.h"
@@ -60,12 +60,11 @@
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/command_line_switches.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/gpm_pin_crypto.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
-#include "crypto/aead.h"
 #include "crypto/hash.h"
 #include "crypto/hmac.h"
-#include "crypto/kdf.h"
 #include "crypto/scoped_fake_unexportable_key_provider.h"
 #include "crypto/scoped_fake_user_verifying_key_provider.h"
 #include "crypto/user_verifying_key.h"
@@ -224,21 +223,9 @@ scoped_refptr<device::JSONRequest> JSONFromString(std::string_view json_str) {
 std::vector<uint8_t> DecryptWrappedPin(
     base::span<const uint8_t> security_domain_secret,
     base::span<const uint8_t> wrapped_pin) {
-  base::span<const uint8_t> nonce = wrapped_pin.first(12u);
-  base::span<const uint8_t> encrypted_pin = wrapped_pin.subspan(12u);
-  // This is "KeychainApplicationKey:chrome:GPM PIN data wrapping key".
-  static constexpr uint8_t kKeyPurposePinDataKey[] = {
-      0x4b, 0x65, 0x79, 0x63, 0x68, 0x61, 0x69, 0x6e, 0x41, 0x70, 0x70,
-      0x6c, 0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x4b, 0x65, 0x79,
-      0x3a, 0x63, 0x68, 0x72, 0x6f, 0x6d, 0x65, 0x3a, 0x47, 0x50, 0x4d,
-      0x20, 0x50, 0x49, 0x4e, 0x20, 0x64, 0x61, 0x74, 0x61, 0x20, 0x77,
-      0x72, 0x61, 0x70, 0x70, 0x69, 0x6e, 0x67, 0x20, 0x6b, 0x65, 0x79};
-  const std::array<uint8_t, 32> derived_key = crypto::kdf::Hkdf<32>(
-      crypto::hash::kSha256, security_domain_secret,
-      /*salt=*/base::span<const uint8_t>(), kKeyPurposePinDataKey);
-  crypto::Aead aead(crypto::Aead::AeadAlgorithm::AES_256_GCM, derived_key);
-  std::optional<std::vector<uint8_t>> pin = aead.Open(
-      encrypted_pin, nonce, /*additional_data=*/base::span<const uint8_t>());
+  std::optional<std::vector<uint8_t>> pin = trusted_vault::DecryptGpmPinPayload(
+      std::vector<std::vector<uint8_t>>{base::ToVector(security_domain_secret)},
+      wrapped_pin);
   CHECK(pin.has_value());
   return *pin;
 }
@@ -1665,7 +1652,7 @@ TEST_F(EnclaveManagerTest, RenewPINAddsCohortDetails) {
         const_cast<cbor::Value::MapValue&>(cbor->GetMap());
     wrapped_pin_cbor.erase(wrapped_pin_cbor.find(cbor::Value(6)));
     wrapped_pin_cbor.erase(wrapped_pin_cbor.find(cbor::Value(7)));
-    std::vector<uint8_t> encrypted_pin = webauthn::EncryptWrappedPIN(
+    std::vector<uint8_t> encrypted_pin = trusted_vault::EncryptGpmPinPayload(
         security_domain_secret,
         *cbor::Writer::Write(cbor::Value(std::move(wrapped_pin_cbor))));
     wrapped_pin_proto->set_wrapped_pin(

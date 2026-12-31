@@ -76,6 +76,7 @@
 #include "components/signin/public/identity_manager/primary_account_access_token_fetcher.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/trusted_vault/frontend_trusted_vault_connection.h"
+#include "components/trusted_vault/gpm_pin_crypto.h"
 #include "components/trusted_vault/proto/recovery_key_store.pb.h"
 #include "components/trusted_vault/recovery_key_store_connection.h"
 #include "components/trusted_vault/securebox.h"
@@ -2106,8 +2107,7 @@ class EnclaveManager::StateMachine {
       return;
     }
 
-    cbor::Value response =
-        std::move(std::get<EnclaveResponse>(event).value());
+    cbor::Value response = std::move(std::get<EnclaveResponse>(event).value());
     if (!IsAllOk(response, 2)) {
       FIDO_LOG(ERROR) << "Registration resulted in error response: "
                       << cbor::WriteDiagnostic(response);
@@ -2181,8 +2181,7 @@ class EnclaveManager::StateMachine {
       return;
     }
 
-    cbor::Value response =
-        std::move(std::get<EnclaveResponse>(event).value());
+    cbor::Value response = std::move(std::get<EnclaveResponse>(event).value());
     if (!IsAllOk(response, new_security_domain_secrets.size())) {
       FIDO_LOG(ERROR) << "Wrapping resulted in error response: "
                       << cbor::WriteDiagnostic(response);
@@ -3067,8 +3066,8 @@ class EnclaveManager::StateMachine {
     map.emplace(6, vault_details.cert_xml_serial_number);
     map.emplace(7, vault_details.cohort_public_key);
     const std::vector<uint8_t> cbor_bytes = cbor::Writer::Write(map).value();
-    return VecToString(
-        webauthn::EncryptWrappedPIN(security_domain_secret, cbor_bytes));
+    return VecToString(trusted_vault::EncryptGpmPinPayload(
+        security_domain_secret, cbor_bytes));
   }
 
   void DownloadRecoveryKeyStoreKeys() {
