@@ -32,7 +32,6 @@ struct BitstreamAudioCodecsInfo {
       const BitstreamAudioCodecsInfo& other) const;
 
   bool operator==(const BitstreamAudioCodecsInfo& other) const;
-  bool operator!=(const BitstreamAudioCodecsInfo& other) const;
 
   BitstreamAudioCodecsInfo ApplyCodecMask(int mask) const;
 };

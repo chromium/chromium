@@ -26,12 +26,18 @@ class PlatformInfoSerializer {
         media::SampleFormat::kUnknownSampleFormat;
     int max_samples_per_second = 0;
     int max_audio_channels = 0;
+
+    friend bool operator==(const AudioCodecInfo& first,
+                           const AudioCodecInfo& second);
   };
 
   // Information about a supported video codec.
   struct VideoCodecInfo {
     media::VideoCodec codec = media::VideoCodec::kVideoCodecUnknown;
     media::VideoProfile profile = media::VideoProfile::kVideoProfileUnknown;
+
+    friend bool operator==(const VideoCodecInfo& first,
+                           const VideoCodecInfo& second);
   };
 
   PlatformInfoSerializer();
@@ -102,12 +108,6 @@ class PlatformInfoSerializer {
   // All currently produced values.
   cast::bindings::MediaCapabilitiesMessage platform_info_;
 };
-
-bool operator==(const PlatformInfoSerializer::AudioCodecInfo& first,
-                const PlatformInfoSerializer::AudioCodecInfo& second);
-
-bool operator==(const PlatformInfoSerializer::VideoCodecInfo& first,
-                const PlatformInfoSerializer::VideoCodecInfo& second);
 
 }  // namespace chromecast
 

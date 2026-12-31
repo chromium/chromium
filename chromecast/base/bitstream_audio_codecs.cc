@@ -44,14 +44,7 @@ BitstreamAudioCodecsInfo BitstreamAudioCodecsInfo::operator&(
 }
 
 bool BitstreamAudioCodecsInfo::operator==(
-    const BitstreamAudioCodecsInfo& other) const {
-  return codecs == other.codecs && spatial_rendering == other.spatial_rendering;
-}
-
-bool BitstreamAudioCodecsInfo::operator!=(
-    const BitstreamAudioCodecsInfo& other) const {
-  return !(*this == other);
-}
+    const BitstreamAudioCodecsInfo& other) const = default;
 
 BitstreamAudioCodecsInfo BitstreamAudioCodecsInfo::ApplyCodecMask(
     int mask) const {

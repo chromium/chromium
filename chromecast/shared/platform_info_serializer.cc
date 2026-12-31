@@ -7,7 +7,6 @@
 #include <string_view>
 
 #include "base/check.h"
-#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "chromecast/bindings/shared/proto_serializer.h"
 
@@ -346,16 +345,9 @@ PlatformInfoSerializer::SupportedVideoCodecs() const {
 }
 
 bool operator==(const PlatformInfoSerializer::AudioCodecInfo& first,
-                const PlatformInfoSerializer::AudioCodecInfo& second) {
-  return first.codec == second.codec &&
-         first.sample_format == second.sample_format &&
-         first.max_samples_per_second == second.max_samples_per_second &&
-         first.max_audio_channels == second.max_audio_channels;
-}
+                const PlatformInfoSerializer::AudioCodecInfo& second) = default;
 
 bool operator==(const PlatformInfoSerializer::VideoCodecInfo& first,
-                const PlatformInfoSerializer::VideoCodecInfo& second) {
-  return first.codec == second.codec && first.profile == second.profile;
-}
+                const PlatformInfoSerializer::VideoCodecInfo& second) = default;
 
 }  // namespace chromecast
