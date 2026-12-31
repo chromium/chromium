@@ -5959,6 +5959,103 @@ GraphBuilderCoreml::AddOperationForTile(
                              output_operand_id, block);
   }
 
+  // TODO(crbug.com/597348330): On Apple Silicon GPU, CoreML's MIL `tile`
+  // operator fails to wrap around along dimensions with size > 1 and
+  // `repetitions[i] > 1`, reading linearly past the end of the source buffer
+  // and exposing adjacent GPU-process heap memory. Repeating a size-1
+  // dimension (`input_dimensions[i] == 1`) does not read out of bounds.
+  // Rewrite each dimension with `input_dimensions[i] > 1` and
+  // `repetitions[i] > 1` by reshaping to `[outer, 1, dim_size, inner]` (or
+  // `[outer, 1, dim_size]` when `inner == 1`, staying within CoreML's rank-5
+  // limit) and tiling the inserted size-1 dimension, then reshape back and
+  // tile any remaining size-1 dimensions in one native MIL `tile` op.
+  const base::span<const uint32_t> input_dimensions =
+      input_operand_info.dimensions;
+  CHECK_EQ(repetitions.size(), input_dimensions.size());
+  bool needs_size_one_rewrite = false;
+  for (size_t i = 0; i < repetitions.size(); ++i) {
+    CHECK_GE(repetitions[i], 1);
+    if (repetitions[i] > 1 && input_dimensions[i] > 1) {
+      needs_size_one_rewrite = true;
+    }
+  }
+  if (needs_size_one_rewrite) {
+    const CoreML::Specification::MILSpec::DataType mil_data_type =
+        input_operand_info.mil_data_type;
+    std::vector<uint32_t> current_dims(input_dimensions.begin(),
+                                       input_dimensions.end());
+    OperandId current_operand_id = input_operand_id;
+
+    std::vector<int32_t> remaining_size_one_repetitions(repetitions.size(), 1);
+    bool has_size_one_repeated_dim = false;
+    for (size_t i = 0; i < repetitions.size(); ++i) {
+      if (repetitions[i] <= 1) {
+        continue;
+      }
+      if (current_dims[i] == 1) {
+        remaining_size_one_repetitions[i] = repetitions[i];
+        has_size_one_repeated_dim = true;
+        continue;
+      }
+      const uint32_t dim_size = current_dims[i];
+      CHECK_GT(dim_size, 1u);
+      const uint32_t repetition = base::checked_cast<uint32_t>(repetitions[i]);
+
+      base::CheckedNumeric<uint32_t> checked_outer = 1;
+      for (size_t j = 0; j < i; ++j) {
+        checked_outer *= current_dims[j];
+      }
+      const uint32_t outer = checked_outer.ValueOrDie();
+
+      base::CheckedNumeric<uint32_t> checked_inner = 1;
+      for (size_t j = i + 1; j < current_dims.size(); ++j) {
+        checked_inner *= current_dims[j];
+      }
+      const uint32_t inner = checked_inner.ValueOrDie();
+
+      // Reshape to `[outer, 1, dim_size, inner]`, omitting the trailing 1 when
+      // `inner == 1` to avoid a size-1 innermost dimension.
+      std::vector<uint32_t> reshaped_dims = {outer, 1, dim_size};
+      std::vector<uint32_t> tiled_dims = {outer, repetition, dim_size};
+      std::vector<int32_t> single_dim_repetitions = {1, repetitions[i], 1};
+      if (inner > 1) {
+        reshaped_dims.push_back(inner);
+        tiled_dims.push_back(inner);
+        single_dim_repetitions.push_back(1);
+      }
+      ASSIGN_OR_RETURN(
+          OperandId reshaped_operand_id,
+          GenerateInternalOperandInfo(mil_data_type, reshaped_dims));
+      RETURN_IF_ERROR(AddOperationForReshape(current_operand_id,
+                                             reshaped_operand_id, block));
+
+      // Tile the inserted size-1 dimension.
+      ASSIGN_OR_RETURN(OperandId tiled_operand_id,
+                       GenerateInternalOperandInfo(mil_data_type, tiled_dims));
+      RETURN_IF_ERROR(AddOperationForTile(reshaped_operand_id, tiled_operand_id,
+                                          single_dim_repetitions, block));
+
+      current_dims[i] =
+          (base::CheckedNumeric<uint32_t>(dim_size) * repetition).ValueOrDie();
+      current_operand_id = tiled_operand_id;
+    }
+
+    if (!has_size_one_repeated_dim) {
+      CHECK(current_dims == GetOperandInfo(output_operand_id).dimensions);
+      return AddOperationForReshape(current_operand_id, output_operand_id,
+                                    block);
+    }
+
+    // Reshape back to the original rank and tile all remaining size-1
+    // dimensions in one native MIL `tile` op directly into `output_operand_id`.
+    ASSIGN_OR_RETURN(OperandId reshaped_operand_id,
+                     GenerateInternalOperandInfo(mil_data_type, current_dims));
+    RETURN_IF_ERROR(
+        AddOperationForReshape(current_operand_id, reshaped_operand_id, block));
+    return AddOperationForTile(reshaped_operand_id, output_operand_id,
+                               remaining_size_one_repetitions, block);
+  }
+
   CoreML::Specification::MILSpec::Operation* op = &block.emplace_back();
   op->set_type(kOpTileTypeName);
   RETURN_IF_ERROR(

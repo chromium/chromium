@@ -183,6 +183,62 @@ const tileTests = [
       }
     }
   },
+  {
+    'name': 'tile int32 4D tensor along size-1 and size > 1 dimensions',
+    'graph': {
+      'inputs': {
+        'tileInput': {
+          'data': [1, 2, 3, 4],
+          'descriptor': {shape: [1, 2, 1, 2], dataType: 'int32'},
+          'constant': false
+        }
+      },
+      'operators': [{
+        'name': 'tile',
+        'arguments': [{'input': 'tileInput'}, {'repetitions': [2, 2, 2, 2]}],
+        'outputs': 'tileOutput'
+      }],
+      'expectedOutputs': {
+        'tileOutput': {
+          'data': [
+            1, 2, 1, 2, 1, 2, 1, 2, 3, 4, 3, 4, 3, 4, 3, 4,
+            1, 2, 1, 2, 1, 2, 1, 2, 3, 4, 3, 4, 3, 4, 3, 4,
+            1, 2, 1, 2, 1, 2, 1, 2, 3, 4, 3, 4, 3, 4, 3, 4,
+            1, 2, 1, 2, 1, 2, 1, 2, 3, 4, 3, 4, 3, 4, 3, 4
+          ],
+          'descriptor': {shape: [2, 4, 2, 4], dataType: 'int32'}
+        }
+      }
+    }
+  },
+  {
+    'name': 'tile float16 5D tensor along multiple dimensions with size > 1',
+    'graph': {
+      'inputs': {
+        'tileInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8],
+          'descriptor': {shape: [2, 1, 2, 1, 2], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [{
+        'name': 'tile',
+        'arguments': [{'input': 'tileInput'}, {'repetitions': [2, 1, 2, 1, 2]}],
+        'outputs': 'tileOutput'
+      }],
+      'expectedOutputs': {
+        'tileOutput': {
+          'data': [
+            1, 2, 1, 2, 3, 4, 3, 4, 1, 2, 1, 2, 3, 4, 3, 4,
+            5, 6, 5, 6, 7, 8, 7, 8, 5, 6, 5, 6, 7, 8, 7, 8,
+            1, 2, 1, 2, 3, 4, 3, 4, 1, 2, 1, 2, 3, 4, 3, 4,
+            5, 6, 5, 6, 7, 8, 7, 8, 5, 6, 5, 6, 7, 8, 7, 8
+          ],
+          'descriptor': {shape: [4, 1, 4, 1, 4], dataType: 'float16'}
+        }
+      }
+    }
+  },
 ];
 
 webnn_conformance_test(tileTests, buildAndExecuteGraph, getZeroULPTolerance);
