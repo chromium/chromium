@@ -435,6 +435,33 @@ class MojomTsGeneratorTest(unittest.TestCase):
     )
     self.assertEqual(generator._GetImportsForKind(unused_iface), [])
 
+  def test_get_typemap_import(self):
+    self.assertEqual(
+      mojom_ts_generator._GetTypemapImport(
+        {'converter_import': 'dir/sub/my_converter.ts'}
+      ),
+      'my_converter.js',
+    )
+    self.assertEqual(
+      mojom_ts_generator._GetTypemapImport(
+        {'converter_import': 'dir/foo.mojom-converters.ts'}
+      ),
+      'foo.mojom-converters.js',
+    )
+
+  def test_resolve_relative_import_path(self):
+    module = mojom.Module('a/b/main.mojom', mojom_namespace='main')
+    module.metadata['webui_module_path'] = '/a/b'
+    generator = mojom_ts_generator.Generator(module)
+    self.assertEqual(
+      generator._ResolveImportPath('/a/b/sibling.mojom-webui.js'),
+      './sibling.mojom-webui.js',
+    )
+    self.assertEqual(
+      generator._ResolveImportPath('/a/c/my file.mojom-webui.js'),
+      '../c/my%20file.mojom-webui.js',
+    )
+
 
 if __name__ == '__main__':
   unittest.main()

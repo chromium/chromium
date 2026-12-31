@@ -7,8 +7,8 @@ import mojom.generate.generator as generator
 import mojom.generate.module as mojom
 import mojom.generate.pack as pack
 import os
-import urllib.request
 from mojom.generate.template_expander import UseJinja
+from urllib.parse import quote
 
 
 _kind_to_javascript_default_value = {
@@ -281,8 +281,10 @@ def GetArrayExpectedDimensionSizes(kind):
 
 
 def GetRelativeUrl(module, base_module):
-  return urllib.request.pathname2url(
-    os.path.relpath(module.path, os.path.dirname(base_module.path))
+  return quote(
+    os.path.relpath(module.path, os.path.dirname(base_module.path)).replace(
+      os.sep, '/'
+    )
   )
 
 
@@ -446,8 +448,10 @@ class Generator(generator.Generator):
     )
 
   def _GetRelativePath(self, path):
-    relpath = urllib.request.pathname2url(
-      os.path.relpath(path, os.path.dirname(self.module.path))
+    relpath = quote(
+      os.path.relpath(path, os.path.dirname(self.module.path)).replace(
+        os.sep, '/'
+      )
     )
     if relpath.startswith('.') or relpath.startswith('/'):
       return relpath

@@ -8,9 +8,8 @@ import mojom.generate.generator as generator
 import mojom.generate.module as mojom
 import mojom.generate.pack as pack
 import os
-import urllib.request
 from mojom.generate.template_expander import UseJinja
-from pathlib import Path
+from urllib.parse import quote
 
 _kind_to_javascript_default_value = {
   mojom.BOOL: "false",
@@ -203,7 +202,8 @@ def _GetWebUiModulePath(module):
 
 
 def _GetTypemapImport(typemap):
-  return Path(typemap['converter_import']).with_suffix('.js').name
+  stem = os.path.splitext(os.path.basename(typemap['converter_import']))[0]
+  return stem + '.js'
 
 
 def _NameToFieldTag(name):
@@ -252,10 +252,12 @@ class Generator(generator.Generator):
       "js_module_imports": self._GetJsModuleImports(),
       "kinds": self.module.kinds,
       "module": self.module,
-      "module_filename": Path(self._GetModuleFilename(filetype='js')).name,
-      "converters_filename": Path(
+      "module_filename": os.path.basename(
+        self._GetModuleFilename(filetype='js')
+      ),
+      "converters_filename": os.path.basename(
         self._GetConvertersFilename(filetype='js')
-      ).name,
+      ),
       "mojom_namespace": self.module.mojom_namespace,
       "structs": self.module.structs + self._GetStructsFromMethods(),
       "unions": self.module.unions,
@@ -743,7 +745,7 @@ class Generator(generator.Generator):
     )
 
     if use_relative_path:
-      rel_path = urllib.request.pathname2url(
+      rel_path = quote(
         os.path.relpath(
           strip_prefix(
             strip_prefix(import_full_path, _CHROME_SCHEME_PREFIX),
@@ -753,7 +755,7 @@ class Generator(generator.Generator):
             strip_prefix(this_module_path, _CHROME_SCHEME_PREFIX),
             _SHARED_MODULE_PREFIX,
           ),
-        )
+        ).replace(os.sep, '/')
       )
       if not rel_path.startswith('.') and not rel_path.startswith('/'):
         rel_path = './' + rel_path
@@ -960,7 +962,7 @@ class Generator(generator.Generator):
       for enum in struct.enums:
         qualified_type_to_import[enum.qualified_name] = Import(
           self._TypescriptType(enum),
-          './' + Path(self._GetModuleFilename('js')).name,
+          './' + os.path.basename(self._GetModuleFilename('js')),
         )
 
     # Now we create the list of imports, based on the struct deps.
