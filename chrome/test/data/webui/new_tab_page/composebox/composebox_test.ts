@@ -288,16 +288,16 @@ suite('NewTabPageComposeboxTest', () => {
     await microtasksFinished();
 
     assertEquals(
+        1,
         testProxy.element.shadowRoot
             .querySelector<ComposeboxFileCarouselElement>(
-                '#carousel')!.files.length,
-        1);
+                '#carousel')!.files.length);
 
     // Clear input.
     $$<HTMLElement>(
         testProxy.element.getInputElement(), '#cancelIcon')!.click();
     await microtasksFinished();
-    assertEquals(testProxy.searchboxHandler.getCallCount('clearFiles'), 1);
+    assertEquals(1, testProxy.searchboxHandler.getCallCount('clearFiles'));
 
     // Assert button is omitted from DOM after clear.
     assertFalse(
@@ -330,7 +330,7 @@ suite('NewTabPageComposeboxTest', () => {
         }]);
         await testProxy.searchboxCallbackRouterRemote.$.flushForTesting();
         await microtasksFinished();
-        assertEquals(testProxy.element.aimThreadRestoredTabs.length, 1);
+        assertEquals(1, testProxy.element.aimThreadRestoredTabs.length);
 
         const input =
             testProxy.element.getInputElement()
@@ -343,10 +343,10 @@ suite('NewTabPageComposeboxTest', () => {
             testProxy.element.getInputElement(), '#cancelIcon')!.click();
         await microtasksFinished();
 
-        assertEquals(testProxy.searchboxHandler.getCallCount('clearFiles'), 1);
-        assertEquals(testProxy.searchboxHandler.getArgs('clearFiles')[0], true);
-        assertEquals(testProxy.element.aimThreadRestoredTabs.length, 1);
-        assertEquals(testProxy.element.aimThreadRestoredTabs[0]!.tabId, 10);
+        assertEquals(1, testProxy.searchboxHandler.getCallCount('clearFiles'));
+        assertEquals(true, testProxy.searchboxHandler.getArgs('clearFiles')[0]);
+        assertEquals(1, testProxy.element.aimThreadRestoredTabs.length);
+        assertEquals(10, testProxy.element.aimThreadRestoredTabs[0]!.tabId);
       });
 
   test(
@@ -376,7 +376,7 @@ suite('NewTabPageComposeboxTest', () => {
             [restoredTab]);
         await testProxy.searchboxCallbackRouterRemote.$.flushForTesting();
         await microtasksFinished();
-        assertEquals(testProxy.element.aimThreadRestoredTabs.length, 1);
+        assertEquals(1, testProxy.element.aimThreadRestoredTabs.length);
 
         const input =
             testProxy.element.getInputElement()
@@ -388,7 +388,7 @@ suite('NewTabPageComposeboxTest', () => {
         $$<HTMLElement>(
             testProxy.element.getInputElement(), '#cancelIcon')!.click();
         await microtasksFinished();
-        assertEquals(testProxy.element.aimThreadRestoredTabs.length, 0);
+        assertEquals(0, testProxy.element.aimThreadRestoredTabs.length);
 
         // Even with context management enabled, Omnibox source resets restored
         // tabs on cancel.
@@ -398,7 +398,7 @@ suite('NewTabPageComposeboxTest', () => {
             [restoredTab]);
         await testProxy.searchboxCallbackRouterRemote.$.flushForTesting();
         await microtasksFinished();
-        assertEquals(testProxy.element.aimThreadRestoredTabs.length, 1);
+        assertEquals(1, testProxy.element.aimThreadRestoredTabs.length);
 
         input.value = 'draft query 2';
         input.dispatchEvent(new Event('input'));
@@ -407,7 +407,7 @@ suite('NewTabPageComposeboxTest', () => {
         $$<HTMLElement>(
             testProxy.element.getInputElement(), '#cancelIcon')!.click();
         await microtasksFinished();
-        assertEquals(testProxy.element.aimThreadRestoredTabs.length, 0);
+        assertEquals(0, testProxy.element.aimThreadRestoredTabs.length);
       });
 
   test('suggestion activity link triggers navigation', async () => {
@@ -548,7 +548,7 @@ suite('NewTabPageComposeboxTest', () => {
     await microtasksFinished();
     // Assert.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'), 0);
+        0, testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'));
 
     // Arrange.
     const input = testProxy.element.getInputElement()
@@ -569,7 +569,7 @@ suite('NewTabPageComposeboxTest', () => {
 
     // Assert call occurs.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'), 1);
+        1, testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'));
   });
 
   test('keydown submit only works for enter', async () => {
@@ -580,7 +580,7 @@ suite('NewTabPageComposeboxTest', () => {
     await microtasksFinished();
     // Assert.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'), 0);
+        0, testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'));
 
     // Arrange.
     const input = testProxy.element.getInputElement()
@@ -608,7 +608,7 @@ suite('NewTabPageComposeboxTest', () => {
 
     // Assert.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'), 0);
+        0, testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'));
 
     const enterEvent = new KeyboardEvent('keydown', {
       key: 'Enter',
@@ -621,7 +621,7 @@ suite('NewTabPageComposeboxTest', () => {
 
     // Assert call occurs.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'), 1);
+        1, testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'));
   });
 
   test('Realbox keepMenuOpenOnTabSelect reads from loadTimeData', () => {

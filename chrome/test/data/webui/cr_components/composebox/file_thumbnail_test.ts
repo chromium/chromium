@@ -45,14 +45,14 @@ suite('ComposeboxFileThumbnailTest', () => {
     const title =
         fileThumbnailElement.shadowRoot.querySelector('#documentTitle');
     assertTrue(!!title);
-    assertEquals(title.tagName, 'P');
+    assertEquals('P', title.tagName);
     assertEquals(title.textContent.trim(), fileThumbnailElement.file.name);
 
     // Assert pdf icon is shown.
     const icon = fileThumbnailElement.shadowRoot.querySelector<CrIconElement>(
         '.pdf-icon');
     assertTrue(!!icon);
-    assertEquals(icon.icon, 'thumbnail:drive-pdf');
+    assertEquals('thumbnail:drive-pdf', icon.icon);
   });
 
   test('display document file (flag enabled) for non-pdf', async () => {
@@ -70,14 +70,14 @@ suite('ComposeboxFileThumbnailTest', () => {
     const title =
         fileThumbnailElement.shadowRoot.querySelector('#documentTitle');
     assertTrue(!!title);
-    assertEquals(title.tagName, 'P');
+    assertEquals('P', title.tagName);
     assertEquals(title.textContent.trim(), fileThumbnailElement.file.name);
 
     // Assert document icon is shown.
     const icon = fileThumbnailElement.shadowRoot.querySelector<CrIconElement>(
         '.document-icon');
     assertTrue(!!icon);
-    assertEquals(icon.icon, 'thumbnail:attach-file');
+    assertEquals('thumbnail:attach-file', icon.icon);
   });
 
   test('display pdf file (flag enabled)', async () => {
@@ -95,14 +95,14 @@ suite('ComposeboxFileThumbnailTest', () => {
     const title =
         fileThumbnailElement.shadowRoot.querySelector('#documentTitle');
     assertTrue(!!title);
-    assertEquals(title.tagName, 'P');
+    assertEquals('P', title.tagName);
     assertEquals(title.textContent.trim(), fileThumbnailElement.file.name);
 
     // Assert pdf icon is shown.
     const icon = fileThumbnailElement.shadowRoot.querySelector<CrIconElement>(
         '.pdf-icon');
     assertTrue(!!icon);
-    assertEquals(icon.icon, 'thumbnail:drive-pdf');
+    assertEquals('thumbnail:drive-pdf', icon.icon);
     assertTrue(!!fileThumbnailElement.shadowRoot.querySelector(
         '#documentThumbnail[part="thumbnail"]'));
   });
@@ -127,14 +127,14 @@ suite('ComposeboxFileThumbnailTest', () => {
     const title =
         fileThumbnailElement.shadowRoot.querySelector('#documentTitle');
     assertTrue(!!title);
-    assertEquals(title.tagName, 'P');
+    assertEquals('P', title.tagName);
     assertEquals(title.textContent.trim(), fileThumbnailElement.file.name);
 
     // Assert auto-src image icon is shown.
     const icon =
         fileThumbnailElement.shadowRoot.querySelector('.document-icon');
     assertTrue(!!icon);
-    assertEquals(icon.tagName, 'IMG');
+    assertEquals('IMG', icon.tagName);
     assertEquals(icon.getAttribute('auto-src'), iconUrl);
   });
 
@@ -195,12 +195,12 @@ suite('ComposeboxFileThumbnailTest', () => {
     const title =
         fileThumbnailElement.shadowRoot.querySelector<HTMLElement>('.title');
     assertTrue(!!title);
-    assertEquals(title.innerText, 'some tab');
+    assertEquals('some tab', title.innerText);
     const favicon =
         fileThumbnailElement.shadowRoot.querySelector<TabFaviconElement>(
             'cr-composebox-tab-favicon')!;
     assertTrue(!!favicon);
-    assertEquals(favicon.url, 'https://example.com/some/path');
+    assertEquals('https://example.com/some/path', favicon.url);
   });
 
   test('android renders clank chip structure', async () => {
@@ -440,7 +440,7 @@ for (const isAndroid of [false, true]) {
       const thumbnail =
           fileThumbnailElement.shadowRoot.querySelector('.img-thumbnail');
       assertTrue(!!thumbnail);
-      assertEquals(thumbnail.tagName, 'IMG');
+      assertEquals('IMG', thumbnail.tagName);
       assertEquals(
           (thumbnail as HTMLImageElement).src,
           fileThumbnailElement.file.objectUrl);
@@ -460,7 +460,7 @@ for (const isAndroid of [false, true]) {
       const thumbnail =
           fileThumbnailElement.shadowRoot.querySelector('.img-thumbnail');
       assertTrue(!!thumbnail);
-      assertEquals(thumbnail.tagName, 'IMG');
+      assertEquals('IMG', thumbnail.tagName);
       assertEquals(
           (thumbnail as HTMLImageElement).src,
           fileThumbnailElement.file.dataUrl);
@@ -507,11 +507,11 @@ for (const isAndroid of [false, true]) {
           fileThumbnailElement.shadowRoot.querySelector<HTMLVideoElement>(
               '.img-thumbnail');
       assertTrue(!!thumbnail);
-      assertEquals(thumbnail.tagName, 'VIDEO');
+      assertEquals('VIDEO', thumbnail.tagName);
       assertEquals(
           thumbnail.getAttribute('src'),
           `${fileThumbnailElement.file.objectUrl}#t=0.001`);
-      assertEquals(thumbnail.getAttribute('preload'), 'metadata');
+      assertEquals('metadata', thumbnail.getAttribute('preload'));
       assertTrue(thumbnail.hasAttribute('muted'));
       assertTrue(thumbnail.hasAttribute('playsinline'));
       assertTrue(thumbnail.hasAttribute('disablepictureinpicture'));
@@ -607,7 +607,7 @@ for (const isAndroid of [false, true]) {
             fileThumbnailElement.shadowRoot.querySelector<HTMLVideoElement>(
                 '.img-thumbnail');
         assertTrue(!!thumbnail);
-        assertEquals(thumbnail.tagName, 'VIDEO');
+        assertEquals('VIDEO', thumbnail.tagName);
       });
     }
 

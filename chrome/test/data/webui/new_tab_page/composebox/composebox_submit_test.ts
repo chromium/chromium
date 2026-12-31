@@ -257,9 +257,9 @@ suite('ComposeboxSmartComposeSubmitTest', () => {
 
     // Verification: correct sequence of calls is triggered.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('setSmartComposeStats'), 1);
+        1, testProxy.searchboxHandler.getCallCount('setSmartComposeStats'));
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'), 1);
+        1, testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'));
 
     const passedStats =
         testProxy.searchboxHandler.getArgs('setSmartComposeStats')[0];

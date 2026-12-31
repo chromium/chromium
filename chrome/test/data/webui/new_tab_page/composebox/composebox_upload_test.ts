@@ -31,7 +31,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Autocomplete queried once when composebox is opened.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
     const id = testSupport.generateZeroId();
     await testSupport.uploadFileAndVerify(
         testProxy, id, new File(['foo'], 'foo.pdf', {type: 'application/pdf'}));
@@ -42,9 +42,9 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     // Autocomplete should be stopped (with matches cleared) and then
     // queried again when a file is uploaded.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('stopAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('stopAutocomplete'));
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 2);
+        2, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
     // The suggest request should be triggered before the file has
     // finished uploading.
@@ -65,9 +65,9 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     // Deleting a file should also stop autocomplete (and clear matches)
     // and then query autocomplete again for unimodal zps results.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('stopAutocomplete'), 2);
+        2, testProxy.searchboxHandler.getCallCount('stopAutocomplete'));
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 3);
+        3, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
   });
 
   test(
@@ -79,7 +79,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
         // Autocomplete queried once when composebox is opened.
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+            1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         const token = testSupport.generateZeroId();
         const tab = ComposeboxFile.createFromTab(
@@ -93,7 +93,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
         await microtasksFinished();
 
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+            1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         // Status changes to kProcessingSuggestSignalsReady. Tab queries
         // autocomplete once.
@@ -102,7 +102,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
         await microtasksFinished();
 
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 2);
+            2, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         // Upload completes. Tab does not query again.
         testProxy.searchboxCallbackRouterRemote.onContextualInputStatusChanged(
@@ -110,7 +110,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
         await microtasksFinished();
 
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 2);
+            2, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
       });
 
   test('adding tab clears autocomplete matches immediately', async () => {
@@ -120,7 +120,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Autocomplete queried once when composebox is opened.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
     // Simulate existing autocomplete matches showing in the dropdown.
     const matches = [createSearchMatch({
@@ -155,7 +155,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     assertFalse(testProxy.element.showDropdown);
     assertEquals(null, testProxy.element.result);
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('stopAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('stopAutocomplete'));
 
     // Once the tab reaches kProcessingSuggestSignalsReady, contextual
     // autocomplete is queried.
@@ -164,7 +164,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     await microtasksFinished();
 
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 2);
+        2, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
   });
 
   test(
@@ -176,7 +176,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
         // Autocomplete queried once when composebox is opened.
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+            1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         // Uploading a file: queryAutocomplete should only be called once across
         // processing states (on kProcessingSuggestSignalsReady).
@@ -191,21 +191,21 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
             id, ContextUploadStatus.kProcessing, null);
         await microtasksFinished();
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 0);
+            0, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         // Autocomplete is queried on kProcessingSuggestSignalsReady.
         testProxy.searchboxCallbackRouterRemote.onContextualInputStatusChanged(
             id, ContextUploadStatus.kProcessingSuggestSignalsReady, null);
         await microtasksFinished();
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+            1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         // Upload completion does not query autocomplete again.
         testProxy.searchboxCallbackRouterRemote.onContextualInputStatusChanged(
             id, ContextUploadStatus.kUploadSuccessful, null);
         await microtasksFinished();
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+            1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         // Deleting the file: queryAutocomplete should only be called once.
         testProxy.searchboxHandler.resetResolver('queryAutocomplete');
@@ -219,7 +219,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
         await microtasksFinished();
 
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+            1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
       });
 
   test('selecting a tool queries autocomplete only once', async () => {
@@ -229,7 +229,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Autocomplete queried once when composebox is opened.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
     testProxy.searchboxHandler.resetResolver('queryAutocomplete');
     testProxy.element.handleToolClick(ToolMode.kDeepSearch);
@@ -237,7 +237,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // handleToolClick should not call queryAutocomplete synchronously.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 0);
+        0, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
     const testInputState = {
       ...new MockInputState(),
@@ -250,7 +250,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Autocomplete is queried once when tool mode update takes effect.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
   });
 
   test('uploading image file without flag does nothing', async () => {
@@ -261,7 +261,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Autocomplete queried once when composebox is opened.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
     const id = testSupport.generateZeroId();
     await testSupport.uploadFileAndVerify(
         testProxy, id, new File(['foo'], 'foo.jpg', {type: 'image/jpeg'}));
@@ -272,7 +272,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     // Autocomplete should not be queried again since the uploaded file is
     // an image and the image suggest flag is disabled.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
   });
 
   test('uploading image file with image suggest flag queries zps', async () => {
@@ -283,7 +283,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Autocomplete queried once when composebox is opened.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
     const id = testSupport.generateZeroId();
     await testSupport.uploadFileAndVerify(
         testProxy, id, new File(['foo'], 'foo.jpg', {type: 'image/jpeg'}));
@@ -294,9 +294,9 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     // Autocomplete should be stopped (with matches cleared) and then
     // queried again when a file is uploaded.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('stopAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('stopAutocomplete'));
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 2);
+        2, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
   });
 
   test(
@@ -334,9 +334,9 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
           await testSupport.uploadFileAndVerify(testProxy, id, file);
 
           let announcement = await announcementPromise;
-          assertEquals(announcementCount, 1);
+          assertEquals(1, announcementCount);
           assertTrue(!!announcement);
-          assertEquals(announcement.detail.messages.length, 1);
+          assertEquals(1, announcement.detail.messages.length);
 
           testProxy.searchboxCallbackRouterRemote
               .onContextualInputStatusChanged(
@@ -347,9 +347,9 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
               eventToPromise<CrA11yAnnouncerMessagesSentEvent>(
                   'cr-a11y-announcer-messages-sent', document.body);
           announcement = await announcementPromise;
-          assertEquals(announcementCount, 2);
+          assertEquals(2, announcementCount);
           assertTrue(!!announcement);
-          assertEquals(announcement.detail.messages.length, 1);
+          assertEquals(1, announcement.detail.messages.length);
 
           // Cleanup event listener.
           document.body.removeEventListener(
@@ -378,9 +378,9 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Assert no files uploaded or rendered on the carousel
     assertEquals(
+        0,
         testProxy.searchboxHandler.getCallCount(
-            testSupport.ADD_FILE_CONTEXT_FN),
-        0);
+            testSupport.ADD_FILE_CONTEXT_FN));
     assertFalse(!!$$<HTMLElement>(testProxy.element, '#carousel'));
     assertEquals(
         1,
@@ -409,9 +409,9 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
     // Assert no files uploaded or rendered on the carousel
     assertEquals(
+        0,
         testProxy.searchboxHandler.getCallCount(
-            testSupport.ADD_FILE_CONTEXT_FN),
-        0);
+            testSupport.ADD_FILE_CONTEXT_FN));
     assertFalse(!!$$<HTMLElement>(testProxy.element, '#carousel'));
     assertEquals(
         1,
@@ -542,25 +542,25 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     const files =
         testProxy.element.shadowRoot
             .querySelector<ComposeboxFileCarouselElement>('#carousel')!.files;
-    assertEquals(files.length, 1);
-    assertEquals(files[0]!.type, 'application/pdf');
-    assertEquals(files[0]!.name, 'foo.pdf');
+    assertEquals(1, files.length);
+    assertEquals('application/pdf', files[0]!.type);
+    assertEquals('foo.pdf', files[0]!.name);
     assertFalse(!!files[0]!.objectUrl);
 
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('notifySessionStarted'), 1);
+        1, testProxy.searchboxHandler.getCallCount('notifySessionStarted'));
 
     const fileBuffer = await file.arrayBuffer();
     const fileArray = Array.from(new Uint8Array(fileBuffer));
 
     // Assert file is uploaded.
     assertEquals(
+        1,
         testProxy.searchboxHandler.getCallCount(
-            testSupport.ADD_FILE_CONTEXT_FN),
-        1);
+            testSupport.ADD_FILE_CONTEXT_FN));
     const [[fileInfo, fileData]] =
         testProxy.searchboxHandler.getArgs(testSupport.ADD_FILE_CONTEXT_FN);
-    assertEquals(fileInfo.fileName, 'foo.pdf');
+    assertEquals('foo.pdf', fileInfo.fileName);
     assertDeepEquals(fileData.bytes, fileArray);
     // Assert context added method was context menu.
     const contextAddedNtp =
@@ -614,7 +614,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     const carousel =
         testProxy.element.shadowRoot
             .querySelector<ComposeboxFileCarouselElement>('#carousel')!;
-    assertEquals(carousel.files.length, 2);
+    assertEquals(2, carousel.files.length);
 
     // Act.
     const deletedId = carousel.files[0]!.uuid;
@@ -626,8 +626,8 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     await microtasksFinished();
 
     // Assert.
-    assertEquals(carousel.files.length, 1);
-    assertEquals(testProxy.searchboxHandler.getCallCount('deleteContext'), 1);
+    assertEquals(1, carousel.files.length);
+    assertEquals(1, testProxy.searchboxHandler.getCallCount('deleteContext'));
     const [idArg, fromChip] =
         testProxy.searchboxHandler.getArgs('deleteContext')[0];
     assertEquals(idArg, deletedId);
@@ -955,7 +955,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
 
         // Autocomplete queried once when composebox is opened for ZPS.
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+            1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
         testProxy.searchboxHandler.setPromiseResolveFor(
             'getDriveDisclaimerStatus', {
@@ -1242,7 +1242,7 @@ suite('NewTabPageComposeboxUploadPasteTest', () => {
     const files =
         testProxy.element.shadowRoot
             .querySelector<ComposeboxFileCarouselElement>('#carousel')!.files;
-    assertEquals(files.length, 2);
+    assertEquals(2, files.length);
 
     //  Check if the image was identified as an image.
     //  (has objectUrl) and the PDF was identified as a PDF (no
@@ -1263,7 +1263,7 @@ suite('NewTabPageComposeboxUploadPasteTest', () => {
 
     // Validate the PDF (it must have null objectUrl to show the icon).
     assertEquals(
-        pdfFileInCarousel.objectUrl, null,
+        null, pdfFileInCarousel.objectUrl,
         'PDF file should have null objectUrl');
   });
 
@@ -1475,13 +1475,13 @@ suite('NewTabPageComposeboxUploadToolModeTest', () => {
     }));
     await microtasksFinished();
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('setActiveToolMode'), 1);
+        1, testProxy.searchboxHandler.getCallCount('setActiveToolMode'));
     assertEquals(
         ToolMode.kImageGen,
         testProxy.searchboxHandler.getArgs('setActiveToolMode')[0][0]);
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('recordToolSelectionAction'),
-        1);
+        1,
+        testProxy.searchboxHandler.getCallCount('recordToolSelectionAction'));
     assertEquals(
         ToolMode.kImageGen,
         testProxy.searchboxHandler.getArgs('recordToolSelectionAction')[0]);
@@ -1496,7 +1496,7 @@ suite('NewTabPageComposeboxUploadToolModeTest', () => {
     testSupport.createComposeboxElement(testProxy);
     // Autocomplete queried once when composebox is created.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 1);
+        1, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
 
     const matches = [createSearchMatch()];
     testProxy.searchboxCallbackRouterRemote.autocompleteResultChanged(
@@ -1527,7 +1527,7 @@ suite('NewTabPageComposeboxUploadToolModeTest', () => {
     input.dispatchEvent(new Event('input'));
     await microtasksFinished();
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('queryAutocomplete'), 2);
+        2, testProxy.searchboxHandler.getCallCount('queryAutocomplete'));
   });
 
   test('add file context fails', async () => {
@@ -1568,7 +1568,7 @@ suite('NewTabPageComposeboxUploadToolModeTest', () => {
     testProxy.element.searchboxNextEnabled = true;
     await testProxy.element.updateComplete;
 
-    assertEquals(testProxy.searchboxHandler.getCallCount('submitQuery'), 0);
+    assertEquals(0, testProxy.searchboxHandler.getCallCount('submitQuery'));
     await testSupport.uploadFileAndVerify(
         testProxy, testSupport.FAKE_TOKEN_STRING,
         new File(['foo'], 'foo.jpg', {type: 'image/jpeg'}));
@@ -1588,10 +1588,10 @@ suite('NewTabPageComposeboxUploadToolModeTest', () => {
 
     // Assert call occurs.
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('submitQuery'), 1,
+        1, testProxy.searchboxHandler.getCallCount('submitQuery'),
         'submitQuery count should be 1');
     assertEquals(
-        testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'), 0,
+        0, testProxy.searchboxHandler.getCallCount('openAutocompleteMatch'),
         'openAutocompleteMatch count should be 0');
   });
 });
@@ -1674,7 +1674,7 @@ suite('NewTabPageComposeboxUploadContextTest', () => {
         await testProxy.element.updateComplete;
         await microtasksFinished();
 
-        assertEquals(testProxy.element.attachedContext.size, 1);
+        assertEquals(1, testProxy.element.attachedContext.size);
 
         // Update InputState to disallow images and tabs.
         const newInputState = {
@@ -1688,8 +1688,8 @@ suite('NewTabPageComposeboxUploadContextTest', () => {
         await microtasksFinished();
 
         // Ensure the file is deleted.
-        assertEquals(testProxy.element.attachedContext.size, 0);
+        assertEquals(0, testProxy.element.attachedContext.size);
         assertEquals(
-            testProxy.searchboxHandler.getCallCount('deleteContext'), 1);
+            1, testProxy.searchboxHandler.getCallCount('deleteContext'));
       });
 });

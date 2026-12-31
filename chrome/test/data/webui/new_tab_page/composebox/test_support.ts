@@ -243,7 +243,7 @@ export async function uploadFileAndVerify(
   await microtasksFinished();
 
   assertEquals(
-      testProxy.searchboxHandler.getCallCount('notifySessionStarted'), 1);
+      1, testProxy.searchboxHandler.getCallCount('notifySessionStarted'));
   await verifyFileUpload(testProxy, file);
 }
 
@@ -253,13 +253,13 @@ export async function verifyFileUpload(
   const files =
       testProxy.element.shadowRoot
           .querySelector<ComposeboxFileCarouselElement>('#carousel')!.files;
-  assertEquals(files.length, 1);
+  assertEquals(1, files.length);
 
   assertEquals(files[0]!.type, file.type);
   assertEquals(files[0]!.name, file.name);
 
   // Assert file is uploaded.
-  assertEquals(testProxy.searchboxHandler.getCallCount(ADD_FILE_CONTEXT_FN), 1);
+  assertEquals(1, testProxy.searchboxHandler.getCallCount(ADD_FILE_CONTEXT_FN));
 
   const fileBuffer = await file.arrayBuffer();
   const fileArray = Array.from(new Uint8Array(fileBuffer));
@@ -293,8 +293,8 @@ export async function addTab(
   const files =
       testProxy.element.shadowRoot
           .querySelector<ComposeboxFileCarouselElement>('#carousel')!.files;
-  assertEquals(files.length, 1);
-  assertEquals(files[0]!.type, 'tab');
+  assertEquals(1, files.length);
+  assertEquals('tab', files[0]!.type);
   assertEquals(files[0]!.name, sampleTabTitle);
   return FAKE_TOKEN_STRING;
 }

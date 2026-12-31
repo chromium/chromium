@@ -69,7 +69,7 @@ suite('ComposeboxFileInputsTest', () => {
     const event = await whenFileChange;
     assertTrue(!!event);
     assertEquals(event.detail.files, dataTransfer.files);
-    assertEquals(fileInput.value, '');
+    assertEquals('', fileInput.value);
   });
 
   test('picker methods are no-ops when file inputs are disabled', async () => {

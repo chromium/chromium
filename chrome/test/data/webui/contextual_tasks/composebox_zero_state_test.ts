@@ -904,10 +904,10 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
     // DropdownNeeded by default is supposed to be false, so arrow
     // keys should be ignored.
     assertEquals(
-        composebox.input, '',
+        '', composebox.input,
         'Input should not change since arrow down does not select suggestion');
     assertEquals(
-        composebox.selectedMatchIndex, -1,
+        -1, composebox.selectedMatchIndex,
         'No suggestion should be selected on arrow down in zero state side ' +
             'panel');
     const event2 = new KeyboardEvent('keydown', {
@@ -921,10 +921,10 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
     await microtasksFinished();
 
     assertEquals(
-        composebox.input, '',
+        '', composebox.input,
         'Input should not change since arrow up does not select suggestion');
     assertEquals(
-        composebox.selectedMatchIndex, -1,
+        -1, composebox.selectedMatchIndex,
         'No suggestion should be selected on arrow up in zero state side ' +
             'panel');
   });

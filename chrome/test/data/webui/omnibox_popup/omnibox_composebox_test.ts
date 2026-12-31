@@ -545,8 +545,8 @@ suite('OmniboxComposeboxTest', () => {
     await microtasksFinished();
 
     // Check that input and lastQueriedInput are set.
-    assertEquals(omniboxComposebox.input, 'hello world');
-    assertEquals(omniboxComposebox.lastQueriedInput, 'hello world');
+    assertEquals('hello world', omniboxComposebox.input);
+    assertEquals('hello world', omniboxComposebox.lastQueriedInput);
     // Autocomplete should be queried.
     assertEquals(
         initialCallCount + 1,
@@ -2412,7 +2412,7 @@ suite('OmniboxComposeboxTest', () => {
       assertTrue(!!pdfFileInCarousel);
 
       assertTrue(!!imageFile.objectUrl);
-      assertEquals(pdfFileInCarousel.objectUrl, null);
+      assertEquals(null, pdfFileInCarousel.objectUrl);
     });
   });
 

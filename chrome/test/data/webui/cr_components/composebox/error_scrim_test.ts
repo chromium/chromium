@@ -23,7 +23,7 @@ suite('ComposeboxErrorScrimTest', () => {
     // Assert initial state.
     const initialScrim =
         errorScrimElement.shadowRoot.querySelector('#errorScrim');
-    assertEquals(initialScrim, null);
+    assertEquals(null, initialScrim);
 
     // Act.
     const emptyFileErrorMessage = 'Can\'t upload. File appears to be empty.';

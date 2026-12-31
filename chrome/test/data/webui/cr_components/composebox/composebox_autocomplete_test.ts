@@ -734,7 +734,7 @@ suite('ComposeboxAutocomplete', () => {
           'keydown', {key: 'Escape', bubbles: true, composed: true}));
       await microtasksFinished();
 
-      assertEquals(searchboxHandler.getCallCount('clearFiles'), 1);
+      assertEquals(1, searchboxHandler.getCallCount('clearFiles'));
       assertFalse(closed);
       assertEquals('', getInputValue(element.getInputElement().inputElement));
 
@@ -743,7 +743,7 @@ suite('ComposeboxAutocomplete', () => {
       element.getInputElement().inputElement.dispatchEvent(new KeyboardEvent(
           'keydown', {key: 'Escape', bubbles: true, composed: true}));
       await whenCloseComposebox;
-      assertEquals(searchboxHandler.getCallCount('clearFiles'), 2);
+      assertEquals(2, searchboxHandler.getCallCount('clearFiles'));
     });
 
     test('arrow up/down moves selection / focus', async () => {
@@ -1218,7 +1218,7 @@ suite('ComposeboxAutocomplete', () => {
           await microtasksFinished();
 
           assertEquals(
-              searchboxHandler.getCallCount('openAutocompleteMatch'), 1);
+              1, searchboxHandler.getCallCount('openAutocompleteMatch'));
 
           loadTimeData.overrideValues({composeboxShowZps: false});
         });
@@ -1752,11 +1752,11 @@ suite('ComposeboxAutocomplete', () => {
     test('tab adds smart compose to input', async () => {
       element = createTestElement();
       await microtasksFinished();
-      assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 1);
+      assertEquals(1, searchboxHandler.getCallCount('queryAutocomplete'));
 
       setInputValue(element.getInputElement().inputElement, 'smart ');
       element.getInputElement().inputElement.dispatchEvent(new Event('input'));
-      assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 2);
+      assertEquals(2, searchboxHandler.getCallCount('queryAutocomplete'));
 
       element.haveReceivedSynchronousAutocompleteResponse = true;
       searchboxCallbackRouterRemote.autocompleteResultChanged(
@@ -1782,7 +1782,7 @@ suite('ComposeboxAutocomplete', () => {
       assertEquals(
           'smart compose',
           getInputValue(element.getInputElement().inputElement));
-      assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 3);
+      assertEquals(3, searchboxHandler.getCallCount('queryAutocomplete'));
     });
 
     test('arrow up/down clears smart compose', async () => {
@@ -2018,7 +2018,7 @@ suite('ComposeboxAutocomplete', () => {
       element = createTestElement();
       await microtasksFinished();
 
-      assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 1);
+      assertEquals(1, searchboxHandler.getCallCount('queryAutocomplete'));
 
       loadTimeData.overrideValues({composeboxShowZps: false});
     });
@@ -2027,20 +2027,20 @@ suite('ComposeboxAutocomplete', () => {
       element = createTestElement();
       await microtasksFinished();
 
-      assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 1);
-      assertEquals(searchboxHandler.getCallCount('stopAutocomplete'), 0);
+      assertEquals(1, searchboxHandler.getCallCount('queryAutocomplete'));
+      assertEquals(0, searchboxHandler.getCallCount('stopAutocomplete'));
 
       setInputValue(element.getInputElement().inputElement, 'T');
       element.getInputElement().inputElement.dispatchEvent(new Event('input'));
       await microtasksFinished();
-      assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 2);
+      assertEquals(2, searchboxHandler.getCallCount('queryAutocomplete'));
 
       setInputValue(element.getInputElement().inputElement, '');
       element.getInputElement().inputElement.dispatchEvent(new Event('input'));
       await microtasksFinished();
 
-      assertEquals(searchboxHandler.getCallCount('stopAutocomplete'), 1);
-      assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 3);
+      assertEquals(1, searchboxHandler.getCallCount('stopAutocomplete'));
+      assertEquals(3, searchboxHandler.getCallCount('queryAutocomplete'));
     });
 
     test('queryAutocomplete passes cursor position', async () => {
@@ -2421,8 +2421,8 @@ suite('ComposeboxAutocomplete', () => {
           voiceSearchElement.fire('voice-search-final-result', voiceQuery);
           await microtasksFinished();
 
-          assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 0);
-          assertEquals(searchboxHandler.getCallCount('submitQuery'), 1);
+          assertEquals(0, searchboxHandler.getCallCount('queryAutocomplete'));
+          assertEquals(1, searchboxHandler.getCallCount('submitQuery'));
           assertEquals(
               voiceQuery, searchboxHandler.getArgs('submitQuery')[0][0]);
         });

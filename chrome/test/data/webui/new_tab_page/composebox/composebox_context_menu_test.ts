@@ -120,8 +120,8 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
       const files =
           testProxy.element.shadowRoot
               .querySelector<ComposeboxFileCarouselElement>('#carousel')!.files;
-      assertEquals(files.length, 1);
-      assertEquals(files[0]!.type, 'tab');
+      assertEquals(1, files.length);
+      assertEquals('tab', files[0]!.type);
       assertEquals(files[0]!.name, sampleTabTitle);
     });
 
@@ -216,8 +216,8 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
       assertEquals(
           testProxy.searchboxHandler.getCallCount('getRecentTabs'),
           initialCallCount + 1);
-      assertEquals(testProxy.element.recentTabId, 1);
-      assertEquals(entrypointAndMenu.recentTabId, 1);
+      assertEquals(1, testProxy.element.recentTabId);
+      assertEquals(1, entrypointAndMenu.recentTabId);
     });
 
     test(
@@ -277,8 +277,8 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
           await entrypointAndMenu.updateComplete;
 
           // Assert recent tab is set across layers.
-          assertEquals(testProxy.element.recentTabId, 42);
-          assertEquals(entrypointAndMenu.recentTabId, 42);
+          assertEquals(42, testProxy.element.recentTabId);
+          assertEquals(42, entrypointAndMenu.recentTabId);
 
           const contextualActionMenu =
               entrypointAndMenu.shadowRoot.querySelector(
@@ -287,7 +287,7 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
 
           await contextualActionMenu.updateComplete;
           // Assert recent tab is set across layers.
-          assertEquals(contextualActionMenu.recentTabId, 42);
+          assertEquals(42, contextualActionMenu.recentTabId);
         });
 
     test('context menu opens below anchor when space is sufficient', () => {
@@ -477,10 +477,10 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
       // Assert that tabSuggestions passed down to entrypointAndMenu
       // has the selected tab at the top.
       const sortedSuggestions = entrypointAndMenu.tabSuggestions;
-      assertEquals(sortedSuggestions.length, 3);
-      assertEquals(sortedSuggestions[0]!.tabId, 2);
-      assertEquals(sortedSuggestions[1]!.tabId, 1);
-      assertEquals(sortedSuggestions[2]!.tabId, 3);
+      assertEquals(3, sortedSuggestions.length);
+      assertEquals(2, sortedSuggestions[0]!.tabId);
+      assertEquals(1, sortedSuggestions[1]!.tabId);
+      assertEquals(3, sortedSuggestions[2]!.tabId);
     });
 
     test('clicking sorted suggestions adds the correct tab', async () => {
@@ -525,7 +525,7 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
       entrypointButton.click();
       await microtasksFinished();
 
-      assertEquals(testProxy.element.tabSuggestions.length, 2);
+      assertEquals(2, testProxy.element.tabSuggestions.length);
 
       testProxy.element.addedTabsIds = new Map([[2, '1']]);
       await testProxy.element.updateComplete;
@@ -540,7 +540,7 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
       const items =
           contextualActionMenu.$.menu.querySelectorAll<HTMLButtonElement>(
               '.dropdown-item[data-index]');
-      assertEquals(items.length, 2);
+      assertEquals(2, items.length);
 
       // Find the button for Tab 1 (which was index 0 originally, but now
       // index 1 after sorting).
@@ -559,7 +559,7 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
       // Verify that addTabContext is called with tabId 1, not 2.
       const args =
           await testProxy.searchboxHandler.whenCalled(ADD_TAB_CONTEXT_FN);
-      assertEquals(args[0], 1);
+      assertEquals(1, args[0]);
     });
 
     test('keeps menu open during slow tab add', async () => {

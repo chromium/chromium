@@ -245,14 +245,14 @@ suite('ComposeboxVoiceSearchRecognition', () => {
         voiceSearchButton.click();
         await microtasksFinished();
 
-        assertEquals(mockSpeechRecognition.startCount, 1);
+        assertEquals(1, mockSpeechRecognition.startCount);
 
         // Click again.
         voiceSearchButton.click();
         await microtasksFinished();
 
         // Should still be 1.
-        assertEquals(mockSpeechRecognition.startCount, 1);
+        assertEquals(1, mockSpeechRecognition.startCount);
       });
 
   test('calling start() when already started does nothing', async () => {
@@ -261,14 +261,14 @@ suite('ComposeboxVoiceSearchRecognition', () => {
     voiceSearchButton.click();
     await microtasksFinished();
 
-    assertEquals(mockSpeechRecognition.startCount, 1);
+    assertEquals(1, mockSpeechRecognition.startCount);
 
     const voiceSearchElement = getVoiceSearchElement(composeboxElement);
     // Call start again directly on the element.
     voiceSearchElement.start();
 
     // Should still be 1.
-    assertEquals(mockSpeechRecognition.startCount, 1);
+    assertEquals(1, mockSpeechRecognition.startCount);
   });
 
   test(
@@ -281,7 +281,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
         // Start 1st time.
         voiceSearchElement.start();
         await microtasksFinished();
-        assertEquals(mockSpeechRecognition.startCount, 1);
+        assertEquals(1, mockSpeechRecognition.startCount);
         assertTrue(mockVoiceSearch.voiceRecognition_.voiceSearchInProgress);
 
         const originalAbort = mockSpeechRecognition.abort;
@@ -303,7 +303,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
         voiceSearchElement.start();
 
         // The startCount should still be 1, because the start has been queued.
-        assertEquals(mockSpeechRecognition.startCount, 1);
+        assertEquals(1, mockSpeechRecognition.startCount);
 
         // Manually trigger the deferred onend.
         assertTrue(!!deferredOnEnd.trigger);
@@ -312,7 +312,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
 
         // After onend fires, the queued start should execute, bringing
         // startCount to 2.
-        assertEquals(mockSpeechRecognition.startCount, 2);
+        assertEquals(2, mockSpeechRecognition.startCount);
         assertTrue(onEndCalled);
 
         // Restore original abort.
@@ -393,7 +393,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
     await showPromise;
 
     // Assert.
-    assertEquals(searchboxHandler.getCallCount('submitQuery'), 1);
+    assertEquals(1, searchboxHandler.getCallCount('submitQuery'));
 
     assertStyle(composeboxElement.$.composebox, 'display', 'flex');
     assertStyle(getVoiceSearchElement(composeboxElement), 'display', 'none');
@@ -439,7 +439,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
         await voiceSearchElement.updateComplete;
 
         // Assert.
-        assertEquals(searchboxHandler.getCallCount('submitQuery'), 1);
+        assertEquals(1, searchboxHandler.getCallCount('submitQuery'));
         const submitArgs = await searchboxHandler.whenCalled('submitQuery');
         assertEquals('helloworld', submitArgs[0]);
 
@@ -486,7 +486,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
     await microtasksFinished();
     await showPromise;
     // Assert.
-    assertEquals(searchboxHandler.getCallCount('submitQuery'), 1);
+    assertEquals(1, searchboxHandler.getCallCount('submitQuery'));
     const submitArgs = await searchboxHandler.whenCalled('submitQuery');
     assertEquals('helloworld', submitArgs[0]);
 
