@@ -15,8 +15,8 @@ namespace signin {
 class AccountPreviewDataService;
 class IdentityManager;
 
-// Returns the candidate accounts in priority order for display in sign-in
-// promos or UI.
+// Returns candidate accounts in the platform's unmodified default order,
+// without preferred-account reordering:
 // - If signed in to Chrome, the primary account is always returned first.
 // - On iOS: device accounts in system keychain order.
 // - On Android: accounts with refresh tokens in device order.
@@ -24,14 +24,18 @@ class IdentityManager;
 //
 // If `local_state` is provided, accounts that are not eligible to become the
 // primary account (see `GetPrimaryAccountEligibility()`) are filtered out.
-std::vector<AccountInfo> GetOrderedAccountsForDisplay(
+//
+// Use `GetOrderedAccountsForDisplay()` instead to promote the preferred
+// account for sign-in.
+std::vector<AccountInfo> GetAccountsInDefaultOrder(
     const IdentityManager* identity_manager,
     const PrefService* local_state = nullptr);
 
-// Returns candidate accounts ordered for display (as in
-// `signin::GetOrderedAccountsForDisplay(&identity_manager, local_state)`),
-// promoting `account_preview_data_service->GetPreferredAccountForSignin()` to
-// the front when `identity_manager` has no primary account.
+// Returns candidate accounts ordered for display in sign-in promos or UI.
+// Starts from `GetAccountsInDefaultOrder(&identity_manager, local_state)` and
+// promotes `account_preview_data_service->GetPreferredAccountForSignin()` to
+// the front when `identity_manager` has no primary account and
+// `account_preview_data_service` is non-null.
 // `account_preview_data_service` and `local_state` may be null.
 std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     const IdentityManager& identity_manager,

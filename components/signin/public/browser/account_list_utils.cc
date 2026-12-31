@@ -33,7 +33,7 @@ bool IsAccountEligible(const PrefService* local_state, std::string_view email) {
 
 }  // namespace
 
-std::vector<AccountInfo> GetOrderedAccountsForDisplay(
+std::vector<AccountInfo> GetAccountsInDefaultOrder(
     const IdentityManager* identity_manager,
     const PrefService* local_state) {
   CHECK(identity_manager);
@@ -117,7 +117,7 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     const AccountPreviewDataService* account_preview_data_service,
     const PrefService* local_state) {
   std::vector<AccountInfo> accounts =
-      GetOrderedAccountsForDisplay(&identity_manager, local_state);
+      GetAccountsInDefaultOrder(&identity_manager, local_state);
   if (!account_preview_data_service ||
       identity_manager.HasPrimaryAccount(ConsentLevel::kSignin)) {
     return accounts;

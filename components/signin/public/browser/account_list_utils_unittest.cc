@@ -71,9 +71,9 @@ class AccountPreviewOrderedAccountsTest : public Test {
         prefs::kGoogleServicesUsernamePattern, std::string());
   }
 
-  // Seeds accounts in `identity_test_env_` so that base
-  // `GetOrderedAccountsForDisplay()` returns them in the exact order of
-  // `emails` across Desktop (cookie jar), Android, and iOS (device accounts).
+  // Seeds accounts in `identity_test_env_` so that
+  // `GetAccountsInDefaultOrder()` returns them in the exact order of `emails`
+  // across Desktop (cookie jar), Android, and iOS (device accounts).
   std::vector<AccountInfo> MakeAccountsAvailableInOrder(
       std::initializer_list<const char*> emails) {
     std::vector<AccountInfo> accounts;
@@ -225,12 +225,12 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   ASSERT_EQ(seeded.size(), 2u);
 
   identity_test_env_.SetPrimaryAccount(kEmail2, ConsentLevel::kSignin);
-  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
+  EXPECT_THAT(GetAccountsInDefaultOrder(identity_manager(), &local_state_),
               ElementsAre(HasGaiaId(seeded[1].GetGaiaId()),
                           HasGaiaId(seeded[0].GetGaiaId())));
 
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
-  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
+  EXPECT_THAT(GetAccountsInDefaultOrder(identity_manager(), &local_state_),
               ElementsAre(HasGaiaId(seeded[0].GetGaiaId())));
 }
 
@@ -351,37 +351,36 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-// Verifies that the 2-argument `GetOrderedAccountsForDisplay()` returns an
-// empty list when no accounts exist.
-TEST_F(AccountPreviewOrderedAccountsTest,
-       GetOrderedAccountsForDisplayNoAccounts) {
-  EXPECT_TRUE(GetOrderedAccountsForDisplay(identity_manager()).empty());
+// Verifies that `GetAccountsInDefaultOrder()` returns an empty list when no
+// accounts exist.
+TEST_F(AccountPreviewOrderedAccountsTest, GetAccountsInDefaultOrderNoAccounts) {
+  EXPECT_TRUE(GetAccountsInDefaultOrder(identity_manager()).empty());
 }
 
-// Verifies that the 2-argument `GetOrderedAccountsForDisplay()` returns the
-// primary account first when signed in.
+// Verifies that `GetAccountsInDefaultOrder()` returns the primary account first
+// when signed in.
 TEST_F(AccountPreviewOrderedAccountsTest,
-       GetOrderedAccountsForDisplayPrimaryAccount) {
+       GetAccountsInDefaultOrderPrimaryAccount) {
   AccountInfo primary_account = identity_test_env_.MakePrimaryAccountAvailable(
       kEmail1, ConsentLevel::kSignin);
   std::vector<AccountInfo> accounts =
-      GetOrderedAccountsForDisplay(identity_manager());
+      GetAccountsInDefaultOrder(identity_manager());
   ASSERT_EQ(accounts.size(), 1u);
   EXPECT_EQ(accounts[0].GetAccountId(), primary_account.GetAccountId());
 }
 
 #if BUILDFLAG(IS_IOS)
-// Verifies iOS device-order ranking and username-pattern filtering for the
-// 2-argument `GetOrderedAccountsForDisplay()`.
+// Verifies iOS device-order ranking and username-pattern filtering for
+// `GetAccountsInDefaultOrder()`.
 TEST_F(AccountPreviewOrderedAccountsTest,
-       GetOrderedAccountsForDisplayDeviceOrderOnIOS) {
+       GetAccountsInDefaultOrderDeviceOrderOnIOS) {
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("alpha@example.com");
   AccountInfo account2 =
       identity_test_env_.MakeAccountAvailable("beta@example.com");
 
   std::vector<AccountInfo> accounts =
-      GetOrderedAccountsForDisplay(identity_manager());
+      GetAccountsInDefaultOrder(identity_manager());
   ASSERT_EQ(accounts.size(), 2u);
   EXPECT_EQ(accounts[0].GetAccountId(), account1.GetAccountId());
   EXPECT_EQ(accounts[1].GetAccountId(), account2.GetAccountId());
@@ -389,7 +388,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   // Filter by pattern so only beta is allowed.
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "beta@.*");
   std::vector<AccountInfo> filtered_accounts =
-      GetOrderedAccountsForDisplay(identity_manager(), &local_state_);
+      GetAccountsInDefaultOrder(identity_manager(), &local_state_);
   ASSERT_EQ(filtered_accounts.size(), 1u);
   EXPECT_EQ(filtered_accounts[0].GetAccountId(), account2.GetAccountId());
 }
@@ -397,16 +396,16 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 
 #if BUILDFLAG(IS_ANDROID)
 // Verifies Android device-order ranking and username-pattern filtering for
-// the 2-argument `GetOrderedAccountsForDisplay()`.
+// `GetAccountsInDefaultOrder()`.
 TEST_F(AccountPreviewOrderedAccountsTest,
-       GetOrderedAccountsForDisplayDeviceOrderOnAndroid) {
+       GetAccountsInDefaultOrderDeviceOrderOnAndroid) {
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("alpha@example.com");
   AccountInfo account2 =
       identity_test_env_.MakeAccountAvailable("beta@example.com");
 
   std::vector<AccountInfo> accounts =
-      GetOrderedAccountsForDisplay(identity_manager());
+      GetAccountsInDefaultOrder(identity_manager());
   ASSERT_EQ(accounts.size(), 2u);
   EXPECT_EQ(accounts[0].GetAccountId(), account1.GetAccountId());
   EXPECT_EQ(accounts[1].GetAccountId(), account2.GetAccountId());
@@ -414,17 +413,17 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   // Filter by pattern so only beta is allowed.
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "beta@.*");
   std::vector<AccountInfo> filtered_accounts =
-      GetOrderedAccountsForDisplay(identity_manager(), &local_state_);
+      GetAccountsInDefaultOrder(identity_manager(), &local_state_);
   ASSERT_EQ(filtered_accounts.size(), 1u);
   EXPECT_EQ(filtered_accounts[0].GetAccountId(), account2.GetAccountId());
 }
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-// Verifies Desktop cookie-jar ranking and username-pattern filtering for the
-// 2-argument `GetOrderedAccountsForDisplay()`.
+// Verifies Desktop cookie-jar ranking and username-pattern filtering for
+// `GetAccountsInDefaultOrder()`.
 TEST_F(AccountPreviewOrderedAccountsTest,
-       GetOrderedAccountsForDisplayCookieOrderOnDesktop) {
+       GetAccountsInDefaultOrderCookieOrderOnDesktop) {
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("alpha@example.com");
   AccountInfo account2 =
@@ -436,7 +435,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
        {std::string(account1.GetEmail()), account1.GetGaiaId()}});
 
   std::vector<AccountInfo> accounts =
-      GetOrderedAccountsForDisplay(identity_manager());
+      GetAccountsInDefaultOrder(identity_manager());
   ASSERT_EQ(accounts.size(), 2u);
   EXPECT_EQ(accounts[0].GetAccountId(), account2.GetAccountId());
   EXPECT_EQ(accounts[1].GetAccountId(), account1.GetAccountId());
@@ -444,7 +443,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   // Filter by pattern so only alpha is allowed.
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "alpha@.*");
   std::vector<AccountInfo> filtered_accounts =
-      GetOrderedAccountsForDisplay(identity_manager(), &local_state_);
+      GetAccountsInDefaultOrder(identity_manager(), &local_state_);
   ASSERT_EQ(filtered_accounts.size(), 1u);
   EXPECT_EQ(filtered_accounts[0].GetAccountId(), account1.GetAccountId());
 }
@@ -553,7 +552,7 @@ TEST_F(AccountPreviewOrderedAccountsRestrictSigninToPatternDisabledTest,
       AccountPreviewDataService::AccountPreviewPreference{
           .gaia_id = seeded[1].GetGaiaId()});
 
-  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
+  EXPECT_THAT(GetAccountsInDefaultOrder(identity_manager(), &local_state_),
               ElementsAre(HasGaiaId(seeded[0].GetGaiaId()),
                           HasGaiaId(seeded[1].GetGaiaId())));
   EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
@@ -565,7 +564,7 @@ TEST_F(AccountPreviewOrderedAccountsRestrictSigninToPatternDisabledTest,
               HasGaiaId(seeded[1].GetGaiaId()));
 
   identity_test_env_.SetPrimaryAccount(kEmail2, ConsentLevel::kSignin);
-  EXPECT_THAT(GetOrderedAccountsForDisplay(identity_manager(), &local_state_),
+  EXPECT_THAT(GetAccountsInDefaultOrder(identity_manager(), &local_state_),
               ElementsAre(HasGaiaId(seeded[1].GetGaiaId()),
                           HasGaiaId(seeded[0].GetGaiaId())));
 }

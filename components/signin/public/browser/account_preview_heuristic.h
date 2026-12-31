@@ -107,7 +107,7 @@ struct AccountPreviewSelectionResult {
 // The first account in the list (`accounts[0]`) must be the default account
 // (i.e. the candidate account that would be promoted by default in the absence
 // of account previews, as determined by
-// `signin::GetOrderedAccountsForDisplay()`).
+// `signin::GetAccountsInDefaultOrder()`).
 //
 // Priorities:
 // 1. If the default account is not a regular account, it is selected.
@@ -195,9 +195,9 @@ struct AccountSwitchingSelectionResult {
 // Evaluates the heuristic across all candidate accounts in the profile to
 // select a secondary account with more interesting data when offering signed-in
 // users to switch accounts.
-// `accounts` should be ordered by display priority (as returned by
-// `signin::GetOrderedAccountsForDisplay()`), where `accounts[0]` is the
-// primary account if one exists.
+// `accounts` should be in the platform's default order (as returned by
+// `signin::GetAccountsInDefaultOrder()`), where `accounts[0]` is the primary
+// account if one exists.
 //
 // Evaluation order (the first matching condition determines `outcome`):
 // 1. A primary account must exist (`accounts[0].is_primary`) -> otherwise

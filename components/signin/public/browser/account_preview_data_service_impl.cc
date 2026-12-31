@@ -1154,10 +1154,10 @@ void AccountPreviewDataServiceImpl::MaybePreconnectSockets() {
 
 std::vector<AccountPreviewHeuristicContext>
 AccountPreviewDataServiceImpl::GetHeuristicContexts() const {
-  // Get candidate accounts in platform display priority order (where index 0 is
+  // Get candidate accounts in the platform's default order (where index 0 is
   // the platform's default account for promos).
   std::vector<AccountInfo> ordered_accounts =
-      GetOrderedAccountsForDisplay(identity_manager_, local_state_);
+      GetAccountsInDefaultOrder(identity_manager_, local_state_);
   CoreAccountId primary_account_id =
       identity_manager_->GetPrimaryAccountId(ConsentLevel::kSignin);
 
