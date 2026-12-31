@@ -189,6 +189,8 @@ TEST_F(MacFullscreenControllerTest, FailEnterFullscreenSimple) {
   EXPECT_CALL(mock_client_, FullscreenControllerTransitionComplete(false))
       .Times(1);
   controller_.OnWindowDidExitFullscreen();
+  // AppKit may report the enter failure after the exit notification.
+  controller_.OnWindowDidFailToEnterFullscreen();
   EXPECT_FALSE(controller_.IsInFullscreenTransition());
   EXPECT_FALSE(controller_.GetTargetFullscreenState());
   task_environment_.RunUntilIdle();
@@ -218,6 +220,68 @@ TEST_F(MacFullscreenControllerTest, FailToEnterFullscreenViaDelegate) {
   controller_.OnWindowDidFailToEnterFullscreen();
   EXPECT_FALSE(controller_.IsInFullscreenTransition());
   EXPECT_FALSE(controller_.GetTargetFullscreenState());
+}
+
+TEST_F(MacFullscreenControllerTest, CloseAfterFailingToEnterFullscreen) {
+  EXPECT_CALL(mock_client_, FullscreenControllerGetFrame())
+      .WillOnce(Return(kWindowRect));
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionStart(true));
+  controller_.OnWindowWillEnterFullscreen();
+  // Queue another enter request in pending_state_ before closing.
+  controller_.EnterFullscreen(display::kInvalidDisplayId);
+  controller_.OnWindowWantsToClose();
+
+  EXPECT_CALL(mock_client_, FullscreenControllerCloseWindow()).WillOnce([&] {
+    EXPECT_FALSE(controller_.GetTargetFullscreenState());
+  });
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionComplete(_)).Times(0);
+  controller_.OnWindowDidFailToEnterFullscreen();
+  EXPECT_FALSE(controller_.IsInFullscreenTransition());
+  EXPECT_FALSE(controller_.GetTargetFullscreenState());
+}
+
+TEST_F(MacFullscreenControllerTest, FailToEnterFullscreenWithQueuedExit) {
+  EXPECT_CALL(mock_client_, FullscreenControllerGetFrame())
+      .WillOnce(Return(kWindowRect));
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionStart(true));
+  controller_.OnWindowWillEnterFullscreen();
+  controller_.ExitFullscreen();
+  ASSERT_TRUE(controller_.IsInFullscreenTransition());
+  ASSERT_FALSE(controller_.GetTargetFullscreenState());
+
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionComplete(false));
+  controller_.OnWindowDidFailToEnterFullscreen();
+  EXPECT_FALSE(controller_.IsInFullscreenTransition());
+  EXPECT_FALSE(controller_.GetTargetFullscreenState());
+}
+
+TEST_F(MacFullscreenControllerTest, WaitToCloseDuringCrossScreenExit) {
+  EXPECT_CALL(mock_client_, FullscreenControllerGetFrame())
+      .WillOnce(Return(kWindowRect));
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionStart(true)).Times(1);
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionComplete(true));
+  controller_.OnWindowWillEnterFullscreen();
+  controller_.OnWindowDidEnterFullscreen();
+
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionStart(false));
+  controller_.OnWindowWillExitFullscreen();
+  controller_.EnterFullscreen(kDisplay1Id);
+  controller_.OnWindowWantsToClose();
+  ASSERT_TRUE(controller_.GetTargetFullscreenState());
+
+  // A stale enter failure must not close the window mid-exit.
+  EXPECT_CALL(mock_client_, FullscreenControllerTransitionComplete(false))
+      .Times(0);
+  controller_.OnWindowDidFailToEnterFullscreen();
+  ASSERT_TRUE(controller_.IsInFullscreenTransition());
+  EXPECT_TRUE(controller_.GetTargetFullscreenState());
+
+  EXPECT_CALL(mock_client_, FullscreenControllerCloseWindow()).Times(1);
+  controller_.OnWindowDidExitFullscreen();
+  controller_.OnWindowDidFailToEnterFullscreen();
+  EXPECT_FALSE(controller_.IsInFullscreenTransition());
+  EXPECT_FALSE(controller_.GetTargetFullscreenState());
+  task_environment_.RunUntilIdle();
 }
 
 // A transition that fails to exit fullscreen.

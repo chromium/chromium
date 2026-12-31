@@ -207,11 +207,22 @@ void NativeWidgetNSWindowFullscreenController::OnWindowDidEnterFullscreen() {
 
 void NativeWidgetNSWindowFullscreenController::
     OnWindowDidFailToEnterFullscreen() {
-  if (state_ != State::kWindowed) {
-    SetStateAndCancelPostedTasks(State::kWindowed);
-    client_->FullscreenControllerTransitionComplete(
-        /*is_fullscreen=*/false);
+  // An enter transition still needs to finish even if an exit has been queued.
+  // During an exit transition, wait for windowDidExitFullScreen: before
+  // honoring a deferred close.
+  const bool moving_or_restoring =
+      state_ == State::kWindowedMovingToFullscreenTarget ||
+      state_ == State::kWindowedRestoringOriginalFrame;
+  if (state_ != State::kEnterFullscreenTransition &&
+      !(moving_or_restoring && GetTargetFullscreenState())) {
+    return;
   }
+  if (HandleDeferredClose()) {
+    return;
+  }
+  pending_state_.reset();
+  SetStateAndCancelPostedTasks(State::kWindowed);
+  client_->FullscreenControllerTransitionComplete(/*is_fullscreen=*/false);
 }
 
 void NativeWidgetNSWindowFullscreenController::OnWindowWillExitFullscreen() {
@@ -312,6 +323,7 @@ bool NativeWidgetNSWindowFullscreenController::HandleDeferredClose() {
   CHECK_NE(state_, State::kClosed);
   if (has_deferred_window_close_) {
     SetStateAndCancelPostedTasks(State::kClosed);
+    pending_state_.reset();
     // Note that `this` may be deleted by the below call.
     client_->FullscreenControllerCloseWindow();
     return true;

@@ -131,15 +131,10 @@
 // NSWindowDelegate implementation.
 
 - (void)windowDidFailToEnterFullScreen:(NSWindow*)window {
-  // This method is called when the window fails to enter fullscreen. If Cocoa
-  // has already sent an (unexpected) windowDidExitFullScreen: notification,
-  // there is nothing to do. If not, notify `parent_` about this error and
-  // reset the state.
-  if (_parent->target_fullscreen_state()) {
-    _parent->fullscreen_controller().OnWindowDidFailToEnterFullscreen();
-  }
-
-  DCHECK(!_parent->target_fullscreen_state());
+  // Handling the failure may close the window and destroy the bridge.
+  const auto parent = _parent->GetWeakPtr();
+  parent->fullscreen_controller().OnWindowDidFailToEnterFullscreen();
+  DCHECK(!parent || !parent->target_fullscreen_state());
 }
 
 - (void)windowDidFailToExitFullScreen:(NSWindow*)window {
