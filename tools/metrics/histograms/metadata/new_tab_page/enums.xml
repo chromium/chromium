@@ -79,6 +79,8 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Wallpaper search button clicked."/>
 </enum>
 
+<!-- LINT.IfChange(FooterElement) -->
+
 <enum name="FooterElement">
   <int value="0" label="Other Element"/>
   <int value="1" label="Customize Chrome Button"/>
@@ -87,6 +89,8 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Background name"/>
   <int value="5" label="Context menu opened"/>
 </enum>
+
+<!-- LINT.ThenChange(//chrome/browser/resources/new_tab_footer/app.ts:FooterElement, //chrome/browser/resources/new_tab_page/management_notice.ts:FooterClickElement) -->
 
 <enum name="FooterNoticeItem">
   <int value="0" label="Extension name"/>

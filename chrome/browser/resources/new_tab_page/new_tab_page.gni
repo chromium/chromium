@@ -17,6 +17,8 @@ all_ts_files =
       "background_manager.ts",
       "customize_dialog_types.ts",
       "doodle_icons.html.ts",
+      "footer.html.ts",
+      "footer.ts",
       "i18n_setup.ts",
       "image_processor.ts",
       "lazy_load.ts",
@@ -62,6 +64,7 @@ all_css_files =
     [
       "app.css",
       "doodle_share_dialog.css",
+      "footer.css",
       "iframe.css",
       "left_hand_side.css",
       "lens_form.css",
@@ -101,6 +104,7 @@ ntp_mojo_files_deps = [
   "//chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows:mojo_bindings_ts__generator",
   "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings_ts__generator",
   "//chrome/browser/ui/webui/customize_buttons:mojo_bindings_ts__generator",
+  "//chrome/browser/ui/webui/new_tab_footer:mojo_bindings_ts__generator",
   "//chrome/browser/ui/webui/new_tab_page:mojo_bindings_ts__generator",
   "//chrome/browser/ui/webui/new_tab_page/action_chips:mojo_bindings_ts__generator",
   "//chrome/browser/ui/webui/new_tab_page/ntp_promo:mojo_bindings_ts__generator",
@@ -129,6 +133,7 @@ ntp_mojo_files = [
   "$root_gen_dir/chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed/recently_closed.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom-webui.ts",
+  "$root_gen_dir/chrome/browser/ui/webui/new_tab_footer/new_tab_footer.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom-webui.ts",
@@ -184,6 +189,7 @@ ntp_optimize_excludes = [
   "chrome://resources/mojo/mojo/public/mojom/base/time.mojom-webui.js",
   "chrome://resources/mojo/omnibox/browser/searchbox.mojom-webui.js",
   "chrome://resources/mojo/skia/public/mojom/skcolor.mojom-webui.js",
+  "chrome://resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js",
   "chrome://resources/mojo/url/mojom/url.mojom-webui.js",
 ]
 

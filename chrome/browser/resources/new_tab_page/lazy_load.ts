@@ -14,6 +14,7 @@
 import './action_chips/action_chips.js';
 import './doodle_share_dialog.js';
 import './focus_mode_toggle/focus_mode_toggle.js';
+import './footer.js';
 import './iframe.js';
 import './lens_upload_dialog.js';
 import './modules/module_descriptors.js';
@@ -55,6 +56,7 @@ export type {ActionChipClickDetail} from './action_chips/action_chips.js';
 export {ActionChipsElement, resetRequestTimingRecordedForTesting} from './action_chips/action_chips.js';
 export {DoodleShareDialogElement} from './doodle_share_dialog.js';
 export {FocusModeToggleElement} from './focus_mode_toggle/focus_mode_toggle.js';
+export {FooterClickElement, FooterElement, FooterVariant} from './footer.js';
 export {IframeElement} from './iframe.js';
 export type {PageRemote as LaunchpadPageRemote} from './launchpad.mojom-webui.js';
 export {browserProxyFactory as launchpadProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP, PageHandlerRemote as LaunchpadPageHandlerRemote} from './launchpad.mojom-webui.js';
@@ -119,6 +121,8 @@ export {SIGN_IN_URL, WidgetSignInPromptElement} from './modules/widget_platform/
 export {computeOpenWindowsGridLayout, openWindowsDescriptor, OpenWindowsWidgetElement} from './modules/widget_platform/widgets/open_windows/open_windows_widget.js';
 export {recentlyClosedDescriptor, RecentlyClosedWidgetElement, REOPENED_DISPLAY_DURATION_MS} from './modules/widget_platform/widgets/recently_closed/recently_closed_widget.js';
 export {calculateSnappedSpan} from './modules/widget_resize_controller.js';
+export type {NewTabFooterDocumentRemote} from './new_tab_footer.mojom-webui.js';
+export {browserProxyFactory as newTabFooterProxyFactory, NewTabFooterHandlerRemote} from './new_tab_footer.mojom-webui.js';
 export {NtpComposeboxElement} from './ntp_composebox.js';
 export {IndividualPromosElement} from './ntp_promo/individual_promos.js';
 export type {PresetItem} from './preset_chip/preset_chip.js';

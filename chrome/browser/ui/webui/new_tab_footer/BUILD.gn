@@ -3,164 +3,167 @@
 # found in the LICENSE file.
 
 import("//mojo/public/tools/bindings/mojom.gni")
+import("//ui/webui/webui_features.gni")
 
-assert(!is_android)
+assert(enable_webui_ntp)
 
-source_set("new_tab_footer") {
-  sources = [
-    "footer_context_menu.h",
-    "new_tab_footer_handler.h",
-    "new_tab_footer_helper.h",
-    "new_tab_footer_ui.h",
-  ]
-  public_deps = [
-    ":mojo_bindings",
-    "//chrome/browser/search/background",
-    "//chrome/browser/ui/webui:webui_load_timer",
-    "//chrome/browser/ui/webui/customize_buttons:mojo_bindings",
-    "//chrome/browser/ui/webui/top_chrome",
-    "//components/policy/core/browser",
-    "//components/prefs",
-    "//components/themes",
-    "//components/user_education/webui",
-    "//extensions/browser",
-    "//ui/menus",
-    "//ui/webui",
-    "//ui/webui/resources/cr_components/help_bubble:mojo_bindings",
-  ]
-}
+if (!is_android) {
+  source_set("new_tab_footer") {
+    sources = [
+      "footer_context_menu.h",
+      "new_tab_footer_handler.h",
+      "new_tab_footer_helper.h",
+      "new_tab_footer_ui.h",
+    ]
+    public_deps = [
+      ":mojo_bindings",
+      "//chrome/browser/search/background",
+      "//chrome/browser/ui/webui:webui_load_timer",
+      "//chrome/browser/ui/webui/customize_buttons:mojo_bindings",
+      "//chrome/browser/ui/webui/top_chrome",
+      "//components/policy/core/browser",
+      "//components/prefs",
+      "//components/themes",
+      "//components/user_education/webui",
+      "//extensions/browser",
+      "//ui/menus",
+      "//ui/webui",
+      "//ui/webui/resources/cr_components/help_bubble:mojo_bindings",
+    ]
+  }
 
-source_set("impl") {
-  sources = [
-    "footer_context_menu.cc",
-    "new_tab_footer_handler.cc",
-    "new_tab_footer_helper.cc",
-    "new_tab_footer_ui.cc",
-  ]
-  deps = [
-    ":new_tab_footer",
-    "//chrome/browser:browser_process",
-    "//chrome/browser/enterprise",
-    "//chrome/browser/enterprise/browser_management:management_identity",
-    "//chrome/browser/extensions",
-    "//chrome/browser/new_tab_page",
-    "//chrome/browser/profiles",
-    "//chrome/browser/resources/new_tab_footer:resources_grit",
-    "//chrome/browser/resources/new_tab_shared:resources_grit",
-    "//chrome/browser/search",
-    "//chrome/browser/ui:browser_actions",
-    "//chrome/browser/ui:managed_ui",
-    "//chrome/browser/ui/browser_window",
-    "//chrome/browser/ui/side_panel",
-    "//chrome/browser/ui/views/side_panel",
-    "//chrome/browser/ui/views/side_panel/customize_chrome",
-    "//chrome/browser/ui/webui:webui_util",
-    "//chrome/browser/ui/webui/customize_buttons",
-    "//chrome/browser/ui/webui/new_tab_page_third_party",
-    "//chrome/browser/ui/webui/side_panel/customize_chrome:customize_chrome_ui",
-    "//chrome/browser/ui/webui/util",
-    "//chrome/common",
-    "//components/search",
-    "//content/public/browser",
-    "//third_party/blink/public/common:headers",
-    "//ui/base",
-    "//ui/gfx/geometry",
-    "//ui/views",
-    "//ui/webui/tracked_element",
-    "//url",
-  ]
-}
+  source_set("impl") {
+    sources = [
+      "footer_context_menu.cc",
+      "new_tab_footer_handler.cc",
+      "new_tab_footer_helper.cc",
+      "new_tab_footer_ui.cc",
+    ]
+    deps = [
+      ":new_tab_footer",
+      "//chrome/browser:browser_process",
+      "//chrome/browser/enterprise",
+      "//chrome/browser/enterprise/browser_management:management_identity",
+      "//chrome/browser/extensions",
+      "//chrome/browser/new_tab_page",
+      "//chrome/browser/profiles",
+      "//chrome/browser/resources/new_tab_footer:resources_grit",
+      "//chrome/browser/resources/new_tab_shared:resources_grit",
+      "//chrome/browser/search",
+      "//chrome/browser/ui:browser_actions",
+      "//chrome/browser/ui:managed_ui",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/side_panel",
+      "//chrome/browser/ui/views/side_panel",
+      "//chrome/browser/ui/views/side_panel/customize_chrome",
+      "//chrome/browser/ui/webui:webui_util",
+      "//chrome/browser/ui/webui/customize_buttons",
+      "//chrome/browser/ui/webui/new_tab_page_third_party",
+      "//chrome/browser/ui/webui/side_panel/customize_chrome:customize_chrome_ui",
+      "//chrome/browser/ui/webui/util",
+      "//chrome/common",
+      "//components/search",
+      "//content/public/browser",
+      "//third_party/blink/public/common:headers",
+      "//ui/base",
+      "//ui/gfx/geometry",
+      "//ui/views",
+      "//ui/webui/tracked_element",
+      "//url",
+    ]
+  }
 
-source_set("test_support") {
-  testonly = true
-  sources = [
-    "mock_new_tab_footer_document.cc",
-    "mock_new_tab_footer_document.h",
-  ]
-  public_deps = [
-    ":new_tab_footer",
-    "//base/test:test_support",
-    "//chrome/browser/ui:ui_features",
-  ]
-}
+  source_set("test_support") {
+    testonly = true
+    sources = [
+      "mock_new_tab_footer_document.cc",
+      "mock_new_tab_footer_document.h",
+    ]
+    public_deps = [
+      ":new_tab_footer",
+      "//base/test:test_support",
+      "//chrome/browser/ui:ui_features",
+    ]
+  }
 
-source_set("browser_tests") {
-  testonly = true
-  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  sources = [
-    "footer_context_menu_browsertest.cc",
-    "new_tab_footer_handler_browsertest.cc",
-  ]
-  deps = [
-    ":test_support",
-    "//chrome/browser/extensions:test_support",
-    "//chrome/browser/ui:browser_actions",
-    "//chrome/browser/ui/webui:webui_util",
-    "//chrome/browser/ui/webui/top_chrome:test_support",
-    "//chrome/test/base:chrome_test_utils",
-    "//chrome/test/base:ui_test_utils",
-    "//components/policy/core/common:test_support",
-    "//extensions:test_support",
-    "//mojo/public/cpp/test_support:test_utils",
-  ]
-}
+  source_set("browser_tests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [
+      "footer_context_menu_browsertest.cc",
+      "new_tab_footer_handler_browsertest.cc",
+    ]
+    deps = [
+      ":test_support",
+      "//chrome/browser/extensions:test_support",
+      "//chrome/browser/ui:browser_actions",
+      "//chrome/browser/ui/webui:webui_util",
+      "//chrome/browser/ui/webui/top_chrome:test_support",
+      "//chrome/test/base:chrome_test_utils",
+      "//chrome/test/base:ui_test_utils",
+      "//components/policy/core/common:test_support",
+      "//extensions:test_support",
+      "//mojo/public/cpp/test_support:test_utils",
+    ]
+  }
 
-source_set("interactive_ui_tests") {
-  testonly = true
-  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  sources = [ "new_tab_footer_handler_interactive_uitest.cc" ]
-  deps = [
-    ":test_support",
-    "//base/test:test_support",
-    "//chrome/browser/profiles:profile",
-    "//chrome/browser/search/background",
-    "//chrome/browser/ui/webui/top_chrome",
-    "//chrome/test:test_support",
-    "//chrome/test/base:chrome_test_utils",
-    "//components/search",
-    "//content/public/browser",
-    "//content/test:test_support",
-    "//mojo/public/cpp/bindings",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/blink/public/common:headers",
-    "//ui/base",
-    "//ui/base/interaction",
-    "//ui/base/mojom:ui_base_types",
-    "//ui/gfx/geometry",
-    "//ui/menus",
-    "//ui/views",
-  ]
-}
+  source_set("interactive_ui_tests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [ "new_tab_footer_handler_interactive_uitest.cc" ]
+    deps = [
+      ":test_support",
+      "//base/test:test_support",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/search/background",
+      "//chrome/browser/ui/webui/top_chrome",
+      "//chrome/test:test_support",
+      "//chrome/test/base:chrome_test_utils",
+      "//components/search",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//mojo/public/cpp/bindings",
+      "//testing/gmock",
+      "//testing/gtest",
+      "//third_party/blink/public/common:headers",
+      "//ui/base",
+      "//ui/base/interaction",
+      "//ui/base/mojom:ui_base_types",
+      "//ui/gfx/geometry",
+      "//ui/menus",
+      "//ui/views",
+    ]
+  }
 
-source_set("unit_tests") {
-  testonly = true
-  sources = [ "new_tab_footer_handler_unittest.cc" ]
-  deps = [
-    ":test_support",
-    "//chrome/app/theme:theme_resources",
-    "//chrome/browser/enterprise",
-    "//chrome/browser/enterprise/browser_management:management_identity",
-    "//chrome/browser/extensions",
-    "//chrome/browser/extensions:test_support",
-    "//chrome/browser/image_fetcher",
-    "//chrome/browser/ui/browser_window/test:test_support",
-    "//chrome/browser/ui/color:color_headers",
-    "//chrome/browser/ui/webui:webui_util",
-    "//chrome/browser/ui/webui/util",
-    "//chrome/common",
-    "//chrome/common:constants",
-    "//chrome/test/base:testing_browser_process",
-    "//chrome/test/base:testing_profile",
-    "//components/image_fetcher/core",
-    "//components/image_fetcher/core:test_support",
-    "//components/policy/core/common:test_support",
-    "//components/themes",
-    "//content/test:test_support",
-    "//extensions:test_support",
-    "//ui/gfx:test_support",
-    "//ui/gfx/geometry",
-  ]
+  source_set("unit_tests") {
+    testonly = true
+    sources = [ "new_tab_footer_handler_unittest.cc" ]
+    deps = [
+      ":test_support",
+      "//chrome/app/theme:theme_resources",
+      "//chrome/browser/enterprise",
+      "//chrome/browser/enterprise/browser_management:management_identity",
+      "//chrome/browser/extensions",
+      "//chrome/browser/extensions:test_support",
+      "//chrome/browser/image_fetcher",
+      "//chrome/browser/ui/browser_window/test:test_support",
+      "//chrome/browser/ui/color:color_headers",
+      "//chrome/browser/ui/webui:webui_util",
+      "//chrome/browser/ui/webui/util",
+      "//chrome/common",
+      "//chrome/common:constants",
+      "//chrome/test/base:testing_browser_process",
+      "//chrome/test/base:testing_profile",
+      "//components/image_fetcher/core",
+      "//components/image_fetcher/core:test_support",
+      "//components/policy/core/common:test_support",
+      "//components/themes",
+      "//content/test:test_support",
+      "//extensions:test_support",
+      "//ui/gfx:test_support",
+      "//ui/gfx/geometry",
+    ]
+  }
 }
 
 mojom("mojo_bindings") {

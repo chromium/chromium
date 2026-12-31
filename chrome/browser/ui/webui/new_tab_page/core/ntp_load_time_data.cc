@@ -303,9 +303,16 @@ base::DictValue BuildLoadTimeData(Profile* profile,
           ntp_features::kNtpMostRelevantTabResumptionModuleFallbackToHost));
   dict.Set("footerEnabled",
            base::FeatureList::IsEnabled(ntp_features::kNtpFooter));
+  // The inline footer uses `NewTabFooterHandlerFactory`, which has no binder
+  // on Android. A request for it there terminates the renderer.
+  // TODO(b/601593642): Implement for Android.
+#if BUILDFLAG(IS_ANDROID)
+  bool ntp_1p_footer_redesign_enabled = false;
+#else
   bool ntp_1p_footer_redesign_enabled =
       base::FeatureList::IsEnabled(ntp_features::kNtpFooter) &&
       base::FeatureList::IsEnabled(ntp_features::kNtp1PFooterRedesign);
+#endif  // BUILDFLAG(IS_ANDROID)
   dict.Set("ntp1PFooterRedesignEnabled", ntp_1p_footer_redesign_enabled);
   dict.Set(
       "showCustomizeButton",
@@ -783,6 +790,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       // New Tab Footer.
       {"backgroundAttributionDesc",
        IDS_NEW_TAB_FOOTER_BACKGROUND_ATTRIBUTION_ARIA_DESC},
+      {"backgroundAttributionText",
+       IDS_NEW_TAB_FOOTER_BACKGROUND_ATTRIBUTION_TEXT},
       {"managementLinkDesc", IDS_OPENS_MANAGEMENT_PAGE},
   };
 

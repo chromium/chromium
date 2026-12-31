@@ -416,6 +416,11 @@ source_set("browser_tests") {
     "//chrome/browser/preloading:test_support",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/tab_list",
+
+    # Unconditional so `gn check` passes on desktop Android, where
+    # `new_tab_footer:mojo_bindings` is in the build graph and `gn check`
+    # ignores `#if !BUILDFLAG(IS_ANDROID)` in webui_ntp_browsertest.cc.
+    "//chrome/browser/ui/webui/new_tab_footer:mojo_bindings",
     "//chrome/common",
     "//chrome/test/base:chrome_test_utils",
     "//chrome/test/base:platform_browser_test",
@@ -455,7 +460,6 @@ source_set("browser_tests") {
       "//chrome/browser/ui/webui:webui_util",
       "//chrome/browser/ui/webui/cr_components/most_visited",
       "//chrome/browser/ui/webui/customize_buttons",
-      "//chrome/browser/ui/webui/new_tab_footer:mojo_bindings",
       "//chrome/browser/ui/webui/new_tab_footer:test_support",
       "//chrome/test/base:testing_browser_process",
       "//chrome/test/base:ui_test_utils",

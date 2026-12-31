@@ -607,7 +607,10 @@ TEST_F(NtpLoadTimeData1PFooterRedesignEnabledTest,
        Ntp1PFooterRedesignEnabledWhenBothFeaturesEnabled) {
   base::DictValue dict =
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
-  EXPECT_EQ(dict.FindBool("ntp1PFooterRedesignEnabled"), true);
+  // Android has no `NewTabFooterHandlerFactory` binder, so the inline footer
+  // stays off there.
+  EXPECT_EQ(dict.FindBool("ntp1PFooterRedesignEnabled"),
+            !BUILDFLAG(IS_ANDROID));
 }
 
 TEST_F(NtpLoadTimeData1PFooterRedesignNtpFooterDisabledTest,
@@ -617,13 +620,18 @@ TEST_F(NtpLoadTimeData1PFooterRedesignNtpFooterDisabledTest,
   EXPECT_EQ(dict.FindBool("ntp1PFooterRedesignEnabled"), false);
 }
 
-TEST_F(NtpLoadTimeDataTest, FooterAriaDescStringsPopulated) {
+TEST_F(NtpLoadTimeDataTest, FooterStringsPopulated) {
   base::DictValue dict =
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
   const std::string* background_attribution_desc =
       dict.FindString("backgroundAttributionDesc");
   ASSERT_NE(background_attribution_desc, nullptr);
   EXPECT_FALSE(background_attribution_desc->empty());
+
+  const std::string* background_attribution_text =
+      dict.FindString("backgroundAttributionText");
+  ASSERT_NE(background_attribution_text, nullptr);
+  EXPECT_FALSE(background_attribution_text->empty());
 
   const std::string* management_link_desc =
       dict.FindString("managementLinkDesc");

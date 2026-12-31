@@ -102,6 +102,7 @@ const LAZY_ELEMENTS = [
   'ntp-error-scrim',
   'ntp-file-suggestion',
   'ntp-focus-mode-toggle',
+  'ntp-footer',
   'ntp-google-calendar-module',
   'ntp-icon-container',
   'ntp-iframe',

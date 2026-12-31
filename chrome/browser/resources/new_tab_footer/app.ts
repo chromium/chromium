@@ -48,6 +48,7 @@ export enum FooterCustomizeChromeEntryPoint {
  * FooterElement in enums.xml. These values are persisted to logs. Entries
  * should not be renumbered, removed or reused.
  */
+// LINT.IfChange(FooterElement)
 export enum FooterElement {
   OTHER = 0,
   CUSTOMIZE_BUTTON = 1,
@@ -57,6 +58,8 @@ export enum FooterElement {
   CONTEXT_MENU = 5,
   MAX_VALUE = CONTEXT_MENU,
 }
+// LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:FooterElement,
+// //chrome/browser/resources/new_tab_page/footer.ts:FooterClickElement)
 
 const CUSTOMIZE_URL_PARAM: string = 'customize';
 

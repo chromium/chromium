@@ -1,0 +1,105 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+ * #include=cr-shared-style-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  box-sizing: border-box;
+  display: inline-flex;
+  max-width: 100%;
+  min-width: min-content;
+}
+
+/* Opaque variation (default). */
+#container {
+  align-items: center;
+  background-color: var(--color-new-tab-page-background);
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: var(--color-new-tab-footer-text);
+  display: inline-grid;
+  font-size: 13px;
+  /* The logo column keeps its size. The text column grows to fit the text and
+   * can shrink to zero, which ellipsizes the text. */
+  grid-template-columns: auto minmax(0, max-content);
+  height: 40px;
+  line-height: 20px;
+  padding-block: 4px;
+  padding-inline: 4px 10px;
+  /* Stay interactive when an embedder sets pointer-events: none on :host. */
+  pointer-events: auto;
+}
+
+/* Transparent variation. */
+:host([variant='transparent']) #container {
+  background-color: transparent;
+  border-radius: 0;
+  color: var(--color-new-tab-page-attribution-foreground, #fff);
+  height: 32px;
+  padding: 0;
+}
+
+#managementNoticeLogoContainer {
+  align-items: center;
+  border-radius: 8px;
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+#managementNoticeLogoContainer.custom-logo {
+  background-color: var(--color-new-tab-footer-logo-background);
+}
+
+#managementNoticeLogoContainer img,
+#managementNoticeLogoContainer cr-icon {
+  height: 16px;
+  width: 16px;
+}
+
+#managementNoticeLogoContainer img {
+  object-fit: contain;
+}
+
+#managementNoticeLogoContainer cr-icon {
+  --iron-icon-fill-color: currentColor;
+}
+
+#textContainer {
+  /* Extra 2px padding prevents focus-visible outlines from clipping. */
+  margin: -2px;
+  margin-inline-start: 6px;
+  overflow: hidden;
+  padding: 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.divider {
+  background-color: currentColor;
+  display: inline-block;
+  height: 16px;
+  margin-inline: 12px;
+  opacity: 0.6;
+  vertical-align: middle;
+  width: 1px;
+}
+
+[role='link'] {
+  cursor: pointer;
+}
+
+[role='link']:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--cr-focus-outline-color);
+}
+
+#backgroundAttributionLink {
+  text-decoration: underline;
+}
