@@ -304,9 +304,9 @@ DevicePoliciesManager* DevicePoliciesManager::Get() {
 
 // static
 DevicePoliciesManager** DevicePoliciesManager::GetInstanceStorage() {
-  static DevicePoliciesManager instance;
-  static DevicePoliciesManager* instance_storage = &instance;
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static DevicePoliciesManager* instance = new DevicePoliciesManager();
+  return &instance;
 }
 
 DevicePoliciesManager::DevicePoliciesManager() = default;

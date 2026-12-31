@@ -135,9 +135,9 @@ ExperimentsFetcher* ExperimentsFetcher::Get() {
 
 // static
 ExperimentsFetcher** ExperimentsFetcher::GetInstanceStorage() {
-  static ExperimentsFetcher instance;
-  static ExperimentsFetcher* instance_storage = &instance;
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static ExperimentsFetcher* instance = new ExperimentsFetcher();
+  return &instance;
 }
 
 // static

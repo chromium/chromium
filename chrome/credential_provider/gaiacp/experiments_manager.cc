@@ -37,9 +37,9 @@ ExperimentsManager* ExperimentsManager::Get() {
 
 // static
 ExperimentsManager** ExperimentsManager::GetInstanceStorage() {
-  static ExperimentsManager instance;
-  static ExperimentsManager* instance_storage = &instance;
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static ExperimentsManager* instance = new ExperimentsManager();
+  return &instance;
 }
 
 ExperimentsManager::ExperimentsManager() {

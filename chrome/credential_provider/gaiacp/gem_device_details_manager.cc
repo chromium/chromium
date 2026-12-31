@@ -116,10 +116,10 @@ GemDeviceDetailsManager* GemDeviceDetailsManager::Get() {
 
 // static
 GemDeviceDetailsManager** GemDeviceDetailsManager::GetInstanceStorage() {
-  static GemDeviceDetailsManager instance(
-      kDefaultUploadDeviceDetailsRequestTimeout);
-  static GemDeviceDetailsManager* instance_storage = &instance;
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static GemDeviceDetailsManager* instance =
+      new GemDeviceDetailsManager(kDefaultUploadDeviceDetailsRequestTimeout);
+  return &instance;
 }
 
 // static

@@ -109,9 +109,10 @@ AppInventoryManager* AppInventoryManager::Get() {
 
 // static
 AppInventoryManager** AppInventoryManager::GetInstanceStorage() {
-  static AppInventoryManager instance(kDefaultUploadAppInventoryRequestTimeout);
-  static AppInventoryManager* instance_storage = &instance;
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static AppInventoryManager* instance =
+      new AppInventoryManager(kDefaultUploadAppInventoryRequestTimeout);
+  return &instance;
 }
 
 // static

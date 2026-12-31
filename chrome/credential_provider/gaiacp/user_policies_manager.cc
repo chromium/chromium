@@ -155,9 +155,9 @@ UserPoliciesManager* UserPoliciesManager::Get() {
 
 // static
 UserPoliciesManager** UserPoliciesManager::GetInstanceStorage() {
-  static UserPoliciesManager instance;
-  static UserPoliciesManager* instance_storage = &instance;
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static UserPoliciesManager* instance = new UserPoliciesManager();
+  return &instance;
 }
 
 // static
