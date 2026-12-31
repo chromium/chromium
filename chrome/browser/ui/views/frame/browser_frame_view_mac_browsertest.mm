@@ -4,17 +4,14 @@
 
 #include "chrome/browser/ui/views/frame/browser_frame_view_mac.h"
 
-#include <AppKit/AppKit.h>
+#import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
-#include "base/strings/strcat.h"
-#include "base/strings/utf_string_conversions.h"
 #import "base/test/scoped_ns_user_defaults_override_apple.h"
 #include "build/build_config.h"
-#include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
@@ -22,37 +19,31 @@
 #include "chrome/browser/ui/fullscreen_util_mac.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/view_ids.h"
-#include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/top_container_view.h"
 #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/test/vertical_tabs_browser_test_mixin.h"
-#include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
-#include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_toolbar_button_container.h"
-#include "chrome/browser/ui/web_applications/app_browser_controller.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/web_app_install_info.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/prefs/pref_service.h"
+#include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
-#include "content/public/test/test_navigation_observer.h"
-#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
-#include "ui/base/hit_test.h"
+#include "ui/base/base_window.h"
 #include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
 #include "ui/events/test/cocoa_test_event_utils.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/view.h"
-#include "ui/views/view_test_api.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/frame_view.h"
+#include "ui/views/window/non_client_view.h"
 #include "url/gurl.h"
 
 namespace {
@@ -146,51 +137,6 @@ IN_PROC_BROWSER_TEST_F(BrowserFrameViewMacBrowserTestTitlePrefixed,
     waiter.Wait();
     EXPECT_EQ(u"A Web App - Not Full Screen", title->GetText());
   }
-}
-
-using BrowserFrameViewMacBrowserTest = web_app::WebAppBrowserTestBase;
-
-// Test to make sure the WebAppToolbarFrame triggers an InvalidateLayout() when
-// toggled in fullscreen mode.
-// TODO(crbug.com/40735737): Flaky on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_ToolbarLayoutFullscreenTransition \
-  DISABLED_ToolbarLayoutFullscreenTransition
-#else
-#define MAYBE_ToolbarLayoutFullscreenTransition \
-  ToolbarLayoutFullscreenTransition
-#endif
-IN_PROC_BROWSER_TEST_F(BrowserFrameViewMacBrowserTest,
-                       MAYBE_ToolbarLayoutFullscreenTransition) {
-  ui::test::ScopedFakeNSWindowFullscreen fake_fullscreen;
-
-  const GURL start_url = GetInstallableAppURL();
-  const webapps::AppId app_id = InstallPWA(start_url);
-  BrowserWindowInterface* const browser = LaunchWebAppBrowser(app_id);
-
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
-  BrowserFrameView* const frame_view = static_cast<BrowserFrameView*>(
-      browser_view->GetWidget()->non_client_view()->frame_view());
-
-  // Trigger a layout on the view tree to address any invalid layouts waiting
-  // for a re-layout.
-  views::ViewTestApi frame_view_test_api(frame_view);
-  browser_view->GetWidget()->LayoutRootViewIfNecessary();
-
-  // Assert that the layout of the frame view is in a valid state.
-  EXPECT_FALSE(frame_view_test_api.needs_layout());
-
-  PrefService* prefs = browser->GetProfile()->GetPrefs();
-  prefs->SetBoolean(prefs::kShowFullscreenToolbar, false);
-
-  chrome::ToggleFullscreenMode(browser);
-  EXPECT_FALSE(frame_view_test_api.needs_layout());
-
-  prefs->SetBoolean(prefs::kShowFullscreenToolbar, true);
-
-  // Showing the toolbar in fullscreen mode should trigger a layout
-  // invalidation.
-  EXPECT_TRUE(frame_view_test_api.needs_layout());
 }
 
 class VerticalTabStripDoubleClickMacTest

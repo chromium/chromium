@@ -100,11 +100,6 @@ class BrowserFrameViewMac : public BrowserFrameView,
 
   void UpdateCaptionButtonPlaceholderContainerBackground();
 
-  // Toggle the visibility of the web_app_frame_toolbar_view() for PWAs with
-  // window controls overlay display override when entering full screen or when
-  // toolbar style is changed.
-  void ToggleWebAppFrameToolbarViewVisibility();
-
   // Emits the duration of the current fullscreen session, if any.
   void EmitFullscreenSessionHistograms();
 
