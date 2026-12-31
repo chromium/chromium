@@ -2,9 +2,12 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import pickle
 import unittest
 
+from mojom.generate import generator
 from mojom.generate import module as mojom
+from mojom.generate import pack
 
 
 class ModuleTest(unittest.TestCase):
@@ -129,3 +132,28 @@ class ModuleTest(unittest.TestCase):
     self.assertIn(mojom.INT32, mojom.PRIMITIVES)
     self.assertIn(mojom.NULLABLE_STRING, mojom.PRIMITIVES)
     self.assertNotIn(mojom.Struct('NotPrimitive'), mojom.PRIMITIVES)
+
+  def testLazyStructBytes(self):
+    def describe(layout):
+      return [
+        (b.is_padding, [f.field.mojom_name for f in b.packed_fields])
+        for b in layout
+      ]
+
+    module = mojom.Module('lazy.mojom', 'lazy')
+    struct = module.AddStruct('Point')
+    struct.AddField('x', mojom.INT32)
+    struct.AddField('y', mojom.BOOL)
+
+    generator.AddComputedData(module)
+    self.assertNotIn('bytes', struct.__dict__)
+
+    # Pickling before access omits bytes; unpickled struct computes lazily.
+    restored = pickle.loads(pickle.dumps(struct))
+    self.assertNotIn('bytes', restored.__dict__)
+
+    expected = pack.GetByteLayout(struct.packed)
+    layout = struct.bytes
+    self.assertEqual(describe(layout), describe(expected))
+    self.assertIs(struct.bytes, layout)
+    self.assertEqual(describe(restored.bytes), describe(expected))

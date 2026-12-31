@@ -162,7 +162,6 @@ def AddComputedData(module):
 
   def _AddStructComputedData(exported, struct):
     struct.packed = pack.PackedStruct(struct)
-    struct.bytes = pack.GetByteLayout(struct.packed)
     struct.versions = pack.GetVersionInfo(struct.packed)
     struct.exported = exported
 

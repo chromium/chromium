@@ -12,6 +12,7 @@
 # method = interface.AddMethod('Tat', 0)
 # method.AddParameter('baz', 0, mojom.INT32)
 
+import functools
 import pickle
 from collections import OrderedDict
 from uuid import UUID
@@ -648,6 +649,13 @@ class Struct(ReferenceKind):
     self.enums = []
     self.constants = []
     self.attributes = attributes
+
+  @functools.cached_property
+  def bytes(self):
+    # pack.py imports this module, so importing it at the top would be a cycle.
+    from mojom.generate import pack
+
+    return pack.GetByteLayout(self.packed)
 
   def Repr(self, as_ref=True):
     if as_ref:
