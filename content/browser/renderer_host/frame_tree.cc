@@ -136,7 +136,7 @@ bool FrameTree::NodeIterator::operator==(const NodeIterator& rhs) const {
 
 void FrameTree::NodeIterator::AdvanceNode() {
   if (!queue_.empty()) {
-    current_node_ = queue_.front();
+    current_node_ = queue_.front().get();
     queue_.pop_front();
   } else {
     current_node_ = nullptr;
