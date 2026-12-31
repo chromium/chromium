@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/containers/heap_array.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_pipeline_layout_descriptor.h"
 #include "third_party/blink/renderer/modules/webgpu/dawn_conversions.h"
 #include "third_party/blink/renderer/modules/webgpu/gpu_bind_group_layout.h"
@@ -29,7 +30,7 @@ struct OwnedPipelineLayoutDescriptor {
       OwnedPipelineLayoutDescriptor&& desc) = delete;
 
   wgpu::PipelineLayoutDescriptor dawn_desc = {};
-  std::unique_ptr<wgpu::BindGroupLayout[]> bind_group_layouts;
+  base::HeapArray<wgpu::BindGroupLayout> bind_group_layouts;
   std::string label;
   wgpu::PipelineLayoutResourceTable resource_table_desc;
 };
@@ -46,7 +47,7 @@ void ConvertToDawnType(const GPUPipelineLayoutDescriptor* webgpu_desc,
     owned_dawn_desc->dawn_desc.bindGroupLayoutCount =
         webgpu_desc->bindGroupLayouts().size();
     owned_dawn_desc->dawn_desc.bindGroupLayouts =
-        owned_dawn_desc->bind_group_layouts.get();
+        owned_dawn_desc->bind_group_layouts.data();
   }
 
   owned_dawn_desc->dawn_desc.immediateSize = webgpu_desc->immediateSize();

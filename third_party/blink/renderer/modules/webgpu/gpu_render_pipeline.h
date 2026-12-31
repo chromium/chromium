@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGPU_GPU_RENDER_PIPELINE_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGPU_GPU_RENDER_PIPELINE_H_
 
+#include "base/containers/heap_array.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/blink/renderer/modules/webgpu/dawn_conversions.h"
 #include "third_party/blink/renderer/modules/webgpu/dawn_object.h"
@@ -29,8 +30,8 @@ struct OwnedVertexState : OwnedProgrammableStage {
   // Points to OwnedRenderPipelineDescriptor::dawn_desc::vertex as it's a
   // non-pointer member of wgpu::RenderPipelineDescriptor
   raw_ptr<wgpu::VertexState> dawn_desc = nullptr;
-  std::unique_ptr<wgpu::VertexBufferLayout[]> buffers;
-  std::unique_ptr<std::unique_ptr<wgpu::VertexAttribute[]>[]> attributes;
+  base::HeapArray<wgpu::VertexBufferLayout> buffers;
+  base::HeapArray<base::HeapArray<wgpu::VertexAttribute>> attributes;
 };
 
 struct OwnedFragmentState : OwnedProgrammableStage {
@@ -44,7 +45,7 @@ struct OwnedFragmentState : OwnedProgrammableStage {
   OwnedFragmentState& operator=(OwnedFragmentState&& desc) = delete;
 
   wgpu::FragmentState dawn_desc = {};
-  std::unique_ptr<wgpu::ColorTargetState[]> targets;
+  base::HeapArray<wgpu::ColorTargetState> targets;
   Vector<wgpu::BlendState> blend_states;
 };
 

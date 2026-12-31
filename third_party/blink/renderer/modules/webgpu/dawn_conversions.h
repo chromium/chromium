@@ -68,21 +68,21 @@ using TypeOfDawnType = decltype(AsDawnType(std::declval<const WebGPUType*>()));
 
 // Helper for converting a list of objects to Dawn structs or handles
 template <typename WebGPUType>
-std::unique_ptr<TypeOfDawnType<WebGPUType>[]> AsDawnType(
+base::HeapArray<TypeOfDawnType<WebGPUType>> AsDawnType(
     const HeapVector<Member<WebGPUType>>& webgpu_objects) {
   using DawnType = TypeOfDawnType<WebGPUType>;
 
   wtf_size_t count = webgpu_objects.size();
   // TODO(enga): Pass in temporary memory or an allocator so we don't make a
   // separate memory allocation here.
-  std::unique_ptr<DawnType[]> dawn_objects =
-      std::make_unique<DawnType[]>(count);
+  base::HeapArray<DawnType> dawn_objects =
+      base::HeapArray<DawnType>::WithSize(count);
   for (wtf_size_t i = 0; i < count; ++i) {
     if (webgpu_objects[i]) {
-      UNSAFE_TODO(dawn_objects[i]) = AsDawnType(webgpu_objects[i].Get());
+      dawn_objects[i] = AsDawnType(webgpu_objects[i].Get());
     } else {
       // Construct a default object if it is null
-      UNSAFE_TODO(dawn_objects[i]) = {};
+      dawn_objects[i] = {};
     }
   }
   return dawn_objects;

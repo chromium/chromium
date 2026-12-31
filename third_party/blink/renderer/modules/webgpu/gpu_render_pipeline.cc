@@ -4,7 +4,7 @@
 
 #include "third_party/blink/renderer/modules/webgpu/gpu_render_pipeline.h"
 
-#include "base/compiler_specific.h"
+#include "base/check.h"
 #include "third_party/blink/renderer/bindings/core/v8/native_value_traits_impl.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_blend_component.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_blend_state.h"
@@ -192,8 +192,6 @@ wgpu::MultisampleState AsDawnType(const GPUMultisampleState* webgpu_desc) {
   return dawn_desc;
 }
 
-// TODO(crbug.com/351564777): should be UNSAFE_BUFFER_USAGE
-// or avoid UNSAFE entirely (maybe possible using HeapArray)
 void AsDawnVertexBufferLayouts(GPUDevice* device,
                                const GPUVertexState* descriptor,
                                OwnedVertexState* dawn_desc_info) {
@@ -201,32 +199,28 @@ void AsDawnVertexBufferLayouts(GPUDevice* device,
   DCHECK(dawn_desc_info);
 
   wgpu::VertexState* dawn_vertex = dawn_desc_info->dawn_desc;
-  dawn_vertex->bufferCount = descriptor->buffers().size();
-
-  if (dawn_vertex->bufferCount == 0) {
-    dawn_vertex->buffers = nullptr;
-    return;
-  }
+  const auto& buffers = descriptor->buffers();
 
   // TODO(cwallez@chromium.org): Should we validate the Length() first so we
   // don't risk creating HUGE vectors of wgpu::VertexBufferLayout from
   // the sparse array?
-  dawn_desc_info->buffers = AsDawnType(descriptor->buffers());
-  dawn_vertex->buffers = dawn_desc_info->buffers.get();
+  dawn_desc_info->buffers =
+      base::HeapArray<wgpu::VertexBufferLayout>::WithSize(buffers.size());
+  dawn_vertex->bufferCount = dawn_desc_info->buffers.size();
+  dawn_vertex->buffers = dawn_desc_info->buffers.data();
 
   // Handle wgpu::VertexBufferLayout::attributes separately to guarantee the
   // lifetime.
   dawn_desc_info->attributes =
-      std::make_unique<std::unique_ptr<wgpu::VertexAttribute[]>[]>(
-          dawn_vertex->bufferCount);
-  for (wtf_size_t i = 0; i < dawn_vertex->bufferCount; ++i) {
-    if (const auto* buffer = descriptor->buffers()[i].Get()) {
-      UNSAFE_TODO(dawn_desc_info->attributes.get()[i]) =
-          AsDawnType(buffer->attributes());
-      wgpu::VertexBufferLayout* dawn_buffer =
-          UNSAFE_TODO(&dawn_desc_info->buffers[i]);
-      dawn_buffer->attributes =
-          UNSAFE_TODO(dawn_desc_info->attributes.get()[i].get());
+      base::HeapArray<base::HeapArray<wgpu::VertexAttribute>>::WithSize(
+          buffers.size());
+  for (wtf_size_t i = 0; i < buffers.size(); ++i) {
+    if (const auto* buffer = buffers[i].Get()) {
+      auto& attributes = dawn_desc_info->attributes[i];
+      attributes = AsDawnType(buffer->attributes());
+      auto& dawn_buffer = dawn_desc_info->buffers[i];
+      dawn_buffer = AsDawnType(buffer);
+      dawn_buffer.attributes = attributes.data();
     }
   }
 }
@@ -280,24 +274,21 @@ void GPUFragmentStateAsWGPUFragmentState(GPUDevice* device,
       dawn_fragment->entry_point ? dawn_fragment->entry_point->c_str()
                                  : nullptr;
 
-  dawn_fragment->dawn_desc.targets = nullptr;
-  dawn_fragment->dawn_desc.targetCount = descriptor->targets().size();
-  if (dawn_fragment->dawn_desc.targetCount > 0) {
-    dawn_fragment->targets = AsDawnType(descriptor->targets());
-    dawn_fragment->dawn_desc.targets = dawn_fragment->targets.get();
-  }
+  const auto& targets = descriptor->targets();
+  dawn_fragment->targets =
+      base::HeapArray<wgpu::ColorTargetState>::WithSize(targets.size());
+  dawn_fragment->dawn_desc.targetCount = dawn_fragment->targets.size();
+  dawn_fragment->dawn_desc.targets = dawn_fragment->targets.data();
 
-  // In order to maintain proper ownership we have to process the blend states
-  // for each target outside of AsDawnType().
-  // ReserveCapacity beforehand to make sure our pointers within the vector
-  // stay stable.
-  dawn_fragment->blend_states.resize(descriptor->targets().size());
-  for (wtf_size_t i = 0; i < descriptor->targets().size(); ++i) {
-    const auto& maybe_color_target = descriptor->targets()[i];
-    if (!maybe_color_target) {
+  // Size the blend state vector before taking pointers to its elements.
+  dawn_fragment->blend_states.resize(targets.size());
+  for (wtf_size_t i = 0; i < targets.size(); ++i) {
+    const auto* color_target = targets[i].Get();
+    if (!color_target) {
       continue;
     }
-    const GPUColorTargetState* color_target = maybe_color_target.Get();
+    auto& dawn_target = dawn_fragment->targets[i];
+    dawn_target = AsDawnType(color_target);
     if (!device->ValidateTextureFormatUsage(color_target->format(),
                                             exception_state)) {
       return;
@@ -321,8 +312,7 @@ void GPUFragmentStateAsWGPUFragmentState(GPUDevice* device,
       }
 
       dawn_fragment->blend_states[i] = AsDawnType(blend_state);
-      UNSAFE_TODO(dawn_fragment->targets[i].blend) =
-          &dawn_fragment->blend_states[i];
+      dawn_target.blend = &dawn_fragment->blend_states[i];
     }
   }
 }

@@ -6,6 +6,7 @@
 
 #include <cmath>
 
+#include "base/containers/heap_array.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "gpu/command_buffer/client/shared_image_interface.h"
@@ -133,9 +134,9 @@ GPUQueue::GPUQueue(GPUDevice* device, wgpu::Queue queue, const String& label)
 
 void GPUQueue::submit(ScriptState* script_state,
                       const HeapVector<Member<GPUCommandBuffer>>& buffers) {
-  std::unique_ptr<wgpu::CommandBuffer[]> commandBuffers = AsDawnType(buffers);
+  base::HeapArray<wgpu::CommandBuffer> commandBuffers = AsDawnType(buffers);
 
-  GetHandle().Submit(buffers.size(), commandBuffers.get());
+  GetHandle().Submit(commandBuffers.size(), commandBuffers.data());
   // WebGPU guarantees that submitted commands finish in finite time so we
   // need to ensure commands are flushed. Flush immediately so the GPU process
   // eagerly processes commands to maximize throughput.

@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/webgpu/gpu_render_pass_encoder.h"
 
+#include "base/containers/heap_array.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_index_format.h"
 #include "third_party/blink/renderer/modules/webgpu/dawn_conversions.h"
 #include "third_party/blink/renderer/modules/webgpu/gpu_bind_group.h"
@@ -211,9 +212,9 @@ void GPURenderPassEncoder::multiDrawIndexedIndirect(
 
 void GPURenderPassEncoder::executeBundles(
     const HeapVector<Member<GPURenderBundle>>& bundles) {
-  std::unique_ptr<wgpu::RenderBundle[]> dawn_bundles = AsDawnType(bundles);
+  base::HeapArray<wgpu::RenderBundle> dawn_bundles = AsDawnType(bundles);
 
-  GetHandle().ExecuteBundles(bundles.size(), dawn_bundles.get());
+  GetHandle().ExecuteBundles(dawn_bundles.size(), dawn_bundles.data());
 }
 
 void GPURenderPassEncoder::writeTimestamp(
