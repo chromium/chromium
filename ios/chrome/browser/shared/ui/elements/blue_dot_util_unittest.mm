@@ -6,55 +6,64 @@
 
 #import <UIKit/UIKit.h>
 
+#import "base/apple/foundation_util.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
-#import "third_party/ocmock/OCMock/OCMock.h"
-#import "third_party/ocmock/gtest_support.h"
+
+namespace {
+
+// Corner radius of the blue dot, i.e. half its 6pt size.
+constexpr CGFloat kBlueDotCornerRadius = 3.0;
+
+}  // namespace
 
 using BlueDotUtilTest = PlatformTest;
 
 TEST_F(BlueDotUtilTest, ConfigureAndAddBlueDotView_InsertedBelowView) {
-  UIButton* containerView = [[UIButton alloc] init];
-  [containerView setImage:[[UIImage alloc] init] forState:UIControlStateNormal];
+  UIButton* container_view = [[UIButton alloc] init];
+  [container_view setImage:[[UIImage alloc] init]
+                  forState:UIControlStateNormal];
 
-  UIView* blueDot = ConfigureAndAddBlueDotView(containerView);
+  UIView* blue_dot = ConfigureAndAddBlueDotView(container_view);
 
-  ASSERT_TRUE(blueDot != nil);
-  EXPECT_EQ(blueDot.superview, containerView);
-  EXPECT_FALSE(blueDot.translatesAutoresizingMaskIntoConstraints);
-  EXPECT_EQ(blueDot.layer.cornerRadius, 3.0);
+  ASSERT_TRUE(blue_dot != nil);
+  EXPECT_EQ(blue_dot.superview, container_view);
+  EXPECT_FALSE(blue_dot.userInteractionEnabled);
+  EXPECT_FALSE(blue_dot.translatesAutoresizingMaskIntoConstraints);
+  EXPECT_EQ(blue_dot.layer.cornerRadius, kBlueDotCornerRadius);
 
   // Verify order: it should be inserted below the imageView.
-  NSUInteger blueDotIndex = [containerView.subviews indexOfObject:blueDot];
-  NSUInteger insertBelowIndex =
-      [containerView.subviews indexOfObject:containerView.imageView];
-  EXPECT_LT(blueDotIndex, insertBelowIndex);
+  NSUInteger blue_dot_index = [container_view.subviews indexOfObject:blue_dot];
+  NSUInteger insert_below_index =
+      [container_view.subviews indexOfObject:container_view.imageView];
+  EXPECT_LT(blue_dot_index, insert_below_index);
 }
 
 TEST_F(BlueDotUtilTest, ConfigureAndAddBlueDotView_ModernButton) {
-  UIButton* containerView = [[UIButton alloc] init];
-  containerView.configuration =
+  UIButton* container_view = [[UIButton alloc] init];
+  container_view.configuration =
       [UIButtonConfiguration plainButtonConfiguration];
 
-  UIView* blueDot = ConfigureAndAddBlueDotView(containerView);
+  UIView* blue_dot = ConfigureAndAddBlueDotView(container_view);
 
-  ASSERT_TRUE(blueDot != nil);
-  EXPECT_EQ(blueDot.superview, containerView);
+  ASSERT_TRUE(blue_dot != nil);
+  EXPECT_EQ(blue_dot.superview, container_view);
+  EXPECT_FALSE(blue_dot.userInteractionEnabled);
   // For modern configured buttons, it should be the top-most subview.
-  EXPECT_EQ([containerView.subviews lastObject], blueDot);
+  EXPECT_EQ([container_view.subviews lastObject], blue_dot);
 }
 
 TEST_F(BlueDotUtilTest, UpdateBlueDotMaskForView) {
   UIView* view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
 
   // Test adding mask
-  UpdateBlueDotMaskForView(view, YES);
-  ASSERT_TRUE(view.layer.mask != nil);
-  EXPECT_TRUE([view.layer.mask isKindOfClass:[CAShapeLayer class]]);
-  CAShapeLayer* shapeLayer = static_cast<CAShapeLayer*>(view.layer.mask);
-  EXPECT_NSEQ(shapeLayer.fillRule, kCAFillRuleEvenOdd);
+  UpdateBlueDotMaskForView(view, true);
+  CAShapeLayer* shape_layer =
+      base::apple::ObjCCast<CAShapeLayer>(view.layer.mask);
+  ASSERT_TRUE(shape_layer);
+  EXPECT_NSEQ(shape_layer.fillRule, kCAFillRuleEvenOdd);
 
   // Test removing mask
-  UpdateBlueDotMaskForView(view, NO);
+  UpdateBlueDotMaskForView(view, false);
   EXPECT_TRUE(view.layer.mask == nil);
 }
