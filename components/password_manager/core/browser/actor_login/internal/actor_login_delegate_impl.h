@@ -24,6 +24,7 @@ class PasswordManagerClient;
 namespace actor_login {
 
 class ActorLoginCredentialFiller;
+class ActorLoginFillingAuthorizer;
 class ActorLoginDelegateClient;
 class ActorLoginGetCredentialsHelper;
 class ActorLoginMetricsHelper;
@@ -96,6 +97,11 @@ class ActorLoginDelegateImpl
                                  bool conflicting_permissions);
   void OnAttemptLoginCompleted(
       base::expected<LoginStatusResult, ActorLoginError> result);
+  void OnAuthorizeFillingCompleted(PasswordOrError result);
+
+  // Aborts the active `AuthorizeFilling` request, if there is one, and replies
+  // with `error`.
+  void AbortAuthorizeFilling(AuthorizeFillingError error);
 
   void OnFederatedLoginCompletedPostButtonClick(bool success);
 
@@ -135,6 +141,7 @@ class ActorLoginDelegateImpl
   // Store the pending callback. A non-null callback indicates an active
   // request.
   LoginStatusResultOrErrorReply pending_attempt_login_done_callback_;
+  PasswordOrErrorReply pending_authorize_filling_callback_;
 
   // TODO(crbug.com/460025687): Use raw_ptr.
   base::WeakPtr<ActionSequenceDelegate> action_sequence_delegate_;
@@ -158,6 +165,9 @@ class ActorLoginDelegateImpl
   // Fills credentials into a form. Scoped to one `AttemptLogin` request.
   std::unique_ptr<ActorLoginCredentialFiller> credential_filler_;
 
+  // Checks whether a credential may be filled, without requiring a form.
+  std::unique_ptr<ActorLoginFillingAuthorizer> filling_authorizer_;
+
   // Handles FedCM login. For prototyping purposes this uses heuristics to find
   // and click the SiwG button. After the prototype, the click will be done
   // through `ExecutionEngine`.
@@ -178,6 +188,11 @@ class ActorLoginDelegateImpl
   base::ScopedObservation<password_manager::PasswordManagerInterface,
                           password_manager::PasswordManagerInterface::Observer>
       password_manager_observation_{this};
+
+  // Only for the result of the active `AuthorizeFilling` request, so that it
+  // can be dropped if the request is aborted.
+  base::WeakPtrFactory<ActorLoginDelegateImpl>
+      authorize_filling_weak_ptr_factory_{this};
 
   base::WeakPtrFactory<ActorLoginDelegateImpl> weak_ptr_factory_{this};
 };

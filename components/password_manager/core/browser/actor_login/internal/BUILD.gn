@@ -13,6 +13,8 @@ source_set("delegate") {
     "actor_login_delegate_client.h",
     "actor_login_delegate_impl.cc",
     "actor_login_delegate_impl.h",
+    "actor_login_filling_authorizer.cc",
+    "actor_login_filling_authorizer.h",
     "actor_login_form_finder.cc",
     "actor_login_form_finder.h",
     "actor_login_get_credentials_helper.cc",

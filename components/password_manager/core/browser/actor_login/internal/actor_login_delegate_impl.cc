@@ -22,6 +22,7 @@
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_credential_filler.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_credentials_fetcher.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_delegate_client.h"
+#include "components/password_manager/core/browser/actor_login/internal/actor_login_filling_authorizer.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_get_credentials_helper.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_metrics_helper.h"
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_password_credentials_fetcher.h"
@@ -84,9 +85,9 @@ void ActorLoginDelegateImpl::GetCredentials(
     CredentialsOrErrorReply callback) {
   CHECK(callback);
 
-  // One request at a time mechanism using pending callbacks.
-  // Check if either callback is currently active.
-  if (get_credentials_helper_ || pending_attempt_login_done_callback_) {
+  // Only one request can be active at a time.
+  if (get_credentials_helper_ || pending_attempt_login_done_callback_ ||
+      pending_authorize_filling_callback_) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback),
@@ -157,10 +158,9 @@ void ActorLoginDelegateImpl::AttemptLogin(
     base::WeakPtr<ActionSequenceDelegate> action_sequence_delegate) {
   CHECK(done_callback);
 
-
-  // One request at a time mechanism using pending callbacks.
-  // Check if either callback is currently active.
-  if (get_credentials_helper_ || pending_attempt_login_done_callback_) {
+  // Only one request can be active at a time.
+  if (get_credentials_helper_ || pending_attempt_login_done_callback_ ||
+      pending_authorize_filling_callback_) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(done_callback),
@@ -240,7 +240,8 @@ void ActorLoginDelegateImpl::AuthorizeFilling(
     PasswordOrErrorReply callback) {
   CHECK(callback);
 
-  if (get_credentials_helper_ || pending_attempt_login_done_callback_) {
+  if (get_credentials_helper_ || pending_attempt_login_done_callback_ ||
+      pending_authorize_filling_callback_) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback),
@@ -266,12 +267,21 @@ void ActorLoginDelegateImpl::AuthorizeFilling(
     return;
   }
 
-  // TODO(crbug.com/588331878): Wire ActorLoginFillingAuthorizer.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          std::move(callback),
-          base::unexpected(AuthorizeFillingError::kInvalidCredential)));
+  pending_authorize_filling_callback_ = std::move(callback);
+  const url::Origin main_frame_origin =
+      actor_login_delegate_client_->GetLastCommittedOriginForMainFrame();
+  filling_authorizer_ = std::make_unique<ActorLoginFillingAuthorizer>(
+      main_frame_origin, std::move(target_frame), credential,
+      password_manager_client_,
+      base::BindRepeating(
+          [](base::WeakPtr<ActorLoginDelegateClient> client) {
+            return client ? client->IsTaskInFocus() : false;
+          },
+          actor_login_delegate_client_->AsWeakPtr()),
+      base::BindPostTaskToCurrentDefault(
+          base::BindOnce(&ActorLoginDelegateImpl::OnAuthorizeFillingCompleted,
+                         authorize_filling_weak_ptr_factory_.GetWeakPtr())));
+  filling_authorizer_->Authorize();
 }
 
 void ActorLoginDelegateImpl::OnLoginSuccessful(const PasswordForm& form) {
@@ -295,11 +305,13 @@ void ActorLoginDelegateImpl::OnPrimaryPageChanged() {
   if (credential_filler_) {
     credential_filler_->OnPrimaryPageChanged();
   }
+  AbortAuthorizeFilling(AuthorizeFillingError::kPageChanged);
 }
 
 void ActorLoginDelegateImpl::OnContextDestroyed() {
   get_credentials_helper_.reset();
   credential_filler_.reset();
+  AbortAuthorizeFilling(AuthorizeFillingError::kInvalidTabInterface);
   password_manager_observation_.Reset();
   password_manager_client_ = nullptr;
   actor_login_delegate_client_ = nullptr;
@@ -356,6 +368,28 @@ void ActorLoginDelegateImpl::OnAttemptLoginCompleted(
   metrics_helper_.reset();
 
   std::move(pending_attempt_login_done_callback_).Run(std::move(result));
+}
+
+void ActorLoginDelegateImpl::OnAuthorizeFillingCompleted(
+    PasswordOrError result) {
+  // The result of an aborted request never gets here.
+  CHECK(pending_authorize_filling_callback_);
+  filling_authorizer_.reset();
+  std::move(pending_authorize_filling_callback_).Run(std::move(result));
+}
+
+void ActorLoginDelegateImpl::AbortAuthorizeFilling(
+    AuthorizeFillingError error) {
+  if (!pending_authorize_filling_callback_) {
+    return;
+  }
+  // The authorizer may have finished already, with its result still on the way.
+  // Drop it. Otherwise, it could complete a later request.
+  authorize_filling_weak_ptr_factory_.InvalidateWeakPtrs();
+  filling_authorizer_.reset();
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(pending_authorize_filling_callback_),
+                                base::unexpected(error)));
 }
 
 void ActorLoginDelegateImpl::ProcessFederatedResult(

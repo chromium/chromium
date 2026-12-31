@@ -1707,4 +1707,188 @@ TEST_F(ActorLoginDelegateImplTest,
   ASSERT_TRUE(get_future.Wait());
 }
 
+TEST_F(ActorLoginDelegateImplTest, AuthorizeFillingReturnsServiceBusy) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  GURL url = GURL(kTestUrl);
+  url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+
+  base::test::TestFuture<PasswordOrError> first_future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              first_future.GetCallback());
+
+  base::test::TestFuture<PasswordOrError> second_future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              second_future.GetCallback());
+
+  ASSERT_FALSE(second_future.Get().has_value());
+  EXPECT_EQ(second_future.Get().error(), AuthorizeFillingError::kServiceBusy);
+}
+
+TEST_F(ActorLoginDelegateImplTest,
+       GetCredentials_ServiceBusyWhileAuthorizeFillingActive) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  const GURL url(kTestUrl);
+  const url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+
+  base::test::TestFuture<PasswordOrError> authorize_future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              authorize_future.GetCallback());
+
+  base::test::TestFuture<CredentialsOrError> get_future;
+  delegate_->GetCredentials(/*has_sign_in_with_google_button=*/false,
+                            mqls_logger(), get_future.GetCallback());
+
+  ASSERT_FALSE(get_future.Get().has_value());
+  EXPECT_EQ(get_future.Get().error(), ActorLoginError::kServiceBusy);
+}
+
+TEST_F(ActorLoginDelegateImplTest,
+       AttemptLogin_ServiceBusyWhileAuthorizeFillingActive) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  const GURL url(kTestUrl);
+  const url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+
+  base::test::TestFuture<PasswordOrError> authorize_future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              authorize_future.GetCallback());
+
+  base::test::TestFuture<LoginStatusResultOrError> attempt_login_future;
+  delegate_->AttemptLogin(
+      credential, /*should_store_permission=*/false, mqls_logger(),
+      base::TimeTicks::Now(), /*frame_filling_started_cb=*/base::DoNothing(),
+      attempt_login_future.GetCallback(), /*action_sequence_delegate=*/nullptr);
+
+  ASSERT_FALSE(attempt_login_future.Get().has_value());
+  EXPECT_EQ(attempt_login_future.Get().error(), ActorLoginError::kServiceBusy);
+}
+
+TEST_F(ActorLoginDelegateImplTest, AuthorizeFillingAbortsOnContextDestroyed) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  GURL url = GURL(kTestUrl);
+  url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+
+  base::test::TestFuture<PasswordOrError> future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              future.GetCallback());
+
+  delegate_->OnContextDestroyed();
+
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error(), AuthorizeFillingError::kInvalidTabInterface);
+}
+
+TEST_F(ActorLoginDelegateImplTest, AuthorizeFillingAbortsOnPrimaryPageChanged) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  GURL url = GURL(kTestUrl);
+  url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+
+  base::test::TestFuture<PasswordOrError> future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              future.GetCallback());
+
+  delegate_client_->PrimaryPageChanged();
+
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error(), AuthorizeFillingError::kPageChanged);
+}
+
+TEST_F(ActorLoginDelegateImplTest,
+       AuthorizeFillingDoesNotAffectAttemptedLogin) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{password_manager::features::kActorLogin,
+                            password_manager::features::
+                                kActorLoginConflictingPermissionCleanup},
+      /*disabled_features=*/{});
+  GURL url = GURL(kTestUrl);
+  url::Origin origin = url::Origin::Create(url);
+  SetUpConflictingPermissions(url, kTestUsername);
+
+  // Set up a signin form on the page to force the getter into calling
+  // the hooked fake fetcher.
+  const autofill::FormData form_data = CreateSigninFormData(url);
+  form_managers_.push_back(
+      CreateFormManagerWithParsedForm(origin, form_data, mock_driver_));
+
+  // Mock driver methods that are called by `GetCredentials` to check
+  // whether there is a signin form on the page.
+  ON_CALL(mock_driver_, GetLastCommittedOrigin())
+      .WillByDefault(ReturnRef(origin));
+  ON_CALL(mock_driver_, IsInPrimaryMainFrame).WillByDefault(Return(true));
+  ON_CALL(mock_driver_, IsNestedWithinFencedFrame).WillByDefault(Return(false));
+  ON_CALL(mock_driver_, CheckViewAreaVisible)
+      .WillByDefault(WithArg<1>(&PostResponse<true>));
+  SetUpActorCredentialFillerDeps();
+
+  EXPECT_CALL(mock_form_cache_, GetFormManagers())
+      .WillRepeatedly(Return(base::span(form_managers_)));
+
+  // Call `GetCredentials` first to find conflicting permissions.
+  base::test::TestFuture<CredentialsOrError> get_creds_future;
+  delegate_->GetCredentials(/*has_sign_in_with_google_button=*/false,
+                            mqls_logger(), get_creds_future.GetCallback());
+
+  // Wait until the async visibility checks complete and the fetcher registers
+  // as a consumer.
+  ASSERT_TRUE(
+      base::test::RunUntil([this]() { return form_fetcher_.HasConsumers(); }));
+
+  form_fetcher_.NotifyFetchCompleted();
+  ASSERT_TRUE(get_creds_future.Get().has_value());
+
+  EXPECT_CALL(mock_driver_, FillField)
+      .WillRepeatedly(WithArg<4>(&PostResponse<true>));
+
+  Credential credential = CreateTestCredential(kTestUsername, url, origin);
+  credential.type = CredentialType::kPassword;
+  credential.source_site_or_app =
+      base::UTF8ToUTF16(url.GetWithEmptyPath().spec());
+
+  base::test::TestFuture<LoginStatusResultOrError> attempt_login_future;
+  delegate_->AttemptLogin(
+      credential, /*should_store_permission=*/true, mqls_logger(),
+      base::TimeTicks::Now(), /*frame_filling_started_cb=*/base::DoNothing(),
+      attempt_login_future.GetCallback(), /*action_sequence_delegate=*/nullptr);
+  EXPECT_CALL(mock_password_manager_, AddObserver(delegate_.get()));
+  ASSERT_TRUE(attempt_login_future.Wait());
+
+  // Request the password of another credential while waiting for the result of
+  // the login, and let the request fail.
+  base::test::TestFuture<PasswordOrError> authorize_future;
+  delegate_->AuthorizeFilling(CreateTestCredential(u"user2", url, origin),
+                              mock_driver_.AsWeakPtr(),
+                              authorize_future.GetCallback());
+  delegate_->OnPrimaryPageChanged();
+  ASSERT_FALSE(authorize_future.Get().has_value());
+
+  // The login result is still handled for the attempted credential.
+  password_manager::PasswordForm form;
+  form.url = url;
+  form.signon_realm = base::UTF16ToUTF8(credential.source_site_or_app);
+  form.username_value = kTestUsername;
+  form.actor_login_approved = true;
+
+  EXPECT_CALL(mock_password_manager_, RemoveObserver(delegate_.get()));
+
+  auto* cleaning_service = mock_cleaning_service_.get();
+  EXPECT_CALL(*cleaning_service,
+              ClearConflictingPermissions(Eq(credential), _, _));
+  delegate_->OnLoginSuccessful(form);
+}
+
 }  // namespace actor_login
