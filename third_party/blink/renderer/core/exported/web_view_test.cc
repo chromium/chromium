@@ -6280,9 +6280,12 @@ static void OpenDateTimeChooser(WebView* web_view,
 // TODO(crbug.com/529822615): Delete this test when the input multiple fields
 // flags are removed.
 TEST_F(WebViewTest, ChooseValueFromDateTimeChooser) {
+  // Android and iOS should use the external chooser with the default flags.
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   ScopedInputMultipleFieldsUIForTest input_multiple_fields_ui(false);
   ScopedInputMultipleFieldsUIWithPointerChecksForTest
       input_multiple_fields_with_pointer_checks(false);
+#endif
   std::string url = RegisterMockedHttpURLLoad("date_time_chooser.html");
   WebViewImpl* web_view_impl =
       web_view_helper_.InitializeAndLoad(url, nullptr, nullptr);

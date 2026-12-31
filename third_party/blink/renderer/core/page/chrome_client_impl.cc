@@ -842,9 +842,9 @@ DateTimeChooser* ChromeClientImpl::OpenDateTimeChooser(
     DateTimeChooserClient* picker_client,
     const DateTimeChooserParameters& parameters) {
   NotifyPopupOpeningObservers();
-  // Android does not support PagePopup, so we must always use the native
+  // Android and iOS do not support PagePopup, so we must always use the native
   // picker.
-#if !BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (RuntimeEnabledFeatures::InputMultipleFieldsUIEnabled()) {
     auto* chooser = MakeGarbageCollected<DateTimeChooserImpl>(
         frame, picker_client, parameters);
