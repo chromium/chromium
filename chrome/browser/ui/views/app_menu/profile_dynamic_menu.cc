@@ -23,7 +23,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
@@ -362,7 +362,7 @@ bool ProfileDynamicMenu::BuildSyncSectionImpl(actions::BaseAction* parent_item,
         signin_metrics::AccessPoint::kMenu,
         signin::GetSingleAccountForPromos(
             identity_manager,
-            AccountPreviewDataServiceFactory::GetForProfile(profile),
+            AccountPreviewServiceFactory::GetForProfile(profile),
             g_browser_process->local_state())
                 .IsEmpty()
             ? signin_metrics::PromoAction::

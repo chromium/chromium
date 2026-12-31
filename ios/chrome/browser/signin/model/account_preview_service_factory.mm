@@ -2,14 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
+#import "ios/chrome/browser/signin/model/account_preview_service_factory.h"
 
 #import <utility>
 
 #import "components/pref_registry/pref_registry_syncable.h"
 #import "components/signin/ios/browser/wait_for_network_callback_helper_ios.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
-#import "components/signin/public/browser/account_preview_data_service_impl.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service_impl.h"
 #import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/metrics/model/ios_profile_metrics_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -20,9 +20,9 @@
 #import "ios/chrome/common/channel_info.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
 
-AccountPreviewDataServiceFactory::AccountPreviewDataServiceFactory(PassKey key)
+AccountPreviewServiceFactory::AccountPreviewServiceFactory(PassKey key)
     : TypedProfileKeyedServiceFactoryIOS(std::move(key),
-                                         "AccountPreviewDataService",
+                                         "AccountPreviewService",
                                          ServiceCreation::kCreateWithProfile,
                                          TestingCreation::kNoServiceForTests) {
   DependsOn(SigninClientFactory::GetInstance());
@@ -32,10 +32,10 @@ AccountPreviewDataServiceFactory::AccountPreviewDataServiceFactory(PassKey key)
 }
 
 std::unique_ptr<KeyedService>
-AccountPreviewDataServiceFactory::BuildServiceInstanceFor(
+AccountPreviewServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
-  std::unique_ptr<signin::AccountPreviewDataService> overridden_service =
-      tests_hook::GetOverriddenAccountPreviewDataService();
+  std::unique_ptr<signin::AccountPreviewService> overridden_service =
+      tests_hook::GetOverriddenAccountPreviewService();
   if (overridden_service) {
     return overridden_service;
   }
@@ -43,7 +43,7 @@ AccountPreviewDataServiceFactory::BuildServiceInstanceFor(
   metrics::ProfileMetricsService* profile_metrics_service =
       IOSProfileMetricsServiceFactory::GetForProfile(profile);
 
-  return std::make_unique<signin::AccountPreviewDataServiceImpl>(
+  return std::make_unique<signin::AccountPreviewServiceImpl>(
       SigninClientFactory::GetForProfile(profile),
       IdentityManagerFactory::GetForProfile(profile),
       SyncServiceFactory::GetForProfile(profile),
@@ -53,7 +53,7 @@ AccountPreviewDataServiceFactory::BuildServiceInstanceFor(
       profile_metrics_service);
 }
 
-void AccountPreviewDataServiceFactory::RegisterProfilePrefs(
+void AccountPreviewServiceFactory::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
-  signin::AccountPreviewDataService::RegisterProfilePrefs(registry);
+  signin::AccountPreviewService::RegisterProfilePrefs(registry);
 }

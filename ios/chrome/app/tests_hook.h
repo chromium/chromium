@@ -78,7 +78,7 @@ class RecipientsFetcher;
 }  // namespace password_manager
 
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 }  // namespace signin
 
 namespace tab_groups {
@@ -254,10 +254,10 @@ base::TimeDelta PasswordCheckMinimumDuration();
 // instance will be used if this hook returns a nullptr.
 std::unique_ptr<drive::DriveService> GetOverriddenDriveService();
 
-// Returns an `AccountPreviewDataService` instance that should be used in EG
+// Returns an `AccountPreviewService` instance that should be used in EG
 // tests. The real instance will be used if this hook returns a nullptr.
-std::unique_ptr<signin::AccountPreviewDataService>
-GetOverriddenAccountPreviewDataService();
+std::unique_ptr<signin::AccountPreviewService>
+GetOverriddenAccountPreviewService();
 
 // Override the Feature Engagement Tracker used in tests with a demo version.
 feature_engagement::FeatureActivation FETDemoModeOverride();

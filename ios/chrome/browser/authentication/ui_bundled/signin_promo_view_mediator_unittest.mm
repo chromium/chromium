@@ -15,7 +15,7 @@
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/signin/public/browser/test_account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #import "components/signin/public/identity_manager/objc/identity_manager_observer_bridge.h"
 #import "components/sync_preferences/pref_service_mock_factory.h"
 #import "components/sync_preferences/pref_service_syncable.h"
@@ -115,7 +115,7 @@ class SigninPromoViewMediatorTest : public PlatformTest {
                                               GetForProfile(profile_)
                               authService:GetAuthenticationService()
                               prefService:profile_->GetPrefs()
-                accountPreviewDataService:&account_preview_data_service_
+                    accountPreviewService:&account_preview_service_
                               syncService:GetSyncService()
                               accessPoint:access_point
                                  delegate:signin_promo_mediator_delegate_
@@ -383,7 +383,7 @@ class SigninPromoViewMediatorTest : public PlatformTest {
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
-  signin::TestAccountPreviewDataService account_preview_data_service_;
+  signin::TestAccountPreviewService account_preview_service_;
 
   // Mediator used for the tests.
   SigninPromoViewMediator* mediator_;
@@ -815,9 +815,9 @@ TEST_F(SigninPromoViewMediatorTest,
   AddDefaultIdentity();
   identity_ = [FakeSystemIdentity fakeIdentity2];
   fake_system_identity_manager()->AddIdentity(identity_);
-  signin::AccountPreviewDataService::AccountPreviewPreference preference;
+  signin::AccountPreviewService::AccountPreviewPreference preference;
   preference.gaia_id = identity_.gaiaId;
-  account_preview_data_service_.SetPreferredAccountForSignin(preference);
+  account_preview_service_.SetPreferredAccountForSignin(preference);
 
   CreateMediator(signin_metrics::AccessPoint::kRecentTabs);
   EXPECT_EQ(identity_, mediator_.displayedIdentity);

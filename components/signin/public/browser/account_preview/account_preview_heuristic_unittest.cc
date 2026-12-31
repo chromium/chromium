@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview/account_preview_heuristic.h"
 
 #include <optional>
 #include <vector>
@@ -12,8 +12,8 @@
 #include "base/time/time.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "google_apis/gaia/gaia_id.h"

@@ -21,8 +21,8 @@
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/base/signin_switches.h"
+#import "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #import "components/signin/public/browser/account_switching_promo_logger.h"
-#import "components/signin/public/browser/test_account_preview_data_service.h"
 #import "components/sync/base/data_type.h"
 #import "components/sync/protocol/sync_enums.pb.h"
 #import "components/sync/test/test_sync_service.h"
@@ -61,7 +61,7 @@
 #import "ui/base/l10n/l10n_util_mac.h"
 
 using AccountPreviewPreference =
-    signin::AccountPreviewDataService::AccountPreviewPreference;
+    signin::AccountPreviewService::AccountPreviewPreference;
 
 // Fake consumer which records the email of the selected identity and the
 // content loading state.
@@ -197,7 +197,7 @@ class FullscreenSigninScreenMediatorTest : public PlatformTest {
             initWithAccountManagerService:account_manager_service
                     authenticationService:authentication_service
                           identityManager:identity_manager
-                accountPreviewDataService:&account_preview_data_service_
+                    accountPreviewService:&account_preview_service_
                          localPrefService:GetApplicationContext()
                                               ->GetLocalState()
                               prefService:profile_->GetPrefs()
@@ -250,7 +250,7 @@ class FullscreenSigninScreenMediatorTest : public PlatformTest {
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
   testing::NiceMock<feature_engagement::test::MockTracker> mock_tracker_;
-  signin::TestAccountPreviewDataService account_preview_data_service_;
+  signin::TestAccountPreviewService account_preview_service_;
   FakeSystemIdentity* default_identity_ = [FakeSystemIdentity fakeIdentity1];
   FakeSystemIdentity* preferred_identity_ = [FakeSystemIdentity fakeIdentity2];
   FakeFullscreenSigninScreenConsumer* consumer_ = nil;
@@ -266,9 +266,9 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       /*enabled_features=*/{switches::kEnableAccountPreviewPreferredAccount},
       /*disabled_features=*/{
           switches::kEnableAccountPreviewPreferredAccountFRE});
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
-  account_preview_data_service_.set_defer_preferred_account_requests(true);
+  account_preview_service_.set_defer_preferred_account_requests(true);
 
   FullscreenSigninScreenMediator* mediator =
       CreateMediatorWithConsumer(signin_metrics::AccessPoint::kStartPage);
@@ -283,7 +283,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
 // subtitle override is only set when the FRE feature is also enabled.
 TEST_F(FullscreenSigninScreenMediatorTest,
        PreferredAccountSelectionOutsideFRE) {
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
 
   {
@@ -339,7 +339,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        SelectsPreferredIdentityImmediately) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
 
   FullscreenSigninScreenMediator* mediator =
@@ -369,7 +369,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        SelectsPreferredIdentityOnceComputed) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.set_defer_preferred_account_requests(true);
+  account_preview_service_.set_defer_preferred_account_requests(true);
 
   FullscreenSigninScreenMediator* mediator =
       CreateMediatorWithConsumer(signin_metrics::AccessPoint::kStartPage);
@@ -378,7 +378,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
   EXPECT_EQ(nil, consumer_.subtitleOverride);
   EXPECT_TRUE(consumer_.contentLoading);
 
-  account_preview_data_service_.RunPendingPreferredAccountRequests(
+  account_preview_service_.RunPendingPreferredAccountRequests(
       CreatePreference(preferred_identity_.gaiaId));
 
   EXPECT_NSEQ(preferred_identity_, mediator.selectedIdentity);
@@ -397,15 +397,14 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        KeepsDefaultIdentityOnPreferredAccountTimeout) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.set_defer_preferred_account_requests(true);
+  account_preview_service_.set_defer_preferred_account_requests(true);
 
   FullscreenSigninScreenMediator* mediator =
       CreateMediatorWithConsumer(signin_metrics::AccessPoint::kStartPage);
   EXPECT_NSEQ(default_identity_, mediator.selectedIdentity);
   EXPECT_TRUE(consumer_.contentLoading);
 
-  account_preview_data_service_.RunPendingPreferredAccountRequests(
-      std::nullopt);
+  account_preview_service_.RunPendingPreferredAccountRequests(std::nullopt);
   EXPECT_FALSE(consumer_.contentLoading);
   EXPECT_NSEQ(default_identity_, mediator.selectedIdentity);
   EXPECT_EQ(nil, consumer_.subtitleOverride);
@@ -423,9 +422,8 @@ TEST_F(FullscreenSigninScreenMediatorTest,
 
   CreateMediatorWithConsumer(signin_metrics::AccessPoint::kStartPage);
 
-  EXPECT_EQ(
-      base::Seconds(3),
-      account_preview_data_service_.last_preferred_account_request_timeout());
+  EXPECT_EQ(base::Seconds(3),
+            account_preview_service_.last_preferred_account_request_timeout());
 }
 
 // Tests that the default identity is kept if the preferred account is not on
@@ -434,7 +432,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        KeepsDefaultIdentityIfPreferredAccountNotOnDevice) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(GaiaId("unknown_gaia_id")));
 
   FullscreenSigninScreenMediator* mediator =
@@ -455,7 +453,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        DoesNotRequestPreferredAccountWhenNoAccountsOnDevice) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.set_defer_preferred_account_requests(true);
+  account_preview_service_.set_defer_preferred_account_requests(true);
   GetSystemIdentityManager()->ForgetIdentityFromOtherApplication(
       default_identity_);
   GetSystemIdentityManager()->ForgetIdentityFromOtherApplication(
@@ -474,7 +472,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        IgnoresPreferredAccountAfterDisconnect) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.set_defer_preferred_account_requests(true);
+  account_preview_service_.set_defer_preferred_account_requests(true);
   FullscreenSigninScreenMediator* mediator =
       CreateMediatorWithConsumer(signin_metrics::AccessPoint::kStartPage);
   EXPECT_TRUE(consumer_.contentLoading);
@@ -482,7 +480,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
   [mediator disconnect];
   EXPECT_FALSE(consumer_.contentLoading);
 
-  account_preview_data_service_.RunPendingPreferredAccountRequests(
+  account_preview_service_.RunPendingPreferredAccountRequests(
       CreatePreference(preferred_identity_.gaiaId));
 
   EXPECT_NSEQ(default_identity_, mediator.selectedIdentity);
@@ -496,7 +494,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       switches::kEnableAccountPreviewPreferredAccountFRE);
   FakeSystemIdentity* third_identity = [FakeSystemIdentity fakeIdentity3];
   GetSystemIdentityManager()->AddIdentity(third_identity);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(third_identity.gaiaId));
 
   FullscreenSigninScreenMediator* mediator =
@@ -533,7 +531,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
 
   // The preferred account becomes available after initial load, and the
   // currently selected `default_identity_` is removed from the device.
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
   GetSystemIdentityManager()->ForgetIdentityFromOtherApplication(
       default_identity_);
@@ -549,7 +547,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        StopsWaitingWhenAllAccountsRemovedInFRE) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.set_defer_preferred_account_requests(true);
+  account_preview_service_.set_defer_preferred_account_requests(true);
   FullscreenSigninScreenMediator* mediator =
       CreateMediatorWithConsumer(signin_metrics::AccessPoint::kStartPage);
   EXPECT_TRUE(consumer_.contentLoading);
@@ -566,7 +564,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
   // `preferred_identity_` because the request was cancelled.
   GetSystemIdentityManager()->AddIdentity(default_identity_);
   GetSystemIdentityManager()->AddIdentity(preferred_identity_);
-  account_preview_data_service_.RunPendingPreferredAccountRequests(
+  account_preview_service_.RunPendingPreferredAccountRequests(
       CreatePreference(preferred_identity_.gaiaId));
 
   EXPECT_NSEQ(default_identity_, mediator.selectedIdentity);
@@ -578,7 +576,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        DoesNotSetSubtitleOverrideWhenSyncDisabledByPolicy) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
   static_cast<syncer::TestSyncService*>(
       SyncServiceFactory::GetForProfile(profile_.get()))
@@ -600,7 +598,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        DoesNotSetSubtitleOverrideWhenSigninForcedByPolicy) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
   GetApplicationContext()->GetLocalState()->SetInteger(
       prefs::kBrowserSigninPolicy,
@@ -625,7 +623,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       switches::kEnableAccountPreviewPreferredAccountFRE);
   GetSystemIdentityManager()->ForgetIdentityFromOtherApplication(
       preferred_identity_);
-  account_preview_data_service_.set_defer_preferred_account_requests(true);
+  account_preview_service_.set_defer_preferred_account_requests(true);
 
   FullscreenSigninScreenMediator* mediator =
       CreateMediatorWithConsumer(signin_metrics::AccessPoint::kStartPage);
@@ -633,7 +631,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
   EXPECT_EQ(nil, consumer_.subtitleOverride);
   EXPECT_TRUE(consumer_.contentLoading);
 
-  account_preview_data_service_.RunPendingPreferredAccountRequests(
+  account_preview_service_.RunPendingPreferredAccountRequests(
       CreatePreference(default_identity_.gaiaId));
 
   EXPECT_NSEQ(default_identity_, mediator.selectedIdentity);
@@ -649,7 +647,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        KeepsSubtitleOverrideWhenUserManuallySwitchesIdentity) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
 
   FullscreenSigninScreenMediator* mediator =
@@ -675,7 +673,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       /*enabled_features=*/{switches::kEnableAccountPreviewPreferredAccount,
                             switches::kEnableAccountPreviewPreferredAccountFRE},
       /*disabled_features=*/{});
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
 
   FullscreenSigninScreenMediator* mediator = CreateMediatorWithConsumer(
@@ -694,7 +692,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       /*enabled_features=*/{switches::kEnableAccountPreviewPreferredAccount,
                             switches::kEnableAccountPreviewPreferredAccountFRE},
       /*disabled_features=*/{});
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
 
   FullscreenSigninScreenMediator* mediator = CreateMediatorWithConsumer(
@@ -715,7 +713,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
   // another phone device.
   AuthenticationServiceFactory::GetForProfile(profile_.get())
       ->SignIn(default_identity_, signin_metrics::AccessPoint::kStartPage);
-  account_preview_data_service_.SetPreferredAccountForSwitching(
+  account_preview_service_.SetPreferredAccountForSwitching(
       CreatePreference(preferred_identity_.gaiaId));
 
   // Present the account switching promo for `preferred_identity_`.
@@ -737,8 +735,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       CreatePreference(preferred_identity_.gaiaId);
   desktop_preference.other_device_info.form_factor =
       sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP;
-  account_preview_data_service_.SetPreferredAccountForSwitching(
-      desktop_preference);
+  account_preview_service_.SetPreferredAccountForSwitching(desktop_preference);
   consumer_ = [[FakeFullscreenSigninScreenConsumer alloc] init];
 
   // Present a new promo and verify the device-type title override.
@@ -763,7 +760,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       static_cast<int>(BrowserSigninMode::kForced));
   AuthenticationServiceFactory::GetForProfile(profile_.get())
       ->SignIn(default_identity_, signin_metrics::AccessPoint::kStartPage);
-  account_preview_data_service_.SetPreferredAccountForSwitching(
+  account_preview_service_.SetPreferredAccountForSwitching(
       CreatePreference(preferred_identity_.gaiaId));
 
   // Present the account switching promo for `preferred_identity_`.
@@ -785,7 +782,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
   // Sign in and present the account switching promo for `preferred_identity_`.
   auth_service->SignIn(default_identity_,
                        signin_metrics::AccessPoint::kStartPage);
-  account_preview_data_service_.SetPreferredAccountForSwitching(
+  account_preview_service_.SetPreferredAccountForSwitching(
       CreatePreference(preferred_identity_.gaiaId));
 
   FullscreenSigninScreenMediator* mediator = CreateMediatorWithConsumer(
@@ -847,7 +844,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       switches::kEnableAccountPreviewSwitchingAccount);
   AuthenticationServiceFactory::GetForProfile(profile_.get())
       ->SignIn(default_identity_, signin_metrics::AccessPoint::kStartPage);
-  account_preview_data_service_.SetPreferredAccountForSwitching(
+  account_preview_service_.SetPreferredAccountForSwitching(
       CreatePreference(preferred_identity_.gaiaId));
 
   FullscreenSigninScreenMediator* mediator = CreateMediatorWithConsumer(
@@ -915,7 +912,7 @@ TEST_F(FullscreenSigninScreenMediatorTest,
        RecordsHistogramsWithPreferredAccountInFRE) {
   base::test::ScopedFeatureList feature_list(
       switches::kEnableAccountPreviewPreferredAccountFRE);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePreference(preferred_identity_.gaiaId));
 
   {

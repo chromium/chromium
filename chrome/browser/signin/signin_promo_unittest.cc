@@ -1085,7 +1085,7 @@ TEST_F(AvatarButtonPromoManagerTest, PromoTypesUseDifferentShownLimits) {
 
   const size_t max_shown_count = 4;
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), max_shown_count,
       /*max_used_count=*/2);
 
@@ -1113,7 +1113,7 @@ TEST_F(AvatarButtonPromoManagerTest, PromoTypesUseDifferentUsedLimits) {
 
   const size_t max_used_count = 2;
   AvatarButtonPromoManager manager(identity_manager(),
-                                   /*account_preview_data_service=*/nullptr,
+                                   /*account_preview_service=*/nullptr,
                                    batch_upload_service(), &pref_service(),
                                    /*max_shown_count=*/4, max_used_count);
 
@@ -1134,7 +1134,7 @@ TEST_F(AvatarButtonPromoManagerTest,
       ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo;
   const int max_shown_count = 3;
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), max_shown_count,
       /*max_used_count=*/2);
   // Signed out state.
@@ -1183,7 +1183,7 @@ TEST_F(AvatarButtonPromoManagerTest,
       ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo;
   const int max_used_count = 2;
   AvatarButtonPromoManager manager(identity_manager(),
-                                   /*account_preview_data_service=*/nullptr,
+                                   /*account_preview_service=*/nullptr,
                                    batch_upload_service(), &pref_service(),
                                    /*max_shown_count=*/3, max_used_count);
   // Signed out state.
@@ -1229,7 +1229,7 @@ TEST_F(AvatarButtonPromoManagerTest,
   ProfileMenuAvatarButtonPromoInfo::Type signin_promo_type =
       ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo;
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/3,
       /*max_used_count=*/2);
 
@@ -1261,7 +1261,7 @@ TEST_F(AvatarButtonPromoManagerTest,
   ProfileMenuAvatarButtonPromoInfo::Type signin_promo_type =
       ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo;
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/3,
       /*max_used_count=*/2);
 
@@ -1297,7 +1297,7 @@ TEST_F(AvatarButtonPromoManagerTest, SigninPromoHasLastExternalEventTimeCheck) {
   ProfileMenuAvatarButtonPromoInfo::Type signin_promo_type =
       ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo;
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/3,
       /*max_used_count=*/2);
 
@@ -1346,7 +1346,7 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest, MaxShownCountReached) {
   SetSigninStateFromPromoType(GetParam());
   const int max_shown_count = 10;
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), max_shown_count,
       /*max_used_count=*/1);
 
@@ -1366,7 +1366,7 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest, MaxUsedCountReached) {
   SetSigninStateFromPromoType(GetParam());
   const int max_used_count = 5;
   AvatarButtonPromoManager manager(identity_manager(),
-                                   /*account_preview_data_service=*/nullptr,
+                                   /*account_preview_service=*/nullptr,
                                    batch_upload_service(), &pref_service(),
                                    /*max_shown_count=*/10, max_used_count);
 
@@ -1383,7 +1383,7 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest, MaxUsedCountReached) {
 
 TEST_P(AvatarButtonPromoManagerPromoTypeParamTest, ShowPromoStateIfSignedOut) {
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/10,
       /*max_used_count=*/2);
 
@@ -1411,7 +1411,7 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest,
   SetSigninStateFromPromoType(GetParam());
   signin::SetInvalidRefreshTokenForPrimaryAccount(identity_manager());
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/10,
       /*max_used_count=*/2);
   EXPECT_FALSE(manager.ShouldShowPromo(GetParam()));
@@ -1423,7 +1423,7 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest,
       prefs::kPromotionsEnabled, false);
   SetSigninStateFromPromoType(GetParam());
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/10,
       /*max_used_count=*/2);
   EXPECT_FALSE(manager.ShouldShowPromo(GetParam()));
@@ -1444,14 +1444,14 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest,
 
   SetSigninStateFromPromoType(GetParam());
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/10,
       /*max_used_count=*/5);
 
   EXPECT_TRUE(manager.ShouldShowPromo(GetParam()));
 
   const AccountInfo account = signin::GetSingleAccountForPromos(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       TestingBrowserProcess::GetGlobal()->local_state());
   SigninPrefs(pref_service())
       .SetBatchUploadLastUploadRemainingLocalDataCount(account.GetGaiaId(), 1);
@@ -1513,7 +1513,7 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest,
 TEST_F(AvatarButtonPromoManagerTest,
        SigninPromoEmptyGaiaRecordPromoShownAndUsed) {
   AvatarButtonPromoManager manager(
-      identity_manager(), /*account_preview_data_service=*/nullptr,
+      identity_manager(), /*account_preview_service=*/nullptr,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/10,
       /*max_used_count=*/5);
 

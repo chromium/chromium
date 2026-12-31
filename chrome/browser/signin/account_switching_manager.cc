@@ -46,8 +46,8 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -291,7 +291,7 @@ AccountSwitchingManager::AccountSwitchingManager(
     const PrefService* local_state,
     SigninClient* signin_client,
     IdentityManager* identity_manager,
-    AccountPreviewDataService* account_preview_data_service,
+    AccountPreviewService* account_preview_service,
     syncer::SyncService* sync_service,
     AccountReconcilor* account_reconcilor,
     metrics::ProfileMetricsService* profile_metrics_service,
@@ -302,7 +302,7 @@ AccountSwitchingManager::AccountSwitchingManager(
       local_state_(local_state),
       signin_client_(CHECK_DEREF(signin_client)),
       identity_manager_(CHECK_DEREF(identity_manager)),
-      account_preview_data_service_(account_preview_data_service),
+      account_preview_service_(account_preview_service),
       sync_service_(sync_service),
       account_reconcilor_(CHECK_DEREF(account_reconcilor)),
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
@@ -570,12 +570,11 @@ AccountSwitchingManager::GetEligiblePromoPair(
       ShouldShowResult::kEligible) {
     return std::nullopt;
   }
-  CHECK(account_preview_data_service_);
+  CHECK(account_preview_service_);
   const CoreAccountInfo primary_account =
       identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
-  const std::optional<AccountPreviewDataService::AccountPreviewPreference>
-      candidate =
-          account_preview_data_service_->GetPreferredAccountForSwitching();
+  const std::optional<AccountPreviewService::AccountPreviewPreference>
+      candidate = account_preview_service_->GetPreferredAccountForSwitching();
   CHECK(!primary_account.gaia.empty());
   CHECK(candidate.has_value());
   return AccountPair{primary_account.gaia, candidate->gaia_id};
@@ -601,12 +600,11 @@ AccountSwitchingManager::EvaluatePromoPair(bool check_promo_eligibility) const {
     }
   }
 
-  if (!account_preview_data_service_) {
+  if (!account_preview_service_) {
     return ShouldShowResult::kNoSwitchingCandidate;
   }
-  const std::optional<AccountPreviewDataService::AccountPreviewPreference>
-      candidate =
-          account_preview_data_service_->GetPreferredAccountForSwitching();
+  const std::optional<AccountPreviewService::AccountPreviewPreference>
+      candidate = account_preview_service_->GetPreferredAccountForSwitching();
   if (!candidate.has_value()) {
     return ShouldShowResult::kNoSwitchingCandidate;
   }
@@ -1141,7 +1139,7 @@ void AccountSwitchingManager::MaybeEvaluateStartupEligibility() {
     return;
   }
   has_evaluated_startup_ = true;
-  if (!account_preview_data_service_) {
+  if (!account_preview_service_) {
     return;
   }
   const ShouldShowResult preliminary_result = EvaluatePreliminaryPromoChecks();
@@ -1150,12 +1148,12 @@ void AccountSwitchingManager::MaybeEvaluateStartupEligibility() {
     return;
   }
 
-  // Wait for any in-flight `AccountPreviewDataService` batch refresh (such as
+  // Wait for any in-flight `AccountPreviewService` batch refresh (such as
   // a cold-startup periodic refresh that clears the stored switching candidate
   // while fetching) before evaluating the switching candidate and starting the
   // remaining startup delay.
   is_waiting_for_startup_candidate_ = true;
-  account_preview_data_service_->GetPreferredAccountForSwitchingWhenReady(
+  account_preview_service_->GetPreferredAccountForSwitchingWhenReady(
       base::BindOnce(&AccountSwitchingManager::OnStartupSwitchingCandidateReady,
                      weak_ptr_factory_.GetWeakPtr(), base::TimeTicks::Now()),
       kStartupSwitchingCandidateTimeout);
@@ -1163,8 +1161,7 @@ void AccountSwitchingManager::MaybeEvaluateStartupEligibility() {
 
 void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
     base::TimeTicks evaluation_start_time,
-    std::optional<AccountPreviewDataService::AccountPreviewPreference>
-        candidate) {
+    std::optional<AccountPreviewService::AccountPreviewPreference> candidate) {
   if (!is_waiting_for_startup_candidate_) {
     return;
   }
@@ -1172,7 +1169,7 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
 
   if (!candidate.has_value()) {
     // Re-check preliminary prerequisites (matching `EvaluatePromoPair()` below)
-    // so eligibility lost while waiting on `AccountPreviewDataService` is not
+    // so eligibility lost while waiting on `AccountPreviewService` is not
     // attributed to `kNoSwitchingCandidate`.
     const ShouldShowResult preliminary_result =
         EvaluatePreliminaryPromoChecks();
@@ -1201,17 +1198,17 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
     return;
   }
 
-  // Warm `AccountPreviewDataService`'s in-memory cache for the target account
+  // Warm `AccountPreviewService`'s in-memory cache for the target account
   // while waiting for the remaining startup avatar greeting delay so
   // `FetchPreviewDataForPromo()` can read it without extra latency once the
   // delay elapses.
-  CHECK(account_preview_data_service_);
-  const std::optional<AccountPreviewDataService::AccountPreviewPreference>
+  CHECK(account_preview_service_);
+  const std::optional<AccountPreviewService::AccountPreviewPreference>
       target_preference =
-          account_preview_data_service_->GetPreferredAccountForSwitching();
+          account_preview_service_->GetPreferredAccountForSwitching();
   CHECK(target_preference.has_value());
-  account_preview_data_service_->GetPreviewDataForAccount(
-      target_preference->gaia_id, base::DoNothing());
+  account_preview_service_->GetPreviewDataForAccount(target_preference->gaia_id,
+                                                     base::DoNothing());
 
   // Wait for the remaining startup avatar greeting delay to finish before
   // checking for an eligible browser window and competing UI.
@@ -1246,13 +1243,13 @@ void AccountSwitchingManager::FetchPreviewDataForPromo(
     BrowserWindowInterface* browser_window,
     const AccountPair& promo_pair) {
   CHECK(browser_window);
-  CHECK(account_preview_data_service_);
+  CHECK(account_preview_service_);
   CHECK(!preview_data_fetch_timeout_timer_.IsRunning());
   CHECK(!pending_promo_bubble_data_);
 
-  std::optional<AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<AccountPreviewService::AccountPreviewPreference>
       target_preference =
-          account_preview_data_service_->GetPreferredAccountForSwitching();
+          account_preview_service_->GetPreferredAccountForSwitching();
   CHECK(target_preference.has_value());
   CHECK_EQ(target_preference->gaia_id, promo_pair.target_gaia_id);
   CHECK_EQ(EvaluateAccountForSwitching(target_preference->gaia_id),
@@ -1279,7 +1276,7 @@ void AccountSwitchingManager::FetchPreviewDataForPromo(
       base::BindOnce(&AccountSwitchingManager::OnPreviewDataFetchTimeout,
                      base::Unretained(this)));
 
-  account_preview_data_service_->GetPreviewDataForAccount(
+  account_preview_service_->GetPreviewDataForAccount(
       promo_pair.target_gaia_id,
       base::BindOnce(&AccountSwitchingManager::OnTargetPreviewDataFetched,
                      pending_fetch_weak_factory_.GetWeakPtr(),

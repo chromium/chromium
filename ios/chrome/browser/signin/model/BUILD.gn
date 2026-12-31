@@ -180,10 +180,10 @@ source_set("authentication_service_factory") {
   ]
 }
 
-source_set("account_preview_data_service_factory") {
+source_set("account_preview_service_factory") {
   sources = [
-    "account_preview_data_service_factory.h",
-    "account_preview_data_service_factory.mm",
+    "account_preview_service_factory.h",
+    "account_preview_service_factory.mm",
   ]
   public_deps = [ "//components/signin/public/browser" ]
   deps = [

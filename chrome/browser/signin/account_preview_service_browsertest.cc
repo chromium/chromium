@@ -11,15 +11,15 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/browser/account_metrics_id_allocator.h"
-#include "components/signin/public/browser/account_preview_data_fetcher.h"
-#include "components/signin/public/browser/account_preview_data_service_impl.h"
+#include "components/signin/public/browser/account_preview/account_preview_data_fetcher.h"
+#include "components/signin/public/browser/account_preview/account_preview_service_impl.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
 #include "components/sync/base/data_type.h"
@@ -29,10 +29,10 @@
 
 namespace {
 
-class AccountPreviewDataServiceBrowserTest : public SigninBrowserTestBase {
+class AccountPreviewServiceBrowserTest : public SigninBrowserTestBase {
  public:
-  AccountPreviewDataServiceBrowserTest() = default;
-  ~AccountPreviewDataServiceBrowserTest() override = default;
+  AccountPreviewServiceBrowserTest() = default;
+  ~AccountPreviewServiceBrowserTest() override = default;
 
   std::unique_ptr<content::URLLoaderInterceptor>
   CreateMockNetworkInterceptor() {
@@ -93,19 +93,19 @@ class AccountPreviewDataServiceBrowserTest : public SigninBrowserTestBase {
   }
 };
 
-IN_PROC_BROWSER_TEST_F(AccountPreviewDataServiceBrowserTest, LogMetrics) {
+IN_PROC_BROWSER_TEST_F(AccountPreviewServiceBrowserTest, LogMetrics) {
   base::HistogramTester histogram_tester;
 
   // Setup URL interception.
   std::unique_ptr<content::URLLoaderInterceptor> interceptor =
       CreateMockNetworkInterceptor();
 
-  auto* data_service = static_cast<signin::AccountPreviewDataServiceImpl*>(
-      AccountPreviewDataServiceFactory::GetForProfile(GetProfile()));
-  ASSERT_TRUE(data_service);
+  auto* preview_service = static_cast<signin::AccountPreviewServiceImpl*>(
+      AccountPreviewServiceFactory::GetForProfile(GetProfile()));
+  ASSERT_TRUE(preview_service);
 
   base::RunLoop run_loop;
-  data_service->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
+  preview_service->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
 
   signin::SetAutomaticIssueOfAccessTokens(
       identity_test_env()->identity_manager(), true);
@@ -178,7 +178,7 @@ IN_PROC_BROWSER_TEST_F(AccountPreviewDataServiceBrowserTest, LogMetrics) {
       2, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(AccountPreviewDataServiceBrowserTest,
+IN_PROC_BROWSER_TEST_F(AccountPreviewServiceBrowserTest,
                        LogMetricsProfileOverflow) {
   base::HistogramTester histogram_tester;
 
@@ -193,12 +193,12 @@ IN_PROC_BROWSER_TEST_F(AccountPreviewDataServiceBrowserTest,
   std::unique_ptr<content::URLLoaderInterceptor> interceptor =
       CreateMockNetworkInterceptor();
 
-  auto* data_service = static_cast<signin::AccountPreviewDataServiceImpl*>(
-      AccountPreviewDataServiceFactory::GetForProfile(profile2));
-  ASSERT_TRUE(data_service);
+  auto* preview_service = static_cast<signin::AccountPreviewServiceImpl*>(
+      AccountPreviewServiceFactory::GetForProfile(profile2));
+  ASSERT_TRUE(preview_service);
 
   base::RunLoop run_loop;
-  data_service->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
+  preview_service->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
 
   auto* identity_manager2 = IdentityManagerFactory::GetForProfile(profile2);
   signin::SetAutomaticIssueOfAccessTokens(identity_manager2, true);

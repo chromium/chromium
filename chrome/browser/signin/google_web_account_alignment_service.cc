@@ -18,7 +18,7 @@ GoogleWebAccountAlignmentService::GoogleWebAccountAlignmentService(
     Profile& profile,
     PrefService& pref_service,
     signin::IdentityManager& identity_manager,
-    signin::AccountPreviewDataService* account_preview_data_service,
+    signin::AccountPreviewService* account_preview_service,
     const metrics::ProfileMetricsService& profile_metrics_service,
     metrics::TabStatsTracker* tab_stats_tracker,
     ProfileBrowserCollection* browser_collection)
@@ -27,7 +27,7 @@ GoogleWebAccountAlignmentService::GoogleWebAccountAlignmentService(
       browser_collection_(browser_collection),
       recorder_(pref_service,
                 identity_manager,
-                account_preview_data_service,
+                account_preview_service,
                 profile_metrics_service,
                 base::BindRepeating(
                     &GoogleWebAccountAlignmentService::RecordVisibleTabs,

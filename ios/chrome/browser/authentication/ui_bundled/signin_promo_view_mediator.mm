@@ -15,7 +15,7 @@
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/objc/identity_manager_observer_bridge.h"
 #import "components/signin/public/identity_manager/tribool.h"
@@ -678,7 +678,7 @@ id<SystemIdentity> GetDisplayedIdentity(
     AuthenticationService* authService,
     signin::IdentityManager* identityManager,
     ChromeAccountManagerService* accountManagerService,
-    signin::AccountPreviewDataService* accountPreviewDataService) {
+    signin::AccountPreviewService* accountPreviewService) {
   CHECK(authService);
   CHECK(identityManager);
   CHECK(accountManagerService);
@@ -687,13 +687,12 @@ id<SystemIdentity> GetDisplayedIdentity(
     return authService->GetPrimaryIdentity();
   }
 
-  if (accountPreviewDataService &&
+  if (accountPreviewService &&
       base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewPreferredAccount)) {
-    if (std::optional<
-            signin::AccountPreviewDataService::AccountPreviewPreference>
+    if (std::optional<signin::AccountPreviewService::AccountPreviewPreference>
             preference =
-                accountPreviewDataService->GetPreferredAccountForSignin()) {
+                accountPreviewService->GetPreferredAccountForSignin()) {
       id<SystemIdentity> identity =
           accountManagerService->GetIdentityWithGaiaID(preference->gaia_id);
       if (identity) {
@@ -743,8 +742,8 @@ id<SystemIdentity> GetDisplayedIdentity(
   raw_ptr<ChromeAccountManagerService> _accountManagerService;
   // IdentityManager used to retrieve identities.
   raw_ptr<signin::IdentityManager> _identityManager;
-  // AccountPreviewDataService to retrieve account preference.
-  raw_ptr<signin::AccountPreviewDataService> _accountPreviewDataService;
+  // AccountPreviewService to retrieve account preference.
+  raw_ptr<signin::AccountPreviewService> _accountPreviewService;
   std::unique_ptr<signin::IdentityManagerObserverBridge>
       _identityManagerObserver;
   // Sync service.
@@ -843,8 +842,8 @@ id<SystemIdentity> GetDisplayedIdentity(
                     (ChromeAccountManagerService*)accountManagerService
                           authService:(AuthenticationService*)authService
                           prefService:(PrefService*)prefService
-            accountPreviewDataService:
-                (signin::AccountPreviewDataService*)accountPreviewDataService
+                accountPreviewService:
+                    (signin::AccountPreviewService*)accountPreviewService
                           syncService:(syncer::SyncService*)syncService
                           accessPoint:(signin_metrics::AccessPoint)accessPoint
                              delegate:
@@ -864,7 +863,7 @@ id<SystemIdentity> GetDisplayedIdentity(
     _changeProfileContinuationProvider = changeProfileContinuationProvider;
     _authService = authService;
     _prefService = prefService;
-    _accountPreviewDataService = accountPreviewDataService;
+    _accountPreviewService = accountPreviewService;
     _syncService = syncService;
     _accessPoint = accessPoint;
     _signinPromoViewState = SigninPromoViewState::kNotOrPartiallyDisplayed;
@@ -882,9 +881,9 @@ id<SystemIdentity> GetDisplayedIdentity(
     _syncObserverBridge =
         std::make_unique<SyncObserverBridge>(self, _syncService);
 
-    id<SystemIdentity> displayedIdentity = GetDisplayedIdentity(
-        _authService, _identityManager, _accountManagerService,
-        _accountPreviewDataService);
+    id<SystemIdentity> displayedIdentity =
+        GetDisplayedIdentity(_authService, _identityManager,
+                             _accountManagerService, _accountPreviewService);
     if (displayedIdentity) {
       self.displayedIdentity = displayedIdentity;
     }
@@ -1051,7 +1050,7 @@ id<SystemIdentity> GetDisplayedIdentity(
   _accountManagerService = nullptr;
   _identityManager = nullptr;
   _authService = nullptr;
-  _accountPreviewDataService = nullptr;
+  _accountPreviewService = nullptr;
   _syncService = nullptr;
   _identityManagerObserver.reset();
   _syncObserverBridge.reset();
@@ -1246,7 +1245,7 @@ id<SystemIdentity> GetDisplayedIdentity(
   id<SystemIdentity> currentIdentity = self.displayedIdentity;
   id<SystemIdentity> displayedIdentity =
       GetDisplayedIdentity(_authService, _identityManager,
-                           _accountManagerService, _accountPreviewDataService);
+                           _accountManagerService, _accountPreviewService);
   if (![currentIdentity isEqual:displayedIdentity]) {
     // Don't update the the sign-in promo if the sign-in is in progress,
     // to avoid flashes of the promo.

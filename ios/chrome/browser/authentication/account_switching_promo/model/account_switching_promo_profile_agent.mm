@@ -22,7 +22,7 @@
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
 #import "components/signin/public/browser/account_switching_promo_metrics.h"
 #import "components/signin/public/browser/account_switching_promo_prefs.h"
 #import "components/signin/public/identity_manager/account_info.h"
@@ -47,7 +47,7 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios_util.h"
-#import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
+#import "ios/chrome/browser/signin/model/account_preview_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
@@ -94,9 +94,9 @@ BOOL gPromoAlreadyEvaluated = NO;
     return nil;
   }
   ProfileIOS* profile = self.profileState.profile;
-  signin::AccountPreviewDataService* accountPreviewDataService =
-      AccountPreviewDataServiceFactory::GetForProfile(profile);
-  if (!accountPreviewDataService) {
+  signin::AccountPreviewService* accountPreviewService =
+      AccountPreviewServiceFactory::GetForProfile(profile);
+  if (!accountPreviewService) {
     return nil;
   }
   signin::IdentityManager* identityManager =
@@ -117,9 +117,8 @@ BOOL gPromoAlreadyEvaluated = NO;
     return nil;
   }
 
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
-      switchingPref =
-          accountPreviewDataService->GetPreferredAccountForSwitching();
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
+      switchingPref = accountPreviewService->GetPreferredAccountForSwitching();
   // Only identities of this profile are considered, since the promo switches
   // the primary account of the current profile.
   if (!switchingPref.has_value() ||
@@ -230,7 +229,7 @@ BOOL gPromoAlreadyEvaluated = NO;
   ProfileState* profileState = self.profileState;
   ProfileIOS* profile = profileState.profile;
   if (_identityManagerObserver || !profile || !IsPersonalProfile(profile) ||
-      !AccountPreviewDataServiceFactory::GetForProfile(profile)) {
+      !AccountPreviewServiceFactory::GetForProfile(profile)) {
     return;
   }
 

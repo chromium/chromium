@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_H_
-#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_SERVICE_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_SERVICE_H_
 
 #include <optional>
 #include <vector>
@@ -13,7 +13,7 @@
 #include "build/build_config.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
-#include "components/signin/public/browser/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -61,7 +61,7 @@ struct PreferredDeviceInfo {
 
 // A keyed service that provides preview data and usage metrics for the
 // signed-in accounts in the profile.
-class AccountPreviewDataService : public KeyedService {
+class AccountPreviewService : public KeyedService {
  public:
   struct AccountPreviewPreference {
     GaiaId gaia_id;
@@ -72,11 +72,10 @@ class AccountPreviewDataService : public KeyedService {
     bool operator==(const AccountPreviewPreference&) const = default;
   };
 
-  AccountPreviewDataService() = default;
-  AccountPreviewDataService(const AccountPreviewDataService&) = delete;
-  AccountPreviewDataService& operator=(const AccountPreviewDataService&) =
-      delete;
-  ~AccountPreviewDataService() override = default;
+  AccountPreviewService() = default;
+  AccountPreviewService(const AccountPreviewService&) = delete;
+  AccountPreviewService& operator=(const AccountPreviewService&) = delete;
+  ~AccountPreviewService() override = default;
 
   // Registers the preferences used by this service.
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
@@ -178,4 +177,4 @@ class AccountPreviewDataService : public KeyedService {
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_SERVICE_H_

@@ -176,8 +176,8 @@ std::unique_ptr<drive::DriveService> GetOverriddenDriveService() {
   return nullptr;
 }
 
-std::unique_ptr<signin::AccountPreviewDataService>
-GetOverriddenAccountPreviewDataService() {
+std::unique_ptr<signin::AccountPreviewService>
+GetOverriddenAccountPreviewService() {
   return nullptr;
 }
 

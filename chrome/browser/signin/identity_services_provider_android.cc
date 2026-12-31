@@ -4,11 +4,11 @@
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_preview_data_service_android.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/android/signin_manager_android.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_manager_android_factory.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -33,9 +33,9 @@ JNI_IdentityServicesProvider_GetSigninManager(Profile* profile) {
                         : nullptr;
 }
 
-static signin::AccountPreviewDataService*
+static signin::AccountPreviewService*
 JNI_IdentityServicesProvider_GetAccountPreviewDataService(Profile* profile) {
-  return AccountPreviewDataServiceFactory::GetForProfile(profile);
+  return AccountPreviewServiceFactory::GetForProfile(profile);
 }
 
 DEFINE_JNI(IdentityServicesProvider)

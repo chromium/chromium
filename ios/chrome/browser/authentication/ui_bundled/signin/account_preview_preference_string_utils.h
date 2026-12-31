@@ -9,21 +9,21 @@
 
 #import <optional>
 
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
 
 namespace signin {
 
 // Returns the promo label string for web sign-in based on `preference`, or nil
 // if no customized subtitle applies.
 NSString* GetPromoLabelStringForWebSignin(
-    const std::optional<AccountPreviewDataService::AccountPreviewPreference>&
+    const std::optional<AccountPreviewService::AccountPreviewPreference>&
         preference);
 
 // Returns the promo label string for default sign-in flows (e.g. NTP signed-out
 // icon, FRE, and fullscreen sign-in promo) based on `preference`, or nil if no
 // customized subtitle applies.
 NSString* GetPromoLabelStringForDefaultFlow(
-    const std::optional<AccountPreviewDataService::AccountPreviewPreference>&
+    const std::optional<AccountPreviewService::AccountPreviewPreference>&
         preference);
 
 }  // namespace signin

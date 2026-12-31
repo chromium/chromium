@@ -39,7 +39,7 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
+#import "ios/chrome/browser/signin/model/account_preview_service_factory.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service.h"
@@ -157,8 +157,8 @@
   self.accountManagerService = accountManagerService;
   signin::IdentityManager* identityManager =
       IdentityManagerFactory::GetForProfile(profile);
-  signin::AccountPreviewDataService* accountPreviewDataService =
-      AccountPreviewDataServiceFactory::GetForProfile(profile);
+  signin::AccountPreviewService* accountPreviewService =
+      AccountPreviewServiceFactory::GetForProfile(profile);
   PrefService* localPrefService = GetApplicationContext()->GetLocalState();
   PrefService* prefService = profile->GetPrefs();
   syncer::SyncService* syncService = SyncServiceFactory::GetForProfile(profile);
@@ -182,7 +182,7 @@
               initWithAccountManagerService:accountManagerService
                       authenticationService:authenticationService
                             identityManager:identityManager
-                  accountPreviewDataService:accountPreviewDataService
+                      accountPreviewService:accountPreviewService
                            localPrefService:localPrefService
                                 prefService:prefService
                                 syncService:syncService

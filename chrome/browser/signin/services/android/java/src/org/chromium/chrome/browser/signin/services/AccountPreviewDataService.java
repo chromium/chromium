@@ -82,9 +82,9 @@ public class AccountPreviewDataService {
 
     @NativeMethods
     interface Natives {
-        @JniType("std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>")
+        @JniType("std::optional<signin::AccountPreviewService::AccountPreviewPreference>")
         @Nullable AccountPreviewPreference getPreferredAccountForSignin(
-                @JniType("AccountPreviewDataService*") long nativeAccountPreviewDataService);
+                @JniType("AccountPreviewService*") long nativeAccountPreviewService);
 
         void getPreferredAccountForSigninAsync(
                 long accountPreviewDataServicePtr,
@@ -95,7 +95,7 @@ public class AccountPreviewDataService {
         long getPreferredAccountFREFetchTimeoutMs();
 
         void updateExternalAppAccount(
-                @JniType("AccountPreviewDataService*") long nativeAccountPreviewDataService,
+                @JniType("AccountPreviewService*") long nativeAccountPreviewService,
                 @JniType("std::optional<std::string>") @Nullable String email);
     }
 }

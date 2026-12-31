@@ -21,8 +21,8 @@ include_rules = [
 
 specific_include_rules = {
   ".*_unittest\\.cc": [
-    "+components/signin/public/browser/account_preview_data_service.h",
-    "+components/signin/public/browser/test_account_preview_data_service.h",
+    "+components/signin/public/browser/account_preview/account_preview_service.h",
+    "+components/signin/public/browser/account_preview/test_account_preview_service.h",
     "+services/network/test",
   ],
 }

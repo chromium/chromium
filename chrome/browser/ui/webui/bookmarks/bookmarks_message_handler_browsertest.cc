@@ -9,7 +9,7 @@
 #include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
 #include "chrome/browser/profiles/batch_upload/batch_upload_service_test_helper.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/sync/local_or_syncable_bookmark_sync_service_factory.h"
@@ -27,8 +27,8 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync_bookmarks/bookmark_sync_service.h"
@@ -389,10 +389,10 @@ class BookmarkMessageHandlerAccountAwarePromoTest
       content::BrowserContext* context) override {
     SigninBrowserTestBaseT<BookmarkMessageHandlerTest>::
         OnWillCreateBrowserContextServices(context);
-    AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+    AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating([](content::BrowserContext* context)
                                          -> std::unique_ptr<KeyedService> {
-          return std::make_unique<signin::TestAccountPreviewDataService>();
+          return std::make_unique<signin::TestAccountPreviewService>();
         }));
   }
 
@@ -413,10 +413,10 @@ class BookmarkMessageHandlerAccountAwarePromoTest
     AccountInfo account_info =
         signin::WithGeneratedUserInfo(accounts[0], "Camille");
 
-    auto* preview_service = static_cast<signin::TestAccountPreviewDataService*>(
-        AccountPreviewDataServiceFactory::GetForProfile(profile));
+    auto* preview_service = static_cast<signin::TestAccountPreviewService*>(
+        AccountPreviewServiceFactory::GetForProfile(profile));
     CHECK(preview_service);
-    signin::AccountPreviewDataService::AccountPreviewPreference pref;
+    signin::AccountPreviewService::AccountPreviewPreference pref;
     pref.gaia_id = account_info.GetGaiaId();
     if (include_bookmarks) {
       pref.preferred_data_types = {
@@ -430,7 +430,7 @@ class BookmarkMessageHandlerAccountAwarePromoTest
     preview_service->SetPreferredAccountForSignin(pref);
     identity_test_env()->UpdateAccountInfoForAccount(account_info);
     // Trigger `prefs::kAccountPreviewPreference` observers to mirror
-    // `AccountPreviewDataServiceImpl`.
+    // `AccountPreviewServiceImpl`.
     profile->GetPrefs()->SetDict(
         prefs::kAccountPreviewPreference,
         base::DictValue().Set("include_bookmarks", include_bookmarks));

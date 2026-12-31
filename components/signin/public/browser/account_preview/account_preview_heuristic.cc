@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview/account_preview_heuristic.h"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include "build/build_config.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 
@@ -520,10 +520,10 @@ base::span<const syncer::DataType> GetPreferredDataTypePriorityOrder() {
   return kPreferredDataTypePriorityOrder;
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
+std::optional<AccountPreviewService::AccountPreviewPreference>
 ComputeAccountPreviewPreference(const GaiaId& gaia_id,
                                 const AccountPreviewData& data) {
-  AccountPreviewDataService::AccountPreviewPreference preference;
+  AccountPreviewService::AccountPreviewPreference preference;
   preference.gaia_id = gaia_id;
   preference.preferred_data_types = ExtractPreferredDataTypes(data);
   preference.other_device_info = ExtractPreferredOtherDevice(data);

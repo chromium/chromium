@@ -16,7 +16,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/webui/cr_components/history_clusters/history_clusters_util.h"
 #include "chrome/browser/ui/webui/history/foreign_session_handler.h"
@@ -45,7 +45,7 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/ui/signin/account_preview_utils.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace history {
@@ -55,15 +55,15 @@ void PopulatePlatformDataSource(content::WebUIDataSource* source,
 #if !BUILDFLAG(IS_CHROMEOS)
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
-  signin::AccountPreviewDataService* account_preview_data_service =
-      AccountPreviewDataServiceFactory::GetForProfile(profile);
+  signin::AccountPreviewService* account_preview_service =
+      AccountPreviewServiceFactory::GetForProfile(profile);
   AccountInfo account_info = signin::GetSingleAccountForPromos(
-      identity_manager, account_preview_data_service,
+      identity_manager, account_preview_service,
       g_browser_process->local_state());
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
       preferred_account =
-          account_preview_data_service
-              ? account_preview_data_service->GetPreferredAccountForSignin()
+          account_preview_service
+              ? account_preview_service->GetPreferredAccountForSignin()
               : std::nullopt;
   bool has_matching_preferred_account =
       preferred_account.has_value() &&

@@ -16,7 +16,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
@@ -191,7 +191,7 @@ std::string ParamToTestName(
 }  // namespace
 
 TEST(AccountPreviewUtilsTest, EmptyPreferenceReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(GetAccountPreviewPromoSubtitle(pref), std::nullopt);
 }
 
@@ -201,7 +201,7 @@ class AccountPreviewUtilsPromoParamTest
 
 TEST_P(AccountPreviewUtilsPromoParamTest, Subtitle) {
   const auto& [data_type, with_device] = GetParam();
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back({data_type, SyncDataQuartile::kAboveQ3});
   if (with_device) {
     pref.other_device_info = PreferredDeviceInfo{
@@ -234,7 +234,7 @@ INSTANTIATE_TEST_SUITE_P(
     ParamToTestName);
 
 TEST(AccountPreviewUtilsTest, PreferenceWithExtensionsAndDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.other_device_info = PreferredDeviceInfo{
@@ -256,7 +256,7 @@ TEST(AccountPreviewUtilsTest, PreferenceWithExtensionsAndDesktopDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, PreferenceWithExtensionsAndNonDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -276,7 +276,7 @@ TEST(AccountPreviewUtilsTest, PreferenceWithExtensionsAndNonDesktopDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, PreferenceWithExtensionsWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
 
@@ -291,7 +291,7 @@ TEST(AccountPreviewUtilsTest, PreferenceWithExtensionsWithoutDevice) {
 
 TEST(AccountPreviewUtilsTest,
      PreferenceWithExtensionsWithoutDeviceFollowedBySupportedType) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -310,7 +310,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      PreferenceWithExtensionsAndDesktopDeviceFollowedBySupportedType) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -335,7 +335,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, UnsupportedDataTypeReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::HISTORY, SyncDataQuartile::kAboveQ3});
 
@@ -344,7 +344,7 @@ TEST(AccountPreviewUtilsTest, UnsupportedDataTypeReturnsNullopt) {
 
 TEST(AccountPreviewUtilsTest,
      UnsupportedDataTypeFollowedBySupportedDataTypePicksFirstSupported) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::HISTORY, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -357,7 +357,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, ProfileMenuEmptyPreferenceReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(GetAccountPreviewProfileMenuSubtitle("elisa.g.beckett@gmail.com",
                                                  pref),
             std::nullopt);
@@ -369,7 +369,7 @@ class AccountPreviewUtilsProfileMenuParamTest
 
 TEST_P(AccountPreviewUtilsProfileMenuParamTest, Subtitle) {
   const auto& [data_type, with_device] = GetParam();
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back({data_type, SyncDataQuartile::kAboveQ3});
   if (with_device) {
     pref.other_device_info = PreferredDeviceInfo{
@@ -408,7 +408,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST(AccountPreviewUtilsTest,
      ProfileMenuPreferenceWithExtensionsAndDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.other_device_info = PreferredDeviceInfo{
@@ -436,7 +436,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      ProfileMenuPreferenceWithExtensionsWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
 
@@ -455,7 +455,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, SettingsPromoEmptyPreferenceReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(GetAccountPreviewSettingsPromoSubtitle(pref), std::nullopt);
 }
 
@@ -465,7 +465,7 @@ class AccountPreviewUtilsSettingsPromoParamTest
 
 TEST_P(AccountPreviewUtilsSettingsPromoParamTest, Subtitle) {
   const auto& [data_type, with_device] = GetParam();
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back({data_type, SyncDataQuartile::kAboveQ3});
   if (with_device) {
     pref.other_device_info = PreferredDeviceInfo{
@@ -499,7 +499,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST(AccountPreviewUtilsTest,
      SettingsPreferenceWithExtensionsAndDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.other_device_info = PreferredDeviceInfo{
@@ -523,7 +523,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      SettingsPreferenceWithExtensionsAndNonDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -544,7 +544,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, SettingsPreferenceWithExtensionsWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
 
@@ -559,7 +559,7 @@ TEST(AccountPreviewUtilsTest, SettingsPreferenceWithExtensionsWithoutDevice) {
 
 TEST(AccountPreviewUtilsTest,
      SettingsPreferenceWithExtensionsWithoutDeviceFollowedBySupportedType) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -578,7 +578,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      SettingsPreferenceWithExtensionsAndDesktopDeviceFollowedBySupportedType) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -605,7 +605,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, SettingsUnsupportedDataTypeReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::HISTORY, SyncDataQuartile::kAboveQ3});
 
@@ -615,7 +615,7 @@ TEST(AccountPreviewUtilsTest, SettingsUnsupportedDataTypeReturnsNullopt) {
 TEST(
     AccountPreviewUtilsTest,
     SettingsUnsupportedDataTypeFollowedBySupportedDataTypePicksFirstSupported) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::HISTORY, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -628,7 +628,7 @@ TEST(
 }
 
 TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(
       GetAccountPreviewHistorySignedInPromoSubtitle(pref),
       l10n_util::GetStringUTF8(
@@ -636,7 +636,7 @@ TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithoutDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithPhoneDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE,
@@ -652,7 +652,7 @@ TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithPhoneDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithTabletDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET,
@@ -668,7 +668,7 @@ TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithTabletDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP,
@@ -684,7 +684,7 @@ TEST(AccountPreviewUtilsTest, HistorySignedInPromoWithDesktopDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, HistoryPromoEmptyPreferenceReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(
       GetAccountPreviewHistoryPromoSubtitle("elisa.g.beckett@gmail.com", pref),
       std::nullopt);
@@ -696,7 +696,7 @@ class AccountPreviewUtilsHistoryPromoParamTest
 
 TEST_P(AccountPreviewUtilsHistoryPromoParamTest, Subtitle) {
   const auto& [data_type, with_device] = GetParam();
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back({data_type, SyncDataQuartile::kAboveQ3});
   if (with_device) {
     pref.other_device_info = PreferredDeviceInfo{
@@ -735,7 +735,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST(AccountPreviewUtilsTest,
      HistoryPromoPreferenceWithExtensionsAndDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.other_device_info = PreferredDeviceInfo{
@@ -763,7 +763,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      HistoryPromoPreferenceWithExtensionsAndNonDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -787,7 +787,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      HistoryPromoPreferenceWithExtensionsWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
 
@@ -806,7 +806,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(GetAccountPreviewRecentTabsSignedInPromoSubtitle(
                 "elisa.g.beckett@gmail.com", pref),
             l10n_util::GetStringFUTF8(
@@ -815,7 +815,7 @@ TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithoutDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithPhoneDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE,
@@ -832,7 +832,7 @@ TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithPhoneDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithTabletDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET,
@@ -849,7 +849,7 @@ TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithTabletDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP,
@@ -866,7 +866,7 @@ TEST(AccountPreviewUtilsTest, RecentTabsSignedInPromoWithDesktopDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, RecentTabsPromoEmptyPreferenceReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(GetAccountPreviewRecentTabsPromoSubtitle(pref), std::nullopt);
 }
 
@@ -876,7 +876,7 @@ class AccountPreviewUtilsRecentTabsPromoParamTest
 
 TEST_P(AccountPreviewUtilsRecentTabsPromoParamTest, Subtitle) {
   const auto& [data_type, with_device] = GetParam();
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back({data_type, SyncDataQuartile::kAboveQ3});
   if (with_device) {
     pref.other_device_info = PreferredDeviceInfo{
@@ -911,7 +911,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST(AccountPreviewUtilsTest,
      RecentTabsPromoPreferenceWithExtensionsAndDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.other_device_info = PreferredDeviceInfo{
@@ -935,7 +935,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      RecentTabsPromoPreferenceWithExtensionsAndNonDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -957,7 +957,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      RecentTabsPromoPreferenceWithExtensionsWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
 
@@ -971,7 +971,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, ProfileSeparationEmptyPreferenceReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(GetAccountPreviewProfileSeparationSubtitle(
                 "Elisa", "bob.beckett@gmail.com", pref),
             std::nullopt);
@@ -983,7 +983,7 @@ class AccountPreviewUtilsProfileSeparationParamTest
 
 TEST_P(AccountPreviewUtilsProfileSeparationParamTest, Subtitle) {
   const auto& [data_type, with_device] = GetParam();
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back({data_type, SyncDataQuartile::kAboveQ3});
   if (with_device) {
     pref.other_device_info = PreferredDeviceInfo{
@@ -1021,7 +1021,7 @@ INSTANTIATE_TEST_SUITE_P(
     ParamToTestName);
 
 TEST(AccountPreviewUtilsTest, ProfileSeparationWithExtensionsAndDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.other_device_info = PreferredDeviceInfo{
@@ -1049,7 +1049,7 @@ TEST(AccountPreviewUtilsTest, ProfileSeparationWithExtensionsAndDesktopDevice) {
 
 TEST(AccountPreviewUtilsTest,
      ProfileSeparationWithExtensionsAndNonDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -1072,7 +1072,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, ProfileSeparationWithExtensionsWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
 
@@ -1092,7 +1092,7 @@ TEST(AccountPreviewUtilsTest, ProfileSeparationWithExtensionsWithoutDevice) {
 
 TEST(AccountPreviewUtilsTest,
      ProfileSeparationWithExtensionsWithoutDeviceFollowedBySupportedType) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -1116,7 +1116,7 @@ TEST(AccountPreviewUtilsTest,
 TEST(
     AccountPreviewUtilsTest,
     ProfileSeparationPreferenceWithExtensionsAndDesktopDeviceFollowedBySupportedType) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -1146,7 +1146,7 @@ TEST(
 
 TEST(AccountPreviewUtilsTest,
      ProfileSeparationUnsupportedDataTypeReturnsNullopt) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::HISTORY, SyncDataQuartile::kAboveQ3});
 
@@ -1158,7 +1158,7 @@ TEST(AccountPreviewUtilsTest,
 TEST(
     AccountPreviewUtilsTest,
     ProfileSeparationUnsupportedDataTypeFollowedBySupportedDataTypePicksFirstSupported) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::HISTORY, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -1174,14 +1174,14 @@ TEST(
 }
 
 TEST(AccountPreviewUtilsTest, PasswordManagerPromoTitleWithoutDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   EXPECT_EQ(GetAccountPreviewPasswordManagerPromoTitle(pref),
             l10n_util::GetStringUTF16(
                 IDS_PASSWORD_MANAGER_UI_SIGNIN_PROMO_CARD_TITLE));
 }
 
 TEST(AccountPreviewUtilsTest, PasswordManagerPromoTitleWithPhoneDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE,
@@ -1196,7 +1196,7 @@ TEST(AccountPreviewUtilsTest, PasswordManagerPromoTitleWithPhoneDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, PasswordManagerPromoTitleWithTabletDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET,
@@ -1211,7 +1211,7 @@ TEST(AccountPreviewUtilsTest, PasswordManagerPromoTitleWithTabletDevice) {
 }
 
 TEST(AccountPreviewUtilsTest, PasswordManagerPromoTitleWithDesktopDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.other_device_info = PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP,
@@ -1227,7 +1227,7 @@ TEST(AccountPreviewUtilsTest, PasswordManagerPromoTitleWithDesktopDevice) {
 
 TEST(AccountPreviewUtilsTest,
      FallsBackToGenericDeviceWhenDataTypeNotInOtherDeviceEnabledTypes) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::PASSWORDS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -1293,7 +1293,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      ExtensionsOnDesktopWithoutExtensionsInEnabledTypesUsesGenericDevice) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.preferred_data_types.push_back(
@@ -1334,7 +1334,7 @@ TEST(AccountPreviewUtilsTest,
 
 TEST(AccountPreviewUtilsTest,
      ExtensionsOnNonDesktopDeviceWithoutExtensionsInEnabledTypesIsSkipped) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::EXTENSIONS, SyncDataQuartile::kAboveQ3});
   pref.other_device_info = PreferredDeviceInfo{
@@ -1359,7 +1359,7 @@ TEST(AccountPreviewUtilsTest,
 }
 
 TEST(AccountPreviewUtilsTest, AccountSwitchingBubbleTitle) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeature(
@@ -1422,7 +1422,7 @@ TEST(AccountPreviewUtilsTest, AccountSwitchingBubbleTitle) {
 }
 
 TEST(AccountPreviewUtilsTest, AccountSwitchingBubbleBody) {
-  AccountPreviewDataService::AccountPreviewPreference pref;
+  AccountPreviewService::AccountPreviewPreference pref;
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeature(
@@ -1485,7 +1485,7 @@ TEST(AccountPreviewUtilsTest, AccountSwitchingBubbleBody) {
 }
 
 TEST(AccountPreviewUtilsTest, AccountSwitchingCountsSummary) {
-  AccountPreviewDataService::AccountPreviewPreference empty_pref;
+  AccountPreviewService::AccountPreviewPreference empty_pref;
 
   // Empty counts or all-zero counts return std::nullopt.
   EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(empty_pref, {}),
@@ -1564,7 +1564,7 @@ TEST(AccountPreviewUtilsTest, AccountSwitchingCountsSummary) {
 
   // When `preferred_data_types` is populated, follows its exact priority order
   // and picks at most 2 non-zero supported types.
-  AccountPreviewDataService::AccountPreviewPreference prioritized_pref;
+  AccountPreviewService::AccountPreviewPreference prioritized_pref;
   prioritized_pref.preferred_data_types = {
       {.data_type = syncer::READING_LIST,
        .quartile = SyncDataQuartile::kAboveQ3},
@@ -1586,7 +1586,7 @@ TEST(AccountPreviewUtilsTest, AccountSwitchingCountsSummary) {
 
   // Zero-count, unsupported, and duplicate entries in `preferred_data_types`
   // are skipped while continuing to the next eligible preferred data type.
-  AccountPreviewDataService::AccountPreviewPreference skip_pref;
+  AccountPreviewService::AccountPreviewPreference skip_pref;
   skip_pref.preferred_data_types = {
       {.data_type = syncer::PREFERENCES,
        .quartile = SyncDataQuartile::kAboveQ3},
@@ -1615,7 +1615,7 @@ TEST(AccountPreviewUtilsTest, AccountSwitchingCountsSummary) {
 
   // If `preferred_data_types` provides only 1 non-zero type, the second slot
   // falls back to the default priority order without duplicating the first.
-  AccountPreviewDataService::AccountPreviewPreference partial_pref;
+  AccountPreviewService::AccountPreviewPreference partial_pref;
   partial_pref.preferred_data_types = {
       {.data_type = syncer::READING_LIST,
        .quartile = SyncDataQuartile::kAboveQ3},

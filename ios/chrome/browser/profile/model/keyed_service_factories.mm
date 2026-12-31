@@ -203,7 +203,7 @@
 #import "ios/chrome/browser/signin/model/about_signin_internals_factory.h"
 #import "ios/chrome/browser/signin/model/account_consistency_service_factory.h"
 #import "ios/chrome/browser/signin/model/account_investigator_factory.h"
-#import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
+#import "ios/chrome/browser/signin/model/account_preview_service_factory.h"
 #import "ios/chrome/browser/signin/model/account_reconcilor_factory.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
@@ -334,7 +334,7 @@ void EnsureProfileKeyedServiceFactoriesBuilt() {
   translate::TranslateRankerFactory::GetInstance();
   AboutThisSiteServiceFactory::GetInstance();
   AcceptLanguagesServiceFactory::GetInstance();
-  AccountPreviewDataServiceFactory::GetInstance();
+  AccountPreviewServiceFactory::GetInstance();
   AIModeButtonServiceIOSFactory::GetInstance();
   AppStoreBundleServiceFactory::GetInstance();
   AuthenticationServiceFactory::GetInstance();

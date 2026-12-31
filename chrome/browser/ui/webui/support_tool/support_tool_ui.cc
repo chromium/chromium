@@ -24,7 +24,7 @@
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/support_tool/data_collector.h"
 #include "chrome/browser/support_tool/data_collector_type_set.h"
@@ -239,7 +239,7 @@ base::ListValue SupportToolMessageHandler::GetAccountsList() {
       IdentityManagerFactory::GetForProfile(profile);
   for (const auto& account : signin::GetOrderedAccountsForDisplay(
            CHECK_DEREF(identity_manager),
-           AccountPreviewDataServiceFactory::GetForProfile(profile),
+           AccountPreviewServiceFactory::GetForProfile(profile),
            /*local_state=*/nullptr)) {
     if (!account.IsEmpty()) {
       account_list.Append(account.GetEmail());

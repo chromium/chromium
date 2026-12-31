@@ -26,10 +26,10 @@
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/signin_metrics.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
+#import "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #import "components/signin/public/browser/account_switching_promo_metrics.h"
 #import "components/signin/public/browser/account_switching_promo_prefs.h"
-#import "components/signin/public/browser/test_account_preview_data_service.h"
 #import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
@@ -55,7 +55,7 @@
 #import "ios/chrome/browser/shared/model/profile/profile_manager_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
-#import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
+#import "ios/chrome/browser/signin/model/account_preview_service_factory.h"
 #import "ios/chrome/browser/signin/model/account_profile_mapper.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -154,9 +154,8 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
     builder.AddTestingFactory(
-        AccountPreviewDataServiceFactory::GetInstance(),
-        base::BindOnce(
-            &std::make_unique<signin::TestAccountPreviewDataService>));
+        AccountPreviewServiceFactory::GetInstance(),
+        base::BindOnce(&std::make_unique<signin::TestAccountPreviewService>));
     builder.AddTestingFactory(
         feature_engagement::TrackerFactory::GetInstance(),
         base::BindOnce(
@@ -182,7 +181,7 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     }
     authentication_service_->SignIn(primary,
                                     signin_metrics::AccessPoint::kStartPage);
-    signin::AccountPreviewDataService::AccountPreviewPreference pref{
+    signin::AccountPreviewService::AccountPreviewPreference pref{
         .gaia_id = target.gaiaId};
     test_preview_service_->SetPreferredAccountForSwitching(pref);
     SetNotSupervised(primary);
@@ -237,8 +236,8 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     authentication_service_ =
         AuthenticationServiceFactory::GetForProfile(profile_);
     identity_manager_ = IdentityManagerFactory::GetForProfile(profile_);
-    test_preview_service_ = static_cast<signin::TestAccountPreviewDataService*>(
-        AccountPreviewDataServiceFactory::GetForProfile(profile_));
+    test_preview_service_ = static_cast<signin::TestAccountPreviewService*>(
+        AccountPreviewServiceFactory::GetForProfile(profile_));
     mock_tracker_ = static_cast<feature_engagement::test::MockTracker*>(
         feature_engagement::TrackerFactory::GetForProfile(profile_));
     promos_manager_ = static_cast<MockPromosManager*>(
@@ -289,7 +288,7 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
   FakeSceneState* scene_state_;
   raw_ptr<AuthenticationService> authentication_service_;
   raw_ptr<signin::IdentityManager> identity_manager_;
-  raw_ptr<signin::TestAccountPreviewDataService> test_preview_service_;
+  raw_ptr<signin::TestAccountPreviewService> test_preview_service_;
   raw_ptr<feature_engagement::test::MockTracker> mock_tracker_;
   raw_ptr<MockPromosManager> promos_manager_;
   AccountSwitchingPromoProfileAgent* agent_;
@@ -524,7 +523,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest, NoTargetIdentityWhenSignedOut) {
   FakeSystemIdentityManager::FromSystemIdentityManager(
       GetApplicationContext()->GetSystemIdentityManager())
       ->AddIdentity(target);
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = target.gaiaId};
   test_preview_service_->SetPreferredAccountForSwitching(pref);
   EXPECT_FALSE(agent_.targetIdentity);
@@ -545,7 +544,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
       ->MoveManagedAccountToPersonalProfileForTesting(managed.gaiaId);
   authentication_service_->SignIn(managed,
                                   signin_metrics::AccessPoint::kStartPage);
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = target.gaiaId};
   test_preview_service_->SetPreferredAccountForSwitching(pref);
   SetNotSupervised(managed);
@@ -569,7 +568,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
       ->MoveManagedAccountToPersonalProfileForTesting(managed_target.gaiaId);
   authentication_service_->SignIn(primary,
                                   signin_metrics::AccessPoint::kStartPage);
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = managed_target.gaiaId};
   test_preview_service_->SetPreferredAccountForSwitching(pref);
   SetNotSupervised(primary);
@@ -601,7 +600,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   authentication_service_->SignIn(primary,
                                   signin_metrics::AccessPoint::kStartPage);
   SetNotSupervised(primary);
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = GaiaId("non_existent_gaia_id")};
   test_preview_service_->SetPreferredAccountForSwitching(pref);
   EXPECT_FALSE(agent_.targetIdentity);
@@ -711,7 +710,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   system_identity_manager->ForgetIdentityFromOtherApplication(target);
   system_identity_manager->AddIdentity(target);
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = target_gaia_id};
   test_preview_service_->SetPreferredAccountForSwitching(pref);
 
@@ -774,7 +773,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   system_identity_manager->AddIdentity(target);
   authentication_service_->SignIn(primary,
                                   signin_metrics::AccessPoint::kStartPage);
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = target.gaiaId};
   test_preview_service_->SetPreferredAccountForSwitching(pref);
   task_environment_.FastForwardBy(base::Days(28));
@@ -1099,10 +1098,9 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
       AuthenticationServiceFactory::GetForProfile(new_personal_profile);
   signin::IdentityManager* new_identity_manager =
       IdentityManagerFactory::GetForProfile(new_personal_profile);
-  signin::TestAccountPreviewDataService* new_preview_service =
-      static_cast<signin::TestAccountPreviewDataService*>(
-          AccountPreviewDataServiceFactory::GetForProfile(
-              new_personal_profile));
+  signin::TestAccountPreviewService* new_preview_service =
+      static_cast<signin::TestAccountPreviewService*>(
+          AccountPreviewServiceFactory::GetForProfile(new_personal_profile));
   MockPromosManager* new_promos_manager = static_cast<MockPromosManager*>(
       PromosManagerFactory::GetForProfile(new_personal_profile));
 
@@ -1110,7 +1108,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
                                      signin_metrics::AccessPoint::kStartPage);
   SetSupervised(new_identity_manager, primary, /*supervised=*/false);
   new_preview_service->SetPreferredAccountForSwitching(
-      signin::AccountPreviewDataService::AccountPreviewPreference{
+      signin::AccountPreviewService::AccountPreviewPreference{
           .gaia_id = target_gaia_id});
   task_environment_.FastForwardBy(base::Days(28));
 
@@ -1251,16 +1249,16 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
 
 using AccountSwitchingPromoProfileAgentNoServiceTest = PlatformTest;
 
-// Tests that the agent has no `targetIdentity` when `AccountPreviewDataService`
+// Tests that the agent has no `targetIdentity` when `AccountPreviewService`
 // is unavailable for the profile.
 TEST_F(AccountSwitchingPromoProfileAgentNoServiceTest,
-       NoTargetIdentityWhenAccountPreviewDataServiceUnavailable) {
+       NoTargetIdentityWhenAccountPreviewServiceUnavailable) {
   web::WebTaskEnvironment task_environment;
   IOSChromeScopedTestingLocalState scoped_testing_local_state;
   TestProfileManagerIOS profile_manager;
   TestProfileIOS* profile =
       profile_manager.AddProfileWithBuilder(TestProfileIOS::Builder());
-  ASSERT_FALSE(AccountPreviewDataServiceFactory::GetForProfile(profile));
+  ASSERT_FALSE(AccountPreviewServiceFactory::GetForProfile(profile));
   ProfileState* profile_state = [[ProfileState alloc] initWithAppState:nil];
   SetProfileStateInitStage(profile_state, ProfileInitStage::kFinal);
   profile_state.profile = profile;
@@ -1288,8 +1286,8 @@ TEST_F(AccountSwitchingPromoProfileAgentLazyAuthServiceTest,
   builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                             base::BindOnce(&CreateTestSyncService));
   builder.AddTestingFactory(
-      AccountPreviewDataServiceFactory::GetInstance(),
-      base::BindOnce(&std::make_unique<signin::TestAccountPreviewDataService>));
+      AccountPreviewServiceFactory::GetInstance(),
+      base::BindOnce(&std::make_unique<signin::TestAccountPreviewService>));
   TestProfileIOS* profile =
       profile_manager.AddProfileWithBuilder(std::move(builder));
 

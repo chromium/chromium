@@ -278,7 +278,7 @@ BASE_FEATURE(kEnableAccountMenu, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Controls whether storing and exposing the preferred account when offering
 // signed-out users to sign in is enabled.
-// ChromeOS does not create `AccountPreviewDataService`, so this flag has no
+// ChromeOS does not create `AccountPreviewService`, so this flag has no
 // effect there and needs no ChromeOS guard when removed.
 BASE_FEATURE(kEnableAccountPreviewPreferredAccount,
              base::FEATURE_ENABLED_BY_DEFAULT);

@@ -32,7 +32,7 @@ class ProfileMetricsService;
 
 namespace signin {
 
-class AccountPreviewDataService;
+class AccountPreviewService;
 class PersistentRepeatingTimer;
 
 // Which signed-in account had the most active UTC days on Google domain URLs
@@ -56,21 +56,21 @@ enum class GoogleWebMostActiveAccount {
 // UMA histograms via `ProfileMetricsService`.
 class GoogleWebAccountAlignmentRecorder : public IdentityManager::Observer {
  public:
-  // Maximum time to wait for an in-flight `AccountPreviewDataService` batch
+  // Maximum time to wait for an in-flight `AccountPreviewService` batch
   // refresh (e.g., a cold-startup periodic refresh that clears the stored
   // cross-device candidate pref while fetching) before emitting daily UMA
   // without a cross-device candidate.
   static constexpr base::TimeDelta kCrossDeviceCandidateFetchTimeout =
       base::Seconds(30);
 
-  // `account_preview_data_service` may be null when the preview service is
+  // `account_preview_service` may be null when the preview service is
   // unavailable. `before_emit_callback` is invoked right before daily metrics
   // are emitted (when a primary account is signed in) so embedders can sweep
   // currently visible tabs.
   GoogleWebAccountAlignmentRecorder(
       PrefService& pref_service,
       IdentityManager& identity_manager,
-      AccountPreviewDataService* account_preview_data_service,
+      AccountPreviewService* account_preview_service,
       const metrics::ProfileMetricsService& profile_metrics_service,
       base::RepeatingClosure before_emit_callback = base::DoNothing());
 
@@ -122,7 +122,7 @@ class GoogleWebAccountAlignmentRecorder : public IdentityManager::Observer {
   const raw_ref<PrefService> pref_service_;
   SigninPrefs signin_prefs_;
   const raw_ref<IdentityManager> identity_manager_;
-  raw_ptr<AccountPreviewDataService> account_preview_data_service_;
+  raw_ptr<AccountPreviewService> account_preview_service_;
   const raw_ref<const metrics::ProfileMetricsService> profile_metrics_service_;
   base::RepeatingClosure before_emit_callback_;
 

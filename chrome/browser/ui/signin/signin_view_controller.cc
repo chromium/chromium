@@ -24,7 +24,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -95,7 +95,7 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/signin/public/base/account_consistency_method.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/strings/grit/components_strings.h"
@@ -734,7 +734,7 @@ void SigninViewController::MaybeShowChromeSigninDialogForExtensions(
 
   AccountInfo account_info_for_promos = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(GetProfile()),
-      AccountPreviewDataServiceFactory::GetForProfile(GetProfile()),
+      AccountPreviewServiceFactory::GetForProfile(GetProfile()),
       g_browser_process->local_state());
   if (account_info_for_promos.IsEmpty()) {
     DVLOG(1) << "The user is not signed in on the web.";
@@ -1076,14 +1076,13 @@ void SigninViewController::ShowChromeSigninBubble(
     signin_metrics::AccessPoint access_point) {
   CloseActiveBubbles();
 
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
       account_preview_preference;
-  if (signin::AccountPreviewDataService* account_preview_data_service =
-          AccountPreviewDataServiceFactory::GetForProfile(GetProfile())) {
-    if (std::optional<
-            signin::AccountPreviewDataService::AccountPreviewPreference>
+  if (signin::AccountPreviewService* account_preview_service =
+          AccountPreviewServiceFactory::GetForProfile(GetProfile())) {
+    if (std::optional<signin::AccountPreviewService::AccountPreviewPreference>
             preferred_account =
-                account_preview_data_service->GetPreferredAccountForSignin();
+                account_preview_service->GetPreferredAccountForSignin();
         preferred_account.has_value() &&
         preferred_account->gaia_id == account.GetGaiaId()) {
       account_preview_preference = std::move(preferred_account);

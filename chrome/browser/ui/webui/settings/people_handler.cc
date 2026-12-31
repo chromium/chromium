@@ -31,7 +31,7 @@
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_metrics.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -682,7 +682,7 @@ base::ListValue PeopleHandler::GetStoredAccountsList() {
     // If dice is enabled, show all the accounts.
     for (const auto& account : signin::GetOrderedAccountsForDisplay(
              CHECK_DEREF(identity_manager),
-             AccountPreviewDataServiceFactory::GetForProfile(profile_),
+             AccountPreviewServiceFactory::GetForProfile(profile_),
              g_browser_process->local_state())) {
       accounts.Append(GetAccountValue(identity_manager, account));
     }
@@ -1529,7 +1529,7 @@ void PeopleHandler::HandleRecordSigninOffered(const base::ListValue& args) {
   signin_metrics::PromoAction promo_action =
       signin::GetSingleAccountForPromos(
           identity_manager,
-          AccountPreviewDataServiceFactory::GetForProfile(profile_),
+          AccountPreviewServiceFactory::GetForProfile(profile_),
           g_browser_process->local_state())
               .IsEmpty()
           ? signin_metrics::PromoAction::

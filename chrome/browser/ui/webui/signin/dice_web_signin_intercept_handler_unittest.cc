@@ -236,7 +236,7 @@ class DiceWebSigninInterceptHandlerTestBase : public testing::Test {
   void SetUp() override { ASSERT_TRUE(profile_manager_.SetUp()); }
 
   base::DictValue GetInterceptionParameters(
-      std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+      std::optional<signin::AccountPreviewService::AccountPreviewPreference>
           account_preview_preference = std::nullopt,
       const std::string& profile_name = "Primary Profile") {
     Profile* profile = profile_manager_.CreateTestingProfile(profile_name);
@@ -357,7 +357,7 @@ TEST_P(DiceWebSigninInterceptHandlerTest, BodyTextWithAccountPreviewData) {
   }
 
   // Test with best data type (passwords) and device (phone).
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::PASSWORDS, signin::SyncDataQuartile::kAboveQ3});
   pref.other_device_info = signin::PreferredDeviceInfo{
@@ -379,7 +379,7 @@ TEST_P(DiceWebSigninInterceptHandlerTest, BodyTextWithAccountPreviewData) {
   EXPECT_EQ(*body_text_ptr, expected_body_text);
 
   // Test with best data type (bookmarks) and no specific device.
-  signin::AccountPreviewDataService::AccountPreviewPreference pref_no_device;
+  signin::AccountPreviewService::AccountPreviewPreference pref_no_device;
   pref_no_device.preferred_data_types.push_back(
       {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3});
 
@@ -473,7 +473,7 @@ TEST_P(DiceWebSigninInterceptHandlerChromeSigninInterceptionTest,
   }
 
   // Test with best data type (passwords) and device (phone).
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::PASSWORDS, signin::SyncDataQuartile::kAboveQ3});
   pref.other_device_info = signin::PreferredDeviceInfo{
@@ -493,7 +493,7 @@ TEST_P(DiceWebSigninInterceptHandlerChromeSigninInterceptionTest,
   EXPECT_EQ(*subtitle_ptr, expected_subtitle);
 
   // Test with best data type (bookmarks) and no specific device.
-  signin::AccountPreviewDataService::AccountPreviewPreference pref_no_device;
+  signin::AccountPreviewService::AccountPreviewPreference pref_no_device;
   pref_no_device.preferred_data_types.push_back(
       {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3});
 

@@ -7,7 +7,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_error_controller_factory.h"
@@ -141,7 +141,7 @@ void SigninUtilsHandler::RecordSigninOffered(
   signin_metrics::PromoAction promo_action =
       signin::GetSingleAccountForPromos(
           identity_manager,
-          AccountPreviewDataServiceFactory::GetForProfile(profile_),
+          AccountPreviewServiceFactory::GetForProfile(profile_),
           g_browser_process->local_state())
               .IsEmpty()
           ? signin_metrics::PromoAction::

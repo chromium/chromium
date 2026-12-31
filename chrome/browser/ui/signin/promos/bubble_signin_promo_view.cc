@@ -18,7 +18,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_hats_util.h"
@@ -337,8 +337,7 @@ BubbleSignInPromoView::BubbleSignInPromoView(
   bool is_signin_promo = signin::IsSignInPromo(access_point);
 
   AccountInfo account = signin::GetSingleAccountForPromos(
-      identity_manager,
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      identity_manager, AccountPreviewServiceFactory::GetForProfile(profile),
       g_browser_process->local_state());
 
   // Set the layout.
@@ -516,7 +515,7 @@ void BubbleSignInPromoView::OnWidgetDestroying(views::Widget* widget) {
       delegate_->GetWebContents()->GetBrowserContext());
   AccountInfo account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile),
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      AccountPreviewServiceFactory::GetForProfile(profile),
       g_browser_process->local_state());
 
   // Count the number of times the promo was dismissed in order to not show it

@@ -286,7 +286,7 @@
 
 #include "components/signin/public/base/signin_buildflags.h"
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -4385,7 +4385,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
                     AccountInfo account_for_promos =
                         signin::GetSingleAccountForPromos(
                             identity_manager,
-                            AccountPreviewDataServiceFactory::GetForProfile(
+                            AccountPreviewServiceFactory::GetForProfile(
                                 profile),
                             g_browser_process->local_state());
                     if (!account_for_promos.IsEmpty()) {

@@ -20,7 +20,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -37,7 +37,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -99,14 +99,14 @@ class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
     if (std::string_view(
             testing::UnitTest::GetInstance()->current_test_info()->name())
             .starts_with("PRE_")) {
-      // Avoid real `AccountPreviewDataServiceImpl` observer-triggered fetches
+      // Avoid real `AccountPreviewServiceImpl` observer-triggered fetches
       // during `PRE_` setup asynchronously clearing the persisted candidate
       // pref before restart.
-      AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+      AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
           context,
           base::BindRepeating(
               [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
-                return std::make_unique<TestAccountPreviewDataService>();
+                return std::make_unique<TestAccountPreviewService>();
               }));
     }
   }
@@ -117,7 +117,7 @@ class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
              testing::UnitTest::GetInstance()->current_test_info()->name())
              .starts_with("PRE_")) {
       // Install the interceptor before profile creation so cold-startup
-      // `AccountPreviewDataServiceImpl::GetPreviewDataForAccount()` cache
+      // `AccountPreviewServiceImpl::GetPreviewDataForAccount()` cache
       // warming and promo fetches are deterministically intercepted.
       url_loader_interceptor_ = std::make_unique<content::URLLoaderInterceptor>(
           base::BindRepeating([](content::URLLoaderInterceptor::RequestParams*
@@ -192,7 +192,7 @@ class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
              .starts_with("PRE_")) {
       // Simulate an online connection so
       // `WaitForNetworkCallbackHelperChrome::DelayNetworkCall()` does not park
-      // `AccountPreviewDataServiceImpl`'s intercepted fetches in
+      // `AccountPreviewServiceImpl`'s intercepted fetches in
       // network-isolated test environments.
       content::NetworkConnectionChangeSimulator().SetConnectionType(
           net::NetworkChangeNotifier::CONNECTION_ETHERNET);
@@ -230,7 +230,7 @@ class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
         base::Time::Now() -
             AccountSwitchingManager::kPrimaryAccountSigninGracePeriod -
             base::Days(1));
-    // Stamp last preview update as recent so `AccountPreviewDataServiceImpl`'s
+    // Stamp last preview update as recent so `AccountPreviewServiceImpl`'s
     // periodic timer does not trigger a network refresh during startup.
     prefs->SetTime(prefs::kAccountPreviewDataLastUpdatePref, base::Time::Now());
 

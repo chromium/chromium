@@ -129,7 +129,7 @@ class GoogleWebAccountAlignmentServiceTest : public testing::Test {
     return std::make_unique<GoogleWebAccountAlignmentService>(
         *profile_, *profile_->GetPrefs(),
         *IdentityManagerFactory::GetForProfile(profile_.get()),
-        /*account_preview_data_service=*/nullptr,
+        /*account_preview_service=*/nullptr,
         *ProfileMetricsServiceFactory::GetForProfile(profile_.get()),
         tab_stats_tracker, browser_collection);
   }

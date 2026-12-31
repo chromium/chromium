@@ -22,7 +22,7 @@ class BrowserWindowInterface;
 class PrefService;
 
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 class IdentityManager;
 }  // namespace signin
 
@@ -119,7 +119,7 @@ class AccountAwareSignInPromoDelegate : public BookmarkPromoDelegate {
       PrefService* pref_service,
       signin::IdentityManager* identity_manager,
       syncer::SyncService* sync_service,
-      signin::AccountPreviewDataService* account_preview_data_service);
+      signin::AccountPreviewService* account_preview_service);
   AccountAwareSignInPromoDelegate(const AccountAwareSignInPromoDelegate&) =
       delete;
   AccountAwareSignInPromoDelegate& operator=(
@@ -137,8 +137,7 @@ class AccountAwareSignInPromoDelegate : public BookmarkPromoDelegate {
   const raw_ptr<PrefService> pref_service_;
   const raw_ptr<signin::IdentityManager> identity_manager_;
   const raw_ptr<syncer::SyncService> sync_service_;
-  const raw_ptr<signin::AccountPreviewDataService>
-      account_preview_data_service_;
+  const raw_ptr<signin::AccountPreviewService> account_preview_service_;
   GaiaId shown_for_gaia_id_;
   bool dismissed_in_session_ = false;
 };

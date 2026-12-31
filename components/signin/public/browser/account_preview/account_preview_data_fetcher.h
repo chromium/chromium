@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_FETCHER_H_
-#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_FETCHER_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_DATA_FETCHER_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_DATA_FETCHER_H_
 
 #include <memory>
 #include <string>
@@ -17,7 +17,7 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/version_info/channel.h"
 #include "components/signin/public/base/signin_buildflags.h"
-#include "components/signin/public/browser/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
 #include "components/signin/public/identity_manager/access_token_fetcher.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
@@ -92,7 +92,7 @@ class AccountPreviewDataFetcher {
   void Start();
   bool is_started() const { return is_started_; }
 
-  // Shared with `AccountPreviewDataServiceImpl::MaybePreconnectSockets()` so
+  // Shared with `AccountPreviewServiceImpl::MaybePreconnectSockets()` so
   // preconnected sockets and actual requests use the same privacy mode in the
   // socket pool key.
   static constexpr auto kCredentialsMode =
@@ -143,4 +143,4 @@ class AccountPreviewDataFetcher {
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_FETCHER_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_DATA_FETCHER_H_

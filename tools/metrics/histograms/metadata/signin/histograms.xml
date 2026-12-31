@@ -96,7 +96,7 @@ chromium-metrics-reviews@google.com.
                choice."/>
 </variants>
 
-<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_metrics_recorder.cc:GetBlessedAccountStatusSuffix) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview/account_preview_metrics_recorder.cc:GetBlessedAccountStatusSuffix) -->
 
 <!--LINT.IfChange(BoundSessionOrigin) -->
 
@@ -3055,7 +3055,7 @@ prefs when the profile is loaded.  -->
     after initial rollout/profile creation) for signed-in regular Desktop
     profiles when kMeasureGoogleWebAccountAlignment is enabled. Note that the
     CrossDeviceCandidate and .WithCrossDeviceCandidate variants use a relaxed
-    version of AccountPreviewDataService's switching heuristic (see
+    version of AccountPreviewService's switching heuristic (see
     ComputeBestCrossDeviceAccount() for the full rules) and do not apply
     AccountSwitchingManager's additional promo-eligibility gates.
 
@@ -3064,7 +3064,7 @@ prefs when the profile is loaded.  -->
   <token key="WebUsageAccountType">
     <variant name="CrossDeviceCandidate"
         summary="the best regular cross-device secondary candidate returned
-                 by AccountPreviewDataService (only profiles with such a
+                 by AccountPreviewService (only profiles with such a
                  candidate)"/>
     <variant name="PrimaryAccount"
         summary="Chrome's primary account (all signed-in regular profiles)"/>
@@ -3097,7 +3097,7 @@ prefs when the profile is loaded.  -->
     after initial rollout/profile creation) for signed-in regular Desktop
     profiles when kMeasureGoogleWebAccountAlignment is enabled. The
     CrossDeviceCandidate bucket and .WithCrossDeviceCandidate cohort use a
-    relaxed version of AccountPreviewDataService's switching heuristic (see
+    relaxed version of AccountPreviewService's switching heuristic (see
     ComputeBestCrossDeviceAccount() for the full rules) and do not apply
     AccountSwitchingManager's additional promo-eligibility gates. {Cohort}
 
@@ -3106,7 +3106,7 @@ prefs when the profile is loaded.  -->
   <token key="Cohort">
     <variant name="" summary="Recorded for all signed-in regular profiles."/>
     <variant name=".WithCrossDeviceCandidate"
-        summary="Recorded only when AccountPreviewDataService returns a
+        summary="Recorded only when AccountPreviewService returns a
                  non-primary cross-device secondary candidate."/>
   </token>
   <token key="ProfileIndex" variants="ProfileIndex"/>

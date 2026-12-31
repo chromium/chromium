@@ -14,7 +14,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -181,8 +181,7 @@ class WebSigninInterceptor {
           SkColor profile_highlight_color = SkColor(),
           bool show_link_data_option = false,
           bool show_managed_disclaimer = false,
-          std::optional<
-              signin::AccountPreviewDataService::AccountPreviewPreference>
+          std::optional<signin::AccountPreviewService::AccountPreviewPreference>
               account_preview_preference = std::nullopt,
           std::optional<base::TimeDelta> account_preview_fetch_duration =
               std::nullopt);
@@ -201,7 +200,7 @@ class WebSigninInterceptor {
       SkColor profile_highlight_color;
       bool show_link_data_option;
       bool show_managed_disclaimer;
-      std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+      std::optional<signin::AccountPreviewService::AccountPreviewPreference>
           account_preview_preference;
       std::optional<base::TimeDelta> account_preview_fetch_duration;
     };

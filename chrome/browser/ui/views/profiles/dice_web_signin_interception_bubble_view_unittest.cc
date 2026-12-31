@@ -303,7 +303,7 @@ TEST_P(DiceWebSigninInterceptionBubbleViewAccountPreviewParamTest,
   SigninInterceptionType type = std::get<0>(GetParam());
   const AccountPreviewHistogramTestCase& test_case = std::get<1>(GetParam());
 
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
       preference;
   if (test_case.preferred_data_type.has_value()) {
     preference.emplace();

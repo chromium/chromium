@@ -26,7 +26,7 @@
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_list_utils.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/service/sync_prefs.h"
@@ -189,17 +189,17 @@ AccountAwareSignInPromoDelegate::AccountAwareSignInPromoDelegate(
     PrefService* pref_service,
     signin::IdentityManager* identity_manager,
     syncer::SyncService* sync_service,
-    signin::AccountPreviewDataService* account_preview_data_service)
+    signin::AccountPreviewService* account_preview_service)
     : pref_service_(pref_service),
       identity_manager_(identity_manager),
       sync_service_(sync_service),
-      account_preview_data_service_(account_preview_data_service) {}
+      account_preview_service_(account_preview_service) {}
 
 AccountAwareSignInPromoDelegate::~AccountAwareSignInPromoDelegate() = default;
 
 bool AccountAwareSignInPromoDelegate::CanShowPromo() const {
   if (dismissed_in_session_ || !pref_service_ || !identity_manager_ ||
-      !sync_service_ || !account_preview_data_service_ ||
+      !sync_service_ || !account_preview_service_ ||
       !base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewPreferredAccountFollowup) ||
       sync_service_->HasDisableReason(
@@ -221,15 +221,15 @@ bool AccountAwareSignInPromoDelegate::CanShowPromo() const {
   }
 
   AccountInfo account_info = signin::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_,
+      identity_manager_, account_preview_service_,
       g_browser_process->local_state());
   if (account_info.IsEmpty()) {
     return false;
   }
 
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
       preferred_account =
-          account_preview_data_service_->GetPreferredAccountForSignin();
+          account_preview_service_->GetPreferredAccountForSignin();
   if (!preferred_account.has_value() ||
       preferred_account->gaia_id != account_info.GetGaiaId()) {
     return false;
@@ -270,13 +270,13 @@ void AccountAwareSignInPromoDelegate::GetPromoData(
   }
 
   AccountInfo account_info = signin::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_,
+      identity_manager_, account_preview_service_,
       g_browser_process->local_state());
   CHECK(!account_info.IsEmpty());
 
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
       preferred_account =
-          account_preview_data_service_->GetPreferredAccountForSignin();
+          account_preview_service_->GetPreferredAccountForSignin();
   CHECK(preferred_account.has_value());
 
   BookmarkPromoData promo_data;
@@ -300,7 +300,7 @@ void AccountAwareSignInPromoDelegate::OnPromoShown() {
     return;
   }
   AccountInfo account_info = signin::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_,
+      identity_manager_, account_preview_service_,
       g_browser_process->local_state());
   if (!account_info.IsEmpty() &&
       shown_for_gaia_id_ != account_info.GetGaiaId()) {
@@ -320,7 +320,7 @@ void AccountAwareSignInPromoDelegate::OnPromoClicked(
     return;
   }
   AccountInfo account_info = signin::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_,
+      identity_manager_, account_preview_service_,
       g_browser_process->local_state());
   signin_ui_util::SignInFromSingleAccountPromo(
       browser_window->GetProfile(), account_info.GetCoreAccountInfo(),
@@ -333,7 +333,7 @@ void AccountAwareSignInPromoDelegate::OnPromoDismissed() {
     return;
   }
   AccountInfo account_info = signin::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_,
+      identity_manager_, account_preview_service_,
       g_browser_process->local_state());
   GaiaId promo_gaia_id = !account_info.GetGaiaId().empty()
                              ? account_info.GetGaiaId()

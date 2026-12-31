@@ -29,7 +29,7 @@ WebSigninInterceptor::Delegate::BubbleParameters::BubbleParameters(
     SkColor profile_highlight_color,
     bool show_link_data_option,
     bool show_managed_disclaimer,
-    std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+    std::optional<signin::AccountPreviewService::AccountPreviewPreference>
         account_preview_preference,
     std::optional<base::TimeDelta> account_preview_fetch_duration)
     : interception_type(interception_type),

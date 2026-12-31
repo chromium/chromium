@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/account_preview_data_fetcher.h"
+#include "components/signin/public/browser/account_preview/account_preview_data_fetcher.h"
 
 #include <memory>
 #include <optional>
@@ -15,8 +15,8 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/version_info/channel.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_test_util.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_test_util.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/time.h"

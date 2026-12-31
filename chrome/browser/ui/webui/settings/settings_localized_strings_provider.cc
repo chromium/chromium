@@ -46,7 +46,7 @@
 #include "chrome/browser/profiles/profile_shortcut_manager.h"
 #include "chrome/browser/regional_capabilities/regional_capabilities_service_factory.h"
 #include "chrome/browser/signin/account_consistency_mode_manager_factory.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/skills/skills_service_factory.h"
@@ -105,7 +105,7 @@
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_list_utils.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/strings/grit/components_branded_strings.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
@@ -2523,17 +2523,17 @@ std::string GetPeopleSignInPromptSecondaryWithAccount(Profile* profile) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   if (base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewPreferredAccountFollowup)) {
-    if (auto* account_preview_data_service =
-            AccountPreviewDataServiceFactory::GetForProfile(profile)) {
+    if (auto* account_preview_service =
+            AccountPreviewServiceFactory::GetForProfile(profile)) {
       signin::IdentityManager* identity_manager =
           IdentityManagerFactory::GetForProfile(profile);
       std::vector<AccountInfo> ordered_accounts =
           signin::GetOrderedAccountsForDisplay(
-              CHECK_DEREF(identity_manager), account_preview_data_service,
+              CHECK_DEREF(identity_manager), account_preview_service,
               g_browser_process->local_state());
-      std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+      std::optional<signin::AccountPreviewService::AccountPreviewPreference>
           preferred_account =
-              account_preview_data_service->GetPreferredAccountForSignin();
+              account_preview_service->GetPreferredAccountForSignin();
       if (!ordered_accounts.empty() && preferred_account.has_value() &&
           preferred_account->gaia_id == ordered_accounts[0].GetGaiaId()) {
         if (std::optional<std::string> custom_subtitle =

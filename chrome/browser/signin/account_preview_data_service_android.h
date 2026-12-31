@@ -9,17 +9,16 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 }
 
 namespace jni_zero {
 
 template <>
-struct ToJniTrait<JAccountPreviewDataService,
-                  signin::AccountPreviewDataService*> {
+struct ToJniTrait<JAccountPreviewDataService, signin::AccountPreviewService*> {
   static ScopedJavaLocalRef<JAccountPreviewDataService> Convert(
       JNIEnv* env,
-      signin::AccountPreviewDataService* service);
+      signin::AccountPreviewService* service);
 };
 
 }  // namespace jni_zero

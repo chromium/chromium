@@ -14,7 +14,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/objc/identity_manager_observer_bridge.h"
@@ -55,8 +55,7 @@ NSString* GetPromoLabelString(
     bool sync_transport_disabled_by_policy,
     syncer::UserSelectableTypeSet sync_types_disabled_by_policy,
     const std::optional<
-        signin::AccountPreviewDataService::AccountPreviewPreference>&
-        preference) {
+        signin::AccountPreviewService::AccountPreviewPreference>& preference) {
   switch (access_point) {
     case signin_metrics::AccessPoint::kSendTabToSelfPromo:
       // Sign-in shouldn't be offered if the feature doesn't work.
@@ -237,23 +236,22 @@ NSString* GetPromoLabelString(
 @implementation ConsistencyDefaultAccountMediator {
   raw_ptr<signin::IdentityManager> _identityManager;
   raw_ptr<ChromeAccountManagerService> _accountManagerService;
-  raw_ptr<signin::AccountPreviewDataService> _accountPreviewDataService;
+  raw_ptr<signin::AccountPreviewService> _accountPreviewService;
   // Used to customize content on screen.
   SigninContextStyle _contextStyle;
   // Email to pre-select, if any.
   NSString* _prefilledEmail;
 }
 
-- (instancetype)initWithIdentityManager:
-                    (signin::IdentityManager*)identityManager
-                  accountManagerService:
-                      (ChromeAccountManagerService*)accountManagerService
-              accountPreviewDataService:
-                  (signin::AccountPreviewDataService*)accountPreviewDataService
-                            syncService:(syncer::SyncService*)syncService
-                           contextStyle:(SigninContextStyle)contextStyle
-                            accessPoint:(signin_metrics::AccessPoint)accessPoint
-                         prefilledEmail:(NSString*)prefilledEmail {
+- (instancetype)
+    initWithIdentityManager:(signin::IdentityManager*)identityManager
+      accountManagerService:(ChromeAccountManagerService*)accountManagerService
+      accountPreviewService:
+          (signin::AccountPreviewService*)accountPreviewService
+                syncService:(syncer::SyncService*)syncService
+               contextStyle:(SigninContextStyle)contextStyle
+                accessPoint:(signin_metrics::AccessPoint)accessPoint
+             prefilledEmail:(NSString*)prefilledEmail {
   if ((self = [super init])) {
     CHECK(identityManager);
     CHECK(accountManagerService);
@@ -261,7 +259,7 @@ NSString* GetPromoLabelString(
 
     _identityManager = identityManager;
     _accountManagerService = accountManagerService;
-    _accountPreviewDataService = accountPreviewDataService;
+    _accountPreviewService = accountPreviewService;
     _syncService = syncService;
     _contextStyle = contextStyle;
     _accessPoint = accessPoint;
@@ -285,7 +283,7 @@ NSString* GetPromoLabelString(
 - (void)disconnect {
   _identityManager = nullptr;
   _accountManagerService = nullptr;
-  _accountPreviewDataService = nullptr;
+  _accountPreviewService = nullptr;
   _syncService = nullptr;
   _identityManagerObserver.reset();
 }
@@ -318,7 +316,7 @@ NSString* GetPromoLabelString(
 
 // Selects the default identity to be either:
 // * the account matching `_prefilledEmail` if on device,
-// * otherwise the preferred account from `_accountPreviewDataService`,
+// * otherwise the preferred account from `_accountPreviewService`,
 // * otherwise the device default identity if any,
 // * otherwise nil.
 // Also updates the UI accordingly.
@@ -338,12 +336,12 @@ NSString* GetPromoLabelString(
     }
   }
 
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
       preference;
-  if (_accountPreviewDataService &&
+  if (_accountPreviewService &&
       base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewPreferredAccount)) {
-    preference = _accountPreviewDataService->GetPreferredAccountForSignin();
+    preference = _accountPreviewService->GetPreferredAccountForSignin();
     if (preference.has_value()) {
       if (identity) {
         // TODO(crbug.com/579498250): Check which string to use if an account is
@@ -395,8 +393,7 @@ NSString* GetPromoLabelString(
 
 - (void)updateLabelTextWithPreference:
     (const std::optional<
-        signin::AccountPreviewDataService::AccountPreviewPreference>&)
-        preference {
+        signin::AccountPreviewService::AccountPreviewPreference>&)preference {
   syncer::UserSelectableTypeSet disabledTypes;
   syncer::SyncUserSettings* syncSettings = _syncService->GetUserSettings();
   for (syncer::UserSelectableType type :

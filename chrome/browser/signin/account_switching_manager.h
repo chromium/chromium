@@ -21,8 +21,8 @@
 #include "chrome/browser/signin/account_switching_profile_creator.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
@@ -130,7 +130,7 @@ class AccountSwitchingManager : public KeyedService,
   static constexpr int kMaxPairIgnores = 5;
   static constexpr int kMaxPairExplicitDismissals = 2;
   // Maximum time to wait on cold startup for an already in-flight
-  // `AccountPreviewDataService` batch refresh (e.g. a periodic refresh) to
+  // `AccountPreviewService` batch refresh (e.g. a periodic refresh) to
   // compute a fresh switching candidate before giving up for the session.
   static constexpr base::TimeDelta kStartupSwitchingCandidateTimeout =
       base::Seconds(5);
@@ -156,7 +156,7 @@ class AccountSwitchingManager : public KeyedService,
   // `prefs`, `signin_client`, `identity_manager`, `account_reconcilor`, and
   // `profile_metrics_service` must be non-null and outlive `this`, and
   // `profile_path` must be non-empty. `local_state`,
-  // `account_preview_data_service`, `sync_service`, `template_url_service`, and
+  // `account_preview_service`, `sync_service`, `template_url_service`, and
   // `browser_collection` may be null (e.g. when Sync is disabled via
   // `--disable-sync` or in tests) and must outlive `this` until `Shutdown()` if
   // non-null. If `template_url_service` is null (e.g. in tests without a
@@ -165,7 +165,7 @@ class AccountSwitchingManager : public KeyedService,
   // a no-op. Otherwise, it observes `identity_manager`, validates any
   // switch-back window, and evaluates cold-startup eligibility once refresh
   // tokens finish loading (or immediately if already loaded), waiting up to
-  // `kStartupSwitchingCandidateTimeout` if `account_preview_data_service` has a
+  // `kStartupSwitchingCandidateTimeout` if `account_preview_service` has a
   // batch refresh in progress. Only if eligible is the remaining
   // `switches::kAccountPreviewSwitchingAccountStartupDelay` waited (or promo
   // presentation attempted immediately if that delay already elapsed while
@@ -175,7 +175,7 @@ class AccountSwitchingManager : public KeyedService,
       const PrefService* local_state,
       SigninClient* signin_client,
       IdentityManager* identity_manager,
-      AccountPreviewDataService* account_preview_data_service,
+      AccountPreviewService* account_preview_service,
       syncer::SyncService* sync_service,
       AccountReconcilor* account_reconcilor,
       metrics::ProfileMetricsService* profile_metrics_service,
@@ -261,7 +261,7 @@ class AccountSwitchingManager : public KeyedService,
   // Evaluates target-independent promo prerequisites (profile/switching
   // eligibility, eligible primary account and its sign-in grace period, and
   // global promo cooldowns). Called early on startup to short-circuit
-  // before waiting on `AccountPreviewDataService` for a switching candidate,
+  // before waiting on `AccountPreviewService` for a switching candidate,
   // avoiding unnecessary waiting and checks for ineligible profiles.
   AccountSwitchingPromoShouldShowResult EvaluatePreliminaryPromoChecks() const;
   AccountSwitchingPromoShouldShowResult EvaluatePromoForPair(
@@ -296,8 +296,7 @@ class AccountSwitchingManager : public KeyedService,
   void MaybeEvaluateStartupEligibility();
   void OnStartupSwitchingCandidateReady(
       base::TimeTicks evaluation_start_time,
-      std::optional<AccountPreviewDataService::AccountPreviewPreference>
-          candidate);
+      std::optional<AccountPreviewService::AccountPreviewPreference> candidate);
   void TryShowStartupPromo();
   void FetchPreviewDataForPromo(BrowserWindowInterface* browser_window,
                                 const AccountPair& promo_pair);
@@ -311,7 +310,7 @@ class AccountSwitchingManager : public KeyedService,
   const raw_ptr<const PrefService> local_state_;
   const raw_ref<SigninClient> signin_client_;
   const raw_ref<IdentityManager> identity_manager_;
-  const raw_ptr<AccountPreviewDataService> account_preview_data_service_;
+  const raw_ptr<AccountPreviewService> account_preview_service_;
   raw_ptr<syncer::SyncService> sync_service_;
   const raw_ref<AccountReconcilor> account_reconcilor_;
   const raw_ref<metrics::ProfileMetricsService> profile_metrics_service_;

@@ -142,7 +142,7 @@ enum class UserSelectableType;
 // `FakeSystemIdentityManager`.
 + (BOOL)wasMDMNotificationDisplayed;
 
-// Sets the preferred account in `TestAccountPreviewDataService` when offering
+// Sets the preferred account in `TestAccountPreviewService` when offering
 // signed-out users to sign in. If `fakeIdentity` is nil, clears the preferred
 // account.
 + (void)setPreferredAccountForSignin:(FakeSystemIdentity*)fakeIdentity;

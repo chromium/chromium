@@ -49,7 +49,7 @@
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
 #include "chrome/browser/signin/dice_signed_in_profile_creator.h"
@@ -1571,8 +1571,8 @@ void DiceWebSigninInterceptor::OnInterceptionReadyToBeProcessed(
         }
 
         state_->account_preview_fetch_started_ = true;
-        signin::AccountPreviewDataService* preview_service =
-            AccountPreviewDataServiceFactory::GetForProfile(profile_);
+        signin::AccountPreviewService* preview_service =
+            AccountPreviewServiceFactory::GetForProfile(profile_);
         if (!preview_service) {
           break;
         }
@@ -1613,7 +1613,7 @@ void DiceWebSigninInterceptor::OnInterceptionReadyToBeProcessed(
 void DiceWebSigninInterceptor::OnAccountPreviewPreferenceReceived(
     WebSigninInterceptor::Delegate::BubbleParameters bubble_parameters,
     bool is_timeout,
-    std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+    std::optional<signin::AccountPreviewService::AccountPreviewPreference>
         preference) {
   if (state_->was_interception_ui_displayed_ ||
       !state_->is_interception_in_progress_ ||

@@ -19,7 +19,7 @@ class ChromeAccountManagerService;
 @protocol FullscreenSigninScreenMediatorDelegate;
 class PrefService;
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 class AccountSwitchingPromoLogger;
 class IdentityManager;
 }  // namespace signin
@@ -58,7 +58,7 @@ class SyncService;
 // The designated initializer.
 // - `accountManagerService` account manager service.
 // - `authenticationService` authentication service.
-// - `accountPreviewDataService` for fetching the preferred account preference.
+// - `accountPreviewService` for fetching the preferred account preference.
 // May be `nullptr`.
 // - `localPrefService` application local pref.
 // - `prefService` user pref. `syncService` sync service.
@@ -71,8 +71,8 @@ class SyncService;
                 authenticationService:
                     (AuthenticationService*)authenticationService
                       identityManager:(signin::IdentityManager*)identityManager
-            accountPreviewDataService:
-                (signin::AccountPreviewDataService*)accountPreviewDataService
+                accountPreviewService:
+                    (signin::AccountPreviewService*)accountPreviewService
                      localPrefService:(PrefService*)localPrefService
                           prefService:(PrefService*)prefService
                           syncService:(syncer::SyncService*)syncService

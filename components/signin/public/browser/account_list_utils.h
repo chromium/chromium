@@ -12,7 +12,7 @@ class PrefService;
 
 namespace signin {
 
-class AccountPreviewDataService;
+class AccountPreviewService;
 class IdentityManager;
 
 // Returns candidate accounts in the platform's unmodified default order,
@@ -33,22 +33,22 @@ std::vector<AccountInfo> GetAccountsInDefaultOrder(
 
 // Returns candidate accounts ordered for display in sign-in promos or UI.
 // Starts from `GetAccountsInDefaultOrder(&identity_manager, local_state)` and
-// promotes `account_preview_data_service->GetPreferredAccountForSignin()` to
-// the front when `identity_manager` has no primary account and
-// `account_preview_data_service` is non-null.
-// `account_preview_data_service` and `local_state` may be null.
+// promotes `account_preview_service->GetPreferredAccountForSignin()` to the
+// front when `identity_manager` has no primary account and
+// `account_preview_service` is non-null.
+// `account_preview_service` and `local_state` may be null.
 std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     const IdentityManager& identity_manager,
-    const AccountPreviewDataService* account_preview_data_service,
+    const AccountPreviewService* account_preview_service,
     const PrefService* local_state);
 
-// Returns single account to use in promos. If `account_preview_data_service` is
+// Returns single account to use in promos. If `account_preview_service` is
 // non-null and has a preferred account for signin, that account is returned.
 // Otherwise, returns the default account for promo.
-// `account_preview_data_service` and `local_state` may be null.
+// `account_preview_service` and `local_state` may be null.
 AccountInfo GetSingleAccountForPromos(
     const IdentityManager* identity_manager,
-    const AccountPreviewDataService* account_preview_data_service,
+    const AccountPreviewService* account_preview_service,
     const PrefService* local_state);
 
 }  // namespace signin

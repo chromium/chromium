@@ -23,7 +23,7 @@
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/first_run/first_run.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/dice_web_signin_interceptor.h"
@@ -51,7 +51,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -1264,11 +1264,11 @@ TEST(PeopleHandlerDiceTest, AccountPromoSubtitleWithAccountPreviewFollowup) {
                    base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                                        &url_loader_factory)},
                TestingProfile::TestingFactory{
-                   AccountPreviewDataServiceFactory::GetInstance(),
+                   AccountPreviewServiceFactory::GetInstance(),
                    base::BindRepeating([](content::BrowserContext* context)
                                            -> std::unique_ptr<KeyedService> {
                      return std::make_unique<
-                         signin::TestAccountPreviewDataService>();
+                         signin::TestAccountPreviewService>();
                    })}}));
 
   std::unique_ptr<TestingProfile> profile = builder.Build();
@@ -1285,16 +1285,16 @@ TEST(PeopleHandlerDiceTest, AccountPromoSubtitleWithAccountPreviewFollowup) {
   auto account_2 = identity_test_env->MakeAccountAvailable(
       "b@gmail.com", {.set_cookie = true});
 
-  auto* data_service = static_cast<signin::TestAccountPreviewDataService*>(
-      AccountPreviewDataServiceFactory::GetForProfile(profile.get()));
-  ASSERT_TRUE(data_service);
+  auto* preview_service = static_cast<signin::TestAccountPreviewService*>(
+      AccountPreviewServiceFactory::GetForProfile(profile.get()));
+  ASSERT_TRUE(preview_service);
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.gaia_id = account_2.GetGaiaId();
   pref.preferred_data_types = {
       {.data_type = syncer::BOOKMARKS,
        .quartile = signin::SyncDataQuartile::kMedianToQ3}};
-  data_service->SetPreferredAccountForSignin(pref);
+  preview_service->SetPreferredAccountForSignin(pref);
 
   std::optional<std::string> expected_subtitle =
       signin::GetAccountPreviewSettingsPromoSubtitle(pref);
@@ -1325,11 +1325,11 @@ TEST(PeopleHandlerDiceTest,
                    base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                                        &url_loader_factory)},
                TestingProfile::TestingFactory{
-                   AccountPreviewDataServiceFactory::GetInstance(),
+                   AccountPreviewServiceFactory::GetInstance(),
                    base::BindRepeating([](content::BrowserContext* context)
                                            -> std::unique_ptr<KeyedService> {
                      return std::make_unique<
-                         signin::TestAccountPreviewDataService>();
+                         signin::TestAccountPreviewService>();
                    })}}));
 
   std::unique_ptr<TestingProfile> profile = builder.Build();
@@ -1346,16 +1346,16 @@ TEST(PeopleHandlerDiceTest,
   auto account_2 = identity_test_env->MakeAccountAvailable(
       "b@gmail.com", {.set_cookie = true});
 
-  auto* data_service = static_cast<signin::TestAccountPreviewDataService*>(
-      AccountPreviewDataServiceFactory::GetForProfile(profile.get()));
-  ASSERT_TRUE(data_service);
+  auto* preview_service = static_cast<signin::TestAccountPreviewService*>(
+      AccountPreviewServiceFactory::GetForProfile(profile.get()));
+  ASSERT_TRUE(preview_service);
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.gaia_id = account_2.GetGaiaId();
   pref.preferred_data_types = {
       {.data_type = syncer::BOOKMARKS,
        .quartile = signin::SyncDataQuartile::kMedianToQ3}};
-  data_service->SetPreferredAccountForSignin(pref);
+  preview_service->SetPreferredAccountForSignin(pref);
 
   // But GetPeopleSignInPromptSecondaryWithAccountForTesting() should return the
   // default string because the followup flag is disabled.

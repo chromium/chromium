@@ -92,7 +92,7 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "components/signin/public/browser/account_list_utils.h"
 #endif
 
@@ -328,8 +328,7 @@ AccountInfo GetChromeSigninUserChoiceAccount(Profile* profile) {
   // Gets the Chrome signed-in account or the first signed-in account in the
   // cookie jar (with an available refresh token).
   return signin::GetSingleAccountForPromos(
-      identity_manager,
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      identity_manager, AccountPreviewServiceFactory::GetForProfile(profile),
       g_browser_process->local_state());
 }
 #endif

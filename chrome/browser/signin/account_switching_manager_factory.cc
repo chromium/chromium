@@ -11,7 +11,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
@@ -44,7 +44,7 @@ AccountSwitchingManagerFactory::AccountSwitchingManagerFactory()
                                  ProfileSelections::BuildForRegularProfile()) {
   DependsOn(ChromeSigninClientFactory::GetInstance());
   DependsOn(IdentityManagerFactory::GetInstance());
-  DependsOn(AccountPreviewDataServiceFactory::GetInstance());
+  DependsOn(AccountPreviewServiceFactory::GetInstance());
   DependsOn(SyncServiceFactory::GetInstance());
   DependsOn(AccountReconcilorFactory::GetInstance());
   DependsOn(ProfileMetricsServiceFactory::GetInstance());
@@ -77,7 +77,7 @@ AccountSwitchingManagerFactory::BuildServiceInstanceForBrowserContext(
       g_browser_process ? g_browser_process->local_state() : nullptr,
       ChromeSigninClientFactory::GetForProfile(profile),
       IdentityManagerFactory::GetForProfile(profile),
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      AccountPreviewServiceFactory::GetForProfile(profile),
       SyncServiceFactory::GetForProfile(profile),
       AccountReconcilorFactory::GetForProfile(profile),
       ProfileMetricsServiceFactory::GetForProfile(profile),

@@ -13,8 +13,8 @@
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_pref_names.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
-#import "components/signin/public/browser/test_account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
+#import "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #import "components/signin/public/identity_manager/account_capabilities.h"
 #import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #import "components/signin/public/identity_manager/account_info.h"
@@ -34,7 +34,7 @@
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/show_signin_command.h"
-#import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
+#import "ios/chrome/browser/signin/model/account_preview_service_factory.h"
 #import "ios/chrome/browser/signin/model/account_profile_mapper.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -303,17 +303,17 @@
 
 + (void)setPreferredAccountForSignin:(FakeSystemIdentity*)fakeIdentity {
   ProfileIOS* profile = chrome_test_util::GetOriginalProfile();
-  signin::TestAccountPreviewDataService* accountPreviewDataService =
-      static_cast<signin::TestAccountPreviewDataService*>(
-          AccountPreviewDataServiceFactory::GetForProfile(profile));
-  CHECK(accountPreviewDataService);
+  signin::TestAccountPreviewService* accountPreviewService =
+      static_cast<signin::TestAccountPreviewService*>(
+          AccountPreviewServiceFactory::GetForProfile(profile));
+  CHECK(accountPreviewService);
   if (!fakeIdentity) {
-    accountPreviewDataService->SetPreferredAccountForSignin(std::nullopt);
+    accountPreviewService->SetPreferredAccountForSignin(std::nullopt);
     return;
   }
-  signin::AccountPreviewDataService::AccountPreviewPreference preference;
+  signin::AccountPreviewService::AccountPreviewPreference preference;
   preference.gaia_id = fakeIdentity.gaiaId;
-  accountPreviewDataService->SetPreferredAccountForSignin(preference);
+  accountPreviewService->SetPreferredAccountForSignin(preference);
 }
 
 @end

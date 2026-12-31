@@ -25,7 +25,7 @@
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "google_apis/gaia/core_account_id.h"
@@ -561,7 +561,7 @@ class DiceWebSigninInterceptor : public KeyedService,
   void OnAccountPreviewPreferenceReceived(
       WebSigninInterceptor::Delegate::BubbleParameters bubble_parameters,
       bool is_timeout,
-      std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+      std::optional<signin::AccountPreviewService::AccountPreviewPreference>
           preference);
 
   const raw_ptr<Profile> profile_;

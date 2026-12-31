@@ -45,7 +45,7 @@
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/mock_signin_ui_delegate.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
@@ -123,7 +123,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -403,10 +403,10 @@ class ProfileMenuViewTestBase {
             return service;
           }));
 
-      AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+      AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
           context, base::BindRepeating([](content::BrowserContext* context)
                                            -> std::unique_ptr<KeyedService> {
-            return std::make_unique<signin::TestAccountPreviewDataService>();
+            return std::make_unique<signin::TestAccountPreviewService>();
           }));
     }
   }
@@ -1185,7 +1185,7 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebOnlyTest, ContinueAs) {
 }
 
 IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebOnlyTest, AccountPreferenceSubtitle) {
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = GaiaId(account_info_.gaia),
       .preferred_data_types =
           {
@@ -1199,8 +1199,8 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebOnlyTest, AccountPreferenceSubtitle) {
           },
   };
 
-  auto* test_service = static_cast<signin::TestAccountPreviewDataService*>(
-      AccountPreviewDataServiceFactory::GetForProfile(browser()->GetProfile()));
+  auto* test_service = static_cast<signin::TestAccountPreviewService*>(
+      AccountPreviewServiceFactory::GetForProfile(browser()->GetProfile()));
   test_service->SetPreferredAccountForSignin(pref);
 
   OpenProfileMenu();

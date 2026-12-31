@@ -20,7 +20,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -59,7 +59,7 @@ class GoogleWebAccountAlignmentRecorderTest : public testing::Test {
   network::TestURLLoaderFactory test_url_loader_factory_;
   TestingPrefServiceSimple pref_service_;
   IdentityTestEnvironment identity_test_env_;
-  TestAccountPreviewDataService account_preview_data_service_;
+  TestAccountPreviewService account_preview_service_;
   metrics::ProfileMetricsService profile_metrics_service_{/*context=*/1};
 };
 
@@ -75,7 +75,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/?authuser=0"));
@@ -112,7 +112,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // Slot 0 is signed out in the cookie jar and must not be credited via index,
   // path, or email selector.
@@ -155,7 +155,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // Unresolved `authuser=9` takes precedence over `/u/0/` and is ignored.
   recorder.RecordUrlInteraction(
@@ -188,7 +188,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // `/user/1/` and `/u/abc/` are not valid `/u/<index>` selectors, so
   // non-Search Google URLs with these paths count as unparameterized.
@@ -236,7 +236,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   for (const char* url : {
            "https://mail.google.com/mail/?authuser=2",
@@ -277,7 +277,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   for (const char* url : {
            "https://accounts.google.com/ServiceLogin?authuser=1",
@@ -311,7 +311,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(GURL("https://www.google.com/search?q=foo"));
   recorder.RecordUrlInteraction(GURL("https://www.google.com/"));
@@ -332,7 +332,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   EXPECT_EQ(recorder.GetActiveDaysLast28Days(gaia_0), 0);
 
@@ -370,7 +370,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // Day 0 and Day 10 active.
   recorder.RecordUrlInteraction(
@@ -420,7 +420,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // First interaction on Day 0 writes once for the account.
   recorder.RecordUrlInteraction(
@@ -471,7 +471,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // While the clock is behind `last_active_day`, writes must be safe no-ops and
   // reads must preserve stored history without corrupting the bitmask.
@@ -509,7 +509,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // Day 0: explicit gaia_0 + unparameterized Docs.
   recorder.RecordUrlInteraction(
@@ -544,11 +544,11 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       {"candidate@gmail.com", gaia_candidate},
       {"other@example.com", gaia_other},
   });
-  account_preview_data_service_.SetBestCrossDeviceAccount(gaia_candidate);
+  account_preview_service_.SetBestCrossDeviceAccount(gaia_candidate);
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   auto expect_next_daily_emission = [&](GoogleWebMostActiveAccount expected) {
     base::HistogramTester histogram_tester;
@@ -608,7 +608,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // Signed-out profiles must not record local prefs, start the timer, or emit
   // UMA.
@@ -686,7 +686,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/0/#inbox"));
@@ -708,14 +708,14 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
   identity_test_env_.SetCookieAccounts(
       {{"primary@gmail.com", primary.GetGaiaId()}});
-  account_preview_data_service_.SetBestCrossDeviceAccount(std::nullopt);
+  account_preview_service_.SetBestCrossDeviceAccount(std::nullopt);
 
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder* recorder_ptr = nullptr;
   int before_emit_calls = 0;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_,
+      &account_preview_service_, profile_metrics_service_,
       base::BindLambdaForTesting([&]() {
         ++before_emit_calls;
         // Simulate sweeping a currently visible tab right before emission.
@@ -786,7 +786,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // Day 0: primary=1, candidate=1, unparameterized=1.
   recorder.RecordUrlInteraction(
@@ -798,7 +798,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   // A candidate equal to the primary account must NOT trigger the cross-device
   // candidate slice.
-  account_preview_data_service_.SetBestCrossDeviceAccount(primary.GetGaiaId());
+  account_preview_service_.SetBestCrossDeviceAccount(primary.GetGaiaId());
   {
     base::HistogramTester histogram_tester;
     task_environment_.FastForwardBy(base::Days(1));
@@ -827,7 +827,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   // the non-primary cross-device candidate.
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/1/#inbox"));
-  account_preview_data_service_.SetBestCrossDeviceAccount(gaia_candidate);
+  account_preview_service_.SetBestCrossDeviceAccount(gaia_candidate);
   {
     base::HistogramTester histogram_tester;
     task_environment_.FastForwardBy(base::Days(1));
@@ -877,7 +877,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      /*account_preview_data_service=*/nullptr, profile_metrics_service_);
+      /*account_preview_service=*/nullptr, profile_metrics_service_);
 
   // Day 0: cookie jar order [personal (index 0), work (index 1)].
   identity_test_env_.SetCookieAccounts({
@@ -910,7 +910,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest, ShutdownStopsDailyTimerCleanly) {
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   task_environment_.FastForwardBy(base::Days(1));
   histogram_tester.ExpectTotalCount(
@@ -945,7 +945,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   base::RunLoop run_loop;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_,
+      &account_preview_service_, profile_metrics_service_,
       run_loop.QuitClosure());
 
   // Must not emit before refresh tokens finish loading.
@@ -969,7 +969,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/0/#inbox"));
@@ -995,7 +995,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(GURL("https://example.com/page"));
   recorder.RecordUrlInteraction(GURL("https://docs.google.com/document/d/abc"));
@@ -1023,7 +1023,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   // Simulate a >=24h cold startup where primary has 3 active days, cross-device
-  // candidate has 15 active days, and `AccountPreviewDataService`'s 24h
+  // candidate has 15 active days, and `AccountPreviewService`'s 24h
   // refresh cleared the stored preference while its batch fetch is in flight.
   const base::Time today = base::Time::Now().UTCMidnight();
   SigninPrefs(pref_service_)
@@ -1036,29 +1036,27 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
                         base::Time::Now() - base::Days(1));
 
-  account_preview_data_service_.SetBestCrossDeviceAccount(std::nullopt);
-  account_preview_data_service_.set_defer_best_cross_device_account_requests(
-      true);
+  account_preview_service_.SetBestCrossDeviceAccount(std::nullopt);
+  account_preview_service_.set_defer_best_cross_device_account_requests(true);
 
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
 
   // Emission must wait for the in-flight batch fetch rather than emitting
   // `kOtherAccount` with zero `.WithCrossDeviceCandidate` samples.
   EXPECT_TRUE(
-      account_preview_data_service_.HasPendingBestCrossDeviceAccountRequests());
+      account_preview_service_.HasPendingBestCrossDeviceAccountRequests());
   EXPECT_EQ(
-      account_preview_data_service_
-          .last_best_cross_device_account_request_timeout(),
+      account_preview_service_.last_best_cross_device_account_request_timeout(),
       GoogleWebAccountAlignmentRecorder::kCrossDeviceCandidateFetchTimeout);
   histogram_tester.ExpectTotalCount(
       "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
 
   // Once the batch refresh completes, emission uses the resolved cross-device
   // candidate and populates all `.WithCrossDeviceCandidate` histograms.
-  account_preview_data_service_.RunPendingBestCrossDeviceAccountRequests(
+  account_preview_service_.RunPendingBestCrossDeviceAccountRequests(
       gaia_candidate);
 
   histogram_tester.ExpectUniqueSample(
@@ -1089,18 +1087,17 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   const GaiaId gaia_candidate("gaia_candidate");
   pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
                         base::Time::Now() - base::Days(1));
-  account_preview_data_service_.set_defer_best_cross_device_account_requests(
-      true);
+  account_preview_service_.set_defer_best_cross_device_account_requests(true);
 
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      &account_preview_data_service_, profile_metrics_service_);
+      &account_preview_service_, profile_metrics_service_);
   ASSERT_TRUE(
-      account_preview_data_service_.HasPendingBestCrossDeviceAccountRequests());
+      account_preview_service_.HasPendingBestCrossDeviceAccountRequests());
 
   identity_test_env_.ClearPrimaryAccount();
-  account_preview_data_service_.RunPendingBestCrossDeviceAccountRequests(
+  account_preview_service_.RunPendingBestCrossDeviceAccountRequests(
       gaia_candidate);
 
   histogram_tester.ExpectTotalCount(
@@ -1108,7 +1105,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 }
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
-       NullAccountPreviewDataServiceEmitsAsynchronously) {
+       NullAccountPreviewServiceEmitsAsynchronously) {
   const AccountInfo primary =
       SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
   identity_test_env_.SetCookieAccounts(
@@ -1122,7 +1119,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   base::RunLoop run_loop;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
-      /*account_preview_data_service=*/nullptr, profile_metrics_service_,
+      /*account_preview_service=*/nullptr, profile_metrics_service_,
       base::BindLambdaForTesting([&]() {
         ++before_emit_calls;
         ASSERT_NE(recorder_ptr, nullptr);

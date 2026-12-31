@@ -62,7 +62,7 @@
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
-#import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
+#import "ios/chrome/browser/signin/model/account_preview_service_factory.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
@@ -182,7 +182,7 @@
                                             GetForProfile(profile)
                             authService:authService
                             prefService:profile->GetPrefs()
-              accountPreviewDataService:AccountPreviewDataServiceFactory::
+                  accountPreviewService:AccountPreviewServiceFactory::
                                             GetForProfile(profile)
                             syncService:_syncService
                             accessPoint:signin_metrics::AccessPoint::kRecentTabs

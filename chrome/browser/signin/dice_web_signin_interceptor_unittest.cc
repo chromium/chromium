@@ -33,7 +33,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
@@ -64,8 +64,8 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -3141,10 +3141,10 @@ class DiceWebSigninInterceptorTestWithAccountPreview
 TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
        InterceptBubbleWithAccountPreviewData) {
   base::HistogramTester histogram_tester;
-  auto fake_service = std::make_unique<signin::TestAccountPreviewDataService>();
+  auto fake_service = std::make_unique<signin::TestAccountPreviewService>();
   fake_service->set_defer_callbacks(true);
-  signin::TestAccountPreviewDataService* raw_fake_service = fake_service.get();
-  AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+  signin::TestAccountPreviewService* raw_fake_service = fake_service.get();
+  AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
       profile(),
       base::BindLambdaForTesting(
           [&](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
@@ -3157,7 +3157,7 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
   MakeValidAccountInfo(&account_info);
   identity_test_env()->UpdateAccountInfoForAccount(account_info);
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3});
   pref.other_device_info = signin::PreferredDeviceInfo{
@@ -3200,10 +3200,10 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
 TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
        InterceptBubbleWithAccountPreviewDataSupervisedAccount) {
   base::HistogramTester histogram_tester;
-  auto fake_service = std::make_unique<signin::TestAccountPreviewDataService>();
+  auto fake_service = std::make_unique<signin::TestAccountPreviewService>();
   fake_service->set_defer_callbacks(true);
-  signin::TestAccountPreviewDataService* raw_fake_service = fake_service.get();
-  AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+  signin::TestAccountPreviewService* raw_fake_service = fake_service.get();
+  AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
       profile(),
       base::BindLambdaForTesting(
           [&](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
@@ -3253,10 +3253,10 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
 TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
        InterceptBubbleWithAccountPreviewDataTimeout) {
   base::HistogramTester histogram_tester;
-  auto fake_service = std::make_unique<signin::TestAccountPreviewDataService>();
+  auto fake_service = std::make_unique<signin::TestAccountPreviewService>();
   fake_service->set_defer_callbacks(true);
-  signin::TestAccountPreviewDataService* raw_fake_service = fake_service.get();
-  AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+  signin::TestAccountPreviewService* raw_fake_service = fake_service.get();
+  AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
       profile(),
       base::BindLambdaForTesting(
           [&](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
@@ -3311,10 +3311,10 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
         "0s"}});
 
   base::HistogramTester histogram_tester;
-  auto fake_service = std::make_unique<signin::TestAccountPreviewDataService>();
+  auto fake_service = std::make_unique<signin::TestAccountPreviewService>();
   fake_service->set_defer_callbacks(true);
-  signin::TestAccountPreviewDataService* raw_fake_service = fake_service.get();
-  AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+  signin::TestAccountPreviewService* raw_fake_service = fake_service.get();
+  AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
       profile(),
       base::BindLambdaForTesting([&fake_service](content::BrowserContext*)
                                      -> std::unique_ptr<KeyedService> {
@@ -3353,7 +3353,7 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
 
   // Even if the service returns data later, the bubble was already shown
   // without preview data.
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3});
   raw_fake_service->TriggerCallback(pref);
@@ -3367,10 +3367,10 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
 
 TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
        InterceptBubbleWithAccountPreviewDataDelayedCallbackAfterReset) {
-  auto fake_service = std::make_unique<signin::TestAccountPreviewDataService>();
+  auto fake_service = std::make_unique<signin::TestAccountPreviewService>();
   fake_service->set_defer_callbacks(true);
-  signin::TestAccountPreviewDataService* raw_fake_service = fake_service.get();
-  AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+  signin::TestAccountPreviewService* raw_fake_service = fake_service.get();
+  AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
       profile(),
       base::BindLambdaForTesting(
           [&](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
@@ -3392,14 +3392,14 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
       AccountInfo::Builder(account_info_b).SetGivenName("Bob").Build();
   identity_test_env()->UpdateAccountInfoForAccount(account_info_b);
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref_a;
+  signin::AccountPreviewService::AccountPreviewPreference pref_a;
   pref_a.preferred_data_types.push_back(
       {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3});
   pref_a.other_device_info = signin::PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE};
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref_b;
+  signin::AccountPreviewService::AccountPreviewPreference pref_b;
   pref_b.preferred_data_types.push_back(
       {syncer::PASSWORDS, signin::SyncDataQuartile::kAboveQ3});
   pref_b.other_device_info = signin::PreferredDeviceInfo{
@@ -3462,10 +3462,10 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
       switches::kEnableAccountPreviewPreferredAccount);
 
   base::HistogramTester histogram_tester;
-  auto fake_service = std::make_unique<signin::TestAccountPreviewDataService>();
+  auto fake_service = std::make_unique<signin::TestAccountPreviewService>();
   fake_service->set_defer_callbacks(true);
-  signin::TestAccountPreviewDataService* raw_fake_service = fake_service.get();
-  AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+  signin::TestAccountPreviewService* raw_fake_service = fake_service.get();
+  AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
       profile(),
       base::BindLambdaForTesting([&fake_service](content::BrowserContext*)
                                      -> std::unique_ptr<KeyedService> {
@@ -3516,10 +3516,10 @@ TEST_P(DiceWebSigninInterceptorTestWithAccountPreview,
       switches::kEnableAccountPreviewPreferredAccountIntercept);
 
   base::HistogramTester histogram_tester;
-  auto fake_service = std::make_unique<signin::TestAccountPreviewDataService>();
+  auto fake_service = std::make_unique<signin::TestAccountPreviewService>();
   fake_service->set_defer_callbacks(true);
-  signin::TestAccountPreviewDataService* raw_fake_service = fake_service.get();
-  AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+  signin::TestAccountPreviewService* raw_fake_service = fake_service.get();
+  AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
       profile(),
       base::BindLambdaForTesting([&fake_service](content::BrowserContext*)
                                      -> std::unique_ptr<KeyedService> {

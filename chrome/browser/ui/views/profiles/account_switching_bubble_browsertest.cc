@@ -24,7 +24,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/account_switching_manager.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
 #include "chrome/browser/signin/account_switching_metrics.h"
@@ -48,9 +48,9 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -101,9 +101,9 @@ constexpr char kTargetEmail[] = "target@gmail.com";
 constexpr char16_t kTargetEmail16[] = u"target@gmail.com";
 constexpr char kThirdEmail[] = "third@gmail.com";
 
-std::unique_ptr<KeyedService> CreateTestAccountPreviewDataService(
+std::unique_ptr<KeyedService> CreateTestAccountPreviewService(
     content::BrowserContext*) {
-  return std::make_unique<signin::TestAccountPreviewDataService>();
+  return std::make_unique<signin::TestAccountPreviewService>();
 }
 
 class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
@@ -118,8 +118,8 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
   void OnWillCreateBrowserContextServices(
       content::BrowserContext* context) override {
     SigninBrowserTestBase::OnWillCreateBrowserContextServices(context);
-    AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating(&CreateTestAccountPreviewDataService));
+    AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating(&CreateTestAccountPreviewService));
   }
 
   void SetUpEligibleAccounts() {
@@ -149,18 +149,18 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
         .SetChromeLastSigninTime(primary_account_.GetGaiaId(),
                                  past_grace_period);
 
-    signin::AccountPreviewDataService::AccountPreviewPreference pref;
+    signin::AccountPreviewService::AccountPreviewPreference pref;
     pref.gaia_id = target_account_.GetGaiaId();
     pref.preferred_data_types.push_back(
         {syncer::PASSWORDS, signin::SyncDataQuartile::kAboveQ3});
     pref.other_device_info.form_factor =
         sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
-    GetTestAccountPreviewDataService()->SetPreferredAccountForSwitching(pref);
+    GetTestAccountPreviewService()->SetPreferredAccountForSwitching(pref);
 
     signin::AccountPreviewData target_preview;
     target_preview.counts[syncer::PASSWORDS] = 36;
     target_preview.counts[syncer::BOOKMARKS] = 1234;
-    GetTestAccountPreviewDataService()->SetPreviewDataForAccount(
+    GetTestAccountPreviewService()->SetPreviewDataForAccount(
         target_account_.GetGaiaId(), target_preview);
 
     AvatarToolbarButtonTestAccessor avatar_accessor(browser());
@@ -201,9 +201,9 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
     }
   }
 
-  signin::TestAccountPreviewDataService* GetTestAccountPreviewDataService() {
-    return static_cast<signin::TestAccountPreviewDataService*>(
-        AccountPreviewDataServiceFactory::GetForProfile(GetProfile()));
+  signin::TestAccountPreviewService* GetTestAccountPreviewService() {
+    return static_cast<signin::TestAccountPreviewService*>(
+        AccountPreviewServiceFactory::GetForProfile(GetProfile()));
   }
 
   signin::AccountSwitchingManager* GetAccountSwitchingManager() {

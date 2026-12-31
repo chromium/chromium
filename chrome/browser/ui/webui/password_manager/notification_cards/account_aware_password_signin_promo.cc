@@ -12,7 +12,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/signin/account_preview_utils.h"
@@ -23,7 +23,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_list_utils.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -79,11 +79,11 @@ bool AccountAwarePasswordSigninPromo::ShouldShowCard(
       SyncServiceFactory::IsSyncAllowed(profile_)
           ? SyncServiceFactory::GetForProfile(profile_)
           : nullptr;
-  signin::AccountPreviewDataService* account_preview_data_service =
-      AccountPreviewDataServiceFactory::GetForProfile(profile_);
+  signin::AccountPreviewService* account_preview_service =
+      AccountPreviewServiceFactory::GetForProfile(profile_);
 
   if (!pref_service || !identity_manager || !sync_service ||
-      !account_preview_data_service ||
+      !account_preview_service ||
       sync_service->HasDisableReason(
           syncer::SyncService::DISABLE_REASON_ENTERPRISE_POLICY) ||
       syncer::SyncPrefs(pref_service).IsLocalSyncEnabled() ||
@@ -107,9 +107,9 @@ bool AccountAwarePasswordSigninPromo::ShouldShowCard(
     return false;
   }
 
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
       preferred_account =
-          account_preview_data_service->GetPreferredAccountForSignin();
+          account_preview_service->GetPreferredAccountForSignin();
   if (!preferred_account.has_value() ||
       preferred_account->gaia_id != account_info.GetGaiaId()) {
     return false;
@@ -124,10 +124,9 @@ bool AccountAwarePasswordSigninPromo::ShouldShowCard(
 }
 
 std::u16string AccountAwarePasswordSigninPromo::GetTitle() const {
-  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
-      preferred_account =
-          AccountPreviewDataServiceFactory::GetForProfile(profile_)
-              ->GetPreferredAccountForSignin();
+  std::optional<signin::AccountPreviewService::AccountPreviewPreference>
+      preferred_account = AccountPreviewServiceFactory::GetForProfile(profile_)
+                              ->GetPreferredAccountForSignin();
   CHECK(preferred_account.has_value());
   return signin::GetAccountPreviewPasswordManagerPromoTitle(*preferred_account);
 }
@@ -153,6 +152,6 @@ std::string AccountAwarePasswordSigninPromo::GetActionButtonAvatarUrl() const {
 AccountInfo AccountAwarePasswordSigninPromo::GetAccountForPromo() const {
   return signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile_),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
 }

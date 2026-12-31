@@ -686,7 +686,7 @@ TEST_P(BatchUploadServiceWithAvatarPromoEntryPointTest,
 
   // Simulate the promo being shown twice.
   signin::AvatarButtonPromoManager avatar_promo_manager(
-      &identity_manager(), /*account_preview_data_service=*/nullptr, &service,
+      &identity_manager(), /*account_preview_service=*/nullptr, &service,
       &pref_service());
   const int avatar_promo_shown_count = 2;
   for (int i = 0; i < avatar_promo_shown_count; ++i) {

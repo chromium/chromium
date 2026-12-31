@@ -50,7 +50,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/chrome_device_id_helper.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
@@ -101,7 +101,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -2228,7 +2228,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserSiginInInterceptionInteractiveTest,
 }
 
 // Enables the account preview for the Chrome Signin (UNO) bubble, with a fake
-// `AccountPreviewDataService` that holds the preview callback until the test
+// `AccountPreviewService` that holds the preview callback until the test
 // releases it. This allows controlling the window between the interceptor
 // deciding to show the UNO bubble and the bubble actually being shown.
 class DiceBrowserSigninInterceptionWithAccountPreviewTest
@@ -2253,24 +2253,23 @@ class DiceBrowserSigninInterceptionWithAccountPreviewTest
         BrowserContextDependencyManager::GetInstance()
             ->RegisterCreateServicesCallbackForTesting(
                 base::BindRepeating([](content::BrowserContext* context) {
-                  AccountPreviewDataServiceFactory::GetInstance()
+                  AccountPreviewServiceFactory::GetInstance()
                       ->SetTestingFactory(
                           context,
                           base::BindRepeating(
                               [](content::BrowserContext*)
                                   -> std::unique_ptr<KeyedService> {
                                 auto service = std::make_unique<
-                                    signin::TestAccountPreviewDataService>();
+                                    signin::TestAccountPreviewService>();
                                 service->set_defer_callbacks(true);
                                 return service;
                               }));
                 }));
   }
 
-  signin::TestAccountPreviewDataService* account_preview_service() {
-    return static_cast<signin::TestAccountPreviewDataService*>(
-        AccountPreviewDataServiceFactory::GetForProfile(
-            browser()->GetProfile()));
+  signin::TestAccountPreviewService* account_preview_service() {
+    return static_cast<signin::TestAccountPreviewService*>(
+        AccountPreviewServiceFactory::GetForProfile(browser()->GetProfile()));
   }
 
   DiceWebSigninInterceptor* interceptor() {
@@ -2325,7 +2324,7 @@ class DiceBrowserSigninInterceptionWithAccountPreviewTest
       const base::HistogramTester& histogram_tester) {
     ASSERT_TRUE(account_preview_service()->has_pending_callback());
     account_preview_service()->TriggerCallback(
-        signin::AccountPreviewDataService::AccountPreviewPreference());
+        signin::AccountPreviewService::AccountPreviewPreference());
 
     EXPECT_FALSE(interceptor()->has_interception_bubble_handle_for_testing())
         << "The UNO bubble is shown although the user is signed in.";

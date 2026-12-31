@@ -28,7 +28,7 @@ class TabStatsTracker;
 }  // namespace metrics
 
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 class IdentityManager;
 }  // namespace signin
 
@@ -39,13 +39,13 @@ class IdentityManager;
 class GoogleWebAccountAlignmentService : public KeyedService,
                                          public metrics::TabStatsObserver {
  public:
-  // `account_preview_data_service`, `tab_stats_tracker`, and
+  // `account_preview_service`, `tab_stats_tracker`, and
   // `browser_collection` may be null.
   GoogleWebAccountAlignmentService(
       Profile& profile,
       PrefService& pref_service,
       signin::IdentityManager& identity_manager,
-      signin::AccountPreviewDataService* account_preview_data_service,
+      signin::AccountPreviewService* account_preview_service,
       const metrics::ProfileMetricsService& profile_metrics_service,
       metrics::TabStatsTracker* tab_stats_tracker,
       ProfileBrowserCollection* browser_collection);

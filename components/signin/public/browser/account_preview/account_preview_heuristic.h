@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_HEURISTIC_H_
-#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_HEURISTIC_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_HEURISTIC_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_HEURISTIC_H_
 
 #include <optional>
 
@@ -12,8 +12,8 @@
 #include "base/dcheck_is_on.h"
 #include "base/memory/raw_ptr.h"
 #include "components/signin/public/base/signin_buildflags.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/sync/base/data_type.h"
 #include "google_apis/gaia/gaia_id.h"
 
@@ -30,7 +30,7 @@ base::span<const syncer::DataType> GetPreferredDataTypePriorityOrder();
 
 // Computes the preview preference (preferred data types and device form factor)
 // for a single account preview data.
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
+std::optional<AccountPreviewService::AccountPreviewPreference>
 ComputeAccountPreviewPreference(const GaiaId& gaia_id,
                                 const AccountPreviewData& data);
 
@@ -87,7 +87,7 @@ enum class AccountPreviewSelectionReason {
 struct AccountPreviewSelectionResult {
   // The computed preference for the selected account, or std::nullopt if no
   // account was selected.
-  std::optional<AccountPreviewDataService::AccountPreviewPreference> preference;
+  std::optional<AccountPreviewService::AccountPreviewPreference> preference;
 
   // The GaiaId of the selected account, or std::nullopt if none.
   std::optional<GaiaId> selected_account;
@@ -182,7 +182,7 @@ enum class AccountSwitchingSelectionOutcome {
 struct AccountSwitchingSelectionResult {
   // The computed preference for the selected switching account (if an account
   // was selected).
-  std::optional<AccountPreviewDataService::AccountPreviewPreference> preference;
+  std::optional<AccountPreviewService::AccountPreviewPreference> preference;
 
   // The GaiaId of the selected switching account, or std::nullopt if none.
   std::optional<GaiaId> selected_account;
@@ -253,4 +253,4 @@ std::optional<GaiaId> ComputeBestCrossDeviceAccount(
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_HEURISTIC_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_HEURISTIC_H_

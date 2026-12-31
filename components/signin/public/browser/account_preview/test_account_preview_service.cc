@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 
 #include <algorithm>
 #include <memory>
@@ -18,7 +18,7 @@
 
 namespace signin {
 
-struct TestAccountPreviewDataService::PendingSwitchingAccountRequest {
+struct TestAccountPreviewService::PendingSwitchingAccountRequest {
   explicit PendingSwitchingAccountRequest(
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
           callback)
@@ -34,7 +34,7 @@ struct TestAccountPreviewDataService::PendingSwitchingAccountRequest {
 };
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-struct TestAccountPreviewDataService::PendingBestCrossDeviceAccountRequest {
+struct TestAccountPreviewService::PendingBestCrossDeviceAccountRequest {
   explicit PendingBestCrossDeviceAccountRequest(
       base::OnceCallback<void(std::optional<GaiaId>)> callback)
       : callback(std::move(callback)) {}
@@ -49,21 +49,21 @@ struct TestAccountPreviewDataService::PendingBestCrossDeviceAccountRequest {
 };
 #endif
 
-TestAccountPreviewDataService::TestAccountPreviewDataService() = default;
+TestAccountPreviewService::TestAccountPreviewService() = default;
 
-TestAccountPreviewDataService::~TestAccountPreviewDataService() = default;
+TestAccountPreviewService::~TestAccountPreviewService() = default;
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-TestAccountPreviewDataService::GetPreferredAccountForSignin() const {
+std::optional<AccountPreviewService::AccountPreviewPreference>
+TestAccountPreviewService::GetPreferredAccountForSignin() const {
   return preferred_account_for_signin_;
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-TestAccountPreviewDataService::GetPreferredAccountForSwitching() const {
+std::optional<AccountPreviewService::AccountPreviewPreference>
+TestAccountPreviewService::GetPreferredAccountForSwitching() const {
   return preferred_account_for_switching_;
 }
 
-void TestAccountPreviewDataService::GetPreferredAccountForSwitchingWhenReady(
+void TestAccountPreviewService::GetPreferredAccountForSwitchingWhenReady(
     base::OnceCallback<void(std::optional<AccountPreviewPreference>)> callback,
     base::TimeDelta timeout) {
   last_switching_account_request_timeout_ = timeout;
@@ -82,14 +82,14 @@ void TestAccountPreviewDataService::GetPreferredAccountForSwitchingWhenReady(
       std::make_unique<PendingSwitchingAccountRequest>(std::move(callback));
   request->timeout_timer.Start(
       FROM_HERE, timeout,
-      base::BindOnce(&TestAccountPreviewDataService::
-                         OnPendingSwitchingAccountRequestTimedOut,
-                     base::Unretained(this), request.get()));
+      base::BindOnce(
+          &TestAccountPreviewService::OnPendingSwitchingAccountRequestTimedOut,
+          base::Unretained(this), request.get()));
   pending_switching_account_requests_.push_back(std::move(request));
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-void TestAccountPreviewDataService::GetBestCrossDeviceAccountWhenReady(
+void TestAccountPreviewService::GetBestCrossDeviceAccountWhenReady(
     base::OnceCallback<void(std::optional<GaiaId>)> callback,
     base::TimeDelta timeout) {
   last_best_cross_device_account_request_timeout_ = timeout;
@@ -108,14 +108,14 @@ void TestAccountPreviewDataService::GetBestCrossDeviceAccountWhenReady(
       std::move(callback));
   request->timeout_timer.Start(
       FROM_HERE, timeout,
-      base::BindOnce(&TestAccountPreviewDataService::
+      base::BindOnce(&TestAccountPreviewService::
                          OnPendingBestCrossDeviceAccountRequestTimedOut,
                      base::Unretained(this), request.get()));
   pending_best_cross_device_account_requests_.push_back(std::move(request));
 }
 #endif
 
-void TestAccountPreviewDataService::GetPreviewPreferenceForAccount(
+void TestAccountPreviewService::GetPreviewPreferenceForAccount(
     const GaiaId& gaia_id,
     base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
         callback) {
@@ -126,7 +126,7 @@ void TestAccountPreviewDataService::GetPreviewPreferenceForAccount(
   std::move(callback).Run(preference_);
 }
 
-void TestAccountPreviewDataService::GetPreviewDataForAccount(
+void TestAccountPreviewService::GetPreviewDataForAccount(
     const GaiaId& gaia_id,
     base::OnceCallback<void(std::optional<AccountPreviewData>)> callback) {
   if (defer_preview_data_callbacks_) {
@@ -142,7 +142,7 @@ void TestAccountPreviewDataService::GetPreviewDataForAccount(
 }
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-void TestAccountPreviewDataService::GetPreferredAccountForSigninAsync(
+void TestAccountPreviewService::GetPreferredAccountForSigninAsync(
     base::OnceCallback<void(std::optional<AccountPreviewPreference>)> callback,
     base::TimeDelta timeout) {
   last_preferred_account_request_timeout_ = timeout;
@@ -157,18 +157,18 @@ void TestAccountPreviewDataService::GetPreferredAccountForSigninAsync(
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-void TestAccountPreviewDataService::UpdateExternalAppAccount(
+void TestAccountPreviewService::UpdateExternalAppAccount(
     const std::optional<std::string>& email) {}
 #endif
 
-void TestAccountPreviewDataService::TriggerCallback(
+void TestAccountPreviewService::TriggerCallback(
     std::optional<AccountPreviewPreference> pref) {
   if (pending_callback_) {
     std::move(pending_callback_).Run(std::move(pref));
   }
 }
 
-void TestAccountPreviewDataService::SetPreviewDataForAccount(
+void TestAccountPreviewService::SetPreviewDataForAccount(
     const GaiaId& gaia_id,
     std::optional<AccountPreviewData> data) {
   if (data.has_value()) {
@@ -178,7 +178,7 @@ void TestAccountPreviewDataService::SetPreviewDataForAccount(
   }
 }
 
-void TestAccountPreviewDataService::TriggerPreviewDataCallbacks(
+void TestAccountPreviewService::TriggerPreviewDataCallbacks(
     const GaiaId& gaia_id,
     std::optional<AccountPreviewData> data) {
   auto it = pending_preview_data_callbacks_.find(gaia_id);
@@ -192,13 +192,13 @@ void TestAccountPreviewDataService::TriggerPreviewDataCallbacks(
   }
 }
 
-bool TestAccountPreviewDataService::HasPendingPreviewDataCallbacks(
+bool TestAccountPreviewService::HasPendingPreviewDataCallbacks(
     const GaiaId& gaia_id) const {
   auto it = pending_preview_data_callbacks_.find(gaia_id);
   return it != pending_preview_data_callbacks_.end() && !it->second.empty();
 }
 
-void TestAccountPreviewDataService::RunPendingSwitchingAccountRequests(
+void TestAccountPreviewService::RunPendingSwitchingAccountRequests(
     std::optional<AccountPreviewPreference> preference) {
   preferred_account_for_switching_ = std::move(preference);
   auto requests = std::exchange(pending_switching_account_requests_, {});
@@ -208,11 +208,11 @@ void TestAccountPreviewDataService::RunPendingSwitchingAccountRequests(
   }
 }
 
-bool TestAccountPreviewDataService::HasPendingSwitchingAccountRequests() const {
+bool TestAccountPreviewService::HasPendingSwitchingAccountRequests() const {
   return !pending_switching_account_requests_.empty();
 }
 
-void TestAccountPreviewDataService::OnPendingSwitchingAccountRequestTimedOut(
+void TestAccountPreviewService::OnPendingSwitchingAccountRequestTimedOut(
     PendingSwitchingAccountRequest* request) {
   auto it = std::ranges::find_if(pending_switching_account_requests_,
                                  base::MatchesUniquePtr(request));
@@ -223,7 +223,7 @@ void TestAccountPreviewDataService::OnPendingSwitchingAccountRequestTimedOut(
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-void TestAccountPreviewDataService::RunPendingBestCrossDeviceAccountRequests(
+void TestAccountPreviewService::RunPendingBestCrossDeviceAccountRequests(
     std::optional<GaiaId> gaia_id) {
   best_cross_device_account_ = std::move(gaia_id);
   const std::optional<GaiaId> result = best_cross_device_account_;
@@ -237,14 +237,13 @@ void TestAccountPreviewDataService::RunPendingBestCrossDeviceAccountRequests(
   }
 }
 
-bool TestAccountPreviewDataService::HasPendingBestCrossDeviceAccountRequests()
+bool TestAccountPreviewService::HasPendingBestCrossDeviceAccountRequests()
     const {
   return !pending_best_cross_device_account_requests_.empty();
 }
 
-void TestAccountPreviewDataService::
-    OnPendingBestCrossDeviceAccountRequestTimedOut(
-        PendingBestCrossDeviceAccountRequest* request) {
+void TestAccountPreviewService::OnPendingBestCrossDeviceAccountRequestTimedOut(
+    PendingBestCrossDeviceAccountRequest* request) {
   auto it = std::ranges::find_if(pending_best_cross_device_account_requests_,
                                  base::MatchesUniquePtr(request));
   CHECK(it != pending_best_cross_device_account_requests_.end());
@@ -255,7 +254,7 @@ void TestAccountPreviewDataService::
 #endif
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-void TestAccountPreviewDataService::RunPendingPreferredAccountRequests(
+void TestAccountPreviewService::RunPendingPreferredAccountRequests(
     std::optional<AccountPreviewPreference> preference) {
   preferred_account_for_signin_ = std::move(preference);
   std::vector<base::OnceCallback<void(std::optional<AccountPreviewPreference>)>>

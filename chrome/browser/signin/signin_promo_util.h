@@ -38,7 +38,7 @@ class PrefService;
 
 namespace signin {
 
-class AccountPreviewDataService;
+class AccountPreviewService;
 
 enum class SignInPromoType;
 
@@ -151,13 +151,13 @@ class AvatarButtonPromoManager : public signin::IdentityManager::Observer {
 
   AvatarButtonPromoManager(
       signin::IdentityManager* identity_manager,
-      signin::AccountPreviewDataService* account_preview_data_service,
+      signin::AccountPreviewService* account_preview_service,
       BatchUploadService* batch_upload_service,
       PrefService* pref_service);
   // Used only for testing.
   AvatarButtonPromoManager(
       signin::IdentityManager* identity_manager,
-      signin::AccountPreviewDataService* account_preview_data_service,
+      signin::AccountPreviewService* account_preview_service,
       BatchUploadService* batch_upload_service,
       PrefService* pref_service,
       int max_shown_count,
@@ -191,8 +191,7 @@ class AvatarButtonPromoManager : public signin::IdentityManager::Observer {
   // Only nullptr after the `identity_manager_` starts shutting down.
   std::unique_ptr<SigninPrefs> signin_prefs_;
   raw_ptr<PrefService> pref_service_;
-  raw_ptr<signin::AccountPreviewDataService> account_preview_data_service_ =
-      nullptr;
+  raw_ptr<signin::AccountPreviewService> account_preview_service_ = nullptr;
   raw_ptr<BatchUploadService> batch_upload_service_ = nullptr;
 
   const int max_shown_count_ = 0;

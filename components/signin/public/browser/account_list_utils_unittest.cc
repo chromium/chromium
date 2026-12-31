@@ -17,8 +17,8 @@
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
@@ -103,7 +103,7 @@ class AccountPreviewOrderedAccountsTest : public Test {
   base::test::TaskEnvironment task_environment_;
   TestingPrefServiceSimple local_state_;
   IdentityTestEnvironment identity_test_env_;
-  TestAccountPreviewDataService preview_service_;
+  TestAccountPreviewService preview_service_;
 };
 
 // Verifies that an empty identity state returns an empty account list.
@@ -113,7 +113,7 @@ TEST_F(AccountPreviewOrderedAccountsTest, EmptyAccounts) {
               IsEmpty());
 }
 
-// Verifies that a null `AccountPreviewDataService` preserves the default
+// Verifies that a null `AccountPreviewService` preserves the default
 // display order.
 TEST_F(AccountPreviewOrderedAccountsTest,
        NullPreviewServicePreservesDefaultOrder) {
@@ -121,9 +121,9 @@ TEST_F(AccountPreviewOrderedAccountsTest,
       MakeAccountsAvailableInOrder({kEmail1, kEmail2});
   ASSERT_EQ(seeded.size(), 2u);
 
-  EXPECT_THAT(GetOrderedAccountsForDisplay(
-                  *identity_manager(), /*account_preview_data_service=*/nullptr,
-                  &local_state_),
+  EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
+                                           /*account_preview_service=*/nullptr,
+                                           &local_state_),
               ElementsAre(HasGaiaId(seeded[0].GetGaiaId()),
                           HasGaiaId(seeded[1].GetGaiaId())));
 }
@@ -151,7 +151,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   ASSERT_EQ(seeded.size(), 3u);
 
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[2].GetGaiaId()});
 
   EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
@@ -170,7 +170,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   ASSERT_EQ(seeded.size(), 3u);
 
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[0].GetGaiaId()});
 
   EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
@@ -188,7 +188,7 @@ TEST_F(AccountPreviewOrderedAccountsTest, IgnoresUnknownPreferredAccount) {
   ASSERT_EQ(seeded.size(), 2u);
 
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = GaiaId("unknown_gaia_id")});
 
   EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
@@ -208,7 +208,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[1].GetGaiaId()});
 
   EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
@@ -244,7 +244,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[1].GetGaiaId()});
 
   EXPECT_THAT(
@@ -264,7 +264,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 
   identity_test_env_.SetPrimaryAccount(kEmail3, ConsentLevel::kSignin);
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[3].GetGaiaId()});
 
   EXPECT_THAT(GetOrderedAccountsForDisplay(*identity_manager(),
@@ -313,7 +313,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
       {{std::string(account4.GetEmail()), account4.GetGaiaId()},
        {std::string(account2.GetEmail()), account2.GetGaiaId()}});
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = account3.GetGaiaId()});
 
   EXPECT_THAT(
@@ -469,13 +469,13 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
                                         &local_state_),
               HasGaiaId(seeded[0].GetGaiaId()));
-  EXPECT_THAT(GetSingleAccountForPromos(
-                  identity_manager(),
-                  /*account_preview_data_service=*/nullptr, &local_state_),
+  EXPECT_THAT(GetSingleAccountForPromos(identity_manager(),
+                                        /*account_preview_service=*/nullptr,
+                                        &local_state_),
               HasGaiaId(seeded[0].GetGaiaId()));
 }
 
-// Verifies that when `AccountPreviewDataService` has a preferred account while
+// Verifies that when `AccountPreviewService` has a preferred account while
 // signed out, `GetSingleAccountForPromos()` returns it.
 TEST_F(AccountPreviewOrderedAccountsTest,
        GetSingleAccountForPromosPreferredAccountUsedWhenAvailable) {
@@ -484,15 +484,15 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   ASSERT_EQ(seeded.size(), 2u);
 
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[1].GetGaiaId()});
 
   EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
                                         &local_state_),
               HasGaiaId(seeded[1].GetGaiaId()));
-  EXPECT_THAT(GetSingleAccountForPromos(
-                  identity_manager(),
-                  /*account_preview_data_service=*/nullptr, &local_state_),
+  EXPECT_THAT(GetSingleAccountForPromos(identity_manager(),
+                                        /*account_preview_service=*/nullptr,
+                                        &local_state_),
               HasGaiaId(seeded[0].GetGaiaId()));
 }
 
@@ -504,7 +504,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   ASSERT_EQ(seeded.size(), 1u);
 
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = GaiaId("unknown_gaia_id")});
 
   EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
@@ -522,7 +522,7 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[1].GetGaiaId()});
 
   EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
@@ -549,7 +549,7 @@ TEST_F(AccountPreviewOrderedAccountsRestrictSigninToPatternDisabledTest,
 
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
   preview_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = seeded[1].GetGaiaId()});
 
   EXPECT_THAT(GetAccountsInDefaultOrder(identity_manager(), &local_state_),

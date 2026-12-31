@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/account_preview_metrics_recorder.h"
+#include "components/signin/public/browser/account_preview/account_preview_metrics_recorder.h"
 
 #include <optional>
 #include <string>
@@ -23,9 +23,9 @@
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_metrics_id_allocator.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
 #include "components/sync/base/data_type.h"
@@ -40,7 +40,7 @@ class AccountPreviewMetricsRecorderTest : public testing::Test {
     scoped_feature_list_.InitAndEnableFeature(
         switches::kEnableAccountPreviewPreferredAccount);
     SigninPrefs::RegisterProfilePrefs(pref_service_.registry());
-    AccountPreviewDataService::RegisterProfilePrefs(pref_service_.registry());
+    AccountPreviewService::RegisterProfilePrefs(pref_service_.registry());
   }
 
   PrefService* pref_service() { return &pref_service_; }

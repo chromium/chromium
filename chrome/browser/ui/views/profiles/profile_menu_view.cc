@@ -38,7 +38,7 @@
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_hats_util.h"
@@ -82,7 +82,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_list_utils.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
@@ -776,10 +776,10 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
                  signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo);
         access_point = signin_metrics::AccessPoint::kAvatarPillExpandPromo;
       }
-      signin::AccountPreviewDataService* account_preview_data_service =
-          AccountPreviewDataServiceFactory::GetForProfile(&profile());
+      signin::AccountPreviewService* account_preview_service =
+          AccountPreviewServiceFactory::GetForProfile(&profile());
       AccountInfo account_info_for_promos = signin::GetSingleAccountForPromos(
-          identity_manager, account_preview_data_service,
+          identity_manager, account_preview_service,
           g_browser_process->local_state());
       signin_metrics::LogSignInOffered(
           access_point,
@@ -800,10 +800,11 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
       // "Continue as" signin button.
       account_info_for_signin_action =
           account_info_for_promos.GetCoreAccountInfo();
-      if (account_preview_data_service) {
-        if (std::optional<signin::AccountPreviewDataService::
-                              AccountPreviewPreference> preferred_account =
-                account_preview_data_service->GetPreferredAccountForSignin();
+      if (account_preview_service) {
+        if (std::optional<
+                signin::AccountPreviewService::AccountPreviewPreference>
+                preferred_account =
+                    account_preview_service->GetPreferredAccountForSignin();
             preferred_account.has_value() &&
             preferred_account->gaia_id == account_info_for_promos.GetGaiaId()) {
           if (std::optional<std::string> custom_subtitle =

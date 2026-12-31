@@ -23,7 +23,7 @@
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/batch_upload/batch_upload_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/signin/signin_promo_util.h"
@@ -655,7 +655,7 @@ IN_PROC_BROWSER_TEST_F(HistorySyncOptinHelperBrowserTest,
   // Simulate the promo being shown twice.
   signin::AvatarButtonPromoManager avatar_promo_manager(
       identity_manager(),
-      AccountPreviewDataServiceFactory::GetForProfile(browser()->GetProfile()),
+      AccountPreviewServiceFactory::GetForProfile(browser()->GetProfile()),
       BatchUploadServiceFactory::GetForProfile(browser()->GetProfile()),
       browser()->GetProfile()->GetPrefs());
   avatar_promo_manager.RecordPromoShown(

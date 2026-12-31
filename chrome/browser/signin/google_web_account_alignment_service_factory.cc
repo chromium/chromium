@@ -13,7 +13,7 @@
 #include "chrome/browser/metrics/tab_stats/tab_stats_tracker.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/google_web_account_alignment_service.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_manager_service_factory.h"
@@ -35,7 +35,7 @@ std::unique_ptr<KeyedService> BuildGoogleWebAccountAlignmentService(
   return std::make_unique<GoogleWebAccountAlignmentService>(
       CHECK_DEREF(profile), CHECK_DEREF(profile->GetPrefs()),
       CHECK_DEREF(IdentityManagerFactory::GetForProfile(profile)),
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      AccountPreviewServiceFactory::GetForProfile(profile),
       CHECK_DEREF(ProfileMetricsServiceFactory::GetForProfile(profile)),
       metrics::TabStatsTracker::HasInstance()
           ? metrics::TabStatsTracker::GetInstance()
@@ -73,7 +73,7 @@ GoogleWebAccountAlignmentServiceFactory::
     : ProfileKeyedServiceFactory("GoogleWebAccountAlignmentService",
                                  ProfileSelections::BuildForRegularProfile()) {
   DependsOn(IdentityManagerFactory::GetInstance());
-  DependsOn(AccountPreviewDataServiceFactory::GetInstance());
+  DependsOn(AccountPreviewServiceFactory::GetInstance());
   DependsOn(ProfileMetricsServiceFactory::GetInstance());
   DependsOn(BrowserManagerServiceFactory::GetInstance());
 }

@@ -108,15 +108,15 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/web_signin_interceptor.h"
 #include "chrome/browser/ui/signin/account_preview_utils.h"
 #include "chrome/browser/ui/webui/signin/cross_device_signin_qr_bubble_ui.h"
 #include "chrome/browser/ui/webui/signin/profile_customization_handler.h"
 #include "chrome/browser/ui/webui/signin/profile_customization_ui.h"
 #include "chrome/browser/ui/webui/signin/signin_url_utils.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -168,9 +168,9 @@ std::unique_ptr<KeyedService> CreateTestSyncService(content::BrowserContext*) {
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-std::unique_ptr<KeyedService> CreateTestAccountPreviewDataService(
+std::unique_ptr<KeyedService> CreateTestAccountPreviewService(
     content::BrowserContext*) {
-  return std::make_unique<signin::TestAccountPreviewDataService>();
+  return std::make_unique<signin::TestAccountPreviewService>();
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -326,9 +326,9 @@ class SigninViewControllerBrowserTestBase : public SigninBrowserTestBase {
   }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  signin::TestAccountPreviewDataService* GetTestAccountPreviewDataService() {
-    return static_cast<signin::TestAccountPreviewDataService*>(
-        AccountPreviewDataServiceFactory::GetForProfile(GetProfile()));
+  signin::TestAccountPreviewService* GetTestAccountPreviewService() {
+    return static_cast<signin::TestAccountPreviewService*>(
+        AccountPreviewServiceFactory::GetForProfile(GetProfile()));
   }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -339,8 +339,8 @@ class SigninViewControllerBrowserTestBase : public SigninBrowserTestBase {
     SyncServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating(&CreateTestSyncService));
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-    AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating(&CreateTestAccountPreviewDataService));
+    AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating(&CreateTestAccountPreviewService));
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   }
 };
@@ -2580,7 +2580,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
                        ShowChromeSigninBubble_WithAccountPreviewPreference) {
   AccountInfo account = identity_test_env()->MakeAccountAvailable(kTestEmail);
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
+  signin::AccountPreviewService::AccountPreviewPreference pref{
       .gaia_id = account.GetGaiaId(),
       .preferred_data_types =
           {
@@ -2593,7 +2593,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
               .enabled_data_types = {syncer::PASSWORDS},
           },
   };
-  GetTestAccountPreviewDataService()->SetPreferredAccountForSignin(pref);
+  GetTestAccountPreviewService()->SetPreferredAccountForSignin(pref);
 
   views::NamedWidgetShownWaiter widget_waiter1(
       views::test::AnyWidgetTestPasskey{},
@@ -2620,7 +2620,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
   // If the preferred account does not match `account`, the default subtitle is
   // used.
   pref.gaia_id = GaiaId("other_gaia_id");
-  GetTestAccountPreviewDataService()->SetPreferredAccountForSignin(pref);
+  GetTestAccountPreviewService()->SetPreferredAccountForSignin(pref);
 
   views::test::WidgetDestroyedWaiter destroyed_waiter1(widget1);
   views::NamedWidgetShownWaiter widget_waiter2(

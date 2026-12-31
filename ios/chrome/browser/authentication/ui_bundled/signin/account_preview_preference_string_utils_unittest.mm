@@ -8,7 +8,7 @@
 
 #import <optional>
 
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
 #import "components/sync/base/data_type.h"
 #import "components/sync/protocol/sync_enums.pb.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -31,10 +31,10 @@ struct DataTypeTestCase {
 
 // Creates an `AccountPreviewPreference` with a single `data_type` and
 // `form_factor`.
-AccountPreviewDataService::AccountPreviewPreference CreatePreference(
+AccountPreviewService::AccountPreviewPreference CreatePreference(
     syncer::DataType data_type,
     sync_pb::SyncEnums_DeviceFormFactor form_factor) {
-  AccountPreviewDataService::AccountPreviewPreference preference;
+  AccountPreviewService::AccountPreviewPreference preference;
   preference.preferred_data_types.push_back({.data_type = data_type});
   preference.other_device_info.form_factor = form_factor;
   preference.other_device_info.enabled_data_types = {data_type};
@@ -90,7 +90,7 @@ TEST_F(AccountPreviewPreferenceStringUtilsTest,
 
   for (const DataTypeTestCase& data_case : kDataTypeCases) {
     for (const DeviceTypeTestCase& device_case : kDeviceTypeCases) {
-      AccountPreviewDataService::AccountPreviewPreference preference =
+      AccountPreviewService::AccountPreviewPreference preference =
           CreatePreference(data_case.data_type, device_case.form_factor);
       std::u16string device_string =
           l10n_util::GetStringUTF16(device_case.device_type_string_id);
@@ -117,7 +117,7 @@ TEST_F(AccountPreviewPreferenceStringUtilsTest, UnsupportedDataTypeReturnsNil) {
   };
 
   for (syncer::DataType data_type : kUnsupportedDataTypes) {
-    AccountPreviewDataService::AccountPreviewPreference preference =
+    AccountPreviewService::AccountPreviewPreference preference =
         CreatePreference(
             data_type,
             sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE);
@@ -157,7 +157,7 @@ TEST_F(AccountPreviewPreferenceStringUtilsTest,
   };
 
   for (const DataTypeTestCase& data_case : kDataTypeCases) {
-    AccountPreviewDataService::AccountPreviewPreference preference =
+    AccountPreviewService::AccountPreviewPreference preference =
         CreatePreference(
             data_case.data_type,
             sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED);
@@ -176,7 +176,7 @@ TEST_F(AccountPreviewPreferenceStringUtilsTest, NoPreferenceReturnsNil) {
   EXPECT_NSEQ(GetPromoLabelStringForWebSignin(std::nullopt), nil);
   EXPECT_NSEQ(GetPromoLabelStringForDefaultFlow(std::nullopt), nil);
 
-  AccountPreviewDataService::AccountPreviewPreference empty_preference;
+  AccountPreviewService::AccountPreviewPreference empty_preference;
   EXPECT_NSEQ(GetPromoLabelStringForWebSignin(empty_preference), nil);
   EXPECT_NSEQ(GetPromoLabelStringForDefaultFlow(empty_preference), nil);
 }
@@ -187,7 +187,7 @@ TEST_F(AccountPreviewPreferenceStringUtilsTest, NoPreferenceReturnsNil) {
 // type matches or falling back to the next enabled preferred data type.
 TEST_F(AccountPreviewPreferenceStringUtilsTest,
        PreferredDataTypeNotInEnabledDataTypes) {
-  AccountPreviewDataService::AccountPreviewPreference preference;
+  AccountPreviewService::AccountPreviewPreference preference;
   preference.preferred_data_types.push_back({.data_type = syncer::BOOKMARKS});
   preference.other_device_info.enabled_data_types = {syncer::PASSWORDS};
 

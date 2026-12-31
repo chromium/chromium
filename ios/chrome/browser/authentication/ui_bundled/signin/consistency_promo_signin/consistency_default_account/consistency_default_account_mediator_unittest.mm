@@ -12,8 +12,8 @@
 #import "base/test/scoped_feature_list.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
-#import "components/signin/public/browser/test_account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
+#import "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #import "components/sync/base/data_type.h"
 #import "components/sync/protocol/sync_enums.pb.h"
 #import "components/sync/test/test_sync_service.h"
@@ -67,9 +67,9 @@ namespace {
 
 // Creates an `AccountPreviewPreference` for `gaia_id` with desktop passwords
 // enabled.
-signin::AccountPreviewDataService::AccountPreviewPreference
+signin::AccountPreviewService::AccountPreviewPreference
 CreatePasswordsDesktopPreference(const GaiaId& gaia_id) {
-  signin::AccountPreviewDataService::AccountPreviewPreference preference;
+  signin::AccountPreviewService::AccountPreviewPreference preference;
   preference.gaia_id = gaia_id;
   preference.preferred_data_types.push_back({.data_type = syncer::PASSWORDS});
   preference.other_device_info.form_factor =
@@ -105,15 +105,14 @@ class ConsistencyDefaultAccountMediatorTest : public PlatformTest {
   void CreateMediator(NSString* prefilled_email) {
     consumer_ = [[FakeConsistencyDefaultAccountConsumer alloc] init];
     mediator_ = [[ConsistencyDefaultAccountMediator alloc]
-          initWithIdentityManager:IdentityManagerFactory::GetForProfile(
-                                      profile_)
-            accountManagerService:ChromeAccountManagerServiceFactory::
-                                      GetForProfile(profile_)
-        accountPreviewDataService:&account_preview_data_service_
-                      syncService:&sync_service_
-                     contextStyle:SigninContextStyle::kDefault
-                      accessPoint:signin_metrics::AccessPoint::kWebSignin
-                   prefilledEmail:prefilled_email];
+        initWithIdentityManager:IdentityManagerFactory::GetForProfile(profile_)
+          accountManagerService:ChromeAccountManagerServiceFactory::
+                                    GetForProfile(profile_)
+          accountPreviewService:&account_preview_service_
+                    syncService:&sync_service_
+                   contextStyle:SigninContextStyle::kDefault
+                    accessPoint:signin_metrics::AccessPoint::kWebSignin
+                 prefilledEmail:prefilled_email];
     mediator_.consumer = consumer_;
   }
 
@@ -125,7 +124,7 @@ class ConsistencyDefaultAccountMediatorTest : public PlatformTest {
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_;
-  signin::TestAccountPreviewDataService account_preview_data_service_;
+  signin::TestAccountPreviewService account_preview_service_;
   syncer::TestSyncService sync_service_;
   FakeConsistencyDefaultAccountConsumer* consumer_ = nil;
   ConsistencyDefaultAccountMediator* mediator_ = nil;
@@ -149,7 +148,7 @@ TEST_F(ConsistencyDefaultAccountMediatorTest,
 }
 
 // Tests that when `prefilledEmail` matches the preferred account in
-// `AccountPreviewDataService`, both that identity and its customized promo
+// `AccountPreviewService`, both that identity and its customized promo
 // label are used.
 // TODO(crbug.com/579498250): Check which string to use if an account is both
 // preferred and prefilled, and whether this is the expected behavior.
@@ -159,7 +158,7 @@ TEST_F(ConsistencyDefaultAccountMediatorTest,
   FakeSystemIdentity* identity2 = [FakeSystemIdentity fakeIdentity2];
   system_identity_manager()->AddIdentity(identity1);
   system_identity_manager()->AddIdentity(identity2);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePasswordsDesktopPreference(identity2.gaiaId));
 
   CreateMediator(identity2.userEmail);
@@ -174,7 +173,7 @@ TEST_F(ConsistencyDefaultAccountMediatorTest,
 }
 
 // Tests that when `prefilledEmail` selects a different identity than the
-// preferred account in `AccountPreviewDataService`, `prefilledEmail` takes
+// preferred account in `AccountPreviewService`, `prefilledEmail` takes
 // precedence and the preferred account's promo label is not shown.
 TEST_F(ConsistencyDefaultAccountMediatorTest,
        PrefilledIdentityDifferentFromPreferredAccountUsesDefaultLabel) {
@@ -182,7 +181,7 @@ TEST_F(ConsistencyDefaultAccountMediatorTest,
   FakeSystemIdentity* identity2 = [FakeSystemIdentity fakeIdentity2];
   system_identity_manager()->AddIdentity(identity1);
   system_identity_manager()->AddIdentity(identity2);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePasswordsDesktopPreference(identity1.gaiaId));
 
   CreateMediator(identity2.userEmail);
@@ -200,7 +199,7 @@ TEST_F(ConsistencyDefaultAccountMediatorTest,
   FakeSystemIdentity* identity2 = [FakeSystemIdentity fakeIdentity2];
   system_identity_manager()->AddIdentity(identity1);
   system_identity_manager()->AddIdentity(identity2);
-  account_preview_data_service_.SetPreferredAccountForSignin(
+  account_preview_service_.SetPreferredAccountForSignin(
       CreatePasswordsDesktopPreference(identity2.gaiaId));
 
   CreateMediator(@"unknown@example.com");

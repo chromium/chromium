@@ -28,7 +28,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/persistent_repeating_timer.h"
 #include "components/signin/public/base/signin_pref_names.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -301,13 +301,13 @@ GoogleWebUrlClassification ClassifyGoogleWebUrl(
 GoogleWebAccountAlignmentRecorder::GoogleWebAccountAlignmentRecorder(
     PrefService& pref_service,
     IdentityManager& identity_manager,
-    AccountPreviewDataService* account_preview_data_service,
+    AccountPreviewService* account_preview_service,
     const metrics::ProfileMetricsService& profile_metrics_service,
     base::RepeatingClosure before_emit_callback)
     : pref_service_(pref_service),
       signin_prefs_(pref_service),
       identity_manager_(identity_manager),
-      account_preview_data_service_(account_preview_data_service),
+      account_preview_service_(account_preview_service),
       profile_metrics_service_(profile_metrics_service),
       before_emit_callback_(std::move(before_emit_callback)) {
   identity_manager_observation_.Observe(&identity_manager_.get());
@@ -359,7 +359,7 @@ int GoogleWebAccountAlignmentRecorder::
 
 void GoogleWebAccountAlignmentRecorder::Shutdown() {
   identity_manager_observation_.Reset();
-  account_preview_data_service_ = nullptr;
+  account_preview_service_ = nullptr;
   StopDailyMetricsTimer();
 }
 
@@ -577,11 +577,11 @@ void GoogleWebAccountAlignmentRecorder::EmitDailyMetrics() {
                                     OnCrossDeviceCandidateReadyForEmission,
                                 weak_ptr_factory_.GetWeakPtr());
 
-  if (account_preview_data_service_) {
-    // Wait for any in-flight `AccountPreviewDataService` batch refresh (such as
+  if (account_preview_service_) {
+    // Wait for any in-flight `AccountPreviewService` batch refresh (such as
     // a cold-startup 24h periodic refresh that clears the stored cross-device
     // candidate pref while fetching) before recording daily histograms.
-    account_preview_data_service_->GetBestCrossDeviceAccountWhenReady(
+    account_preview_service_->GetBestCrossDeviceAccountWhenReady(
         std::move(do_emit), kCrossDeviceCandidateFetchTimeout);
     return;
   }

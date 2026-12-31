@@ -9,7 +9,7 @@
 
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -18,8 +18,8 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/data_type.h"
@@ -38,9 +38,9 @@ std::unique_ptr<KeyedService> CreateTestSyncService(
   return sync_service;
 }
 
-std::unique_ptr<KeyedService> CreateTestAccountPreviewDataService(
+std::unique_ptr<KeyedService> CreateTestAccountPreviewService(
     content::BrowserContext* context) {
-  return std::make_unique<signin::TestAccountPreviewDataService>();
+  return std::make_unique<signin::TestAccountPreviewService>();
 }
 
 }  // namespace
@@ -59,8 +59,8 @@ class NotificationCardAccountAwarePasswordSigninPromoTest
                  SyncServiceFactory::GetInstance(),
                  base::BindRepeating(&CreateTestSyncService)},
              TestingProfile::TestingFactory{
-                 AccountPreviewDataServiceFactory::GetInstance(),
-                 base::BindRepeating(&CreateTestAccountPreviewDataService)}});
+                 AccountPreviewServiceFactory::GetInstance(),
+                 base::BindRepeating(&CreateTestAccountPreviewService)}});
   }
 
   void SetUp() override {
@@ -71,8 +71,8 @@ class NotificationCardAccountAwarePasswordSigninPromoTest
         &test_url_loader_factory_);
     sync_service_ = static_cast<syncer::TestSyncService*>(
         SyncServiceFactory::GetForProfile(profile()));
-    preview_service_ = static_cast<signin::TestAccountPreviewDataService*>(
-        AccountPreviewDataServiceFactory::GetForProfile(profile()));
+    preview_service_ = static_cast<signin::TestAccountPreviewService*>(
+        AccountPreviewServiceFactory::GetForProfile(profile()));
   }
 
   void TearDown() override {
@@ -93,7 +93,7 @@ class NotificationCardAccountAwarePasswordSigninPromoTest
     identity_test_env_adaptor_->identity_test_env()
         ->UpdateAccountInfoForAccount(account_info);
 
-    signin::AccountPreviewDataService::AccountPreviewPreference pref;
+    signin::AccountPreviewService::AccountPreviewPreference pref;
     pref.gaia_id = account_info.GetGaiaId();
     pref.other_device_info.form_factor = form_factor;
     pref.other_device_info.enabled_data_types.Put(syncer::PASSWORDS);
@@ -117,7 +117,7 @@ class NotificationCardAccountAwarePasswordSigninPromoTest
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
   raw_ptr<syncer::TestSyncService> sync_service_;
-  raw_ptr<signin::TestAccountPreviewDataService> preview_service_;
+  raw_ptr<signin::TestAccountPreviewService> preview_service_;
 };
 
 TEST_F(NotificationCardAccountAwarePasswordSigninPromoTest,

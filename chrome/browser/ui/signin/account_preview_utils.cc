@@ -17,7 +17,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview/account_preview_heuristic.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
@@ -386,7 +386,7 @@ std::optional<std::u16string> FormatAccountSwitchingDataTypeCount(
 }  // namespace
 
 std::optional<std::string> GetAccountPreviewPromoSubtitle(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   for (const auto& preferred_data_type : preference.preferred_data_types) {
     if (auto subtitle = GetPromoSubtitleForDataType(
             preferred_data_type.data_type, preference.other_device_info)) {
@@ -399,7 +399,7 @@ std::optional<std::string> GetAccountPreviewPromoSubtitle(
 
 std::optional<std::string> GetAccountPreviewProfileMenuSubtitle(
     std::string_view email,
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   std::u16string email_u16 = base::UTF8ToUTF16(email);
 
   for (const auto& preferred_data_type : preference.preferred_data_types) {
@@ -414,7 +414,7 @@ std::optional<std::string> GetAccountPreviewProfileMenuSubtitle(
 }
 
 std::optional<std::string> GetAccountPreviewSettingsPromoSubtitle(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   for (const auto& preferred_data_type : preference.preferred_data_types) {
     if (auto subtitle = GetSettingsPromoSubtitleForDataType(
             preferred_data_type.data_type, preference.other_device_info)) {
@@ -426,7 +426,7 @@ std::optional<std::string> GetAccountPreviewSettingsPromoSubtitle(
 }
 
 std::string GetAccountPreviewHistorySignedInPromoSubtitle(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   std::optional<int> device_string_id = GetDeviceStringIdForDataType(
       preference.other_device_info, syncer::HISTORY);
   return device_string_id.has_value()
@@ -439,7 +439,7 @@ std::string GetAccountPreviewHistorySignedInPromoSubtitle(
 
 std::optional<std::string> GetAccountPreviewHistoryPromoSubtitle(
     std::string_view email,
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   std::u16string email_u16 = base::UTF8ToUTF16(email);
 
   for (const auto& preferred_data_type : preference.preferred_data_types) {
@@ -455,7 +455,7 @@ std::optional<std::string> GetAccountPreviewHistoryPromoSubtitle(
 
 std::string GetAccountPreviewRecentTabsSignedInPromoSubtitle(
     std::string_view email,
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   std::u16string email_u16 = base::UTF8ToUTF16(email);
   std::optional<int> device_string_id = GetDeviceStringIdForDataType(
       preference.other_device_info, syncer::SESSIONS);
@@ -469,7 +469,7 @@ std::string GetAccountPreviewRecentTabsSignedInPromoSubtitle(
 }
 
 std::optional<std::string> GetAccountPreviewRecentTabsPromoSubtitle(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   for (const auto& preferred_data_type : preference.preferred_data_types) {
     if (auto subtitle = GetRecentTabsPromoSubtitleForDataType(
             preferred_data_type.data_type, preference.other_device_info)) {
@@ -483,7 +483,7 @@ std::optional<std::string> GetAccountPreviewRecentTabsPromoSubtitle(
 std::optional<std::string> GetAccountPreviewProfileSeparationSubtitle(
     std::string_view existing_account_given_name,
     std::string_view new_account_email,
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   std::u16string existing_user = base::UTF8ToUTF16(existing_account_given_name);
   std::u16string new_user_email_u16 = base::UTF8ToUTF16(new_account_email);
 
@@ -499,7 +499,7 @@ std::optional<std::string> GetAccountPreviewProfileSeparationSubtitle(
 }
 
 std::u16string GetAccountPreviewBookmarkManagerPromoTitle(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   std::optional<int> device_string_id = GetDeviceStringIdForDataType(
       preference.other_device_info, syncer::BOOKMARKS);
   return device_string_id.has_value()
@@ -511,7 +511,7 @@ std::u16string GetAccountPreviewBookmarkManagerPromoTitle(
 }
 
 std::u16string GetAccountPreviewPasswordManagerPromoTitle(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   std::optional<int> device_string_id = GetDeviceStringIdForDataType(
       preference.other_device_info, syncer::PASSWORDS);
   return device_string_id.has_value()
@@ -523,7 +523,7 @@ std::u16string GetAccountPreviewPasswordManagerPromoTitle(
 }
 
 std::u16string GetAccountPreviewAccountSwitchingBubbleTitle(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   const bool is_new_profile_arm =
       switches::IsAccountPreviewSwitchingAccountNewProfileArm();
   int message_id = 0;
@@ -554,7 +554,7 @@ std::u16string GetAccountPreviewAccountSwitchingBubbleTitle(
 }
 
 std::u16string GetAccountPreviewAccountSwitchingBubbleBody(
-    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+    const AccountPreviewService::AccountPreviewPreference& preference) {
   const bool is_new_profile_arm =
       switches::IsAccountPreviewSwitchingAccountNewProfileArm();
   int message_id = 0;
@@ -585,7 +585,7 @@ std::u16string GetAccountPreviewAccountSwitchingBubbleBody(
 }
 
 std::optional<std::u16string> GetAccountPreviewAccountSwitchingCountsSummary(
-    const AccountPreviewDataService::AccountPreviewPreference& preference,
+    const AccountPreviewService::AccountPreviewPreference& preference,
     const absl::flat_hash_map<syncer::DataType, size_t>& counts) {
   constexpr size_t kMaxDisplayedCountItems = 2;
   std::vector<std::u16string> items;

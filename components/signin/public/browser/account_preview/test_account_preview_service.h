@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
-#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_TEST_ACCOUNT_PREVIEW_SERVICE_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_TEST_ACCOUNT_PREVIEW_SERVICE_H_
 
 #include <memory>
 #include <optional>
@@ -15,20 +15,20 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/signin/public/base/signin_buildflags.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "google_apis/gaia/gaia_id.h"
 
 namespace signin {
 
-class TestAccountPreviewDataService : public AccountPreviewDataService {
+class TestAccountPreviewService : public AccountPreviewService {
  public:
-  TestAccountPreviewDataService();
-  TestAccountPreviewDataService(const TestAccountPreviewDataService&) = delete;
-  TestAccountPreviewDataService& operator=(
-      const TestAccountPreviewDataService&) = delete;
-  ~TestAccountPreviewDataService() override;
+  TestAccountPreviewService();
+  TestAccountPreviewService(const TestAccountPreviewService&) = delete;
+  TestAccountPreviewService& operator=(const TestAccountPreviewService&) =
+      delete;
+  ~TestAccountPreviewService() override;
 
-  // AccountPreviewDataService:
+  // AccountPreviewService:
   std::optional<AccountPreviewPreference> GetPreferredAccountForSignin()
       const override;
   std::optional<AccountPreviewPreference> GetPreferredAccountForSwitching()
@@ -208,4 +208,4 @@ class TestAccountPreviewDataService : public AccountPreviewDataService {
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_TEST_ACCOUNT_PREVIEW_DATA_SERVICE_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_TEST_ACCOUNT_PREVIEW_SERVICE_H_

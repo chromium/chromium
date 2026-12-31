@@ -19,7 +19,7 @@
 #include "chrome/browser/profiles/batch_upload/batch_upload_service.h"
 #include "chrome/browser/profiles/batch_upload/batch_upload_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_promo.h"
 #include "chrome/browser/ui/webui/signin/signin_ui_error.h"
@@ -542,7 +542,7 @@ bool ShouldShowPromoBasedOnImpressionOrDismissalCount(Profile& profile,
 
   AccountInfo account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(&profile),
-      AccountPreviewDataServiceFactory::GetForProfile(&profile),
+      AccountPreviewServiceFactory::GetForProfile(&profile),
       g_browser_process->local_state());
 
   int show_count = 0;
@@ -796,7 +796,7 @@ void RecordSignInPromoShown(signin_metrics::AccessPoint access_point,
 
   AccountInfo account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile),
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      AccountPreviewServiceFactory::GetForProfile(profile),
       g_browser_process->local_state());
   SignInPromoType promo_type = GetSignInPromoTypeFromAccessPoint(access_point);
 
@@ -901,7 +901,7 @@ void RecordAvatarButtonPromoAcceptedAtPromoShownCount(
 bool CanOfferSignInForPromos(Profile& profile) {
   const AccountInfo promo_account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(&profile),
-      AccountPreviewDataServiceFactory::GetForProfile(&profile),
+      AccountPreviewServiceFactory::GetForProfile(&profile),
       g_browser_process->local_state());
   return CanOfferSignin(&profile, promo_account.GetGaiaId(),
                         promo_account.GetEmail(),
@@ -931,12 +931,12 @@ void ComputeProfileMenuAvatarButtonPromoInfo(
 
 AvatarButtonPromoManager::AvatarButtonPromoManager(
     signin::IdentityManager* identity_manager,
-    signin::AccountPreviewDataService* account_preview_data_service,
+    signin::AccountPreviewService* account_preview_service,
     BatchUploadService* batch_upload_service,
     PrefService* pref_service)
     : AvatarButtonPromoManager(
           identity_manager,
-          account_preview_data_service,
+          account_preview_service,
           batch_upload_service,
           pref_service,
           user_education::features::GetNewBadgeShowCount(),
@@ -944,7 +944,7 @@ AvatarButtonPromoManager::AvatarButtonPromoManager(
 
 AvatarButtonPromoManager::AvatarButtonPromoManager(
     signin::IdentityManager* identity_manager,
-    signin::AccountPreviewDataService* account_preview_data_service,
+    signin::AccountPreviewService* account_preview_service,
     BatchUploadService* batch_upload_service,
     PrefService* pref_service,
     int max_shown_count,
@@ -952,7 +952,7 @@ AvatarButtonPromoManager::AvatarButtonPromoManager(
     : identity_manager_(identity_manager),
       signin_prefs_(std::make_unique<SigninPrefs>(CHECK_DEREF(pref_service))),
       pref_service_(pref_service),
-      account_preview_data_service_(account_preview_data_service),
+      account_preview_service_(account_preview_service),
       batch_upload_service_(batch_upload_service),
       max_shown_count_(max_shown_count),
       max_used_count_(max_used_count) {
@@ -983,7 +983,7 @@ bool AvatarButtonPromoManager::ShouldShowPromo(
   CHECK(identity_manager_);
 
   const AccountInfo account = signin::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_,
+      identity_manager_, account_preview_service_,
       g_browser_process->local_state());
 
   switch (promo_type) {
@@ -1039,7 +1039,7 @@ void AvatarButtonPromoManager::RecordPromoShown(
   CHECK(IsSigninStateAlignedWithPromoType(promo_type));
 
   const GaiaId gaia = signin::GetSingleAccountForPromos(
-                          identity_manager_, account_preview_data_service_,
+                          identity_manager_, account_preview_service_,
                           g_browser_process->local_state())
                           .GetGaiaId();
   if (gaia.empty()) {
@@ -1091,7 +1091,7 @@ GaiaId AvatarButtonPromoManager::RecordPromoUsed(
   CHECK(IsSigninStateAlignedWithPromoType(promo_type));
 
   const GaiaId gaia = signin::GetSingleAccountForPromos(
-                          identity_manager_, account_preview_data_service_,
+                          identity_manager_, account_preview_service_,
                           g_browser_process->local_state())
                           .GetGaiaId();
   if (gaia.empty()) {
@@ -1165,7 +1165,7 @@ void AvatarButtonPromoManager::OnIdentityManagerShutdown(
   // `Browser` + `TestingProfile` (where the `PrefService` is owned by the
   // profile itself).
   pref_service_ = nullptr;
-  account_preview_data_service_ = nullptr;
+  account_preview_service_ = nullptr;
   batch_upload_service_ = nullptr;
   signin_prefs_.reset();
 }

@@ -16,7 +16,7 @@ class PrefService;
 @protocol SigninPromoViewMediatorDelegate;
 
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 class IdentityManager;
 }
 
@@ -40,8 +40,8 @@ class SyncService;
                       authService:(AuthenticationService*)authService
                   identityManager:(signin::IdentityManager*)identityManager
                       prefService:(PrefService*)prefService
-        accountPreviewDataService:
-            (signin::AccountPreviewDataService*)accountPreviewDataService
+            accountPreviewService:
+                (signin::AccountPreviewService*)accountPreviewService
                       syncService:(syncer::SyncService*)syncService
     NS_DESIGNATED_INITIALIZER;
 

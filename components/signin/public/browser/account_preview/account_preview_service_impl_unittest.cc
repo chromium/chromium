@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/account_preview_data_service_impl.h"
+#include "components/signin/public/browser/account_preview/account_preview_service_impl.h"
 
 #include <optional>
 #include <string>
@@ -37,11 +37,11 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/base/test_signin_client.h"
 #include "components/signin/public/browser/account_metrics_id_allocator.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_fetcher.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/account_preview_data_test_util.h"
-#include "components/signin/public/browser/account_preview_metrics_recorder.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_data_fetcher.h"
+#include "components/signin/public/browser/account_preview/account_preview_metrics_recorder.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_test_util.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -64,7 +64,7 @@
 namespace signin {
 
 using AccountPreviewPreference =
-    AccountPreviewDataService::AccountPreviewPreference;
+    AccountPreviewService::AccountPreviewPreference;
 
 #if BUILDFLAG(IS_IOS)
 namespace {
@@ -78,7 +78,7 @@ constexpr int kBrowserSigninModeForced = 2;
 
 class AllDataAvailableWaiter {
  public:
-  explicit AllDataAvailableWaiter(AccountPreviewDataServiceImpl* service)
+  explicit AllDataAvailableWaiter(AccountPreviewServiceImpl* service)
       : service_(service) {
     service_->SetAllDataAvailableCallbackForTesting(base::BindOnce(
         &AllDataAvailableWaiter::OnAllDataAvailable, base::Unretained(this)));
@@ -105,7 +105,7 @@ class AllDataAvailableWaiter {
     run_loop_.Quit();
   }
 
-  raw_ptr<AccountPreviewDataServiceImpl> service_;
+  raw_ptr<AccountPreviewServiceImpl> service_;
   bool is_all_data_available_ = false;
   base::RunLoop run_loop_;
 };
@@ -127,12 +127,12 @@ class MockNetworkContext : public network::TestNetworkContext {
       (override));
 };
 
-class AccountPreviewDataServiceTest : public testing::Test {
+class AccountPreviewServiceTest : public testing::Test {
  public:
   // On Android, the username pattern is applied only when
   // `switches::kSupportRestrictSigninToPatternPolicy` is enabled.
   // `enable_restrict_signin_to_pattern` has no effect on other platforms.
-  explicit AccountPreviewDataServiceTest(
+  explicit AccountPreviewServiceTest(
       bool enable_restrict_signin_to_pattern = true)
       : identity_test_env_(&test_url_loader_factory_) {
     std::vector<base::test::FeatureRef> enabled_features = {
@@ -153,7 +153,7 @@ class AccountPreviewDataServiceTest : public testing::Test {
   }
 
   void SetUp() override {
-    AccountPreviewDataService::RegisterProfilePrefs(prefs_.registry());
+    AccountPreviewService::RegisterProfilePrefs(prefs_.registry());
     SigninPrefs::RegisterProfilePrefs(prefs_.registry());
     local_state_.registry()->RegisterStringPref(
         prefs::kGoogleServicesUsernamePattern, std::string());
@@ -171,7 +171,7 @@ class AccountPreviewDataServiceTest : public testing::Test {
         ->set_network_context(std::move(mock_network_context));
     auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
     network_delay_helper_ = helper.get();
-    service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+    service_ = std::make_unique<AccountPreviewServiceImpl>(
         identity_test_env_.signin_client(),
         identity_test_env_.identity_manager(), &sync_service_, &local_state_,
         &prefs_, test_url_loader_factory_.GetSafeWeakWrapper(),
@@ -282,7 +282,7 @@ class AccountPreviewDataServiceTest : public testing::Test {
 
     auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
     network_delay_helper_ = helper.get();
-    service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+    service_ = std::make_unique<AccountPreviewServiceImpl>(
         identity_test_env_.signin_client(),
         identity_test_env_.identity_manager(), &sync_service_, &local_state_,
         &prefs_, test_url_loader_factory_.GetSafeWeakWrapper(),
@@ -303,16 +303,16 @@ class AccountPreviewDataServiceTest : public testing::Test {
   raw_ptr<testing::NiceMock<MockNetworkContext>> mock_network_context_ =
       nullptr;
   raw_ptr<TestWaitForNetworkCallbackHelper> network_delay_helper_ = nullptr;
-  std::unique_ptr<AccountPreviewDataServiceImpl> service_;
+  std::unique_ptr<AccountPreviewServiceImpl> service_;
 };
 
-TEST_F(AccountPreviewDataServiceTest, EmptyInitially) {
+TEST_F(AccountPreviewServiceTest, EmptyInitially) {
   GaiaId id("some-gaia-id");
   std::optional<AccountPreviewData> data = service_->GetAccountPreviewData(id);
   EXPECT_FALSE(data.has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest, SigninDisallowed) {
+TEST_F(AccountPreviewServiceTest, SigninDisallowed) {
   prefs_.SetBoolean(prefs::kSigninAllowed, false);
   AccountInfo account_info =
       identity_test_env_.MakeAccountAvailable("primary@gmail.com");
@@ -323,7 +323,7 @@ TEST_F(AccountPreviewDataServiceTest, SigninDisallowed) {
   EXPECT_FALSE(service_->GetPreferredAccountForSignin().has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest, FetchesForPrimaryAccount) {
+TEST_F(AccountPreviewServiceTest, FetchesForPrimaryAccount) {
   AccountInfo primary_info = identity_test_env_.MakePrimaryAccountAvailable(
       "primary@gmail.com", ConsentLevel::kSignin);
 
@@ -368,7 +368,7 @@ TEST_F(AccountPreviewDataServiceTest, FetchesForPrimaryAccount) {
             data->devices[1].form_factor);
 }
 
-TEST_F(AccountPreviewDataServiceTest, RemovesCachedData) {
+TEST_F(AccountPreviewServiceTest, RemovesCachedData) {
   AccountInfo account_info =
       identity_test_env_.MakeAccountAvailable("secondary@gmail.com");
 
@@ -387,8 +387,7 @@ TEST_F(AccountPreviewDataServiceTest, RemovesCachedData) {
       service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
-       RemovesCachedDataAfterRefreshTokenRemoved) {
+TEST_F(AccountPreviewServiceTest, RemovesCachedDataAfterRefreshTokenRemoved) {
   MockSuccessfulFetch(&test_url_loader_factory_);
 
   AccountInfo account_info =
@@ -412,7 +411,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        AddingAccountDoesNotTriggerRefreshForCachedAccount) {
   // Mock response and set callback for account1 fetch.
   MockSuccessfulFetch(&test_url_loader_factory_);
@@ -441,7 +440,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(service_->HasActiveFetcherForTesting(account2.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        AddingAccountTriggersRefreshForUncachedAccount) {
   // 1. Mock fetch failure and set callback.
   MockFailedStatsFetch(&test_url_loader_factory_, net::ERR_FAILED);
@@ -467,7 +466,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(service_->HasActiveFetcherForTesting(account2.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RemovingAccountDoesNotTriggerRefreshForCachedAccount) {
   // Mock successful response and set callback for first fetch.
   MockSuccessfulFetch(&test_url_loader_factory_);
@@ -504,7 +503,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account2.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RemovingAccountTriggersRefreshForUncachedAccount) {
   // 1. Make account1 available, fetch and cache it successfully.
   MockSuccessfulFetch(&test_url_loader_factory_);
@@ -556,7 +555,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-TEST_F(AccountPreviewDataServiceTest, OnAllFetchesCompleted) {
+TEST_F(AccountPreviewServiceTest, OnAllFetchesCompleted) {
   AllDataAvailableWaiter waiter(service_.get());
 
   // 1. Make both accounts available. This starts stats fetch for both.
@@ -596,7 +595,7 @@ TEST_F(AccountPreviewDataServiceTest, OnAllFetchesCompleted) {
       service_->GetAccountPreviewData(account2.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest, GetPreferredAccountForSignin) {
+TEST_F(AccountPreviewServiceTest, GetPreferredAccountForSignin) {
   // 1. Initially empty.
   EXPECT_EQ(service_->GetPreferredAccountForSignin(), std::nullopt);
 
@@ -627,7 +626,7 @@ TEST_F(AccountPreviewDataServiceTest, GetPreferredAccountForSignin) {
                   &AccountPreviewPreference::gaia_id, account1.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninRespectsUsernamePatternPolicy) {
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "*@gmail.com");
 
@@ -658,17 +657,17 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 
 #if BUILDFLAG(IS_ANDROID)
-class AccountPreviewDataServiceRestrictSigninToPatternDisabledTest
-    : public AccountPreviewDataServiceTest {
+class AccountPreviewServiceRestrictSigninToPatternDisabledTest
+    : public AccountPreviewServiceTest {
  public:
-  AccountPreviewDataServiceRestrictSigninToPatternDisabledTest()
-      : AccountPreviewDataServiceTest(
+  AccountPreviewServiceRestrictSigninToPatternDisabledTest()
+      : AccountPreviewServiceTest(
             /*enable_restrict_signin_to_pattern=*/false) {}
 };
 
 // Verifies that username-pattern filtering is skipped on Android when
 // `switches::kSupportRestrictSigninToPatternPolicy` is disabled.
-TEST_F(AccountPreviewDataServiceRestrictSigninToPatternDisabledTest,
+TEST_F(AccountPreviewServiceRestrictSigninToPatternDisabledTest,
        GetPreferredAccountForSigninIgnoresUsernamePattern) {
   local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "*@gmail.com");
 
@@ -692,7 +691,7 @@ TEST_F(AccountPreviewDataServiceRestrictSigninToPatternDisabledTest,
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninRespectsDefaultAccountOrderCookieJar) {
   AllDataAvailableWaiter waiter(service_.get());
 
@@ -721,7 +720,7 @@ TEST_F(AccountPreviewDataServiceTest,
 #endif
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninRespectsDefaultAccountOrderDeviceOrder) {
   AllDataAvailableWaiter waiter(service_.get());
 
@@ -746,7 +745,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 #endif
 
-TEST_F(AccountPreviewDataServiceTest, PeriodicRefreshDefersUntilTokensLoaded) {
+TEST_F(AccountPreviewServiceTest, PeriodicRefreshDefersUntilTokensLoaded) {
   // Destroy the service created in SetUp to prevent it from fetching when we
   // make the account available.
   network_delay_helper_ = nullptr;
@@ -767,7 +766,7 @@ TEST_F(AccountPreviewDataServiceTest, PeriodicRefreshDefersUntilTokensLoaded) {
   // defer because tokens are not loaded.
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -790,7 +789,7 @@ TEST_F(AccountPreviewDataServiceTest, PeriodicRefreshDefersUntilTokensLoaded) {
       service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest, NoFetchOnStartupIfTimerNotExpired) {
+TEST_F(AccountPreviewServiceTest, NoFetchOnStartupIfTimerNotExpired) {
   // Destroy the service created in SetUp.
   network_delay_helper_ = nullptr;
   service_.reset();
@@ -808,7 +807,7 @@ TEST_F(AccountPreviewDataServiceTest, NoFetchOnStartupIfTimerNotExpired) {
   // Re-create the service.
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -836,8 +835,7 @@ TEST_F(AccountPreviewDataServiceTest, NoFetchOnStartupIfTimerNotExpired) {
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-TEST_F(AccountPreviewDataServiceTest,
-       ClearsInvalidDataOnPrimaryAccountCleared) {
+TEST_F(AccountPreviewServiceTest, ClearsInvalidDataOnPrimaryAccountCleared) {
   // 1. Setup: Make a primary account available.
   AccountInfo primary_info = identity_test_env_.MakePrimaryAccountAvailable(
       "primary@gmail.com", ConsentLevel::kSignin);
@@ -863,7 +861,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-TEST_F(AccountPreviewDataServiceTest, QueuesFetchWhenOffline) {
+TEST_F(AccountPreviewServiceTest, QueuesFetchWhenOffline) {
   // 1. Start offline (network calls delayed).
   network_delay_helper_->SetNetworkCallsDelayed(true);
 
@@ -900,7 +898,7 @@ TEST_F(AccountPreviewDataServiceTest, QueuesFetchWhenOffline) {
   EXPECT_EQ(15U, data->counts[syncer::HISTORY]);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        DoesNotStartFetchIfAccountRemovedWhileWaitingForNetwork) {
   // 1. Start with network calls delayed so that StartFetch() is queued.
   network_delay_helper_->SetNetworkCallsDelayed(true);
@@ -924,7 +922,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RemovingAccountDuringActiveFetchCompletesBarrier) {
   // Make account1 and account2 available. This starts active fetches for both,
   // but we do NOT provide mock network responses yet, so they remain active.
@@ -958,7 +956,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account2.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RemovingPreferredAccountDuringActiveFetchKeepsBarrierSynchronized) {
   // Make account1 and account2 available.
   AccountInfo account1 =
@@ -985,7 +983,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account2.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest, BatchAccountRemovalWithPreferredAccount) {
+TEST_F(AccountPreviewServiceTest, BatchAccountRemovalWithPreferredAccount) {
   // Make account1 and account2 available.
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("account1@gmail.com");
@@ -1013,7 +1011,7 @@ TEST_F(AccountPreviewDataServiceTest, BatchAccountRemovalWithPreferredAccount) {
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account2.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        ThreeAccountsPartialBatchRemovalWithPreferredAccount) {
   // Make account1, account2, and account3 available (all 3 active).
   AccountInfo account1 =
@@ -1053,7 +1051,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account3.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        AccountRemovedDuringInFlightFetchWithSurvivingAccountUpdate) {
   // 1. Account 1 is signed in and its preview data is fetched and persisted.
   AccountInfo account1 =
@@ -1103,7 +1101,7 @@ TEST_F(AccountPreviewDataServiceTest,
             prefs_.GetList(prefs::kAccountPreviewDataLastFetchAccounts).size());
 }
 
-TEST_F(AccountPreviewDataServiceTest, RegularFetchOfAllAccountsResetsTimer) {
+TEST_F(AccountPreviewServiceTest, RegularFetchOfAllAccountsResetsTimer) {
   // Pre-set the timer last update pref to a past time (e.g. 5 hours ago).
   base::Time past_time = base::Time::Now() - base::Hours(5);
   prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref, past_time);
@@ -1126,7 +1124,7 @@ TEST_F(AccountPreviewDataServiceTest, RegularFetchOfAllAccountsResetsTimer) {
   EXPECT_EQ(current_time, base::Time::Now());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RegularFetchOfSubsetOfAccountsDoesNotResetTimer) {
   // Make account1 available and cached first, so it won't be refetched.
   AccountInfo account1 =
@@ -1163,7 +1161,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(current_time, past_time);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RemovingNonPreferredAccountDoesNotTriggerRefresh) {
   // 1. Make account2 available and cache it successfully.
   MockSuccessfulFetch(&test_url_loader_factory_);
@@ -1217,7 +1215,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account1.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        InvalidatingNonPreferredAccountDoesNotTriggerRefresh) {
   // 1. Make account2 available and cache it successfully.
   MockSuccessfulFetch(&test_url_loader_factory_);
@@ -1277,7 +1275,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account1.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        DoesNotStorePreferredAccountWhenFeatureDisabledButRecordsMetrics) {
   base::HistogramTester histogram_tester;
 
@@ -1325,7 +1323,7 @@ TEST_F(AccountPreviewDataServiceTest,
       AccountPreviewSelectionReason::kSyncDataScore, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsDailyBlessedAccountStateWhenFeaturesDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -1372,7 +1370,7 @@ TEST_F(AccountPreviewDataServiceTest,
 #if !BUILDFLAG(IS_CHROMEOS)
 // On ChromeOS the primary account is the device account set once at login, so
 // there is no sign-in account choice to measure.
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsBlessedAccountStatusWhenSigningInWithBlessedAccount) {
   auto [account1, account2] = MakeTwoRegularCookieAccounts();
   SetPreferredAccount(account1.GetGaiaId());
@@ -1385,7 +1383,7 @@ TEST_F(AccountPreviewDataServiceTest,
                              signin_metrics::AccessPoint::kBookmarkBubble);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsBlessedAccountStatusWhenSigningInWithOtherAccount) {
   auto [account1, account2] = MakeTwoRegularCookieAccounts();
   SetPreferredAccount(account1.GetGaiaId());
@@ -1399,7 +1397,7 @@ TEST_F(AccountPreviewDataServiceTest,
                              signin_metrics::AccessPoint::kSettings);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        DoesNotRecordBlessedAccountStatusWhenFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -1422,7 +1420,7 @@ TEST_F(AccountPreviewDataServiceTest,
               testing::IsEmpty());
 }
 
-TEST_F(AccountPreviewDataServiceTest, RecordsNoBlessedAccountWhenUnset) {
+TEST_F(AccountPreviewServiceTest, RecordsNoBlessedAccountWhenUnset) {
   auto [account1, account2] = MakeTwoRegularCookieAccounts();
 
   base::HistogramTester histogram_tester;
@@ -1433,7 +1431,7 @@ TEST_F(AccountPreviewDataServiceTest, RecordsNoBlessedAccountWhenUnset) {
                              signin_metrics::AccessPoint::kBookmarkBubble);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsNoBlessedAccountWhenPreferredAccountIsNonRegular) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
   AllDataAvailableWaiter waiter(service_.get());
@@ -1459,7 +1457,7 @@ TEST_F(AccountPreviewDataServiceTest,
                              signin_metrics::AccessPoint::kBookmarkBubble);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsNoBlessedAccountWhenDefaultAccountTypeIsUnknown) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
   AllDataAvailableWaiter waiter(service_.get());
@@ -1487,7 +1485,7 @@ TEST_F(AccountPreviewDataServiceTest,
                              signin_metrics::AccessPoint::kBookmarkBubble);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsNoBlessedAccountWhenPreferredAccountIsNotAvailable) {
   auto [account1, account2] = MakeTwoRegularCookieAccounts();
   SetPreferredAccount(GaiaId("removed_gaia_id"));
@@ -1500,7 +1498,7 @@ TEST_F(AccountPreviewDataServiceTest,
                              signin_metrics::AccessPoint::kBookmarkBubble);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsBlessedAccountStatusWithSingleAccount) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
   AccountInfo account = MakeRegularAccountAvailable("account@gmail.com");
@@ -1518,7 +1516,7 @@ TEST_F(AccountPreviewDataServiceTest,
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // On Desktop, an account with a refresh token that is not in the Gaia cookie
 // jar is not a promo candidate.
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsSingleAccountWhenOtherAccountIsNotInCookieJar) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
   AccountInfo account1 = MakeRegularAccountAvailable("account1@gmail.com");
@@ -1539,7 +1537,7 @@ TEST_F(AccountPreviewDataServiceTest,
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 constexpr base::TimeDelta kDefaultAsyncFetchTimeout = base::Seconds(10);
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncRunsImmediatelyIfAlreadyComputed) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1563,10 +1561,10 @@ TEST_F(AccountPreviewDataServiceTest,
   histograms.ExpectTotalCount("Signin.AccountPreview.AllFetchTriggerCause", 0);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kCached, 1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kCached, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncWaitsForOngoingComputation) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1588,24 +1586,23 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_THAT(future.Get(),
               testing::Optional(testing::Field(
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
-  histograms.ExpectBucketCount(
-      "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kPreferredAccountMissingForAsyncFetch,
-      1);
+  histograms.ExpectBucketCount("Signin.AccountPreview.AllFetchTriggerCause",
+                               AccountPreviewServiceImpl::FetchTriggerCause::
+                                   kPreferredAccountMissingForAsyncFetch,
+                               1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
+      AccountPreviewServiceImpl::FetchTriggerCause::
           kPreferredAccountMissingForAsyncFetch,
       1);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::
           kFetchedWithResult,
       1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncForcesFetchWhenNotComputed) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1630,24 +1627,23 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_THAT(future.Get(),
               testing::Optional(testing::Field(
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
-  histograms.ExpectUniqueSample(
-      "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kPreferredAccountMissingForAsyncFetch,
-      1);
+  histograms.ExpectUniqueSample("Signin.AccountPreview.AllFetchTriggerCause",
+                                AccountPreviewServiceImpl::FetchTriggerCause::
+                                    kPreferredAccountMissingForAsyncFetch,
+                                1);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
+      AccountPreviewServiceImpl::FetchTriggerCause::
           kPreferredAccountMissingForAsyncFetch,
       1);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::
           kFetchedWithResult,
       1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncFetchedWithoutResult) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1666,19 +1662,18 @@ TEST_F(AccountPreviewDataServiceTest,
                                               kDefaultAsyncFetchTimeout);
   EXPECT_FALSE(future.IsReady());
   EXPECT_EQ(std::nullopt, future.Get());
-  histograms.ExpectUniqueSample(
-      "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kPreferredAccountMissingForAsyncFetch,
-      1);
+  histograms.ExpectUniqueSample("Signin.AccountPreview.AllFetchTriggerCause",
+                                AccountPreviewServiceImpl::FetchTriggerCause::
+                                    kPreferredAccountMissingForAsyncFetch,
+                                1);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::
           kFetchedWithoutResult,
       1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncRunsWithNulloptIfSigninDisallowed) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1709,11 +1704,10 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(callback_ran);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kCancelled,
-      1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kCancelled, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncRunsWithNulloptOnShutdown) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1731,11 +1725,10 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(std::nullopt, future.Get());
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kCancelled,
-      1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kCancelled, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncRunsWithNulloptIfFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -1756,7 +1749,7 @@ TEST_F(AccountPreviewDataServiceTest,
       "Signin.AccountPreview.AsyncPreferredAccountResult", 0);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncWaitsForTokensLoadedOnStartup) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1774,7 +1767,7 @@ TEST_F(AccountPreviewDataServiceTest,
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -1794,20 +1787,19 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_THAT(future.Get(),
               testing::Optional(testing::Field(
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
-  histograms.ExpectUniqueSample(
-      "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kPreferredAccountMissingForAsyncFetch,
-      1);
+  histograms.ExpectUniqueSample("Signin.AccountPreview.AllFetchTriggerCause",
+                                AccountPreviewServiceImpl::FetchTriggerCause::
+                                    kPreferredAccountMissingForAsyncFetch,
+                                1);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::
           kFetchedWithResult,
       1);
 }
 
 TEST_F(
-    AccountPreviewDataServiceTest,
+    AccountPreviewServiceTest,
     GetPreferredAccountForSigninAsyncResolvesWithNulloptWhenNoAccountsLoaded) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1820,7 +1812,7 @@ TEST_F(
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -1837,8 +1829,7 @@ TEST_F(
   EXPECT_EQ(std::nullopt, future.Get());
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kCancelled,
-      1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kCancelled, 1);
 
   // Subsequent requests when tokens are already loaded and no accounts exist
   // also resolve asynchronously with `std::nullopt`.
@@ -1849,11 +1840,10 @@ TEST_F(
   EXPECT_EQ(std::nullopt, second_future.Get());
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kCancelled,
-      2);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kCancelled, 2);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncCancelledWhenRateLimited) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1876,12 +1866,10 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(std::nullopt, future.Get());
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kCancelled,
-      1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kCancelled, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
-       StoresPreferredAccountWhenFREFeatureEnabled) {
+TEST_F(AccountPreviewServiceTest, StoresPreferredAccountWhenFREFeatureEnabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       /*enabled_features=*/{switches::kEnableAccountPreviewPreferredAccountFRE},
@@ -1913,7 +1901,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncReturnsNulloptOnTimeout) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1940,22 +1928,21 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_THAT(service_->GetPreferredAccountForSignin(),
               testing::Optional(testing::Field(
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
-  histograms.ExpectBucketCount(
-      "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kPreferredAccountMissingForAsyncFetch,
-      1);
+  histograms.ExpectBucketCount("Signin.AccountPreview.AllFetchTriggerCause",
+                               AccountPreviewServiceImpl::FetchTriggerCause::
+                                   kPreferredAccountMissingForAsyncFetch,
+                               1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
+      AccountPreviewServiceImpl::FetchTriggerCause::
           kPreferredAccountMissingForAsyncFetch,
       1);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kTimeout, 1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kTimeout, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncMultipleRequests) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -1981,7 +1968,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(long_future.IsReady());
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kTimeout, 1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kTimeout, 1);
 
   // Complete the fetch before the longer timeout expires.
   MockSuccessfulFetch(&test_url_loader_factory_);
@@ -1991,10 +1978,10 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kTimeout, 1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kTimeout, 1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::
           kFetchedWithResult,
       1);
   histograms.ExpectTotalCount(
@@ -2003,7 +1990,7 @@ TEST_F(AccountPreviewDataServiceTest,
 
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsSelectionHeuristicScoreMetricsOnPreferredAccountComputed) {
   base::HistogramTester histogram_tester;
 
@@ -2041,7 +2028,7 @@ TEST_F(AccountPreviewDataServiceTest,
           .is_null());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsSelectionHeuristicReasonMetricsOnNonSyncReason) {
   base::HistogramTester histogram_tester;
 
@@ -2081,7 +2068,7 @@ TEST_F(AccountPreviewDataServiceTest,
           .is_null());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsSwitchingHeuristicMetricsWhenSignedInWithMultipleAccounts) {
   base::HistogramTester histogram_tester;
 
@@ -2111,7 +2098,7 @@ TEST_F(AccountPreviewDataServiceTest,
           .is_null());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsSwitchingHeuristicNoPrimaryWhenSignedOut) {
   base::HistogramTester histogram_tester;
 
@@ -2135,7 +2122,7 @@ TEST_F(AccountPreviewDataServiceTest,
       AccountSwitchingSelectionOutcome::kWouldNotShowNoPrimaryAccount, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RecordsSwitchingHeuristicMissingPreviewDataOnFetchFailure) {
   base::HistogramTester histogram_tester;
 
@@ -2162,7 +2149,7 @@ TEST_F(AccountPreviewDataServiceTest,
       1);
 }
 
-TEST_F(AccountPreviewDataServiceTest, GetPreferredAccountForSwitching) {
+TEST_F(AccountPreviewServiceTest, GetPreferredAccountForSwitching) {
   EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
 
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
@@ -2203,7 +2190,7 @@ TEST_F(AccountPreviewDataServiceTest, GetPreferredAccountForSwitching) {
               }));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingNotOfferedWhenPrimaryHasOtherDevices) {
   base::HistogramTester histogram_tester;
 
@@ -2239,7 +2226,7 @@ TEST_F(AccountPreviewDataServiceTest,
       AccountSwitchingSelectionOutcome::kWouldNotShowPrimaryHasOtherDevices, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        DoesNotStoreSwitchingAccountWhenFeatureDisabledButRecordsMetrics) {
   base::HistogramTester histogram_tester;
 
@@ -2278,7 +2265,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingUpdatedOnPrimaryAccountChanged) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -2320,7 +2307,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, acc2.GetGaiaId())));
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.TriggerCauseWithAllCachesAvailable",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountSet, 1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountSet, 1);
 
   // Clear the primary account while keeping tokens: switching account should be
   // cleared and recomputation triggered with kPrimaryAccountCleared.
@@ -2334,8 +2321,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, acc2.GetGaiaId())));
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.TriggerCauseWithAllCachesAvailable",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountCleared,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountCleared, 1);
 
   // Sign in again and clear the primary account (removing all tokens): both
   // switching and signin accounts should be cleared.
@@ -2352,7 +2338,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingRecomputedOnSwitchingAccountRemoved) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -2399,7 +2385,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingUpdatedOnPrimaryAccountReauthenticated) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -2454,7 +2440,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, sec.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest, ReadPreviewPreferenceFromPrefsDataTypes) {
+TEST_F(AccountPreviewServiceTest, ReadPreviewPreferenceFromPrefsDataTypes) {
   base::DictValue dict;
   dict.Set("gaia_id", "test_gaia_id");
   base::ListValue data_types_list;
@@ -2497,7 +2483,7 @@ TEST_F(AccountPreviewDataServiceTest, ReadPreviewPreferenceFromPrefsDataTypes) {
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
+TEST_F(AccountPreviewServiceTest, LogsFetchTriggerCause) {
   base::HistogramTester histograms;
 
   // 1. Trigger cause by token update (sign in / update).
@@ -2510,12 +2496,10 @@ TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
 
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenUpdated,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenUpdated, 1);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenUpdated,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenUpdated, 1);
 
   // 2. Trigger cause by token removal (sign out / removal).
   // Make account2 available and fail its fetch so it remains uncached.
@@ -2541,12 +2525,10 @@ TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
 
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenRemoved,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenRemoved, 1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenRemoved,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenRemoved, 1);
 
   // 3. Trigger cause by periodic refresh.
   // Fast forward the time by 24 hours.
@@ -2558,10 +2540,10 @@ TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
 
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
 
   // 4. Trigger cause by token invalidation (persistent error on preferred
   // account). Make account3 available and fail its fetch so it remains
@@ -2590,14 +2572,13 @@ TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
               CREDENTIALS_REJECTED_BY_SERVER));
   run_loop4.Run();
 
-  histograms.ExpectBucketCount("Signin.AccountPreview.AllFetchTriggerCause",
-                               AccountPreviewDataServiceImpl::
-                                   FetchTriggerCause::kRefreshTokenInvalidated,
-                               1);
+  histograms.ExpectBucketCount(
+      "Signin.AccountPreview.AllFetchTriggerCause",
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenInvalidated,
+      1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kRefreshTokenInvalidated,
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenInvalidated,
       1);
 
   // 5. Trigger cause by setting primary account (OnPrimaryAccountChanged
@@ -2611,10 +2592,10 @@ TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
 
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountSet, 1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountSet, 1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountSet, 1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountSet, 1);
 
   // 6. Trigger cause by clearing primary account while an uncached account
   // remains.
@@ -2636,16 +2617,14 @@ TEST_F(AccountPreviewDataServiceTest, LogsFetchTriggerCause) {
 
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountCleared,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountCleared, 1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountCleared,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountCleared, 1);
 }
 #endif
 
-TEST_F(AccountPreviewDataServiceTest, LogsPercentAccountsToFetch) {
+TEST_F(AccountPreviewServiceTest, LogsPercentAccountsToFetch) {
   base::HistogramTester histograms;
 
   // Make account1 available and cached first.
@@ -2674,7 +2653,7 @@ TEST_F(AccountPreviewDataServiceTest, LogsPercentAccountsToFetch) {
                                50, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        LogsNonPeriodicFetchesUntilNextPeriodicRefresh) {
   base::HistogramTester histograms;
 
@@ -2714,7 +2693,7 @@ TEST_F(AccountPreviewDataServiceTest,
             prefs_.GetInteger(prefs::kAccountPreviewNonPeriodicFetchCountPref));
 }
 
-TEST_F(AccountPreviewDataServiceTest, PeriodicRefreshWithNoAccounts) {
+TEST_F(AccountPreviewServiceTest, PeriodicRefreshWithNoAccounts) {
   // 1. When non-periodic fetch count is 0 and 0 accounts are signed in.
   {
     base::HistogramTester histograms;
@@ -2754,7 +2733,7 @@ TEST_F(AccountPreviewDataServiceTest, PeriodicRefreshWithNoAccounts) {
   }
 }
 
-TEST_F(AccountPreviewDataServiceTest, AccountsNotMutatedSkipsFetch) {
+TEST_F(AccountPreviewServiceTest, AccountsNotMutatedSkipsFetch) {
   base::HistogramTester histograms;
 
   AccountInfo account1 =
@@ -2780,7 +2759,7 @@ TEST_F(AccountPreviewDataServiceTest, AccountsNotMutatedSkipsFetch) {
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -2795,14 +2774,12 @@ TEST_F(AccountPreviewDataServiceTest, AccountsNotMutatedSkipsFetch) {
 
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.TriggerCauseAccountsUnchangedSinceLastFetch",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenUpdated,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenUpdated, 1);
 
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account1.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
-       M1b_AccountsMutatedAdditionTriggersFetch) {
+TEST_F(AccountPreviewServiceTest, M1b_AccountsMutatedAdditionTriggersFetch) {
   base::HistogramTester histograms;
 
   network_delay_helper_ = nullptr;
@@ -2817,7 +2794,7 @@ TEST_F(AccountPreviewDataServiceTest,
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -2834,7 +2811,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account1.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest, AccountsMutatedRemovalTriggersFetch) {
+TEST_F(AccountPreviewServiceTest, AccountsMutatedRemovalTriggersFetch) {
   base::HistogramTester histograms;
 
   network_delay_helper_ = nullptr;
@@ -2852,7 +2829,7 @@ TEST_F(AccountPreviewDataServiceTest, AccountsMutatedRemovalTriggersFetch) {
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -2869,7 +2846,7 @@ TEST_F(AccountPreviewDataServiceTest, AccountsMutatedRemovalTriggersFetch) {
       service_->GetAccountPreviewData(account1.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        ClearsPersistedLastFetchAccountsWhenNoAccounts) {
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("account1@gmail.com");
@@ -2891,7 +2868,7 @@ TEST_F(AccountPreviewDataServiceTest,
       prefs_.GetList(prefs::kAccountPreviewDataLastFetchAccounts).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        OnRefreshTokenRemovedForAccountWithNullBarrier) {
   AccountInfo account_info =
       identity_test_env_.MakeAccountAvailable("secondary@gmail.com");
@@ -2910,7 +2887,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account_info.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        OnIdentityManagerShutdownClearsCacheAndFetchers) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -2966,7 +2943,7 @@ TEST_F(AccountPreviewDataServiceTest,
 //
 // It used to crash because the final callback used to be posted to the task
 // queue outliving the fetcher (see crbug.com/533927599, crbug.com/542550030).
-TEST_F(AccountPreviewDataServiceTest, NoInFlightTaskOnAccountRemoved) {
+TEST_F(AccountPreviewServiceTest, NoInFlightTaskOnAccountRemoved) {
   const AccountInfo account_1 =
       identity_test_env_.MakeAccountAvailable("account1@gmail.com");
   const AccountInfo account_2 =
@@ -3009,7 +2986,7 @@ TEST_F(AccountPreviewDataServiceTest, NoInFlightTaskOnAccountRemoved) {
       service_->GetAccountPreviewData(account_2.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest, NullSyncService) {
+TEST_F(AccountPreviewServiceTest, NullSyncService) {
   AccountInfo account_info =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
 
@@ -3019,7 +2996,7 @@ TEST_F(AccountPreviewDataServiceTest, NullSyncService) {
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       /*sync_service=*/nullptr, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -3038,7 +3015,7 @@ TEST_F(AccountPreviewDataServiceTest, NullSyncService) {
   EXPECT_EQ("device_1", preview_data->devices[0].cache_guid);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninOtherDeviceFormFactorAndEnabledTypes) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -3070,8 +3047,7 @@ TEST_F(AccountPreviewDataServiceTest,
                                          syncer::PASSWORDS}}))));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
-       GetPreviewPreferenceForAccountCachedData) {
+TEST_F(AccountPreviewServiceTest, GetPreviewPreferenceForAccountCachedData) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
 
@@ -3101,8 +3077,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
-       GetPreviewPreferenceForAccountTriggersFetch) {
+TEST_F(AccountPreviewServiceTest, GetPreviewPreferenceForAccountTriggersFetch) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
 
@@ -3131,7 +3106,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(service_->GetAccountPreviewData(account.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewPreferenceForAccountInvalidAccount) {
   base::RunLoop fetch_run_loop;
   std::optional<AccountPreviewPreference> fetched_preference;
@@ -3150,7 +3125,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(fetched_preference, std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewPreferenceForAccountFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -3182,7 +3157,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(fetched_preference, std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewPreferenceForAccountDoesNotInterfereWithAllAccountsBarrier) {
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("account1@gmail.com");
@@ -3221,7 +3196,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account1.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewPreferenceForAccountUsesStoredPreferredAccountPref) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -3274,7 +3249,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewPreferenceForAccountUsesStoredSwitchingAccountPref) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -3356,7 +3331,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 
 TEST_F(
-    AccountPreviewDataServiceTest,
+    AccountPreviewServiceTest,
     GetPreviewPreferenceForAccountInMemoryCacheTakesPrecedenceOverStoredPref) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -3419,7 +3394,7 @@ TEST_F(
             sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewPreferenceForAccountStoredPrefRespectsGuardsAndRateLimit) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -3527,7 +3502,7 @@ TEST_F(AccountPreviewDataServiceTest,
   }
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RefreshTokenUpdatedWithPersistentErrorClearsCache) {
   MockSuccessfulFetch(&test_url_loader_factory_);
   base::RunLoop run_loop1;
@@ -3551,7 +3526,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(service_->GetPreferredAccountForSignin(), std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        RemainingAccountsAllCachedDoesNotCrashAndRecomputes) {
   base::HistogramTester histograms;
 
@@ -3606,8 +3581,7 @@ TEST_F(AccountPreviewDataServiceTest,
   // accounts (account2) were already cached.
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.TriggerCauseWithAllCachesAvailable",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kRefreshTokenInvalidated,
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenInvalidated,
       1);
 
   // Verify that the persisted last fetch accounts list was updated to only
@@ -3619,7 +3593,7 @@ TEST_F(AccountPreviewDataServiceTest,
             last_fetch_accounts[0].GetString());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        PrimaryAccountInPersistentErrorAbortsRecomputation) {
   AccountInfo primary_account = identity_test_env_.MakePrimaryAccountAvailable(
       "user1@gmail.com", ConsentLevel::kSignin);
@@ -3664,7 +3638,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(service_->GetPreferredAccountForSignin(), std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        AccountRemovedOnStartupWithoutFetchTriggersRefreshIfPreferred) {
   // Simulate previous session with account1 and account2.
   AccountInfo account1 =
@@ -3685,7 +3659,7 @@ TEST_F(AccountPreviewDataServiceTest,
   // Re-create service (simulating Chrome restart with existing accounts).
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -3708,7 +3682,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 
 #if BUILDFLAG(IS_ANDROID)
-TEST_F(AccountPreviewDataServiceTest, UpdateExternalAppAccountValidAccount) {
+TEST_F(AccountPreviewServiceTest, UpdateExternalAppAccountValidAccount) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
 
@@ -3726,7 +3700,7 @@ TEST_F(AccountPreviewDataServiceTest, UpdateExternalAppAccountValidAccount) {
   EXPECT_TRUE(dict.Find("timestamp"));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountNullOrEmptyClearsPref) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -3746,7 +3720,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(prefs_.GetDict(prefs::kAccountPreviewExternalAppAccount).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountUnknownAccountClearsPref) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -3759,7 +3733,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(prefs_.GetDict(prefs::kAccountPreviewExternalAppAccount).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountExpirationCleansUpPref) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -3785,7 +3759,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(prefs_.GetDict(prefs::kAccountPreviewExternalAppAccount).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountAccountRemovalCleansUpPref) {
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("user1@gmail.com");
@@ -3805,7 +3779,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(prefs_.GetDict(prefs::kAccountPreviewExternalAppAccount).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountTokenLoadCleansUpNonExistentAccount) {
   // Set external app account pref for an account that does not exist in
   // identity manager.
@@ -3821,7 +3795,7 @@ TEST_F(AccountPreviewDataServiceTest,
   // Re-create service (simulating Chrome restart).
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -3833,7 +3807,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(prefs_.GetDict(prefs::kAccountPreviewExternalAppAccount).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountSigninDisallowedClearsPref) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -3846,7 +3820,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(prefs_.GetDict(prefs::kAccountPreviewExternalAppAccount).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountFeatureDisabledClearsPref) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -3867,7 +3841,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(prefs_.GetDict(prefs::kAccountPreviewExternalAppAccount).empty());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountTriggersComputationAndUpdatesPreferredAccount) {
   EXPECT_EQ(service_->GetPreferredAccountForSignin(), std::nullopt);
 
@@ -3902,8 +3876,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account2.GetGaiaId())));
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kExternalAppAccountUpdated,
+      AccountPreviewServiceImpl::FetchTriggerCause::kExternalAppAccountUpdated,
       1);
 
   // Calling UpdateExternalAppAccount with the same account does not re-trigger
@@ -3911,8 +3884,7 @@ TEST_F(AccountPreviewDataServiceTest,
   service_->UpdateExternalAppAccount("account2@gmail.com");
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kExternalAppAccountUpdated,
+      AccountPreviewServiceImpl::FetchTriggerCause::kExternalAppAccountUpdated,
       1);
 
   // Clearing external app account recomputes preferred account back to
@@ -3923,12 +3895,11 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account1.GetGaiaId())));
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kExternalAppAccountUpdated,
+      AccountPreviewServiceImpl::FetchTriggerCause::kExternalAppAccountUpdated,
       2);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountFetchesUncachedAccounts) {
   // Make account1 available and cached.
   MockSuccessfulFetch(&test_url_loader_factory_);
@@ -3963,7 +3934,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account2.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        UpdateExternalAppAccountDefersUntilTokensLoaded) {
   network_delay_helper_ = nullptr;
   service_.reset();
@@ -3981,7 +3952,7 @@ TEST_F(AccountPreviewDataServiceTest,
   // Re-create the service.
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -4015,13 +3986,12 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account2.GetGaiaId())));
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kExternalAppAccountUpdated,
+      AccountPreviewServiceImpl::FetchTriggerCause::kExternalAppAccountUpdated,
       1);
 }
 
 TEST_F(
-    AccountPreviewDataServiceTest,
+    AccountPreviewServiceTest,
     UpdateExternalAppAccountDefersUntilTokensLoadedWithPendingPeriodicRefresh) {
   network_delay_helper_ = nullptr;
   service_.reset();
@@ -4039,7 +4009,7 @@ TEST_F(
   // Re-create the service.
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -4069,16 +4039,15 @@ TEST_F(
   histograms.ExpectTotalCount("Signin.AccountPreview.AllFetchTriggerCause", 2);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.AllFetchTriggerCause",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::
-          kExternalAppAccountUpdated,
+      AccountPreviewServiceImpl::FetchTriggerCause::kExternalAppAccountUpdated,
       1);
 }
 #endif
 
-TEST_F(AccountPreviewDataServiceTest, RateLimitOn429SingleFetch) {
+TEST_F(AccountPreviewServiceTest, RateLimitOn429SingleFetch) {
   base::HistogramTester histograms;
   base::Time start_time = base::Time::Now();
   Mock429Fetch(&test_url_loader_factory_);
@@ -4130,7 +4099,7 @@ TEST_F(AccountPreviewDataServiceTest, RateLimitOn429SingleFetch) {
                                1);
 }
 
-TEST_F(AccountPreviewDataServiceTest, RateLimitOn429BatchFetch) {
+TEST_F(AccountPreviewServiceTest, RateLimitOn429BatchFetch) {
   base::HistogramTester histograms;
   Mock429Fetch(&test_url_loader_factory_);
   base::RunLoop run_loop;
@@ -4149,16 +4118,14 @@ TEST_F(AccountPreviewDataServiceTest, RateLimitOn429BatchFetch) {
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account2.GetGaiaId()));
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.TriggerCauseRateLimited",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenUpdated,
-      1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenUpdated, 1);
 
   // Fast forward by 24 hours.
   task_environment_.FastForwardBy(base::Hours(24));
   EXPECT_FALSE(service_->IsRateLimitedForTesting());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
-       RateLimitPersistedAcrossServiceRecreation) {
+TEST_F(AccountPreviewServiceTest, RateLimitPersistedAcrossServiceRecreation) {
   Mock429Fetch(&test_url_loader_factory_);
   base::RunLoop run_loop;
   service_->SetFetchCompleteCallbackForTesting(run_loop.QuitClosure());
@@ -4172,7 +4139,7 @@ TEST_F(AccountPreviewDataServiceTest,
   // Re-create the service.
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -4185,7 +4152,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(service_->IsRateLimitedForTesting());
 }
 
-TEST_F(AccountPreviewDataServiceTest, RateLimitOn429PeriodicRefresh) {
+TEST_F(AccountPreviewServiceTest, RateLimitOn429PeriodicRefresh) {
   base::HistogramTester histograms;
 
   // Have 1 account with successfully cached preview data.
@@ -4220,7 +4187,7 @@ TEST_F(AccountPreviewDataServiceTest, RateLimitOn429PeriodicRefresh) {
   // the histogram.
   histograms.ExpectBucketCount(
       "Signin.AccountPreview.TriggerCauseRateLimited",
-      AccountPreviewDataServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
+      AccountPreviewServiceImpl::FetchTriggerCause::kPeriodicRefresh, 1);
 
   // Cached data is cleared on periodic refresh.
   EXPECT_FALSE(
@@ -4228,7 +4195,7 @@ TEST_F(AccountPreviewDataServiceTest, RateLimitOn429PeriodicRefresh) {
   EXPECT_FALSE(service_->GetPreferredAccountForSignin().has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest, PreconnectsSocketsOnFetch) {
+TEST_F(AccountPreviewServiceTest, PreconnectsSocketsOnFetch) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
   const GURL expected_base_url =
@@ -4282,7 +4249,7 @@ TEST_F(AccountPreviewDataServiceTest, PreconnectsSocketsOnFetch) {
 }
 
 TEST_F(
-    AccountPreviewDataServiceTest,
+    AccountPreviewServiceTest,
     GetPreferredAccountForSigninDisregardsPreferredAccountSignedInOnOtherProfile) {
   base::HistogramTester histogram_tester;
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
@@ -4310,7 +4277,7 @@ TEST_F(
       AccountPreviewSelectionReason::kNoSelectionSignedInOnOtherProfile, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingDisregardsAccountSignedInOnOtherProfile) {
   base::HistogramTester histogram_tester;
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
@@ -4346,7 +4313,7 @@ TEST_F(AccountPreviewDataServiceTest,
       1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninTreatsUnknownManagementAsNonRegular) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -4379,7 +4346,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, acc1.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninTreatsUnknownChildAsNonRegular) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -4412,7 +4379,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, acc1.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingTreatsUnknownStatusAsNonRegular) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -4442,7 +4409,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingSkipsSecondaryWithUnknownStatus) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -4478,7 +4445,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, sec2.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest, GetPreviewDataForAccountCachedData) {
+TEST_F(AccountPreviewServiceTest, GetPreviewDataForAccountCachedData) {
   const std::vector<DevicePreview> devices = {DevicePreview{
       .cache_guid = "device_1",
       .last_updated = base::Time::Now(),
@@ -4516,7 +4483,7 @@ TEST_F(AccountPreviewDataServiceTest, GetPreviewDataForAccountCachedData) {
   EXPECT_FALSE(test_url_loader_factory_.IsPending(GetTestPreviewsUrl()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewDataForAccountTriggersNewFetchWithoutComputingPreferences) {
   // Verify `GetPreviewDataForAccount()` works even when preferred account
   // selection is disabled (e.g. only switching account is enabled).
@@ -4578,7 +4545,7 @@ TEST_F(AccountPreviewDataServiceTest,
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -4647,7 +4614,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(cached_future.Take(), secondary_data);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewDataForAccountAttachesToOngoingBatchFetch) {
   AccountInfo account1 =
       identity_test_env_.MakeAccountAvailable("account1@gmail.com");
@@ -4679,7 +4646,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(service_->GetAccountPreviewData(account1.GetGaiaId()), data);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewDataForAccountMultipleConcurrentRequestsAttachToSingleFetch) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -4734,7 +4701,7 @@ TEST_F(AccountPreviewDataServiceTest,
                                              account.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewDataForAccountInvalidOrUnauthenticatedAccount) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
   EXPECT_CALL(*mock_network_context_, PreconnectSockets).Times(0);
@@ -4791,7 +4758,7 @@ TEST_F(AccountPreviewDataServiceTest,
   }
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewDataForAccountRefreshTokensNotLoaded) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -4803,8 +4770,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(future.Take(), std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
-       GetPreviewDataForAccountSigninDisallowed) {
+TEST_F(AccountPreviewServiceTest, GetPreviewDataForAccountSigninDisallowed) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
   ASSERT_TRUE(service_->HasActiveFetcherForTesting(account.GetGaiaId()));
@@ -4831,7 +4797,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewDataForAccountFetchFailureAndAccountRemoval) {
   // 1. Network failure resolves callback with nullopt.
   AccountInfo account =
@@ -4860,7 +4826,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(service_->HasActiveFetcherForTesting(account.GetGaiaId()));
 }
 
-TEST_F(AccountPreviewDataServiceTest, GetPreviewDataForAccountRateLimited) {
+TEST_F(AccountPreviewServiceTest, GetPreviewDataForAccountRateLimited) {
   base::HistogramTester histograms;
   Mock429Fetch(&test_url_loader_factory_);
   base::RunLoop run_loop;
@@ -4898,7 +4864,7 @@ TEST_F(AccountPreviewDataServiceTest, GetPreviewDataForAccountRateLimited) {
 }
 
 #if BUILDFLAG(IS_IOS)
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        BrowserSigninPolicyDisabledSuppressesFetchesAndClearsData) {
   local_state_.SetInteger(prefs::kBrowserSigninPolicy,
                           kBrowserSigninModeDisabled);
@@ -4946,7 +4912,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(account2.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        BrowserSigninPolicyDisabledAtStartupAndReenabled) {
   network_delay_helper_ = nullptr;
   service_.reset();
@@ -4958,7 +4924,7 @@ TEST_F(AccountPreviewDataServiceTest,
 
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -4982,7 +4948,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, account.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSigninAsyncRunsWithNulloptIfPolicyDisabled) {
   base::test::ScopedFeatureList feature_list{
       switches::kEnableAccountPreviewPreferredAccountFRE};
@@ -5014,11 +4980,10 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_TRUE(callback_ran);
   histograms.ExpectUniqueSample(
       "Signin.AccountPreview.AsyncPreferredAccountResult",
-      AccountPreviewDataServiceImpl::AsyncPreferredAccountResult::kCancelled,
-      1);
+      AccountPreviewServiceImpl::AsyncPreferredAccountResult::kCancelled, 1);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreviewDataAndPreferenceForAccountBrowserSigninPolicyDisabled) {
   AccountInfo account =
       identity_test_env_.MakeAccountAvailable("user@gmail.com");
@@ -5064,7 +5029,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 #endif
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingWhenReadyReturnsAsynchronouslyWhenIdle) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5131,7 +5096,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(cached_during_fetch_future.Take(), expected);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingWhenReadyWaitsForPeriodicRefresh) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5166,14 +5131,14 @@ TEST_F(AccountPreviewDataServiceTest,
   network_delay_helper_->SetNetworkCallsDelayed(true);
   prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref,
                  base::Time::Now() -
-                     AccountPreviewDataServiceImpl::kPeriodicRefreshInterval -
+                     AccountPreviewServiceImpl::kPeriodicRefreshInterval -
                      base::Hours(1));
   network_delay_helper_ = nullptr;
   service_.reset();
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   helper->SetNetworkCallsDelayed(true);
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -5207,7 +5172,7 @@ TEST_F(AccountPreviewDataServiceTest,
       service_->GetAccountPreviewData(secondary.GetGaiaId()).has_value());
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingWhenReadyWaitsForDeferredStartupRefresh) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5231,11 +5196,11 @@ TEST_F(AccountPreviewDataServiceTest,
   identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
   prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref,
                  base::Time::Now() -
-                     AccountPreviewDataServiceImpl::kPeriodicRefreshInterval -
+                     AccountPreviewServiceImpl::kPeriodicRefreshInterval -
                      base::Hours(1));
   auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
   network_delay_helper_ = helper.get();
-  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+  service_ = std::make_unique<AccountPreviewServiceImpl>(
       identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
       &sync_service_, &local_state_, &prefs_,
       test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
@@ -5265,7 +5230,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingWhenReadyTimeoutsAndMultipleRequests) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5321,7 +5286,7 @@ TEST_F(AccountPreviewDataServiceTest,
                   &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetPreferredAccountForSwitchingWhenReadyDisabledOrDisallowed) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5355,7 +5320,7 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        SwitchingAndBestCrossDeviceFlagsAreIndependent) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5450,7 +5415,7 @@ TEST_F(AccountPreviewDataServiceTest,
   }
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetBestCrossDeviceAccountWhenReadyPersistedSeparatelyFromStrict) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
@@ -5571,7 +5536,7 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_EQ(canceled_future.Take(), std::nullopt);
 }
 
-TEST_F(AccountPreviewDataServiceTest,
+TEST_F(AccountPreviewServiceTest,
        GetBestCrossDeviceAccountRecomputedAndClearedOnAccountRemoved) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(

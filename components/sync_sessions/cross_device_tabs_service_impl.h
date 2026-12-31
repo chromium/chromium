@@ -23,7 +23,7 @@
 class PrefService;
 
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 }  // namespace signin
 
 namespace syncer {
@@ -47,14 +47,14 @@ class CrossDeviceTabsServiceImpl final
   // username restrictions). `profile_prefs`, `sync_service`,
   // `identity_manager`, `device_info_tracker`, and `session_sync_service` must
   // be non-null, and `sync_service->IsLocalSyncEnabled()` must be false;
-  // `local_state` and `account_preview_data_service` may be null. Non-null
+  // `local_state` and `account_preview_service` may be null. Non-null
   // arguments must remain valid until `Shutdown()` or destruction.
   CrossDeviceTabsServiceImpl(
       PrefService* profile_prefs,
       PrefService* local_state,
       syncer::SyncService* sync_service,
       signin::IdentityManager* identity_manager,
-      signin::AccountPreviewDataService* account_preview_data_service,
+      signin::AccountPreviewService* account_preview_service,
       syncer::DeviceInfoTracker* device_info_tracker,
       SessionSyncService* session_sync_service);
 
@@ -120,7 +120,7 @@ class CrossDeviceTabsServiceImpl final
   std::optional<SessionSyncPrefs> session_sync_prefs_;
   raw_ptr<syncer::SyncService> sync_service_;
   raw_ptr<signin::IdentityManager> identity_manager_;
-  raw_ptr<signin::AccountPreviewDataService> account_preview_data_service_;
+  raw_ptr<signin::AccountPreviewService> account_preview_service_;
   raw_ptr<syncer::DeviceInfoTracker> device_info_tracker_;
   // TODO(crbug.com/593074561): Design the replacement architecture when
   // deprecating `SessionSyncService` and split out the remaining session

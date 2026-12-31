@@ -157,7 +157,7 @@ class CrossDeviceTabsService : public KeyedService {
   // Registers or unregisters a non-null `observer` for coarse-grained updates
   // across foreign sessions, `DeviceInfo`, Sync, identity, visibility prefs,
   // and `kSavingBrowserHistoryDisabled` / `kSigninAllowed`. Spurious
-  // notifications may fire; `AccountPreviewDataService` fetches do not notify.
+  // notifications may fire; `AccountPreviewService` fetches do not notify.
   // `AddObserver()` must not be called after `Shutdown()`; `RemoveObserver()`
   // remains safe after `Shutdown()` (for example, from
   // `OnCrossDeviceTabsServiceShutdown()`).

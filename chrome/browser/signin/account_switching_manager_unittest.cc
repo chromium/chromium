@@ -35,7 +35,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
 #include "chrome/browser/signin/account_switching_metrics.h"
@@ -70,9 +70,9 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
@@ -176,10 +176,10 @@ class AccountSwitchingManagerTest : public testing::Test {
         IdentityTestEnvironmentProfileAdaptor::
             GetIdentityTestEnvironmentFactories();
     factories.emplace_back(
-        AccountPreviewDataServiceFactory::GetInstance(),
+        AccountPreviewServiceFactory::GetInstance(),
         base::BindRepeating(
             [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
-              return std::make_unique<TestAccountPreviewDataService>();
+              return std::make_unique<TestAccountPreviewService>();
             }));
     factories.emplace_back(
         SyncServiceFactory::GetInstance(),
@@ -194,8 +194,8 @@ class AccountSwitchingManagerTest : public testing::Test {
 
     identity_test_env_adaptor_ =
         std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_);
-    preview_service_ = static_cast<TestAccountPreviewDataService*>(
-        AccountPreviewDataServiceFactory::GetForProfile(profile_));
+    preview_service_ = static_cast<TestAccountPreviewService*>(
+        AccountPreviewServiceFactory::GetForProfile(profile_));
     sync_service_ = static_cast<syncer::TestSyncService*>(
         SyncServiceFactory::GetForProfile(profile_));
     manager_ = AccountSwitchingManagerFactory::GetForProfile(profile_);
@@ -262,9 +262,9 @@ class AccountSwitchingManagerTest : public testing::Test {
         .GetProfileAttributesWithPath(profile->GetPath());
   }
 
-  AccountPreviewDataService::AccountPreviewPreference MakePreference(
+  AccountPreviewService::AccountPreviewPreference MakePreference(
       const GaiaId& gaia_id) const {
-    AccountPreviewDataService::AccountPreviewPreference pref;
+    AccountPreviewService::AccountPreviewPreference pref;
     pref.gaia_id = gaia_id;
     pref.preferred_data_types.push_back(
         {syncer::PASSWORDS, SyncDataQuartile::kAboveQ3});
@@ -436,7 +436,7 @@ class AccountSwitchingManagerTest : public testing::Test {
         profile_->GetPrefs(), TestingBrowserProcess::GetGlobal()->local_state(),
         ChromeSigninClientFactory::GetForProfile(profile_),
         IdentityManagerFactory::GetForProfile(profile_),
-        AccountPreviewDataServiceFactory::GetForProfile(profile_),
+        AccountPreviewServiceFactory::GetForProfile(profile_),
         SyncServiceFactory::GetForProfile(profile_),
         AccountReconcilorFactory::GetForProfile(profile_),
         ProfileMetricsServiceFactory::GetForProfile(profile_),
@@ -503,7 +503,7 @@ class AccountSwitchingManagerTest : public testing::Test {
       identity_test_env_adaptor_;
   raw_ptr<TestingProfile> profile_ = nullptr;
   raw_ptr<TestingProfile> other_profile_ = nullptr;
-  raw_ptr<TestAccountPreviewDataService> preview_service_ = nullptr;
+  raw_ptr<TestAccountPreviewService> preview_service_ = nullptr;
   raw_ptr<syncer::TestSyncService> sync_service_ = nullptr;
   raw_ptr<AccountSwitchingManager> manager_ = nullptr;
   std::unique_ptr<ScopedTestBrowser> default_test_browser_;
@@ -1162,7 +1162,7 @@ TEST_F(AccountSwitchingManagerTest,
       primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
 
   // Restore `primary_account_` and advance past cooldowns, then verify changing
-  // `AccountPreviewDataService` to a different candidate while
+  // `AccountPreviewService` to a different candidate while
   // `(primary_account_, third_account_)` is open rejects `kAccepted` without
   // executing a switch.
   SwitchPrimaryAccountInProfile(primary_account_);
@@ -2961,7 +2961,7 @@ TEST(AccountSwitchingManagerStandaloneTest, ReturnsFalseWithoutPreviewService) {
   TestingProfile profile;
   ScopedTestBrowser test_browser(&profile);
 
-  // Default `TestingProfile` does not instantiate `AccountPreviewDataService`.
+  // Default `TestingProfile` does not instantiate `AccountPreviewService`.
   AccountSwitchingManager* manager =
       AccountSwitchingManagerFactory::GetForProfile(&profile);
   ASSERT_NE(manager, nullptr);
@@ -2979,11 +2979,11 @@ TEST_F(AccountSwitchingManagerTest,
       IdentityTestEnvironmentProfileAdaptor::
           GetIdentityTestEnvironmentFactories();
   factories.emplace_back(
-      AccountPreviewDataServiceFactory::GetInstance(),
+      AccountPreviewServiceFactory::GetInstance(),
       base::BindLambdaForTesting([&](content::BrowserContext* context)
                                      -> std::unique_ptr<KeyedService> {
         // `AccountSwitchingManagerFactory` depends on
-        // `AccountPreviewDataServiceFactory`, so populate accounts while tokens
+        // `AccountPreviewServiceFactory`, so populate accounts while tokens
         // are loaded and then mark them unloaded to simulate cold startup
         // before the automatically created `AccountSwitchingManager` runs.
         IdentityTestEnvironmentProfileAdaptor adaptor(
@@ -2993,7 +2993,7 @@ TEST_F(AccountSwitchingManagerTest,
         secondary = adaptor.identity_test_env()->MakeAccountAvailable(
             "auto_secondary@gmail.com");
         adaptor.identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
-        return std::make_unique<TestAccountPreviewDataService>();
+        return std::make_unique<TestAccountPreviewService>();
       }));
   TestingProfile* auto_profile = profile_manager_.CreateTestingProfile(
       "AutoCreatedProfile", std::move(factories));
@@ -3006,8 +3006,8 @@ TEST_F(AccountSwitchingManagerTest,
   GetProfileEntry(auto_profile)
       ->SetAuthInfo(primary.GetGaiaId(), u"auto_primary@gmail.com",
                     /*is_consented_primary_account=*/false);
-  auto* auto_preview_service = static_cast<TestAccountPreviewDataService*>(
-      AccountPreviewDataServiceFactory::GetForProfile(auto_profile));
+  auto* auto_preview_service = static_cast<TestAccountPreviewService*>(
+      AccountPreviewServiceFactory::GetForProfile(auto_profile));
   auto_preview_service->SetPreferredAccountForSwitching(
       MakePreference(secondary.GetGaiaId()));
   auto_preview_service->SetPreviewDataForAccount(primary.GetGaiaId(),
@@ -4453,7 +4453,7 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_FALSE(TriggerPromo());
 
   // Cold startup short-circuits in `EvaluatePreliminaryPromoChecks()` without
-  // waiting on `AccountPreviewDataService`.
+  // waiting on `AccountPreviewService`.
   preview_service_->set_defer_switching_account_requests(true);
   base::HistogramTester histogram_tester;
   auto startup_manager = CreateStandaloneManager();

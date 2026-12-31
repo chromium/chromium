@@ -30,7 +30,7 @@
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
 #import "components/signin/public/browser/account_switching_promo_logger.h"
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
@@ -116,8 +116,8 @@ enum class SigninScreenState {
   raw_ptr<AuthenticationService> _authenticationService;
   // Identity manager to retrieve Chrome identities.
   raw_ptr<signin::IdentityManager> _identityManager;
-  // Account preview data service to retrieve account preference.
-  raw_ptr<signin::AccountPreviewDataService> _accountPreviewDataService;
+  // Account preview service to retrieve account preference.
+  raw_ptr<signin::AccountPreviewService> _accountPreviewService;
   // Logger for the account switching promo events. Only set when
   // `_screenState` is `SigninScreenState::kAccountSwitchingPromo`.
   std::unique_ptr<signin::AccountSwitchingPromoLogger>
@@ -149,8 +149,7 @@ enum class SigninScreenState {
 
   // Cancelable callback for the FRE preferred account request.
   base::CancelableOnceCallback<void(
-      std::optional<
-          signin::AccountPreviewDataService::AccountPreviewPreference>)>
+      std::optional<signin::AccountPreviewService::AccountPreviewPreference>)>
       _preferredAccountCallback;
 }
 
@@ -160,8 +159,8 @@ enum class SigninScreenState {
                 authenticationService:
                     (AuthenticationService*)authenticationService
                       identityManager:(signin::IdentityManager*)identityManager
-            accountPreviewDataService:
-                (signin::AccountPreviewDataService*)accountPreviewDataService
+                accountPreviewService:
+                    (signin::AccountPreviewService*)accountPreviewService
                      localPrefService:(PrefService*)localPrefService
                           prefService:(PrefService*)prefService
                           syncService:(syncer::SyncService*)syncService
@@ -190,7 +189,7 @@ enum class SigninScreenState {
     _accountManagerService = accountManagerService;
     _authenticationService = authenticationService;
     _identityManager = identityManager;
-    _accountPreviewDataService = accountPreviewDataService;
+    _accountPreviewService = accountPreviewService;
     _authServiceObserverBridge =
         std::make_unique<AuthenticationServiceObserverBridge>(
             authenticationService, self);
@@ -275,7 +274,7 @@ enum class SigninScreenState {
   CHECK(!_accountManagerService);
   CHECK(!_authenticationService);
   CHECK(!_identityManager);
-  CHECK(!_accountPreviewDataService);
+  CHECK(!_accountPreviewService);
   CHECK(!_accountSwitchingPromoLogger, base::NotFatalUntil::M170);
   CHECK(!_authenticationFlow);
   CHECK(_preferredAccountCallback.IsCancelled());
@@ -300,7 +299,7 @@ enum class SigninScreenState {
   _accountManagerService = nullptr;
   _authenticationService = nullptr;
   _identityManager = nullptr;
-  _accountPreviewDataService = nullptr;
+  _accountPreviewService = nullptr;
   self.localPrefService = nullptr;
   self.prefService = nullptr;
   self.syncService = nullptr;
@@ -447,10 +446,10 @@ enum class SigninScreenState {
   if (_screenState == SigninScreenState::kAccountSwitchingPromo) {
     CHECK(_selectedIdentity);
     CHECK(_selectedIdentity.userEmail.length, base::NotFatalUntil::M170);
-    std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+    std::optional<signin::AccountPreviewService::AccountPreviewPreference>
         preference =
-            _accountPreviewDataService
-                ? _accountPreviewDataService->GetPreferredAccountForSwitching()
+            _accountPreviewService
+                ? _accountPreviewService->GetPreferredAccountForSwitching()
                 : std::nullopt;
     bool isOnComputer =
         preference.has_value() &&
@@ -478,7 +477,7 @@ enum class SigninScreenState {
     if ([self isFirstRun]) {
       [self setUpSelectedIdentityForFRE];
     } else {
-      std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
+      std::optional<signin::AccountPreviewService::AccountPreviewPreference>
           preference = [self selectDefaultOrPreferredAccount];
       if (preference.has_value()) {
         [self updateSubtitleWithPreferenceIfNeeded:*preference];
@@ -610,12 +609,12 @@ enum class SigninScreenState {
 // Synchronously selects the preferred account if one exists and is enabled for
 // the current screen, or the default identity on the device. Returns the
 // preference if a preferred account was selected.
-- (std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>)
+- (std::optional<signin::AccountPreviewService::AccountPreviewPreference>)
     selectDefaultOrPreferredAccount {
   id<SystemIdentity> defaultIdentity = signin::GetDefaultIdentityOnDevice(
       _identityManager, _accountManagerService);
   // The feature is checked only when there is an account on the device.
-  if (defaultIdentity && _accountPreviewDataService &&
+  if (defaultIdentity && _accountPreviewService &&
       (((_screenState == SigninScreenState::kFullscreenSigninPromo ||
          _screenState == SigninScreenState::kOther) &&
         base::FeatureList::IsEnabled(
@@ -623,8 +622,8 @@ enum class SigninScreenState {
        ([self isFirstRun] &&
         base::FeatureList::IsEnabled(
             switches::kEnableAccountPreviewPreferredAccountFRE)))) {
-    std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
-        preference = _accountPreviewDataService->GetPreferredAccountForSignin();
+    std::optional<signin::AccountPreviewService::AccountPreviewPreference>
+        preference = _accountPreviewService->GetPreferredAccountForSignin();
     if (id<SystemIdentity> identity = [self identityForPreference:preference]) {
       _defaultIdentity = identity;
       self.selectedIdentity = identity;
@@ -645,19 +644,19 @@ enum class SigninScreenState {
                                                         _accountManagerService);
   self.selectedIdentity = _defaultIdentity;
   // The feature is checked only when there is an account on the device.
-  if (!self.selectedIdentity || !_accountPreviewDataService ||
+  if (!self.selectedIdentity || !_accountPreviewService ||
       !base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewPreferredAccountFRE)) {
     return;
   }
   __weak __typeof(self) weakSelf = self;
-  _preferredAccountCallback.Reset(base::BindOnce(^(
-      std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
-          preference) {
-    [weakSelf onPreferredAccountForFRERetrieved:preference];
-  }));
+  _preferredAccountCallback.Reset(base::BindOnce(
+      ^(std::optional<signin::AccountPreviewService::AccountPreviewPreference>
+            preference) {
+        [weakSelf onPreferredAccountForFRERetrieved:preference];
+      }));
   [self.consumer setContentLoading:YES];
-  _accountPreviewDataService->GetPreferredAccountForSigninAsync(
+  _accountPreviewService->GetPreferredAccountForSigninAsync(
       _preferredAccountCallback.callback(),
       switches::kAccountPreviewPreferredAccountFREFetchTimeout.Get());
 }
@@ -666,8 +665,7 @@ enum class SigninScreenState {
 // identity of `preference` if it is on the device and stopping the wait state.
 - (void)onPreferredAccountForFRERetrieved:
     (const std::optional<
-        signin::AccountPreviewDataService::AccountPreviewPreference>&)
-        preference {
+        signin::AccountPreviewService::AccountPreviewPreference>&)preference {
   if (id<SystemIdentity> identity = [self identityForPreference:preference]) {
     _defaultIdentity = identity;
     self.selectedIdentity = identity;
@@ -688,9 +686,8 @@ enum class SigninScreenState {
 // preferred account, the subtitle override is not updated even if the selected
 // account changes later.
 - (void)updateSubtitleWithPreferenceIfNeeded:
-    (const signin::AccountPreviewDataService::AccountPreviewPreference&)
-        preference {
-  // `AccountPreviewDataService` still returns a preference when sign-in is
+    (const signin::AccountPreviewService::AccountPreviewPreference&)preference {
+  // `AccountPreviewService` still returns a preference when sign-in is
   // forced by policy (`prefs::kSigninAllowed` is true) or when sync is disabled
   // by enterprise policy on the current device. Do not override the subtitle in
   // those cases, as the screen must display the mandatory forced sign-in
@@ -714,8 +711,7 @@ enum class SigninScreenState {
 // Returns the identity matching `preference` if present on the device.
 - (id<SystemIdentity>)identityForPreference:
     (const std::optional<
-        signin::AccountPreviewDataService::AccountPreviewPreference>&)
-        preference {
+        signin::AccountPreviewService::AccountPreviewPreference>&)preference {
   CHECK(_accountManagerService);
   if (!preference) {
     return nil;

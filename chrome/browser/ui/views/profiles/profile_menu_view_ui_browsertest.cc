@@ -17,7 +17,7 @@
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/batch_upload/batch_upload_service_test_helper.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
@@ -43,7 +43,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
 #include "components/supervised_user/test_support/supervised_user_signin_test_utils.h"
@@ -489,10 +489,10 @@ class ProfileMenuViewPixelTest
           return service;
         }));
 
-    AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+    AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating([](content::BrowserContext* context)
                                          -> std::unique_ptr<KeyedService> {
-          return std::make_unique<signin::TestAccountPreviewDataService>();
+          return std::make_unique<signin::TestAccountPreviewService>();
         }));
   }
 
@@ -824,7 +824,7 @@ class ProfileMenuViewPixelTest
     }
 
     if (GetParam().with_account_preview_preference) {
-      signin::AccountPreviewDataService::AccountPreviewPreference pref{
+      signin::AccountPreviewService::AccountPreviewPreference pref{
           .gaia_id = GaiaId(account_info.GetGaiaId()),
           .preferred_data_types =
               {
@@ -837,9 +837,8 @@ class ProfileMenuViewPixelTest
                   .enabled_data_types = {syncer::PASSWORDS},
               },
       };
-      auto* test_service = static_cast<signin::TestAccountPreviewDataService*>(
-          AccountPreviewDataServiceFactory::GetForProfile(
-              browser()->GetProfile()));
+      auto* test_service = static_cast<signin::TestAccountPreviewService*>(
+          AccountPreviewServiceFactory::GetForProfile(browser()->GetProfile()));
       test_service->SetPreferredAccountForSignin(pref);
     }
   }

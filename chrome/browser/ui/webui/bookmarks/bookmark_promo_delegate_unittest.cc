@@ -17,7 +17,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -148,7 +148,7 @@ class AccountAwareSignInPromoDelegateTest
     account_info = signin::WithGeneratedUserInfo(account_info, "Camille");
     identity_test_env_.UpdateAccountInfoForAccount(account_info);
 
-    signin::AccountPreviewDataService::AccountPreviewPreference pref;
+    signin::AccountPreviewService::AccountPreviewPreference pref;
     pref.gaia_id = account_info.GetGaiaId();
     if (include_bookmarks) {
       pref.preferred_data_types = {
@@ -166,7 +166,7 @@ class AccountAwareSignInPromoDelegateTest
  protected:
   base::test::ScopedFeatureList feature_list_{
       switches::kEnableAccountPreviewPreferredAccountFollowup};
-  signin::TestAccountPreviewDataService preview_service_;
+  signin::TestAccountPreviewService preview_service_;
 };
 
 TEST_F(AccountAwareSignInPromoDelegateTest,

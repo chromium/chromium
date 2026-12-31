@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "components/pref_registry/pref_registry_syncable.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/browser_process.h"
@@ -19,13 +19,13 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/common/channel_info.h"
 #include "components/prefs/pref_service.h"
-#include "components/signin/public/browser/account_preview_data_service_impl.h"
+#include "components/signin/public/browser/account_preview/account_preview_service_impl.h"
 #include "content/public/browser/storage_partition.h"
 #endif
 
-AccountPreviewDataServiceFactory::AccountPreviewDataServiceFactory()
+AccountPreviewServiceFactory::AccountPreviewServiceFactory()
     : ProfileKeyedServiceFactory(
-          "AccountPreviewDataService",
+          "AccountPreviewService",
 #if BUILDFLAG(IS_CHROMEOS)
           // Account preview data has no consumers on ChromeOS.
           ProfileSelections::BuildNoProfilesSelected()
@@ -41,24 +41,23 @@ AccountPreviewDataServiceFactory::AccountPreviewDataServiceFactory()
 #endif
 }
 
-AccountPreviewDataServiceFactory::~AccountPreviewDataServiceFactory() = default;
+AccountPreviewServiceFactory::~AccountPreviewServiceFactory() = default;
 
 // static
-signin::AccountPreviewDataService*
-AccountPreviewDataServiceFactory::GetForProfile(Profile* profile) {
-  return static_cast<signin::AccountPreviewDataService*>(
+signin::AccountPreviewService* AccountPreviewServiceFactory::GetForProfile(
+    Profile* profile) {
+  return static_cast<signin::AccountPreviewService*>(
       GetInstance()->GetServiceForBrowserContext(profile, true));
 }
 
 // static
-AccountPreviewDataServiceFactory*
-AccountPreviewDataServiceFactory::GetInstance() {
-  static base::NoDestructor<AccountPreviewDataServiceFactory> instance;
+AccountPreviewServiceFactory* AccountPreviewServiceFactory::GetInstance() {
+  static base::NoDestructor<AccountPreviewServiceFactory> instance;
   return instance.get();
 }
 
 std::unique_ptr<KeyedService>
-AccountPreviewDataServiceFactory::BuildServiceInstanceForBrowserContext(
+AccountPreviewServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
 #if BUILDFLAG(IS_CHROMEOS)
   return nullptr;
@@ -70,7 +69,7 @@ AccountPreviewDataServiceFactory::BuildServiceInstanceForBrowserContext(
   metrics::ProfileMetricsService* profile_metrics_service =
       ProfileMetricsServiceFactory::GetForProfile(profile);
 
-  return std::make_unique<signin::AccountPreviewDataServiceImpl>(
+  return std::make_unique<signin::AccountPreviewServiceImpl>(
       ChromeSigninClientFactory::GetForProfile(profile),
       IdentityManagerFactory::GetForProfile(profile),
       SyncServiceFactory::GetForProfile(profile),
@@ -82,18 +81,17 @@ AccountPreviewDataServiceFactory::BuildServiceInstanceForBrowserContext(
 #endif
 }
 
-void AccountPreviewDataServiceFactory::RegisterProfilePrefs(
+void AccountPreviewServiceFactory::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
 #if !BUILDFLAG(IS_CHROMEOS)
-  signin::AccountPreviewDataService::RegisterProfilePrefs(registry);
+  signin::AccountPreviewService::RegisterProfilePrefs(registry);
 #endif
 }
 
-bool AccountPreviewDataServiceFactory::ServiceIsCreatedWithBrowserContext()
-    const {
+bool AccountPreviewServiceFactory::ServiceIsCreatedWithBrowserContext() const {
   return true;
 }
 
-bool AccountPreviewDataServiceFactory::ServiceIsNULLWhileTesting() const {
+bool AccountPreviewServiceFactory::ServiceIsNULLWhileTesting() const {
   return true;
 }

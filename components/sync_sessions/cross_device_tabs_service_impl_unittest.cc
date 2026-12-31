@@ -21,8 +21,8 @@
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/session_types.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -60,10 +60,10 @@
 namespace sync_sessions {
 namespace {
 
-using ::signin::AccountPreviewDataService;
+using ::signin::AccountPreviewService;
 using ::signin::ConsentLevel;
 using ::signin::IdentityTestEnvironment;
-using ::signin::TestAccountPreviewDataService;
+using ::signin::TestAccountPreviewService;
 using ::syncer::DeviceInfo;
 using ::syncer::FakeDeviceInfoTracker;
 using ::syncer::TestDeviceInfoBuilder;
@@ -216,7 +216,7 @@ class CrossDeviceTabsServiceImplTest : public Test {
         std::make_unique<FakeSessionSyncService>(&profile_prefs_);
     service_ = std::make_unique<CrossDeviceTabsServiceImpl>(
         &profile_prefs_, &local_state_, &sync_service_,
-        identity_test_env_.identity_manager(), &account_preview_data_service_,
+        identity_test_env_.identity_manager(), &account_preview_service_,
         &device_info_tracker_, session_sync_service_.get());
   }
 
@@ -254,7 +254,7 @@ class CrossDeviceTabsServiceImplTest : public Test {
   TestingPrefServiceSimple local_state_;
   TestSyncService sync_service_;
   IdentityTestEnvironment identity_test_env_{&test_url_loader_factory_};
-  TestAccountPreviewDataService account_preview_data_service_;
+  TestAccountPreviewService account_preview_service_;
   FakeDeviceInfoTracker device_info_tracker_;
   std::unique_ptr<FakeSessionSyncService> session_sync_service_;
   std::unique_ptr<CrossDeviceTabsServiceImpl> service_;
@@ -365,7 +365,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
 
 #if !BUILDFLAG(IS_CHROMEOS)
 // Verifies that web-signed-in promo account resolution defaults to the first
-// cookie account, honors `AccountPreviewDataService` when matching, and ignores
+// cookie account, honors `AccountPreviewService` when matching, and ignores
 // unknown preferred Gaia IDs.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotWebPromoSelectsFirstCookieOrPreferredAccount) {
@@ -383,9 +383,9 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   ASSERT_TRUE(default_promo.promo_account.has_value());
   EXPECT_EQ(default_promo.promo_account->GetGaiaId(), first.GetGaiaId());
 
-  account_preview_data_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
-          .gaia_id = second.GetGaiaId()});
+  account_preview_service_.SetPreferredAccountForSignin(
+      AccountPreviewService::AccountPreviewPreference{.gaia_id =
+                                                          second.GetGaiaId()});
 
   CrossDeviceTabsService::Snapshot preferred_promo = GetSnapshot();
   EXPECT_EQ(preferred_promo.status, CrossDeviceTabsService::Status::kSignedOut);
@@ -393,8 +393,8 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(preferred_promo.promo_account->GetGaiaId(), second.GetGaiaId());
 
   // An unknown preferred Gaia ID leaves cookie ordering unchanged.
-  account_preview_data_service_.SetPreferredAccountForSignin(
-      AccountPreviewDataService::AccountPreviewPreference{
+  account_preview_service_.SetPreferredAccountForSignin(
+      AccountPreviewService::AccountPreviewPreference{
           .gaia_id = GaiaId("unknown_gaia")});
   CrossDeviceTabsService::Snapshot unknown_preferred = GetSnapshot();
   ASSERT_TRUE(unknown_preferred.promo_account.has_value());
@@ -402,7 +402,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
 }
 
 // Verifies that null optional dependencies (`local_state` and
-// `AccountPreviewDataService`) fall back cleanly to the first web-signed-in
+// `AccountPreviewService`) fall back cleanly to the first web-signed-in
 // cookie account without crashing.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotWebPromoHandlesNullOptionalDependencies) {
@@ -415,7 +415,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   CrossDeviceTabsServiceImpl null_optional_deps_service(
       &profile_prefs_, /*local_state=*/nullptr, &sync_service_,
       identity_test_env_.identity_manager(),
-      /*account_preview_data_service=*/nullptr, &device_info_tracker_,
+      /*account_preview_service=*/nullptr, &device_info_tracker_,
       session_sync_service_.get());
   CrossDeviceTabsService::Snapshot snapshot =
       null_optional_deps_service.GetSnapshot();
@@ -593,7 +593,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
 
   CrossDeviceTabsServiceImpl scoped_service(
       owned_profile_prefs.get(), &local_state_, owned_sync.get(),
-      owned_identity->identity_manager(), &account_preview_data_service_,
+      owned_identity->identity_manager(), &account_preview_service_,
       owned_tracker.get(), owned_session_sync_service.get());
   scoped_service.Shutdown();
   owned_session_sync_service.reset();
@@ -917,7 +917,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
 
   CrossDeviceTabsServiceImpl mock_backed_service(
       &profile_prefs_, &local_state_, &sync_service_,
-      identity_test_env_.identity_manager(), &account_preview_data_service_,
+      identity_test_env_.identity_manager(), &account_preview_service_,
       &device_info_tracker_, &mock_session_sync_service);
 
   CrossDeviceTabsService::Snapshot snapshot = mock_backed_service.GetSnapshot();
@@ -1731,7 +1731,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
       std::make_unique<FakeSessionSyncService>(owned_profile_prefs.get());
   auto local_service = std::make_unique<CrossDeviceTabsServiceImpl>(
       owned_profile_prefs.get(), &local_state_, &sync_service_,
-      identity_test_env_.identity_manager(), &account_preview_data_service_,
+      identity_test_env_.identity_manager(), &account_preview_service_,
       &device_info_tracker_, owned_session_sync_service.get());
 
   // Attach and detach an observer, then shut down and destroy upstream

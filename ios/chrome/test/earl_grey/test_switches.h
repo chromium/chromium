@@ -20,7 +20,7 @@ extern const char kForceRealSystemIdentityManager[];
 extern const char kAddFakeIdentitiesAtStartup[];
 
 // Sets the Gaia ID of the preferred account for switching returned by the test
-// `signin::AccountPreviewDataService`.
+// `signin::AccountPreviewService`.
 inline constexpr char kPreferredAccountForSwitchingGaiaId[] =
     "preferred-account-for-switching-gaia-id";
 

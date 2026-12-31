@@ -38,7 +38,7 @@
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -267,7 +267,7 @@ void NotificationCardsHandler::HandleSignInFromNotificationCard(
     const base::ListValue& args) {
   AccountInfo account_info = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile_),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   if (!account_info.IsEmpty()) {
     signin_ui_util::SignInFromSingleAccountPromo(

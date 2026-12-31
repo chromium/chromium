@@ -80,14 +80,14 @@ bool IsSigninPossible([[maybe_unused]] const PrefService& profile_prefs) {
 }
 
 // Resolves the best eligible web-signed-in account for an account-aware
-// sign-in promo, honoring `account_preview_data_service` when available.
+// sign-in promo, honoring `account_preview_service` when available.
 std::optional<AccountInfo> ResolveWebSignedInPromoAccount(
     const signin::IdentityManager& identity_manager,
     const PrefService* local_state,
-    const signin::AccountPreviewDataService* account_preview_data_service) {
+    const signin::AccountPreviewService* account_preview_service) {
   CHECK(!identity_manager.HasPrimaryAccount(signin::ConsentLevel::kSignin));
   AccountInfo account = signin::GetSingleAccountForPromos(
-      &identity_manager, account_preview_data_service, local_state);
+      &identity_manager, account_preview_service, local_state);
   if (account.IsEmpty()) {
     return std::nullopt;
   }
@@ -118,7 +118,7 @@ std::optional<CrossDeviceTabsService::Snapshot> ResolveNonSignedInSnapshot(
     const signin::IdentityManager& identity_manager,
     const PrefService& profile_prefs,
     const PrefService* local_state,
-    const signin::AccountPreviewDataService* account_preview_data_service) {
+    const signin::AccountPreviewService* account_preview_service) {
   CrossDeviceTabsService::Snapshot snapshot;
   switch (signin::GetSignedInState(&identity_manager)) {
     case signin::SignedInState::kSignedOut:
@@ -133,7 +133,7 @@ std::optional<CrossDeviceTabsService::Snapshot> ResolveNonSignedInSnapshot(
         break;
       }
       snapshot.promo_account = ResolveWebSignedInPromoAccount(
-          identity_manager, local_state, account_preview_data_service);
+          identity_manager, local_state, account_preview_service);
       snapshot.status = CrossDeviceTabsService::Status::kSignedOut;
       break;
 
@@ -327,14 +327,14 @@ CrossDeviceTabsServiceImpl::CrossDeviceTabsServiceImpl(
     PrefService* local_state,
     syncer::SyncService* sync_service,
     signin::IdentityManager* identity_manager,
-    signin::AccountPreviewDataService* account_preview_data_service,
+    signin::AccountPreviewService* account_preview_service,
     syncer::DeviceInfoTracker* device_info_tracker,
     SessionSyncService* session_sync_service)
     : profile_prefs_(profile_prefs),
       local_state_(local_state),
       sync_service_(sync_service),
       identity_manager_(identity_manager),
-      account_preview_data_service_(account_preview_data_service),
+      account_preview_service_(account_preview_service),
       device_info_tracker_(device_info_tracker),
       session_sync_service_(session_sync_service) {
   CHECK(profile_prefs_);
@@ -361,8 +361,7 @@ CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
 
   if (std::optional<Snapshot> non_signed_in_snapshot =
           ResolveNonSignedInSnapshot(*identity_manager_, *profile_prefs_,
-                                     local_state_,
-                                     account_preview_data_service_)) {
+                                     local_state_, account_preview_service_)) {
     return *std::move(non_signed_in_snapshot);
   }
 
@@ -472,7 +471,7 @@ void CrossDeviceTabsServiceImpl::Shutdown() {
   local_state_ = nullptr;
   sync_service_ = nullptr;
   identity_manager_ = nullptr;
-  account_preview_data_service_ = nullptr;
+  account_preview_service_ = nullptr;
   device_info_tracker_ = nullptr;
   session_sync_service_ = nullptr;
   observers_.Notify(

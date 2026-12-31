@@ -28,7 +28,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_delegate.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -528,8 +528,7 @@ void SignInAndEnableHistorySync(BrowserWindowInterface* browser,
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
   const AccountInfo account_for_promos = signin::GetSingleAccountForPromos(
-      identity_manager,
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      identity_manager, AccountPreviewServiceFactory::GetForProfile(profile),
       g_browser_process->local_state());
   if (account_for_promos.IsEmpty()) {
     // Open a Chrome sign-in tab rather than an "add account" tab, so that the

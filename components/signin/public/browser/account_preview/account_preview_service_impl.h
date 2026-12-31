@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
-#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_SERVICE_IMPL_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_SERVICE_IMPL_H_
 
 #include <memory>
 #include <optional>
@@ -21,9 +21,9 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/wait_for_network_callback_helper.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
-#include "components/signin/public/browser/account_preview_heuristic.h"
-#include "components/signin/public/browser/account_preview_metrics_recorder.h"
+#include "components/signin/public/browser/account_preview/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview/account_preview_metrics_recorder.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -45,9 +45,9 @@ namespace signin {
 class PersistentRepeatingTimer;
 class AccountPreviewDataFetcher;
 
-// Concrete implementation of AccountPreviewDataService.
-class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
-                                      public IdentityManager::Observer {
+// Concrete implementation of AccountPreviewService.
+class AccountPreviewServiceImpl : public AccountPreviewService,
+                                  public IdentityManager::Observer {
  public:
   // LINT.IfChange(FetchTriggerCause)
   enum class FetchTriggerCause {
@@ -79,7 +79,7 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
 
   static constexpr base::TimeDelta kPeriodicRefreshInterval = base::Hours(24);
 
-  AccountPreviewDataServiceImpl(
+  AccountPreviewServiceImpl(
       SigninClient* signin_client,
       IdentityManager* identity_manager,
       syncer::SyncService* sync_service,
@@ -90,13 +90,13 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
       version_info::Channel channel,
       const metrics::ProfileMetricsService* profile_metrics_service);
 
-  AccountPreviewDataServiceImpl(const AccountPreviewDataServiceImpl&) = delete;
-  AccountPreviewDataServiceImpl& operator=(
-      const AccountPreviewDataServiceImpl&) = delete;
+  AccountPreviewServiceImpl(const AccountPreviewServiceImpl&) = delete;
+  AccountPreviewServiceImpl& operator=(const AccountPreviewServiceImpl&) =
+      delete;
 
-  ~AccountPreviewDataServiceImpl() override;
+  ~AccountPreviewServiceImpl() override;
 
-  // AccountPreviewDataService implementation:
+  // AccountPreviewService implementation:
   std::optional<AccountPreviewPreference> GetPreferredAccountForSignin()
       const override;
   std::optional<AccountPreviewPreference> GetPreferredAccountForSwitching()
@@ -332,9 +332,9 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
       pending_preferred_account_requests_;
 #endif
 
-  base::WeakPtrFactory<AccountPreviewDataServiceImpl> weak_ptr_factory_{this};
+  base::WeakPtrFactory<AccountPreviewServiceImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_ACCOUNT_PREVIEW_SERVICE_IMPL_H_

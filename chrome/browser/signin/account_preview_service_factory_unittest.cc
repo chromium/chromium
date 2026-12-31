@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 
 #include "base/functional/bind.h"
 #include "build/build_config.h"
@@ -13,11 +13,11 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-class AccountPreviewDataServiceFactoryTest : public testing::Test {
+class AccountPreviewServiceFactoryTest : public testing::Test {
  public:
   static std::unique_ptr<KeyedService> BuildServiceInstance(
       content::BrowserContext* context) {
-    return AccountPreviewDataServiceFactory::GetInstance()
+    return AccountPreviewServiceFactory::GetInstance()
         ->BuildServiceInstanceForBrowserContext(context);
   }
 
@@ -25,22 +25,22 @@ class AccountPreviewDataServiceFactoryTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
 };
 
-TEST_F(AccountPreviewDataServiceFactoryTest, GetForProfile) {
+TEST_F(AccountPreviewServiceFactoryTest, GetForProfile) {
   TestingProfile::Builder builder;
   builder.AddTestingFactory(
-      AccountPreviewDataServiceFactory::GetInstance(),
+      AccountPreviewServiceFactory::GetInstance(),
       base::BindRepeating(
-          &AccountPreviewDataServiceFactoryTest::BuildServiceInstance));
+          &AccountPreviewServiceFactoryTest::BuildServiceInstance));
   std::unique_ptr<TestingProfile> profile = builder.Build();
 
 #if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_FALSE(AccountPreviewDataServiceFactory::GetForProfile(profile.get()));
+  EXPECT_FALSE(AccountPreviewServiceFactory::GetForProfile(profile.get()));
 #else
-  EXPECT_TRUE(AccountPreviewDataServiceFactory::GetForProfile(profile.get()));
+  EXPECT_TRUE(AccountPreviewServiceFactory::GetForProfile(profile.get()));
 #endif
 }
 
-TEST_F(AccountPreviewDataServiceFactoryTest, NullWhileTestingByDefault) {
+TEST_F(AccountPreviewServiceFactoryTest, NullWhileTestingByDefault) {
   TestingProfile profile;
-  EXPECT_FALSE(AccountPreviewDataServiceFactory::GetForProfile(&profile));
+  EXPECT_FALSE(AccountPreviewServiceFactory::GetForProfile(&profile));
 }

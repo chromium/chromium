@@ -123,7 +123,7 @@ public class IdentityServicesProvider {
 
         @Nullable SigninManager getSigninManager(@JniType("Profile*") Profile profile);
 
-        @JniType("signin::AccountPreviewDataService*")
+        @JniType("signin::AccountPreviewService*")
         @Nullable AccountPreviewDataService getAccountPreviewDataService(
                 @JniType("Profile*") Profile profile);
     }

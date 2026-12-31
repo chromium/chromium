@@ -11,7 +11,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
@@ -41,7 +41,7 @@ CrossDeviceTabsServiceFactory::CrossDeviceTabsServiceFactory()
               .WithRegular(ProfileSelection::kOriginalOnly)
               .WithAshInternals(ProfileSelection::kNone)
               .Build()) {
-  DependsOn(AccountPreviewDataServiceFactory::GetInstance());
+  DependsOn(AccountPreviewServiceFactory::GetInstance());
   DependsOn(DeviceInfoSyncServiceFactory::GetInstance());
   DependsOn(IdentityManagerFactory::GetInstance());
   // TODO(crbug.com/593074561): Replace this dependency once
@@ -69,7 +69,7 @@ CrossDeviceTabsServiceFactory::BuildServiceInstanceForBrowserContext(
   return std::make_unique<sync_sessions::CrossDeviceTabsServiceImpl>(
       profile->GetPrefs(), g_browser_process->local_state(), sync_service,
       IdentityManagerFactory::GetForProfile(profile),
-      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      AccountPreviewServiceFactory::GetForProfile(profile),
       device_info_sync_service->GetDeviceInfoTracker(),
       SessionSyncServiceFactory::GetForProfile(profile));
 }

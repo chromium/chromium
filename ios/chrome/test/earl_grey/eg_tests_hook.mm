@@ -44,8 +44,8 @@
 #import "components/signin/internal/identity_manager/fake_profile_oauth2_token_service.h"
 #import "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #import "components/signin/internal/identity_manager/profile_oauth2_token_service_delegate.h"
-#import "components/signin/public/browser/account_preview_data_service.h"
-#import "components/signin/public/browser/test_account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
+#import "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #import "components/sync_device_info/device_info_sync_service.h"
 #import "crypto/scoped_fake_unexportable_key_provider.h"
 #import "google_apis/gaia/gaia_id.h"
@@ -464,15 +464,15 @@ std::unique_ptr<drive::DriveService> GetOverriddenDriveService() {
   return std::make_unique<drive::TestDriveService>();
 }
 
-std::unique_ptr<signin::AccountPreviewDataService>
-GetOverriddenAccountPreviewDataService() {
-  auto service = std::make_unique<signin::TestAccountPreviewDataService>();
+std::unique_ptr<signin::AccountPreviewService>
+GetOverriddenAccountPreviewService() {
+  auto service = std::make_unique<signin::TestAccountPreviewService>();
   const base::CommandLine* command_line =
       base::CommandLine::ForCurrentProcess();
   if (command_line->HasSwitch(
           test_switches::kPreferredAccountForSwitchingGaiaId)) {
     service->SetPreferredAccountForSwitching(
-        signin::AccountPreviewDataService::AccountPreviewPreference{
+        signin::AccountPreviewService::AccountPreviewPreference{
             .gaia_id = GaiaId(command_line->GetSwitchValueASCII(
                 test_switches::kPreferredAccountForSwitchingGaiaId)),
         });

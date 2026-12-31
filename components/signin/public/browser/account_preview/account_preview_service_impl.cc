@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/account_preview_data_service_impl.h"
+#include "components/signin/public/browser/account_preview/account_preview_service_impl.h"
 
 #include <absl/container/flat_hash_set.h>
 
@@ -34,10 +34,10 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/browser/account_list_utils.h"
-#include "components/signin/public/browser/account_preview_data.h"
-#include "components/signin/public/browser/account_preview_data_fetcher.h"
-#include "components/signin/public/browser/account_preview_heuristic.h"
-#include "components/signin/public/browser/account_preview_metrics_recorder.h"
+#include "components/signin/public/browser/account_preview/account_preview_data.h"
+#include "components/signin/public/browser/account_preview/account_preview_data_fetcher.h"
+#include "components/signin/public/browser/account_preview/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview/account_preview_metrics_recorder.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -94,7 +94,7 @@ bool IsPreferredAccountSelectionEnabled() {
 // Compares the newly set primary account to the stored preferred account.
 AccountPreviewMetricsRecorder::BlessedAccountStatus ComputeBlessedAccountStatus(
     base::span<const AccountPreviewHeuristicContext> contexts,
-    const std::optional<AccountPreviewDataService::AccountPreviewPreference>&
+    const std::optional<AccountPreviewService::AccountPreviewPreference>&
         preferred,
     const GaiaId& primary_gaia_id) {
   using Status = AccountPreviewMetricsRecorder::BlessedAccountStatus;
@@ -125,7 +125,7 @@ void RecordNonPeriodicFetchesUntilNextPeriodicRefresh(int count) {
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 void RecordAsyncPreferredAccountResult(
-    AccountPreviewDataServiceImpl::AsyncPreferredAccountResult result) {
+    AccountPreviewServiceImpl::AsyncPreferredAccountResult result) {
   base::UmaHistogramEnumeration(
       "Signin.AccountPreview.AsyncPreferredAccountResult", result);
 }
@@ -135,7 +135,7 @@ void RecordSuccessfulFetchingMetrics(
     PrefService* pref_service,
     size_t account_count_total,
     size_t account_count_to_fetch,
-    AccountPreviewDataServiceImpl::FetchTriggerCause cause) {
+    AccountPreviewServiceImpl::FetchTriggerCause cause) {
   base::UmaHistogramEnumeration(
       "Signin.AccountPreview.SuccessfulFetchTriggerCause", cause);
 
@@ -147,16 +147,14 @@ void RecordSuccessfulFetchingMetrics(
                                percent);
 
   switch (cause) {
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenUpdated:
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::kRefreshTokenRemoved:
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::
-        kRefreshTokenInvalidated:
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::
+    case AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenUpdated:
+    case AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenRemoved:
+    case AccountPreviewServiceImpl::FetchTriggerCause::kRefreshTokenInvalidated:
+    case AccountPreviewServiceImpl::FetchTriggerCause::
         kExternalAppAccountUpdated:
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::kPrimaryAccountSet:
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::
-        kPrimaryAccountCleared:
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::
+    case AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountSet:
+    case AccountPreviewServiceImpl::FetchTriggerCause::kPrimaryAccountCleared:
+    case AccountPreviewServiceImpl::FetchTriggerCause::
         kPreferredAccountMissingForAsyncFetch: {
       int count = pref_service->GetInteger(
           prefs::kAccountPreviewNonPeriodicFetchCountPref);
@@ -164,7 +162,7 @@ void RecordSuccessfulFetchingMetrics(
                                count + 1);
       break;
     }
-    case AccountPreviewDataServiceImpl::FetchTriggerCause::kPeriodicRefresh: {
+    case AccountPreviewServiceImpl::FetchTriggerCause::kPeriodicRefresh: {
       int count = pref_service->GetInteger(
           prefs::kAccountPreviewNonPeriodicFetchCountPref);
       RecordNonPeriodicFetchesUntilNextPeriodicRefresh(count);
@@ -174,7 +172,7 @@ void RecordSuccessfulFetchingMetrics(
   }
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
+std::optional<AccountPreviewService::AccountPreviewPreference>
 ReadAccountPreviewPreferenceFromPrefs(const PrefService& profile_prefs,
                                       std::string_view pref_name) {
   const base::DictValue& dict = profile_prefs.GetDict(pref_name);
@@ -184,7 +182,7 @@ ReadAccountPreviewPreferenceFromPrefs(const PrefService& profile_prefs,
     return std::nullopt;
   }
 
-  AccountPreviewDataService::AccountPreviewPreference preference;
+  AccountPreviewService::AccountPreviewPreference preference;
   preference.gaia_id = GaiaId(*gaia_id_str);
 
   const base::ListValue* data_types_list =
@@ -240,8 +238,7 @@ ReadAccountPreviewPreferenceFromPrefs(const PrefService& profile_prefs,
 void WriteAccountPreviewPreferenceToPrefs(
     PrefService& profile_prefs,
     std::string_view pref_name,
-    std::optional<AccountPreviewDataService::AccountPreviewPreference>
-        preference) {
+    std::optional<AccountPreviewService::AccountPreviewPreference> preference) {
   if (!preference.has_value()) {
     profile_prefs.ClearPref(pref_name);
     return;
@@ -274,7 +271,7 @@ void WriteAccountPreviewPreferenceToPrefs(
 
 }  // namespace
 
-struct AccountPreviewDataServiceImpl::PendingPreferenceRequest {
+struct AccountPreviewServiceImpl::PendingPreferenceRequest {
   explicit PendingPreferenceRequest(
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
           callback)
@@ -288,7 +285,7 @@ struct AccountPreviewDataServiceImpl::PendingPreferenceRequest {
 };
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-struct AccountPreviewDataServiceImpl::PendingBestCrossDeviceAccountRequest {
+struct AccountPreviewServiceImpl::PendingBestCrossDeviceAccountRequest {
   explicit PendingBestCrossDeviceAccountRequest(
       base::OnceCallback<void(std::optional<GaiaId>)> callback)
       : callback(std::move(callback)) {}
@@ -303,7 +300,7 @@ struct AccountPreviewDataServiceImpl::PendingBestCrossDeviceAccountRequest {
 };
 #endif
 
-AccountPreviewDataServiceImpl::AccountPreviewDataServiceImpl(
+AccountPreviewServiceImpl::AccountPreviewServiceImpl(
     SigninClient* signin_client,
     IdentityManager* identity_manager,
     syncer::SyncService* sync_service,
@@ -331,23 +328,23 @@ AccountPreviewDataServiceImpl::AccountPreviewDataServiceImpl(
   pref_change_registrar_.Add(
       prefs::kSigninAllowed,
       base::BindRepeating(
-          &AccountPreviewDataServiceImpl::OnSigninAllowedPrefChanged,
+          &AccountPreviewServiceImpl::OnSigninAllowedPrefChanged,
           base::Unretained(this)));
 #if BUILDFLAG(IS_IOS)
   local_state_pref_change_registrar_.Init(local_state_);
   local_state_pref_change_registrar_.Add(
       prefs::kBrowserSigninPolicy,
       base::BindRepeating(
-          &AccountPreviewDataServiceImpl::OnSigninAllowedPrefChanged,
+          &AccountPreviewServiceImpl::OnSigninAllowedPrefChanged,
           base::Unretained(this)));
 #endif
 
   OnSigninAllowedPrefChanged();
 }
 
-AccountPreviewDataServiceImpl::~AccountPreviewDataServiceImpl() = default;
+AccountPreviewServiceImpl::~AccountPreviewServiceImpl() = default;
 
-bool AccountPreviewDataServiceImpl::IsRateLimited() const {
+bool AccountPreviewServiceImpl::IsRateLimited() const {
   base::Time last_429_time =
       profile_prefs_->GetTime(prefs::kAccountPreviewDataLast429TimePref);
   if (last_429_time.is_null()) {
@@ -362,22 +359,22 @@ bool AccountPreviewDataServiceImpl::IsRateLimited() const {
   return (now - last_429_time) < k429RateLimitDuration;
 }
 
-bool AccountPreviewDataServiceImpl::IsBatchFetchInProgress() const {
+bool AccountPreviewServiceImpl::IsBatchFetchInProgress() const {
   return !all_accounts_fetched_barrier_.is_null() ||
          !deferred_fetch_on_loaded_tokens_callback_.is_null();
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-AccountPreviewDataServiceImpl::GetPreferredAccountForSignin() const {
+std::optional<AccountPreviewService::AccountPreviewPreference>
+AccountPreviewServiceImpl::GetPreferredAccountForSignin() const {
   return ReadPreferredAccountFromPrefs();
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-AccountPreviewDataServiceImpl::GetPreferredAccountForSwitching() const {
+std::optional<AccountPreviewService::AccountPreviewPreference>
+AccountPreviewServiceImpl::GetPreferredAccountForSwitching() const {
   return ReadSwitchingAccountFromPrefs();
 }
 
-void AccountPreviewDataServiceImpl::GetPreferredAccountForSwitchingWhenReady(
+void AccountPreviewServiceImpl::GetPreferredAccountForSwitchingWhenReady(
     base::OnceCallback<void(std::optional<AccountPreviewPreference>)> callback,
     base::TimeDelta timeout) {
   auto post_result = [&](std::optional<AccountPreviewPreference> result) {
@@ -407,13 +404,13 @@ void AccountPreviewDataServiceImpl::GetPreferredAccountForSwitchingWhenReady(
       std::make_unique<PendingPreferenceRequest>(std::move(callback));
   request->timeout_timer.Start(
       FROM_HERE, timeout,
-      base::BindOnce(&AccountPreviewDataServiceImpl::
-                         OnPendingSwitchingAccountRequestTimedOut,
-                     weak_ptr_factory_.GetWeakPtr(), request.get()));
+      base::BindOnce(
+          &AccountPreviewServiceImpl::OnPendingSwitchingAccountRequestTimedOut,
+          weak_ptr_factory_.GetWeakPtr(), request.get()));
   pending_switching_account_requests_.push_back(std::move(request));
 }
 
-void AccountPreviewDataServiceImpl::OnPendingSwitchingAccountRequestTimedOut(
+void AccountPreviewServiceImpl::OnPendingSwitchingAccountRequestTimedOut(
     PendingPreferenceRequest* request) {
   auto it = std::ranges::find_if(pending_switching_account_requests_,
                                  base::MatchesUniquePtr(request));
@@ -423,7 +420,7 @@ void AccountPreviewDataServiceImpl::OnPendingSwitchingAccountRequestTimedOut(
   std::move(pending_request->callback).Run(std::nullopt);
 }
 
-void AccountPreviewDataServiceImpl::ResolvePendingSwitchingAccountRequests(
+void AccountPreviewServiceImpl::ResolvePendingSwitchingAccountRequests(
     std::optional<AccountPreviewPreference> preference) {
   auto requests = std::exchange(pending_switching_account_requests_, {});
   for (auto& request : requests) {
@@ -434,7 +431,7 @@ void AccountPreviewDataServiceImpl::ResolvePendingSwitchingAccountRequests(
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-void AccountPreviewDataServiceImpl::GetBestCrossDeviceAccountWhenReady(
+void AccountPreviewServiceImpl::GetBestCrossDeviceAccountWhenReady(
     base::OnceCallback<void(std::optional<GaiaId>)> callback,
     base::TimeDelta timeout) {
   auto post_result = [&](std::optional<GaiaId> result) {
@@ -463,15 +460,14 @@ void AccountPreviewDataServiceImpl::GetBestCrossDeviceAccountWhenReady(
       std::move(callback));
   request->timeout_timer.Start(
       FROM_HERE, timeout,
-      base::BindOnce(&AccountPreviewDataServiceImpl::
+      base::BindOnce(&AccountPreviewServiceImpl::
                          OnPendingBestCrossDeviceAccountRequestTimedOut,
                      weak_ptr_factory_.GetWeakPtr(), request.get()));
   pending_best_cross_device_account_requests_.push_back(std::move(request));
 }
 
-void AccountPreviewDataServiceImpl::
-    OnPendingBestCrossDeviceAccountRequestTimedOut(
-        PendingBestCrossDeviceAccountRequest* request) {
+void AccountPreviewServiceImpl::OnPendingBestCrossDeviceAccountRequestTimedOut(
+    PendingBestCrossDeviceAccountRequest* request) {
   auto it = std::ranges::find_if(pending_best_cross_device_account_requests_,
                                  base::MatchesUniquePtr(request));
   CHECK(it != pending_best_cross_device_account_requests_.end());
@@ -480,9 +476,8 @@ void AccountPreviewDataServiceImpl::
   std::move(pending_request->callback).Run(std::nullopt);
 }
 
-void AccountPreviewDataServiceImpl::
-    ResolvePendingBestCrossDeviceAccountRequests(
-        std::optional<GaiaId> gaia_id) {
+void AccountPreviewServiceImpl::ResolvePendingBestCrossDeviceAccountRequests(
+    std::optional<GaiaId> gaia_id) {
   auto requests =
       std::exchange(pending_best_cross_device_account_requests_, {});
   for (auto& request : requests) {
@@ -493,7 +488,7 @@ void AccountPreviewDataServiceImpl::
 }
 #endif
 
-void AccountPreviewDataServiceImpl::GetPreviewPreferenceForAccount(
+void AccountPreviewServiceImpl::GetPreviewPreferenceForAccount(
     const GaiaId& gaia_id,
     base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
         callback) {
@@ -535,7 +530,7 @@ void AccountPreviewDataServiceImpl::GetPreviewPreferenceForAccount(
           .Then(std::move(callback)));
 }
 
-void AccountPreviewDataServiceImpl::GetPreviewDataForAccount(
+void AccountPreviewServiceImpl::GetPreviewDataForAccount(
     const GaiaId& gaia_id,
     base::OnceCallback<void(std::optional<AccountPreviewData>)> callback) {
   if (!IsSigninAllowed()) {
@@ -559,7 +554,7 @@ void AccountPreviewDataServiceImpl::GetPreviewDataForAccount(
 }
 
 std::optional<CoreAccountId>
-AccountPreviewDataServiceImpl::GetValidAccountIdForSingleRequest(
+AccountPreviewServiceImpl::GetValidAccountIdForSingleRequest(
     const GaiaId& gaia_id) const {
   if (!identity_manager_ || !identity_manager_->AreRefreshTokensLoaded()) {
     return std::nullopt;
@@ -578,8 +573,8 @@ AccountPreviewDataServiceImpl::GetValidAccountIdForSingleRequest(
   return account_info.GetAccountId();
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-AccountPreviewDataServiceImpl::FindMatchingStoredPreviewPreferenceForAccount(
+std::optional<AccountPreviewService::AccountPreviewPreference>
+AccountPreviewServiceImpl::FindMatchingStoredPreviewPreferenceForAccount(
     const GaiaId& gaia_id) const {
   if (std::optional<AccountPreviewPreference> preferred =
           ReadPreferredAccountFromPrefs();
@@ -599,7 +594,7 @@ AccountPreviewDataServiceImpl::FindMatchingStoredPreviewPreferenceForAccount(
   return std::nullopt;
 }
 
-void AccountPreviewDataServiceImpl::EnqueueSinglePreviewDataRequest(
+void AccountPreviewServiceImpl::EnqueueSinglePreviewDataRequest(
     const CoreAccountId& account_id,
     const GaiaId& gaia_id,
     base::OnceCallback<void(std::optional<AccountPreviewData>)> callback) {
@@ -619,7 +614,7 @@ void AccountPreviewDataServiceImpl::EnqueueSinglePreviewDataRequest(
 }
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-void AccountPreviewDataServiceImpl::GetPreferredAccountForSigninAsync(
+void AccountPreviewServiceImpl::GetPreferredAccountForSigninAsync(
     base::OnceCallback<void(std::optional<AccountPreviewPreference>)> callback,
     base::TimeDelta timeout) {
   if (!base::FeatureList::IsEnabled(
@@ -642,15 +637,15 @@ void AccountPreviewDataServiceImpl::GetPreferredAccountForSigninAsync(
       std::make_unique<PendingPreferenceRequest>(std::move(callback));
   request->timeout_timer.Start(
       FROM_HERE, timeout,
-      base::BindOnce(&AccountPreviewDataServiceImpl::
-                         OnPendingPreferredAccountRequestTimedOut,
-                     weak_ptr_factory_.GetWeakPtr(), request.get()));
+      base::BindOnce(
+          &AccountPreviewServiceImpl::OnPendingPreferredAccountRequestTimedOut,
+          weak_ptr_factory_.GetWeakPtr(), request.get()));
   pending_preferred_account_requests_.push_back(std::move(request));
   EnsureAllAccountsFetched(
       FetchTriggerCause::kPreferredAccountMissingForAsyncFetch);
 }
 
-void AccountPreviewDataServiceImpl::OnPendingPreferredAccountRequestTimedOut(
+void AccountPreviewServiceImpl::OnPendingPreferredAccountRequestTimedOut(
     PendingPreferenceRequest* request) {
   auto it = std::ranges::find_if(pending_preferred_account_requests_,
                                  base::MatchesUniquePtr(request));
@@ -661,7 +656,7 @@ void AccountPreviewDataServiceImpl::OnPendingPreferredAccountRequestTimedOut(
   std::move(pending_request->callback).Run(std::nullopt);
 }
 
-void AccountPreviewDataServiceImpl::ResolvePendingPreferredAccountRequests(
+void AccountPreviewServiceImpl::ResolvePendingPreferredAccountRequests(
     std::optional<AccountPreviewPreference> preference,
     AsyncPreferredAccountResult result) {
   auto requests = std::exchange(pending_preferred_account_requests_, {});
@@ -675,8 +670,7 @@ void AccountPreviewDataServiceImpl::ResolvePendingPreferredAccountRequests(
 #endif
 
 std::optional<AccountPreviewData>
-AccountPreviewDataServiceImpl::GetAccountPreviewData(
-    const GaiaId& gaia_id) const {
+AccountPreviewServiceImpl::GetAccountPreviewData(const GaiaId& gaia_id) const {
   auto it = cached_data_.find(gaia_id);
   if (it != cached_data_.end()) {
     return it->second;
@@ -685,7 +679,7 @@ AccountPreviewDataServiceImpl::GetAccountPreviewData(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-void AccountPreviewDataServiceImpl::UpdateExternalAppAccount(
+void AccountPreviewServiceImpl::UpdateExternalAppAccount(
     const std::optional<std::string>& email) {
   if (!base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewUseAppAccount)) {
@@ -701,7 +695,7 @@ void AccountPreviewDataServiceImpl::UpdateExternalAppAccount(
   CHECK(identity_manager_);
   if (!identity_manager_->AreRefreshTokensLoaded()) {
     deferred_external_app_account_update_callback_ =
-        base::BindOnce(&AccountPreviewDataServiceImpl::UpdateExternalAppAccount,
+        base::BindOnce(&AccountPreviewServiceImpl::UpdateExternalAppAccount,
                        weak_ptr_factory_.GetWeakPtr(), email);
     return;
   }
@@ -740,12 +734,12 @@ void AccountPreviewDataServiceImpl::UpdateExternalAppAccount(
 }
 
 std::optional<GaiaId>
-AccountPreviewDataServiceImpl::GetExternalAppAccountForTesting() const {
+AccountPreviewServiceImpl::GetExternalAppAccountForTesting() const {
   return ReadExternalAppAccountFromPrefs();
 }
 #endif
 
-void AccountPreviewDataServiceImpl::OnPrimaryAccountChanged(
+void AccountPreviewServiceImpl::OnPrimaryAccountChanged(
     const PrimaryAccountChangeEvent& event_details) {
   PrimaryAccountChangeEvent::Type event_type =
       event_details.GetEventTypeFor(ConsentLevel::kSignin);
@@ -787,7 +781,7 @@ void AccountPreviewDataServiceImpl::OnPrimaryAccountChanged(
   }
 }
 
-void AccountPreviewDataServiceImpl::MaybeRecordBlessedAccountStatus(
+void AccountPreviewServiceImpl::MaybeRecordBlessedAccountStatus(
     const PrimaryAccountChangeEvent& event_details) {
   // Other accounts are not known until refresh tokens are loaded.
   if (!IsPreferredAccountSelectionEnabled() ||
@@ -807,7 +801,7 @@ void AccountPreviewDataServiceImpl::MaybeRecordBlessedAccountStatus(
       *access_point);
 }
 
-void AccountPreviewDataServiceImpl::OnRefreshTokenUpdatedForAccount(
+void AccountPreviewServiceImpl::OnRefreshTokenUpdatedForAccount(
     const CoreAccountInfo& account_info) {
   // This prevents startup refresh token updates from triggering unexpected
   // fetching requests. Startup should only rely on the repeating timer and
@@ -833,7 +827,7 @@ void AccountPreviewDataServiceImpl::OnRefreshTokenUpdatedForAccount(
   EnsureAllAccountsFetched(cause);
 }
 
-void AccountPreviewDataServiceImpl::OnRefreshTokenRemovedForAccount(
+void AccountPreviewServiceImpl::OnRefreshTokenRemovedForAccount(
     const CoreAccountId& account_id) {
   auto it = account_id_to_gaia_id_.find(account_id);
   if (it == account_id_to_gaia_id_.end()) {
@@ -845,7 +839,7 @@ void AccountPreviewDataServiceImpl::OnRefreshTokenRemovedForAccount(
                         FetchTriggerCause::kRefreshTokenRemoved);
 }
 
-void AccountPreviewDataServiceImpl::OnErrorStateOfRefreshTokenUpdatedForAccount(
+void AccountPreviewServiceImpl::OnErrorStateOfRefreshTokenUpdatedForAccount(
     const CoreAccountInfo& account_info,
     const GoogleServiceAuthError& error,
     signin_metrics::SourceForRefreshTokenOperation token_operation_source) {
@@ -857,30 +851,30 @@ void AccountPreviewDataServiceImpl::OnErrorStateOfRefreshTokenUpdatedForAccount(
   }
 }
 
-bool AccountPreviewDataServiceImpl::HasActiveFetcherForTesting(
+bool AccountPreviewServiceImpl::HasActiveFetcherForTesting(
     const GaiaId& gaia_id) const {
   AccountPreviewDataFetcher* fetcher =
       GetFetcherForTesting(gaia_id);  // IN-TEST
   return fetcher && fetcher->is_started();
 }
 
-AccountPreviewDataFetcher* AccountPreviewDataServiceImpl::GetFetcherForTesting(
+AccountPreviewDataFetcher* AccountPreviewServiceImpl::GetFetcherForTesting(
     const GaiaId& gaia_id) const {
   auto it = active_fetchers_.find(gaia_id);
   return it != active_fetchers_.end() ? it->second.get() : nullptr;
 }
 
-void AccountPreviewDataServiceImpl::SetFetchCompleteCallbackForTesting(
+void AccountPreviewServiceImpl::SetFetchCompleteCallbackForTesting(
     base::OnceClosure callback) {
   fetch_complete_callback_for_testing_ = std::move(callback);
 }
 
-void AccountPreviewDataServiceImpl::SetAllDataAvailableCallbackForTesting(
+void AccountPreviewServiceImpl::SetAllDataAvailableCallbackForTesting(
     base::OnceClosure callback) {
   all_data_available_callback_for_testing_ = std::move(callback);
 }
 
-void AccountPreviewDataServiceImpl::OnSingleFetchCompleted(
+void AccountPreviewServiceImpl::OnSingleFetchCompleted(
     const GaiaId& gaia_id,
     std::optional<AccountPreviewData> data,
     bool hit_429) {
@@ -906,7 +900,7 @@ void AccountPreviewDataServiceImpl::OnSingleFetchCompleted(
   }
 }
 
-void AccountPreviewDataServiceImpl::OnRefreshTokensLoaded() {
+void AccountPreviewServiceImpl::OnRefreshTokensLoaded() {
   RefreshAccountIdToGaiaIdMapping();
 #if BUILDFLAG(IS_ANDROID)
   CleanUpExternalAppAccountIfExpired();
@@ -922,7 +916,7 @@ void AccountPreviewDataServiceImpl::OnRefreshTokensLoaded() {
 #endif
 }
 
-void AccountPreviewDataServiceImpl::OnIdentityManagerShutdown(
+void AccountPreviewServiceImpl::OnIdentityManagerShutdown(
     IdentityManager* identity_manager) {
   CHECK_EQ(identity_manager_, identity_manager);
   identity_manager_observation_.Reset();
@@ -935,7 +929,7 @@ void AccountPreviewDataServiceImpl::OnIdentityManagerShutdown(
   ClearMemoryData();
 }
 
-void AccountPreviewDataServiceImpl::RefreshAllAccountPreviewData() {
+void AccountPreviewServiceImpl::RefreshAllAccountPreviewData() {
   // Clear data to ensure a new fresh fetch and preferred data computation is
   // performed.
   ClearAllDataAndResults();
@@ -946,12 +940,12 @@ void AccountPreviewDataServiceImpl::RefreshAllAccountPreviewData() {
   EnsureAllAccountsFetched(FetchTriggerCause::kPeriodicRefresh);
 }
 
-void AccountPreviewDataServiceImpl::EnsureAllAccountsFetched(
+void AccountPreviewServiceImpl::EnsureAllAccountsFetched(
     FetchTriggerCause cause) {
   CHECK(identity_manager_);
   if (!identity_manager_->AreRefreshTokensLoaded()) {
     deferred_fetch_on_loaded_tokens_callback_ =
-        base::BindOnce(&AccountPreviewDataServiceImpl::EnsureAllAccountsFetched,
+        base::BindOnce(&AccountPreviewServiceImpl::EnsureAllAccountsFetched,
                        weak_ptr_factory_.GetWeakPtr(), cause);
     return;
   }
@@ -1068,7 +1062,7 @@ void AccountPreviewDataServiceImpl::EnsureAllAccountsFetched(
 
   all_accounts_fetched_barrier_ = base::BarrierClosure(
       target_fetcher_count,
-      base::BindOnce(&AccountPreviewDataServiceImpl::OnAllFetchesCompleted,
+      base::BindOnce(&AccountPreviewServiceImpl::OnAllFetchesCompleted,
                      weak_ptr_factory_.GetWeakPtr(),
                      should_reset_periodic_timer));
 
@@ -1077,8 +1071,7 @@ void AccountPreviewDataServiceImpl::EnsureAllAccountsFetched(
   }
 }
 
-void AccountPreviewDataServiceImpl::FetchAccountPreviewData(
-    const GaiaId& gaia_id) {
+void AccountPreviewServiceImpl::FetchAccountPreviewData(const GaiaId& gaia_id) {
   CHECK(identity_manager_);
   CHECK(identity_manager_->AreRefreshTokensLoaded());
 
@@ -1090,17 +1083,17 @@ void AccountPreviewDataServiceImpl::FetchAccountPreviewData(
       gaia_id, identity_manager_, url_loader_factory_, channel_,
       sync_service_ ? sync_service_->GetCurrentDeviceCacheGuidsForAllGaiaIds()
                     : base::flat_set<std::string>(),
-      base::BindOnce(&AccountPreviewDataServiceImpl::OnSingleFetchCompleted,
+      base::BindOnce(&AccountPreviewServiceImpl::OnSingleFetchCompleted,
                      weak_ptr_factory_.GetWeakPtr()));
 
   // TODO(crbug.com/510760810): Consider adding the retry logic while an active
   // fetch is already in flight and the connection is lost.
   network_delay_helper_->DelayNetworkCall(
-      base::BindOnce(&AccountPreviewDataServiceImpl::StartFetch,
+      base::BindOnce(&AccountPreviewServiceImpl::StartFetch,
                      weak_ptr_factory_.GetWeakPtr(), gaia_id));
 }
 
-void AccountPreviewDataServiceImpl::StartFetch(const GaiaId& gaia_id) {
+void AccountPreviewServiceImpl::StartFetch(const GaiaId& gaia_id) {
   // If the account's refresh token was removed while waiting for network delay,
   // `OnRefreshTokenRemovedForAccount()` ran synchronously, notified the
   // barrier, and erased the fetcher from `active_fetchers_`.
@@ -1121,7 +1114,7 @@ void AccountPreviewDataServiceImpl::StartFetch(const GaiaId& gaia_id) {
   it->second->Start();
 }
 
-void AccountPreviewDataServiceImpl::MaybePreconnectSockets() {
+void AccountPreviewServiceImpl::MaybePreconnectSockets() {
   // Only preconnect if no other fetcher in the current batch has started yet,
   // avoiding redundant PreconnectSockets IPCs when fetching multiple accounts.
   if (std::ranges::any_of(active_fetchers_, [](const auto& pair) {
@@ -1153,7 +1146,7 @@ void AccountPreviewDataServiceImpl::MaybePreconnectSockets() {
 }
 
 std::vector<AccountPreviewHeuristicContext>
-AccountPreviewDataServiceImpl::GetHeuristicContexts() const {
+AccountPreviewServiceImpl::GetHeuristicContexts() const {
   // Get candidate accounts in the platform's default order (where index 0 is
   // the platform's default account for promos).
   std::vector<AccountInfo> ordered_accounts =
@@ -1207,7 +1200,7 @@ AccountPreviewDataServiceImpl::GetHeuristicContexts() const {
 }
 
 AccountPreviewSelectionResult
-AccountPreviewDataServiceImpl::ComputeAndStorePreferredAccount(
+AccountPreviewServiceImpl::ComputeAndStorePreferredAccount(
     base::span<const AccountPreviewHeuristicContext> contexts) {
   AccountPreviewSelectionResult result =
       ComputePreferredAccountForSignin(contexts);
@@ -1219,7 +1212,7 @@ AccountPreviewDataServiceImpl::ComputeAndStorePreferredAccount(
 }
 
 AccountSwitchingSelectionResult
-AccountPreviewDataServiceImpl::ComputeAndStoreSwitchingAccount(
+AccountPreviewServiceImpl::ComputeAndStoreSwitchingAccount(
     base::span<const AccountPreviewHeuristicContext> contexts) {
   AccountSwitchingSelectionResult result =
       ComputeAccountSwitchingSelection(contexts);
@@ -1240,7 +1233,7 @@ AccountPreviewDataServiceImpl::ComputeAndStoreSwitchingAccount(
 }
 
 std::vector<CoreAccountInfo>
-AccountPreviewDataServiceImpl::GetAccountsWithValidRefreshTokens() const {
+AccountPreviewServiceImpl::GetAccountsWithValidRefreshTokens() const {
   CHECK(identity_manager_);
   std::vector<CoreAccountInfo> accounts;
   for (const auto& account :
@@ -1253,13 +1246,13 @@ AccountPreviewDataServiceImpl::GetAccountsWithValidRefreshTokens() const {
   return accounts;
 }
 
-void AccountPreviewDataServiceImpl::RefreshAccountIdToGaiaIdMapping() {
+void AccountPreviewServiceImpl::RefreshAccountIdToGaiaIdMapping() {
   for (const auto& account : GetAccountsWithValidRefreshTokens()) {
     account_id_to_gaia_id_[account.account_id] = account.gaia;
   }
 }
 
-bool AccountPreviewDataServiceImpl::HaveAccountsMutatedSinceLastFetch(
+bool AccountPreviewServiceImpl::HaveAccountsMutatedSinceLastFetch(
     const std::vector<CoreAccountInfo>& accounts) const {
   absl::flat_hash_set<std::string> last_used_gaia_ids;
   for (const auto& val :
@@ -1279,7 +1272,7 @@ bool AccountPreviewDataServiceImpl::HaveAccountsMutatedSinceLastFetch(
   return false;
 }
 
-void AccountPreviewDataServiceImpl::RecordAccountsUsedForLastFetch() {
+void AccountPreviewServiceImpl::RecordAccountsUsedForLastFetch() {
   base::ListValue account_list;
   for (const auto& [account_id, gaia_id] : account_id_to_gaia_id_) {
     account_list.Append(gaia_id.ToString());
@@ -1288,7 +1281,7 @@ void AccountPreviewDataServiceImpl::RecordAccountsUsedForLastFetch() {
                           std::move(account_list));
 }
 
-void AccountPreviewDataServiceImpl::OnAllFetchesCompleted(
+void AccountPreviewServiceImpl::OnAllFetchesCompleted(
     bool should_reset_periodic_timer) {
   all_accounts_fetched_barrier_.Reset();
   batch_gaia_ids_.clear();
@@ -1310,12 +1303,11 @@ void AccountPreviewDataServiceImpl::OnAllFetchesCompleted(
   FinalizeAllAccountsFetch(/*fetch_completed=*/true);
 }
 
-void AccountPreviewDataServiceImpl::OnAllAccountsFetchCanceled() {
+void AccountPreviewServiceImpl::OnAllAccountsFetchCanceled() {
   FinalizeAllAccountsFetch(/*fetch_completed=*/false);
 }
 
-void AccountPreviewDataServiceImpl::FinalizeAllAccountsFetch(
-    bool fetch_completed) {
+void AccountPreviewServiceImpl::FinalizeAllAccountsFetch(bool fetch_completed) {
   ResolvePendingSwitchingAccountRequests(GetPreferredAccountForSwitching());
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   ResolvePendingBestCrossDeviceAccountRequests(
@@ -1341,25 +1333,25 @@ void AccountPreviewDataServiceImpl::FinalizeAllAccountsFetch(
   }
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-AccountPreviewDataServiceImpl::ReadPreferredAccountFromPrefs() const {
+std::optional<AccountPreviewService::AccountPreviewPreference>
+AccountPreviewServiceImpl::ReadPreferredAccountFromPrefs() const {
   return ReadAccountPreviewPreferenceFromPrefs(
       *profile_prefs_, prefs::kAccountPreviewPreference);
 }
 
-void AccountPreviewDataServiceImpl::WritePreferredAccountToPrefs(
+void AccountPreviewServiceImpl::WritePreferredAccountToPrefs(
     std::optional<AccountPreviewPreference> preference) {
   WriteAccountPreviewPreferenceToPrefs(
       *profile_prefs_, prefs::kAccountPreviewPreference, std::move(preference));
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-AccountPreviewDataServiceImpl::ReadSwitchingAccountFromPrefs() const {
+std::optional<AccountPreviewService::AccountPreviewPreference>
+AccountPreviewServiceImpl::ReadSwitchingAccountFromPrefs() const {
   return ReadAccountPreviewPreferenceFromPrefs(
       *profile_prefs_, prefs::kAccountPreviewSwitchingPreference);
 }
 
-void AccountPreviewDataServiceImpl::WriteSwitchingAccountToPrefs(
+void AccountPreviewServiceImpl::WriteSwitchingAccountToPrefs(
     std::optional<AccountPreviewPreference> preference) {
   WriteAccountPreviewPreferenceToPrefs(
       *profile_prefs_, prefs::kAccountPreviewSwitchingPreference,
@@ -1368,7 +1360,7 @@ void AccountPreviewDataServiceImpl::WriteSwitchingAccountToPrefs(
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 std::optional<GaiaId>
-AccountPreviewDataServiceImpl::ReadBestCrossDeviceAccountFromPrefs() const {
+AccountPreviewServiceImpl::ReadBestCrossDeviceAccountFromPrefs() const {
   const std::string& gaia_id =
       profile_prefs_->GetString(prefs::kAccountPreviewBestCrossDeviceAccount);
   if (gaia_id.empty()) {
@@ -1377,7 +1369,7 @@ AccountPreviewDataServiceImpl::ReadBestCrossDeviceAccountFromPrefs() const {
   return GaiaId(gaia_id);
 }
 
-void AccountPreviewDataServiceImpl::WriteBestCrossDeviceAccountToPrefs(
+void AccountPreviewServiceImpl::WriteBestCrossDeviceAccountToPrefs(
     std::optional<GaiaId> gaia_id) {
   if (!gaia_id.has_value() || gaia_id->empty()) {
     profile_prefs_->ClearPref(prefs::kAccountPreviewBestCrossDeviceAccount);
@@ -1388,13 +1380,13 @@ void AccountPreviewDataServiceImpl::WriteBestCrossDeviceAccountToPrefs(
 }
 #endif
 
-void AccountPreviewDataServiceImpl::ResetTimer() {
+void AccountPreviewServiceImpl::ResetTimer() {
   profile_prefs_->SetTime(prefs::kAccountPreviewDataLastUpdatePref,
                           base::Time::Now());
   CreateAndStartRepeatingTimer();
 }
 
-bool AccountPreviewDataServiceImpl::IsSigninAllowed() const {
+bool AccountPreviewServiceImpl::IsSigninAllowed() const {
   if (!profile_prefs_->GetBoolean(prefs::kSigninAllowed)) {
     return false;
   }
@@ -1407,7 +1399,7 @@ bool AccountPreviewDataServiceImpl::IsSigninAllowed() const {
   return true;
 }
 
-void AccountPreviewDataServiceImpl::OnSigninAllowedPrefChanged() {
+void AccountPreviewServiceImpl::OnSigninAllowedPrefChanged() {
   if (IsSigninAllowed()) {
     if (!identity_manager_observation_.IsObserving()) {
       identity_manager_observation_.Observe(identity_manager_);
@@ -1433,17 +1425,17 @@ void AccountPreviewDataServiceImpl::OnSigninAllowedPrefChanged() {
   ClearAllDataAndResults();
 }
 
-void AccountPreviewDataServiceImpl::CreateAndStartRepeatingTimer() {
+void AccountPreviewServiceImpl::CreateAndStartRepeatingTimer() {
   repeating_timer_ = std::make_unique<PersistentRepeatingTimer>(
       profile_prefs_, prefs::kAccountPreviewDataLastUpdatePref,
       kPeriodicRefreshInterval,
       base::BindRepeating(
-          &AccountPreviewDataServiceImpl::RefreshAllAccountPreviewData,
+          &AccountPreviewServiceImpl::RefreshAllAccountPreviewData,
           weak_ptr_factory_.GetWeakPtr()));
   repeating_timer_->Start();
 }
 
-void AccountPreviewDataServiceImpl::NotifyBatchBarrierOnFetchCompleted(
+void AccountPreviewServiceImpl::NotifyBatchBarrierOnFetchCompleted(
     const GaiaId& gaia_id) {
   if (batch_gaia_ids_.erase(gaia_id)) {
     CHECK(all_accounts_fetched_barrier_);
@@ -1451,7 +1443,7 @@ void AccountPreviewDataServiceImpl::NotifyBatchBarrierOnFetchCompleted(
   }
 }
 
-void AccountPreviewDataServiceImpl::MaybeNotifySinglePendingRequests(
+void AccountPreviewServiceImpl::MaybeNotifySinglePendingRequests(
     const GaiaId& gaia_id) {
   auto it = single_pending_requests_.find(gaia_id);
   if (it == single_pending_requests_.end() || it->second.empty()) {
@@ -1471,7 +1463,7 @@ void AccountPreviewDataServiceImpl::MaybeNotifySinglePendingRequests(
   }
 }
 
-void AccountPreviewDataServiceImpl::ClearAllSinglePendingRequests() {
+void AccountPreviewServiceImpl::ClearAllSinglePendingRequests() {
   auto pending_requests = std::exchange(single_pending_requests_, {});
   for (auto& [gaia_id, callbacks] : pending_requests) {
     for (auto& cb : callbacks) {
@@ -1480,7 +1472,7 @@ void AccountPreviewDataServiceImpl::ClearAllSinglePendingRequests() {
   }
 }
 
-void AccountPreviewDataServiceImpl::ProcessAccountRemoval(
+void AccountPreviewServiceImpl::ProcessAccountRemoval(
     const CoreAccountId& account_id,
     const GaiaId& gaia_id,
     FetchTriggerCause trigger_cause) {
@@ -1541,7 +1533,7 @@ void AccountPreviewDataServiceImpl::ProcessAccountRemoval(
   }
 }
 
-void AccountPreviewDataServiceImpl::ClearMemoryData() {
+void AccountPreviewServiceImpl::ClearMemoryData() {
   cached_data_.clear();
   active_fetchers_.clear();
   ClearAllSinglePendingRequests();
@@ -1563,7 +1555,7 @@ void AccountPreviewDataServiceImpl::ClearMemoryData() {
 #endif
 }
 
-void AccountPreviewDataServiceImpl::ClearStoredResults() {
+void AccountPreviewServiceImpl::ClearStoredResults() {
   profile_prefs_->ClearPref(prefs::kAccountPreviewDataLastFetchAccounts);
   WritePreferredAccountToPrefs(/*preference=*/std::nullopt);
   WriteSwitchingAccountToPrefs(/*preference=*/std::nullopt);
@@ -1572,14 +1564,14 @@ void AccountPreviewDataServiceImpl::ClearStoredResults() {
 #endif
 }
 
-void AccountPreviewDataServiceImpl::ClearAllDataAndResults() {
+void AccountPreviewServiceImpl::ClearAllDataAndResults() {
   ClearMemoryData();
   ClearStoredResults();
 }
 
 #if BUILDFLAG(IS_ANDROID)
 std::optional<GaiaId>
-AccountPreviewDataServiceImpl::ReadExternalAppAccountFromPrefs() const {
+AccountPreviewServiceImpl::ReadExternalAppAccountFromPrefs() const {
   if (!base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewUseAppAccount)) {
     return std::nullopt;
@@ -1611,7 +1603,7 @@ AccountPreviewDataServiceImpl::ReadExternalAppAccountFromPrefs() const {
   return GaiaId(*gaia_id_str);
 }
 
-void AccountPreviewDataServiceImpl::WriteExternalAppAccountToPrefs(
+void AccountPreviewServiceImpl::WriteExternalAppAccountToPrefs(
     const GaiaId& gaia_id,
     base::Time timestamp) {
   CHECK(!gaia_id.empty());
@@ -1622,11 +1614,11 @@ void AccountPreviewDataServiceImpl::WriteExternalAppAccountToPrefs(
                           std::move(dict));
 }
 
-void AccountPreviewDataServiceImpl::ClearExternalAppAccount() {
+void AccountPreviewServiceImpl::ClearExternalAppAccount() {
   profile_prefs_->ClearPref(prefs::kAccountPreviewExternalAppAccount);
 }
 
-void AccountPreviewDataServiceImpl::CleanUpExternalAppAccountIfExpired() {
+void AccountPreviewServiceImpl::CleanUpExternalAppAccountIfExpired() {
   const base::DictValue& dict =
       profile_prefs_->GetDict(prefs::kAccountPreviewExternalAppAccount);
   if (dict.empty()) {
@@ -1642,7 +1634,7 @@ void AccountPreviewDataServiceImpl::CleanUpExternalAppAccountIfExpired() {
   }
 }
 
-void AccountPreviewDataServiceImpl::CleanUpExternalAppAccountIfNotOnDevice() {
+void AccountPreviewServiceImpl::CleanUpExternalAppAccountIfNotOnDevice() {
   std::optional<GaiaId> stored_gaia_id = ReadExternalAppAccountFromPrefs();
   if (!stored_gaia_id.has_value()) {
     return;

@@ -15,7 +15,7 @@
 #include "build/build_config.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -114,18 +114,18 @@ std::vector<AccountInfo> GetAccountsInDefaultOrder(
 
 std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     const IdentityManager& identity_manager,
-    const AccountPreviewDataService* account_preview_data_service,
+    const AccountPreviewService* account_preview_service,
     const PrefService* local_state) {
   std::vector<AccountInfo> accounts =
       GetAccountsInDefaultOrder(&identity_manager, local_state);
-  if (!account_preview_data_service ||
+  if (!account_preview_service ||
       identity_manager.HasPrimaryAccount(ConsentLevel::kSignin)) {
     return accounts;
   }
 
-  std::optional<AccountPreviewDataService::AccountPreviewPreference>
+  std::optional<AccountPreviewService::AccountPreviewPreference>
       preferred_preference =
-          account_preview_data_service->GetPreferredAccountForSignin();
+          account_preview_service->GetPreferredAccountForSignin();
   if (!preferred_preference.has_value()) {
     return accounts;
   }
@@ -144,10 +144,10 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
 
 AccountInfo GetSingleAccountForPromos(
     const IdentityManager* identity_manager,
-    const AccountPreviewDataService* account_preview_data_service,
+    const AccountPreviewService* account_preview_service,
     const PrefService* local_state) {
   std::vector<AccountInfo> accounts = GetOrderedAccountsForDisplay(
-      CHECK_DEREF(identity_manager), account_preview_data_service, local_state);
+      CHECK_DEREF(identity_manager), account_preview_service, local_state);
   return accounts.empty() ? AccountInfo() : accounts[0];
 }
 

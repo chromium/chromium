@@ -22,7 +22,7 @@ class PrefService;
 @protocol SystemIdentity;
 
 namespace signin {
-class AccountPreviewDataService;
+class AccountPreviewService;
 class IdentityManager;
 enum class Tribool;
 }  // namespace signin
@@ -155,8 +155,8 @@ enum class SigninPromoAction {
                     (ChromeAccountManagerService*)accountManagerService
                           authService:(AuthenticationService*)authService
                           prefService:(PrefService*)prefService
-            accountPreviewDataService:
-                (signin::AccountPreviewDataService*)accountPreviewDataService
+                accountPreviewService:
+                    (signin::AccountPreviewService*)accountPreviewService
                           syncService:(syncer::SyncService*)syncService
                           accessPoint:(signin_metrics::AccessPoint)accessPoint
                              delegate:

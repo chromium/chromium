@@ -10,7 +10,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/sync/base/data_type.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -38,7 +38,7 @@ struct AccountSwitchingBubbleData {
   AccountInfo primary_account;
   AccountInfo target_account;
   absl::flat_hash_map<syncer::DataType, size_t> target_counts;
-  signin::AccountPreviewDataService::AccountPreviewPreference target_preference;
+  signin::AccountPreviewService::AccountPreviewPreference target_preference;
 };
 
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kAccountSwitchingBubbleDescriptionElementId);

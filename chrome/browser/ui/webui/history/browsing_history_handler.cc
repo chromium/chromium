@@ -41,7 +41,7 @@
 #include "chrome/browser/history/history_utils.h"
 #include "chrome/browser/history/web_history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/supervised_user/supervised_user_url_filtering_service_factory.h"
@@ -928,7 +928,7 @@ void BrowsingHistoryHandler::IncrementHistoryPageHistorySyncPromoShownCount() {
 int BrowsingHistoryHandler::GetHistoryPageHistorySyncPromoShownCount() const {
   const AccountInfo account = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   if (account.GetGaiaId().empty()) {
     return profile_->GetPrefs()->GetInteger(
@@ -944,7 +944,7 @@ BrowsingHistoryHandler::GetHistoryPageHistorySyncPromoLastDismissedTimestamp()
     const {
   const AccountInfo account = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   if (account.GetGaiaId().empty()) {
     return profile_->GetPrefs()->GetTime(
@@ -960,7 +960,7 @@ bool BrowsingHistoryHandler::IsHistoryPageHistorySyncPromoShownAfterDismissal()
     const {
   const AccountInfo account = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   if (account.GetGaiaId().empty()) {
     return profile_->GetPrefs()->GetBoolean(
@@ -975,7 +975,7 @@ void BrowsingHistoryHandler::
     SetHistoryPageHistorySyncPromoLastDismissedTimestamp(base::Time time) {
   const AccountInfo account = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   if (account.GetGaiaId().empty()) {
     profile_->GetPrefs()->SetTime(
@@ -992,7 +992,7 @@ void BrowsingHistoryHandler::
     IncrementHistoryPageHistorySyncPromoShownCountPref() {
   const AccountInfo account = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   if (account.GetGaiaId().empty()) {
     const int promo_shown_count = profile_->GetPrefs()->GetInteger(
@@ -1010,7 +1010,7 @@ void BrowsingHistoryHandler::
     SetHistoryPageHistorySyncPromoShownAfterDismissal() {
   const AccountInfo account = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   if (account.GetGaiaId().empty()) {
     profile_->GetPrefs()->SetBoolean(
@@ -1126,7 +1126,7 @@ void BrowsingHistoryHandler::RequestAccountInfo(
 #elif !BUILDFLAG(IS_CHROMEOS)
   AccountInfo account_info = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
   std::move(callback).Run(CreateAccountInfoDataMojo(account_info));
 
@@ -1149,7 +1149,7 @@ void BrowsingHistoryHandler::OnExtendedAccountInfoUpdated(
 #elif !BUILDFLAG(IS_CHROMEOS)
   AccountInfo account_to_display = signin::GetSingleAccountForPromos(
       &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      AccountPreviewServiceFactory::GetForProfile(profile_),
       g_browser_process->local_state());
 
   if (info.IsEmpty() || !info.IsValid() ||

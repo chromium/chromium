@@ -41,7 +41,7 @@
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "chrome/browser/signin/account_preview_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
@@ -96,7 +96,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/test_account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/test_account_preview_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
@@ -322,16 +322,16 @@ class DiceWebSigninInterceptorBrowserTest : public SigninBrowserTestBase {
     return interceptor_delegate;
   }
 
-  signin::TestAccountPreviewDataService* GetTestAccountPreviewDataService(
+  signin::TestAccountPreviewService* GetTestAccountPreviewService(
       Profile* profile) {
     // Make sure the service has been created.
-    AccountPreviewDataServiceFactory::GetForProfile(profile);
-    return test_account_preview_data_services_[profile];
+    AccountPreviewServiceFactory::GetForProfile(profile);
+    return test_account_preview_services_[profile];
   }
 
   void ForgetProfileForTesting(Profile* profile) {
     interceptor_delegates_.erase(profile);
-    test_account_preview_data_services_.erase(profile);
+    test_account_preview_services_.erase(profile);
   }
 
   // Installs a `TestURLLoaderFactory` interceptor that replies instantly to
@@ -420,7 +420,7 @@ class DiceWebSigninInterceptorBrowserTest : public SigninBrowserTestBase {
 
   void TearDownOnMainThread() override {
     interceptor_delegates_.clear();
-    test_account_preview_data_services_.clear();
+    test_account_preview_services_.clear();
     SigninBrowserTestBase::TearDownOnMainThread();
   }
 
@@ -433,9 +433,9 @@ class DiceWebSigninInterceptorBrowserTest : public SigninBrowserTestBase {
         base::BindRepeating(&DiceWebSigninInterceptorBrowserTest::
                                 BuildDiceWebSigninInterceptorWithFakeDelegate,
                             base::Unretained(this)));
-    AccountPreviewDataServiceFactory::GetInstance()->SetTestingFactory(
+    AccountPreviewServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating(&DiceWebSigninInterceptorBrowserTest::
-                                         BuildTestAccountPreviewDataService,
+                                         BuildTestAccountPreviewService,
                                      base::Unretained(this)));
   }
 
@@ -451,11 +451,10 @@ class DiceWebSigninInterceptorBrowserTest : public SigninBrowserTestBase {
         profile, std::move(fake_delegate), &profile_metrics_service_);
   }
 
-  std::unique_ptr<KeyedService> BuildTestAccountPreviewDataService(
+  std::unique_ptr<KeyedService> BuildTestAccountPreviewService(
       content::BrowserContext* context) {
-    auto test_service =
-        std::make_unique<signin::TestAccountPreviewDataService>();
-    test_account_preview_data_services_[context] = test_service.get();
+    auto test_service = std::make_unique<signin::TestAccountPreviewService>();
+    test_account_preview_services_[context] = test_service.get();
     return test_service;
   }
 
@@ -465,8 +464,8 @@ class DiceWebSigninInterceptorBrowserTest : public SigninBrowserTestBase {
                       raw_ptr<FakeDiceWebSigninInterceptorDelegate>>
       interceptor_delegates_;
   absl::flat_hash_map<content::BrowserContext*,
-                      raw_ptr<signin::TestAccountPreviewDataService>>
-      test_account_preview_data_services_;
+                      raw_ptr<signin::TestAccountPreviewService>>
+      test_account_preview_services_;
   metrics::ProfileMetricsService profile_metrics_service_{
       metrics::ProfileMetricsContext(1)};
 };
@@ -1414,13 +1413,13 @@ IN_PROC_BROWSER_TEST_F(
       account_email, /*hosted_domain=*/std::string());
   ASSERT_FALSE(IsChromeSignedIn());
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3});
   pref.other_device_info = signin::PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE};
-  GetTestAccountPreviewDataService(GetProfile())->SetPreviewPreference(pref);
+  GetTestAccountPreviewService(GetProfile())->SetPreviewPreference(pref);
 
   FakeDiceWebSigninInterceptorDelegate* delegate =
       ShowSigninBubble(account_info, /*expected_result=*/std::nullopt);
@@ -1448,13 +1447,13 @@ IN_PROC_BROWSER_TEST_F(
   AccountInfo secondary_account_info = MakeAccountInfoAvailableAndUpdate(
       "alice@example.com", /*hosted_domain=*/std::string());
 
-  signin::AccountPreviewDataService::AccountPreviewPreference pref;
+  signin::AccountPreviewService::AccountPreviewPreference pref;
   pref.preferred_data_types.push_back(
       {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3});
   pref.other_device_info = signin::PreferredDeviceInfo{
       .form_factor =
           sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE};
-  GetTestAccountPreviewDataService(GetProfile())->SetPreviewPreference(pref);
+  GetTestAccountPreviewService(GetProfile())->SetPreviewPreference(pref);
 
   // Add a tab.
   GURL intercepted_url = embedded_test_server()->GetURL("/defaultresponse");

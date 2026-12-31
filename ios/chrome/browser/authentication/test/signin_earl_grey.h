@@ -149,7 +149,7 @@ class GURL;
 // if User Policy is enabled.
 - (void)closeManagedAccountSignInDialogIfAny:(FakeSystemIdentity*)fakeIdentity;
 
-// Sets the preferred account in `TestAccountPreviewDataService` when offering
+// Sets the preferred account in `TestAccountPreviewService` when offering
 // signed-out users to sign in. If `fakeIdentity` is nil, clears the preferred
 // account.
 - (void)setPreferredAccountForSignin:(FakeSystemIdentity*)fakeIdentity;

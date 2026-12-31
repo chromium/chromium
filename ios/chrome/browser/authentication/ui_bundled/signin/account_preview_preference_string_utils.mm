@@ -6,7 +6,7 @@
 
 #import <string>
 
-#import "components/signin/public/browser/account_preview_data_service.h"
+#import "components/signin/public/browser/account_preview/account_preview_service.h"
 #import "components/sync/base/data_type.h"
 #import "components/sync/protocol/sync_enums.pb.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -44,8 +44,7 @@ struct PromoLabelStringIds {
 // `preference`.
 NSString* GetPromoLabelStringWithIds(
     const std::optional<
-        signin::AccountPreviewDataService::AccountPreviewPreference>&
-        preference,
+        signin::AccountPreviewService::AccountPreviewPreference>& preference,
     const PromoLabelStringIds& ids) {
   if (!preference || preference->preferred_data_types.empty()) {
     return nil;
@@ -85,7 +84,7 @@ NSString* GetPromoLabelStringWithIds(
 namespace signin {
 
 NSString* GetPromoLabelStringForWebSignin(
-    const std::optional<AccountPreviewDataService::AccountPreviewPreference>&
+    const std::optional<AccountPreviewService::AccountPreviewPreference>&
         preference) {
   constexpr PromoLabelStringIds kWebSigninIds = {
       IDS_SIGNIN_ACCOUNT_PICKER_BOTTOM_SHEET_SUBTITLE_FOR_WEB_SIGNIN_DEVICE_TYPE_BOOKMARKS,
@@ -99,7 +98,7 @@ NSString* GetPromoLabelStringForWebSignin(
 }
 
 NSString* GetPromoLabelStringForDefaultFlow(
-    const std::optional<AccountPreviewDataService::AccountPreviewPreference>&
+    const std::optional<AccountPreviewService::AccountPreviewPreference>&
         preference) {
   constexpr PromoLabelStringIds kDefaultIds = {
       IDS_SIGNIN_ACCOUNT_PICKER_BOTTOM_SHEET_SUBTITLE_FOR_DEVICE_TYPE_BOOKMARKS,

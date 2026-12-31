@@ -16,7 +16,7 @@
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 #include "components/sync/base/data_type.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -29,8 +29,9 @@
 namespace jni_zero {
 
 ScopedJavaLocalRef<JAccountPreviewDataService>
-ToJniTrait<JAccountPreviewDataService, signin::AccountPreviewDataService*>::
-    Convert(JNIEnv* env, signin::AccountPreviewDataService* service) {
+ToJniTrait<JAccountPreviewDataService, signin::AccountPreviewService*>::Convert(
+    JNIEnv* env,
+    signin::AccountPreviewService* service) {
   if (!service) {
     return nullptr;
   }
@@ -40,10 +41,10 @@ ToJniTrait<JAccountPreviewDataService, signin::AccountPreviewDataService*>::
 
 template <>
 struct ToJniTrait<JAccountPreviewPreference,
-                  signin::AccountPreviewDataService::AccountPreviewPreference> {
+                  signin::AccountPreviewService::AccountPreviewPreference> {
   static ScopedJavaLocalRef<JAccountPreviewPreference> Convert(
       JNIEnv* env,
-      const signin::AccountPreviewDataService::AccountPreviewPreference&
+      const signin::AccountPreviewService::AccountPreviewPreference&
           preference) {
     // TODO(crbug.com/530144650): Add `signin::SyncDataQuartile` support.
     std::vector<syncer::DataType> data_types =
@@ -61,13 +62,13 @@ struct ToJniTrait<JAccountPreviewPreference,
 namespace signin {
 
 using AccountPreviewPreferenceCallback = base::OnceCallback<void(
-    std::optional<AccountPreviewDataService::AccountPreviewPreference>)>;
+    std::optional<AccountPreviewService::AccountPreviewPreference>)>;
 
 static void JNI_AccountPreviewDataService_GetPreferredAccountForSigninAsync(
     int64_t account_preview_data_service_ptr,
     AccountPreviewPreferenceCallback&& callback,
     int64_t timeout_ms) {
-  reinterpret_cast<AccountPreviewDataService*>(account_preview_data_service_ptr)
+  reinterpret_cast<AccountPreviewService*>(account_preview_data_service_ptr)
       ->GetPreferredAccountForSigninAsync(std::move(callback),
                                           base::Milliseconds(timeout_ms));
 }

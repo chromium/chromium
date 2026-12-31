@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/public/browser/account_preview_data_service.h"
+#include "components/signin/public/browser/account_preview/account_preview_service.h"
 
 #include <string>
 
@@ -24,8 +24,7 @@ int SyncDataQuartileToValue(SyncDataQuartile quartile) {
 }
 
 // static
-void AccountPreviewDataService::RegisterProfilePrefs(
-    PrefRegistrySimple* registry) {
+void AccountPreviewService::RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterListPref(prefs::kAccountPreviewDataLastFetchAccounts);
   registry->RegisterTimePref(prefs::kAccountPreviewDataLastUpdatePref,
                              base::Time());
