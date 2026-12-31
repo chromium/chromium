@@ -137,14 +137,17 @@ void SelectFileDialog::SelectFile(
 
   if (select_file_policy_.get() &&
       !select_file_policy_->CanOpenSelectFileDialog()) {
+    // SelectFileDenied() may run UI code that synchronously destroys the
+    // listener, which may hold the last reference to `this`.
+    scoped_refptr<SelectFileDialog> keep_alive(this);
     select_file_policy_->SelectFileDenied();
 
     // Inform the listener that no file was selected.
     // Post a task rather than calling FileSelectionCanceled directly to ensure
     // that the listener is called asynchronously.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&SelectFileDialog::CancelFileSelection, this));
+        FROM_HERE, base::BindOnce(&SelectFileDialog::CancelFileSelection,
+                                  std::move(keep_alive)));
     return;
   }
 

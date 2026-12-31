@@ -12,7 +12,11 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -247,6 +251,88 @@ TEST(ShellDialogs, SelectFileDialogListenerAliasAndCreate) {
   ASSERT_EQ(listener.selected_files().size(), 1u);
   EXPECT_EQ(listener.selected_files()[0].file_path,
             base::FilePath(FILE_PATH_LITERAL("a.txt")));
+}
+
+namespace {
+
+class DenyingSelectFilePolicy : public ui::SelectFilePolicy {
+ public:
+  explicit DenyingSelectFilePolicy(base::OnceClosure on_denied)
+      : on_denied_(std::move(on_denied)) {}
+
+  bool CanOpenSelectFileDialog() override { return false; }
+  void SelectFileDenied() override { std::move(on_denied_).Run(); }
+
+ private:
+  base::OnceClosure on_denied_;
+};
+
+class TestSelectFileDialog : public ui::SelectFileDialog {
+ public:
+  TestSelectFileDialog(Listener* listener,
+                       std::unique_ptr<ui::SelectFilePolicy> policy,
+                       bool* destroyed)
+      : ui::SelectFileDialog(listener, std::move(policy)),
+        destroyed_(destroyed) {}
+
+  bool IsRunning(gfx::NativeWindow owning_window) const override {
+    return false;
+  }
+  void ListenerDestroyed() override { listener_ = nullptr; }
+
+ protected:
+  ~TestSelectFileDialog() override { *destroyed_ = true; }
+
+  void SelectFileImpl(Type type,
+                      const std::u16string& title,
+                      const base::FilePath& default_path,
+                      const FileTypeInfo* file_types,
+                      int file_type_index,
+                      const base::FilePath::StringType& default_extension,
+                      gfx::NativeWindow owning_window,
+                      const GURL* caller) override {}
+  bool HasMultipleFileTypeChoicesImpl() override { return false; }
+
+ private:
+  raw_ptr<bool> destroyed_;
+};
+
+class CountingSelectFileDialogListener : public ui::SelectFileDialog::Listener {
+ public:
+  void FileSelectionCanceled() override { ++cancel_count_; }
+  int cancel_count() const { return cancel_count_; }
+
+ private:
+  int cancel_count_ = 0;
+};
+
+}  // namespace
+
+// Tests that the listener dropping the last reference to the dialog from
+// within SelectFilePolicy::SelectFileDenied() is handled safely.
+TEST(ShellDialogs, PolicyDeniedReleasesLastReference) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  CountingSelectFileDialogListener listener;
+  bool destroyed = false;
+  scoped_refptr<ui::SelectFileDialog> dialog;
+  auto policy =
+      std::make_unique<DenyingSelectFilePolicy>(base::BindLambdaForTesting([&] {
+        dialog->ListenerDestroyed();
+        dialog.reset();
+      }));
+  dialog = base::MakeRefCounted<TestSelectFileDialog>(
+      &listener, std::move(policy), &destroyed);
+
+  // Call through a raw pointer so that nothing on the stack holds a reference.
+  ui::SelectFileDialog* raw_dialog = dialog.get();
+  raw_dialog->SelectFile(ui::SelectFileDialog::SELECT_OPEN_FILE,
+                         std::u16string(), base::FilePath(), nullptr, 0,
+                         base::FilePath::StringType(), gfx::NativeWindow(),
+                         nullptr);
+  EXPECT_FALSE(destroyed);
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return destroyed; }));
+  EXPECT_EQ(listener.cancel_count(), 0);
 }
 
 #if BUILDFLAG(IS_ANDROID)
