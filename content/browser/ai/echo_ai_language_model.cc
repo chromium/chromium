@@ -393,10 +393,6 @@ std::optional<std::string> EchoAILanguageModel::PromptsToText(
             return std::nullopt;
           }
           break;
-        case blink::mojom::AILanguageModelPromptContent::Tag::kThought:
-          // TODO(crbug.com/546151578): Handle thought inputs in EchoAI.
-          mojo::ReportBadMessage("Thought input is not supported.");
-          return std::nullopt;
       }
     }
   }

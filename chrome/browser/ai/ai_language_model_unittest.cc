@@ -5021,30 +5021,13 @@ blink::mojom::AILanguageModelCreateOptionsPtr MakeThinkingOptions(
   return options;
 }
 
-blink::mojom::AILanguageModelCreateOptionsPtr MakeThoughtInputOptions() {
-  auto options = blink::mojom::AILanguageModelCreateOptions::New();
-  auto expected_input = blink::mojom::AILanguageModelExpected::New();
-  expected_input->type = blink::mojom::AILanguageModelPromptType::kThought;
-  options->expected_inputs.emplace();
-  options->expected_inputs->push_back(std::move(expected_input));
-  return options;
-}
-
 TEST_F(AILanguageModelTest, ThinkingModeRequiresFeature) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(blink::features::kAIPromptAPIThinkingMode);
 
-  // A thinking effort or thought inputs need the Thinking Mode feature.
-  std::pair<const char*, blink::mojom::AILanguageModelCreateOptionsPtr>
-      test_cases[] = {
-          {"thinking_effort", MakeThinkingOptions(ThinkingEffort::kLow,
-                                                  /*include_thoughts=*/false)},
-          {"thought_inputs", MakeThoughtInputOptions()},
-      };
-  for (auto& [name, options] : test_cases) {
-    SCOPED_TRACE(name);
-    ExpectCreateOptionsUnavailable(std::move(options));
-  }
+  // A thinking effort needs the Thinking Mode feature.
+  ExpectCreateOptionsUnavailable(
+      MakeThinkingOptions(ThinkingEffort::kLow, /*include_thoughts=*/false));
 
   // Explicit kNone without thought outputs is allowed.
   EnsureModelIsReady();
@@ -5058,22 +5041,6 @@ TEST_F(AILanguageModelTest, ThinkingModeRequiresFeature) {
               blink::mojom::ModelAvailabilityCheckResult::kAvailable);
   }
   auto session = CreateSession(std::move(none_options));
-
-  // Thought prompt content is also rejected when the feature is disabled.
-  std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
-  auto prompt = blink::mojom::AILanguageModelPrompt::New();
-  prompt->role = Role::kAssistant;
-  prompt->content.push_back(
-      blink::mojom::AILanguageModelPromptContent::NewThought("thought"));
-  prompts.push_back(std::move(prompt));
-  {
-    AITestUtils::TestStreamingResponder responder;
-    session->Prompt(std::move(prompts), /*constraint=*/nullptr,
-                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
-    EXPECT_FALSE(responder.WaitForCompletion());
-    EXPECT_EQ(responder.error_status(),
-              blink::mojom::ModelStreamingResponseStatus::kErrorInvalidRequest);
-  }
 
   // Explicit `kNone` is allowed; enabling thinking mid-session reports a bad
   // message.
@@ -5172,7 +5139,6 @@ TEST_F(AILanguageModelThinkingModeTest, CanCreateWithThinkingOptions) {
                                                   /*include_thoughts=*/false)},
           {"thought_outputs", MakeThinkingOptions(ThinkingEffort::kLow,
                                                   /*include_thoughts=*/true)},
-          {"thought_inputs", MakeThoughtInputOptions()},
       };
   for (auto& [name, options] : test_cases) {
     SCOPED_TRACE(name);
@@ -5182,6 +5148,28 @@ TEST_F(AILanguageModelThinkingModeTest, CanCreateWithThinkingOptions) {
     EXPECT_EQ(availability.Get(),
               blink::mojom::ModelAvailabilityCheckResult::kAvailable);
   }
+}
+
+TEST_F(AILanguageModelThinkingModeTest, RejectsThoughtExpectedInputs) {
+  EnsureModelIsReady();
+  auto options = blink::mojom::AILanguageModelCreateOptions::New();
+  auto expected_input = blink::mojom::AILanguageModelExpected::New();
+  expected_input->type = blink::mojom::AILanguageModelPromptType::kThought;
+  options->expected_inputs.emplace();
+  options->expected_inputs->push_back(std::move(expected_input));
+
+  TestFuture<blink::mojom::ModelAvailabilityCheckResult> availability;
+  GetAIManagerInterface()->CanCreateLanguageModel(options.Clone(),
+                                                  availability.GetCallback());
+  EXPECT_EQ(availability.Get(), blink::mojom::ModelAvailabilityCheckResult::
+                                    kUnavailableModelAdaptationNotAvailable);
+
+  mojo::test::BadMessageObserver observer;
+  TestCreateLanguageModelClient client;
+  GetAIManagerRemote()->CreateLanguageModel(client.BindNewPipeAndPassRemote(),
+                                            std::move(options),
+                                            /*monitor=*/mojo::NullRemote());
+  EXPECT_EQ(observer.WaitForBadMessage(), "Invalid input types");
 }
 
 TEST_F(AILanguageModelThinkingModeTest, ThoughtOutputsRequireThinkingEffort) {
@@ -5452,55 +5440,10 @@ TEST_F(AILanguageModelThinkingModeTest, PromptOverridesThinkingEffort) {
   }
 }
 
-TEST_F(AILanguageModelThinkingModeTest, StripsInputThoughts) {
-  auto session = CreateSession();
-
-  std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
-  auto thought_only_prompt = blink::mojom::AILanguageModelPrompt::New();
-  thought_only_prompt->role = Role::kAssistant;
-  thought_only_prompt->content.push_back(
-      blink::mojom::AILanguageModelPromptContent::NewThought("thought only"));
-  prompts.push_back(std::move(thought_only_prompt));
-  prompts.push_back(MakePrompt(Role::kUser, "next"));
-
-  auto assistant_prompt = blink::mojom::AILanguageModelPrompt::New();
-  assistant_prompt->role = Role::kAssistant;
-  assistant_prompt->content.push_back(
-      blink::mojom::AILanguageModelPromptContent::NewThought("saved thought"));
-  assistant_prompt->content.push_back(
-      blink::mojom::AILanguageModelPromptContent::NewText("visible answer"));
-  prompts.push_back(std::move(assistant_prompt));
-  prompts.push_back(MakePrompt(Role::kUser, "follow up"));
-
-  EXPECT_THAT(Prompt(*session, std::move(prompts)),
-              ElementsAre("MEUnextEMvisible answerEUfollow upEM"));
-}
-
-TEST_F(AILanguageModelThinkingModeTest, RejectsNonAssistantInputThoughts) {
-  auto session = CreateSession();
-
-  for (Role role : {Role::kUser, Role::kSystem}) {
-    SCOPED_TRACE(testing::Message() << role);
-    std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
-    auto prompt = blink::mojom::AILanguageModelPrompt::New();
-    prompt->role = role;
-    prompt->content.push_back(
-        blink::mojom::AILanguageModelPromptContent::NewThought("thought"));
-    prompts.push_back(std::move(prompt));
-
-    AITestUtils::TestStreamingResponder responder;
-    session->Prompt(std::move(prompts), /*constraint=*/nullptr,
-                    /*thinking_effort=*/std::nullopt, responder.BindRemote());
-    EXPECT_FALSE(responder.WaitForCompletion());
-    EXPECT_EQ(responder.error_status(),
-              blink::mojom::ModelStreamingResponseStatus::kErrorInvalidRequest);
-  }
-}
-
 TEST_F(AILanguageModelThinkingModeTest, InstanceInfo) {
   constexpr auto kThought = blink::mojom::AILanguageModelPromptType::kThought;
 
-  // Thought inputs are accepted, but thought outputs need to be expected.
+  // Thoughts are output-only and only included in output_types when expected.
   {
     TestCreateLanguageModelClient client;
     GetAIManagerRemote()->CreateLanguageModel(
@@ -5511,7 +5454,7 @@ TEST_F(AILanguageModelThinkingModeTest, InstanceInfo) {
     ASSERT_OK(result);
     const auto& info = *result.value().info;
     EXPECT_THAT(info.input_types,
-                testing::Optional(testing::Contains(kThought)));
+                testing::Optional(testing::Not(testing::Contains(kThought))));
     EXPECT_THAT(info.output_types,
                 testing::Optional(testing::Not(testing::Contains(kThought))));
     EXPECT_EQ(info.thinking_effort, ThinkingEffort::kNone);
@@ -5525,6 +5468,8 @@ TEST_F(AILanguageModelThinkingModeTest, InstanceInfo) {
   auto fork_result = fork_client.result().Take();
   ASSERT_OK(fork_result);
   const auto& fork_info = *fork_result.value().info;
+  EXPECT_THAT(fork_info.input_types,
+              testing::Optional(testing::Not(testing::Contains(kThought))));
   EXPECT_THAT(fork_info.output_types,
               testing::Optional(testing::Contains(kThought)));
   EXPECT_EQ(fork_info.thinking_effort, ThinkingEffort::kLow);

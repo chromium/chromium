@@ -139,22 +139,10 @@ on_device_model::mojom::InputPtr ConvertToInput(
       AppendToolDeclarations(tools, input->pieces);
     }
 
-    bool added_content = false;
     for (const auto& content : prompt->content) {
       switch (content->which()) {
         case blink::mojom::AILanguageModelPromptContent::Tag::kText:
           input->pieces.push_back(InputPiece::NewText(content->get_text()));
-          added_content = true;
-          break;
-        case blink::mojom::AILanguageModelPromptContent::Tag::kThought:
-          if (prompt->role !=
-                  blink::mojom::AILanguageModelPromptRole::kAssistant ||
-              !base::FeatureList::IsEnabled(
-                  blink::features::kAIPromptAPIThinkingMode)) {
-            return nullptr;
-          }
-          // Silently strip incoming thought content blocks so multi-turn
-          // assistant history can be re-passed without inflating the KV cache.
           break;
         case blink::mojom::AILanguageModelPromptContent::Tag::kBitmap:
           if (!capabilities.Has(
@@ -162,7 +150,6 @@ on_device_model::mojom::InputPtr ConvertToInput(
             return nullptr;
           }
           input->pieces.push_back(InputPiece::NewBitmap(content->get_bitmap()));
-          added_content = true;
           break;
         case blink::mojom::AILanguageModelPromptContent::Tag::kAudio: {
           if (!capabilities.Has(
@@ -171,7 +158,6 @@ on_device_model::mojom::InputPtr ConvertToInput(
           }
           input->pieces.push_back(
               InputPiece::NewAudio(content->get_audio().Clone()));
-          added_content = true;
           break;
         }
         case blink::mojom::AILanguageModelPromptContent::Tag::kToolCall: {
@@ -185,7 +171,6 @@ on_device_model::mojom::InputPtr ConvertToInput(
             return nullptr;
           }
           input->pieces.push_back(InputPiece::NewToolCall(std::move(call)));
-          added_content = true;
           break;
         }
         case blink::mojom::AILanguageModelPromptContent::Tag::kToolResponse: {
@@ -200,15 +185,9 @@ on_device_model::mojom::InputPtr ConvertToInput(
           }
           input->pieces.push_back(
               InputPiece::NewToolResponse(std::move(response)));
-          added_content = true;
           break;
         }
       }
-    }
-    // Keep a turn whose content was only thoughts, since the backend drops
-    // turns without content.
-    if (!added_content && !prompt->content.empty()) {
-      input->pieces.push_back(InputPiece::NewText(""));
     }
     if (!prompt->is_prefix) {
       input->pieces.push_back(InputPiece::NewToken(ml::Token::kEnd));
@@ -1108,7 +1087,6 @@ std::optional<std::string_view> AILanguageModel::GetInvalidToolRoleError(
           }
           break;
         case blink::mojom::AILanguageModelPromptContent::Tag::kText:
-        case blink::mojom::AILanguageModelPromptContent::Tag::kThought:
         case blink::mojom::AILanguageModelPromptContent::Tag::kBitmap:
         case blink::mojom::AILanguageModelPromptContent::Tag::kAudio:
           break;
@@ -1356,10 +1334,6 @@ AILanguageModel::GetLanguageModelInstanceInfo() {
   base::flat_set<blink::mojom::AILanguageModelPromptType> output_types = {
       blink::mojom::AILanguageModelPromptType::kText  // Text always supported.
   };
-  if (base::FeatureList::IsEnabled(blink::features::kAIPromptAPIThinkingMode)) {
-    // Thought input content is accepted and stripped from the context.
-    input_types.insert(blink::mojom::AILanguageModelPromptType::kThought);
-  }
   if (include_thoughts_) {
     output_types.insert(blink::mojom::AILanguageModelPromptType::kThought);
   }

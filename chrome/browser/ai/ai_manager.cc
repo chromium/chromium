@@ -231,6 +231,8 @@ bool HasMultimodalInputCapabilities(
          capabilities.Has(on_device_model::CapabilityFlags::kAudioInput);
 }
 
+// TODO(crbug.com/601505674): Remove once input and output types use separate
+// Mojo enums.
 // Checks if the expected outputs contain any invalid types.
 // Models can generate text, thoughts and tool calls, but not images, audio, or
 // tool responses.
@@ -285,8 +287,8 @@ bool HasToolCallType(
                          blink::mojom::AILanguageModelPromptType::kToolCall);
 }
 
-// Returns whether `options` only requests Thinking Mode, thought inputs, and
-// thought outputs that are enabled and valid together.
+// Returns whether `options` only requests Thinking Mode and thought outputs
+// that are enabled and valid together.
 bool AreThinkingOptionsSupported(
     const blink::mojom::AILanguageModelCreateOptions& options) {
   using blink::mojom::AILanguageModelThinkingEffort;
@@ -297,7 +299,7 @@ bool AreThinkingOptionsSupported(
   if (has_thought_outputs && !has_thinking_effort) {
     return false;
   }
-  if (!has_thinking_effort && !HasThoughtType(options.expected_inputs)) {
+  if (!has_thinking_effort) {
     return true;
   }
   if (!base::FeatureList::IsEnabled(
@@ -320,9 +322,11 @@ on_device_model::Capabilities GetExpectedInputCapabilities(
     for (const auto& expected_entry : expected_inputs.value()) {
       switch (expected_entry->type) {
         case blink::mojom::AILanguageModelPromptType::kText:
-        case blink::mojom::AILanguageModelPromptType::kThought:
-          // Text and thought capabilities are included by default.
+          // Text capability is included by default.
           break;
+        case blink::mojom::AILanguageModelPromptType::kThought:
+          // Thoughts are output-only and rejected by callers upfront.
+          NOTREACHED();
         case blink::mojom::AILanguageModelPromptType::kImage:
           capabilities.Put(on_device_model::CapabilityFlags::kImageInput);
           break;
@@ -958,15 +962,15 @@ void AIManager::CanCreateLanguageModel(
 
   on_device_model::Capabilities input_capabilities;
   if (options) {
-    input_capabilities = GetExpectedInputCapabilities(options->expected_inputs);
-    // Check if outputs request invalid types (image/audio/tool response).
-    // Models can generate text, thoughts and tool calls, but not multimodal
-    // content or tool responses.
-    if (HasInvalidOutputTypes(options->expected_outputs)) {
+    // Check if inputs or outputs request invalid types (thoughts are
+    // output-only; models cannot generate image/audio/tool response outputs).
+    if (HasThoughtType(options->expected_inputs) ||
+        HasInvalidOutputTypes(options->expected_outputs)) {
       std::move(callback).Run(blink::mojom::ModelAvailabilityCheckResult::
                                   kUnavailableModelAdaptationNotAvailable);
       return;
     }
+    input_capabilities = GetExpectedInputCapabilities(options->expected_inputs);
     // Check if multimodal input (image/audio) is used without the feature flag.
     if (HasMultimodalInputCapabilities(input_capabilities) &&
         !base::FeatureList::IsEnabled(
@@ -1041,6 +1045,11 @@ void AIManager::CreateLanguageModel(
           AILanguageModel::GetEnabledLanguageBaseCodes(),
           AILanguageModel::GetDefaultSupportedLanguageBaseCodes())) {
     receivers_.ReportBadMessage("Unsupported language options");
+    return;
+  }
+  // Thoughts are output-only and rejected in `expected_inputs`.
+  if (HasThoughtType(options->expected_inputs)) {
+    receivers_.ReportBadMessage("Invalid input types");
     return;
   }
   if (auto error =

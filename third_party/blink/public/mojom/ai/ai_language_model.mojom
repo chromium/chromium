@@ -84,12 +84,14 @@ enum AILanguageModelPromptRole {
 };
 
 // The type of data for a given prompt. See LanguageModelMessageType in IDL.
+// TODO(crbug.com/601505674): Split into separate input and output type enums.
 enum AILanguageModelPromptType {
   kText = 0,
   kImage = 1,
   kAudio = 2,
   kToolCall = 3,
   kToolResponse = 4,
+  // Output-only; invalid in `expected_inputs`.
   kThought = 5,
 };
 
@@ -135,9 +137,6 @@ union AILanguageModelPromptContent {
   // Success format: {"callId": "...", "name": "...", "result": [...]}
   // Error format: {"callId": "...", "name": "...", "errorMessage": "..."}
   mojo_base.mojom.DictionaryValue tool_response;
-
-  // Thought/reasoning content provided as input.
-  string thought;
 };
 
 // A prompt includes a role and content. See LanguageModelMessage in IDL.
@@ -168,7 +167,8 @@ struct AILanguageModelCreateOptions {
   array<AILanguageModelToolDeclaration>? tools;
   AILanguageModelSamplingMode? sampling_mode;
   // The default thinking effort for prompts. Thoughts are only streamed to the
-  // client if `expected_outputs` includes kThought.
+  // client if `expected_outputs` includes kThought, which requires a non-kNone
+  // `thinking_effort`.
   AILanguageModelThinkingEffort? thinking_effort;
 };
 
@@ -194,7 +194,8 @@ interface AILanguageModel {
   // An optional JSON schema or regex can be provided to define structured
   // output requirements for the response. Note that only one of the JSON schema
   // or regex should be provided. An optional `thinking_effort` overrides the
-  // session's thinking effort for this prompt.
+  // session's thinking effort for this prompt, but cannot toggle between kNone
+  // and an active effort.
   Prompt(array<AILanguageModelPrompt> prompts,
          on_device_model.mojom.ResponseConstraint? constraint,
          AILanguageModelThinkingEffort? thinking_effort,
