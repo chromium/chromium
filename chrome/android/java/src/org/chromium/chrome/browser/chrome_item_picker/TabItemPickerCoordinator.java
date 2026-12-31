@@ -322,6 +322,9 @@ public class TabItemPickerCoordinator {
     /** Returns whether the given tab can be shown in the picker. */
     private boolean isTabEligibleForPicker(@Nullable Tab tab) {
         if (tab == null) return false;
+        // Show preselected tabs even when they cannot be attached, so the user can see and uncheck
+        // them.
+        if (mPreselectedTabIds.contains(tab.getId())) return true;
         if (FuseboxTabUtils.isTabEligibleForAttachment(tab)) return true;
         if (mIncludeNtpTabs && !tab.isIncognitoBranded() && UrlUtilities.isNtpUrl(tab.getUrl())) {
             return true;
@@ -382,7 +385,7 @@ public class TabItemPickerCoordinator {
                 tabs,
                 /* tabGroupSyncIds= */ Collections.emptyList(),
                 /* recyclerViewPosition= */ position);
-        boolean hasPreselectedTabs = selectPreselectedTabs(controller, mTabModelSelector);
+        boolean hasPreselectedTabs = selectPreselectedTabs(controller);
         Profile profile = mProfileSupplier.get();
         if (mShouldShowSelectTabsIph
                 && !tabs.isEmpty()
@@ -394,20 +397,17 @@ public class TabItemPickerCoordinator {
     }
 
     /**
-     * Preselects any tabs from {@link #mPreselectedTabIds} that are still present in {@code
-     * tabModelSelector}, ignoring stale or closed tab IDs, and records them in {@link
-     * #mInitialSelectedTabIds}.
+     * Preselects any tabs from {@link #mPreselectedTabIds} that are shown in the picker and records
+     * them in {@link #mInitialSelectedTabIds}. Tab IDs that are not shown, such as closed tabs, are
+     * dropped so the selection never exceeds what the user can see and uncheck.
      *
      * @return Whether at least one tab was preselected.
      */
-    private boolean selectPreselectedTabs(
-            TabListEditorController controller, TabModelSelector tabModelSelector) {
+    private boolean selectPreselectedTabs(TabListEditorController controller) {
         if (mPreselectedTabIds.isEmpty()) return false;
         for (Integer id : mPreselectedTabIds) {
-            if (id == null) continue;
-            Tab tab = tabModelSelector.getTabById(id);
-            if (tab != null) {
-                mInitialSelectedTabIds.add(TabListEditorItemSelectionId.createTabId(tab.getId()));
+            if (id != null && mEligibleTabIds.contains(id)) {
+                mInitialSelectedTabIds.add(TabListEditorItemSelectionId.createTabId(id));
             }
         }
         controller.selectTabs(new HashSet<>(mInitialSelectedTabIds));
