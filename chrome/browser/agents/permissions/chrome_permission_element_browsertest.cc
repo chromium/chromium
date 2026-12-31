@@ -610,8 +610,6 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
   ASSERT_TRUE(agent_service);
   Agent::Conversation conversation;
   conversation.id = "conv-1";
-  conversation.title = u"Test Conversation";
-  conversation.status = Agent::Conversation::Status::kOngoing;
   std::vector<Agent::Conversation> conversations;
   conversations.push_back(std::move(conversation));
   ASSERT_TRUE(agent_service->SetConversations(extension->id(),

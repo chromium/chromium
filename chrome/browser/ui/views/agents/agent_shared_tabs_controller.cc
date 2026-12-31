@@ -138,8 +138,10 @@ AgentSharedTabsSnapshot CollectSharedTabs(
     auto it = std::ranges::find(agent.conversations, *active_conversation_id,
                                 &Agent::Conversation::id);
     if (it != agent.conversations.end()) {
-      snapshot.conversation_title = base::CollapseWhitespace(
-          it->title, /*trim_sequences_with_line_breaks=*/false);
+      if (it->active_task) {
+        snapshot.conversation_title = base::CollapseWhitespace(
+            it->active_task->title, /*trim_sequences_with_line_breaks=*/false);
+      }
       CollectFromConversation(*it, excluded_tabs, merged);
     }
   } else {
@@ -152,9 +154,11 @@ AgentSharedTabsSnapshot CollectSharedTabs(
         ++contributing_count;
       }
     }
-    if (contributing_count == 1 && sole_contributing) {
-      snapshot.conversation_title = base::CollapseWhitespace(
-          sole_contributing->title, /*trim_sequences_with_line_breaks=*/false);
+    if (contributing_count == 1 && sole_contributing &&
+        sole_contributing->active_task) {
+      snapshot.conversation_title =
+          base::CollapseWhitespace(sole_contributing->active_task->title,
+                                   /*trim_sequences_with_line_breaks=*/false);
     }
   }
 

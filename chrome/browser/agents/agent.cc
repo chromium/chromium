@@ -5,7 +5,6 @@
 #include "chrome/browser/agents/agent.h"
 
 #include <algorithm>
-#include <numeric>
 #include <utility>
 
 #include "components/vector_icons/vector_icons.h"
@@ -14,37 +13,6 @@
 namespace agents {
 
 namespace {
-
-// Higher values take precedence when aggregating status across conversations.
-int StatusPriority(Agent::Status status) {
-  switch (status) {
-    case Agent::Status::kIdle:
-      return 0;
-    case Agent::Status::kUnseenCompleted:
-      return 1;
-    case Agent::Status::kOngoing:
-      return 2;
-    case Agent::Status::kNeedsHumanInput:
-      return 3;
-    case Agent::Status::kFailed:
-      return 4;
-  }
-}
-
-Agent::Status ToAgentStatus(const Agent::Conversation& conversation) {
-  switch (conversation.status) {
-    case Agent::Conversation::Status::kFailed:
-      return conversation.unseen ? Agent::Status::kFailed
-                                 : Agent::Status::kIdle;
-    case Agent::Conversation::Status::kNeedsHumanInput:
-      return Agent::Status::kNeedsHumanInput;
-    case Agent::Conversation::Status::kOngoing:
-      return Agent::Status::kOngoing;
-    case Agent::Conversation::Status::kFinished:
-      return conversation.unseen ? Agent::Status::kUnseenCompleted
-                                 : Agent::Status::kIdle;
-  }
-}
 
 Agent::Status ToAgentStatus(const Agent::Badge& badge) {
   switch (badge.type) {
@@ -61,31 +29,16 @@ Agent::Status ToAgentStatus(const Agent::Badge& badge) {
 
 Agent::Status GetChromeStatus(
     const std::vector<Agent::Conversation>& conversations) {
-  Agent::Status chrome_status = std::transform_reduce(
-      conversations.begin(), conversations.end(), Agent::Status::kIdle,
-      [](Agent::Status a, Agent::Status b) {
-        return StatusPriority(a) >= StatusPriority(b) ? a : b;
-      },
-      [](const Agent::Conversation& conversation) {
-        return ToAgentStatus(conversation);
-      });
-  // Note: while the legacy conversations API exists, `kNeedsHumanInput` and
-  // `kFailed` still outrank `kOngoing`, and `has_active_actuation` counts any
-  // task holding `allowed_write_tabs` (including tabs paused via
-  // `AgentService::paused_actuation_tabs_`, which `Agent` does not track).
-  // TODO(crbug.com/593046030): Revisit precedence once the legacy conversations
-  // API is removed.
+  // Note: `has_active_actuation` counts any task holding `allowed_write_tabs`
+  // (including tabs paused via `AgentService::paused_actuation_tabs_`, which
+  // `Agent` does not track).
   const bool has_active_actuation = std::ranges::any_of(
       conversations, [](const Agent::Conversation& conversation) {
         return conversation.active_task.has_value() &&
                !conversation.active_task->permissions.allowed_write_tabs
                     .empty();
       });
-  if (has_active_actuation &&
-      StatusPriority(Agent::Status::kOngoing) > StatusPriority(chrome_status)) {
-    chrome_status = Agent::Status::kOngoing;
-  }
-  return chrome_status;
+  return has_active_actuation ? Agent::Status::kOngoing : Agent::Status::kIdle;
 }
 
 }  // namespace

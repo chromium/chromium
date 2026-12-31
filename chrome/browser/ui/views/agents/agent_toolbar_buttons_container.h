@@ -106,10 +106,6 @@ class AgentToolbarButtonsContainer : public views::View,
   void NotifyEntryPointAction(const extensions::ExtensionId& extension_id,
                               const AgentService::EntryPointAction& action);
 
-  // Marks all unseen completed and failed conversations for `extension_id` as
-  // seen.
-  void MarkConversationsSeen(const extensions::ExtensionId& extension_id);
-
   // Cancels any pending hover flyout timers across all buttons and closes the
   // flyout if it is showing.
   void CloseFlyout();

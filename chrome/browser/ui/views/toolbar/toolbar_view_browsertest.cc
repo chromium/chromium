@@ -997,30 +997,6 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
-                       ShowFlyoutKeepsCompletedConversationsUnseen) {
-  SetTwoAgents();
-  agents::AgentService* service = agent_service();
-  ASSERT_TRUE(service);
-
-  agents::Agent::Conversation finished;
-  finished.id = "done";
-  finished.title = u"Done";
-  finished.status = agents::Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service->SetConversations(kAgentIdA, {finished}));
-  ASSERT_EQ(agents::Agent::Status::kUnseenCompleted,
-            service->GetAgent(kAgentIdA)->GetStatus());
-
-  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
-  ASSERT_TRUE(container);
-  ASSERT_EQ(2u, GetAgentToolbarButtons(container).size());
-
-  container->ShowFlyout(GetAgentToolbarButtons(container)[0]);
-  EXPECT_TRUE(container->flyout_for_testing().IsShowing());
-  EXPECT_EQ(agents::Agent::Status::kUnseenCompleted,
-            service->GetAgent(kAgentIdA)->GetStatus());
-}
-
-IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
                        AgentToolbarButtonReflectsStatusTransitions) {
   browser()->GetProfile()->GetPrefs()->SetBoolean(
       agents::prefs::kAgentsShowNotificationCenterButton, false);
@@ -1036,28 +1012,26 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   EXPECT_EQ(agents::Agent::Status::kIdle, button->status());
   EXPECT_FALSE(button->StatusOverlayForTesting()->GetVisible());
 
-  agents::Agent::Conversation conv;
-  conv.id = "task-1";
-  conv.title = u"Draft proposal";
-  conv.status = agents::Agent::Conversation::Status::kOngoing;
-  ASSERT_TRUE(service->SetConversations(kAgentIdA, {conv}));
+  agents::Agent::Badge badge;
+  badge.type = agents::Agent::Badge::Type::kWorking;
+  ASSERT_TRUE(service->SetBadge(kAgentIdA, badge));
   EXPECT_EQ(agents::Agent::Status::kOngoing, button->status());
   EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
   EXPECT_EQ(u"Agent A - Working", button->GetTooltipText());
 
-  conv.status = agents::Agent::Conversation::Status::kNeedsHumanInput;
-  ASSERT_TRUE(service->SetConversations(kAgentIdA, {conv}));
+  badge.type = agents::Agent::Badge::Type::kNeedsAttention;
+  ASSERT_TRUE(service->SetBadge(kAgentIdA, badge));
   EXPECT_EQ(agents::Agent::Status::kNeedsHumanInput, button->status());
   EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
   EXPECT_EQ(u"Agent A - Needs your input", button->GetTooltipText());
 
-  conv.status = agents::Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service->SetConversations(kAgentIdA, {conv}));
+  badge.type = agents::Agent::Badge::Type::kDone;
+  ASSERT_TRUE(service->SetBadge(kAgentIdA, badge));
   EXPECT_EQ(agents::Agent::Status::kUnseenCompleted, button->status());
   EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
   EXPECT_EQ(u"Agent A - Completed", button->GetTooltipText());
 
-  container->MarkConversationsSeen(kAgentIdA);
+  ASSERT_TRUE(service->ClearBadge(kAgentIdA));
   EXPECT_EQ(agents::Agent::Status::kIdle, button->status());
   EXPECT_FALSE(button->StatusOverlayForTesting()->GetVisible());
   EXPECT_EQ(u"Agent A", button->GetTooltipText());

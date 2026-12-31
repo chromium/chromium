@@ -177,32 +177,6 @@ Agent::Conversation::Task::TabState ToTaskTabState(AgentTabStateRequest state) {
   NOTREACHED();
 }
 
-// Returns true if `status` ends a conversation and can be unseen by the user.
-bool CanBeUnseen(Agent::Conversation::Status status) {
-  switch (status) {
-    case Agent::Conversation::Status::kOngoing:
-    case Agent::Conversation::Status::kNeedsHumanInput:
-      return false;
-    case Agent::Conversation::Status::kFinished:
-    case Agent::Conversation::Status::kFailed:
-      return true;
-  }
-}
-
-// Returns whether `conversation` is unseen given its previous status, last
-// activity time, and unseen state. A conversation stays seen only while its
-// status and last activity time are unchanged.
-bool ComputeUnseen(const Agent::Conversation& conversation,
-                   Agent::Conversation::Status previous_status,
-                   base::Time previous_activity_time,
-                   bool previous_unseen) {
-  if (!CanBeUnseen(conversation.status)) {
-    return false;
-  }
-  return previous_unseen || conversation.status != previous_status ||
-         conversation.last_activity_time != previous_activity_time;
-}
-
 Agent CreateAgent(const extensions::Extension& extension) {
   Agent agent(extension.id());
   agent.title = base::UTF8ToUTF16(extension.short_name());
@@ -772,11 +746,6 @@ bool AgentService::SetConversations(
       PruneAllowedOriginSources(conversation.active_task->permissions);
       PruneTaskTabStates(*conversation.active_task);
     }
-    conversation.unseen =
-        it == previous.end()
-            ? CanBeUnseen(conversation.status)
-            : ComputeUnseen(conversation, it->second->status,
-                            it->second->last_activity_time, it->second->unseen);
   }
   // Preserve live standalone tasks not explicitly replaced by `conversations`
   // so legacy `SetConversations()` calls do not drop active v4 tasks.
@@ -854,25 +823,6 @@ bool AgentService::SetConversations(
   return true;
 }
 
-bool AgentService::MarkConversationsSeen(
-    const extensions::ExtensionId& extension_id) {
-  Agent* agent = GetMutableAgent(extension_id);
-  if (!agent) {
-    return false;
-  }
-  bool changed = false;
-  for (Agent::Conversation& conversation : agent->conversations) {
-    if (conversation.unseen) {
-      conversation.unseen = false;
-      changed = true;
-    }
-  }
-  if (changed) {
-    observers_.Notify(&Observer::OnAgentsChanged);
-  }
-  return true;
-}
-
 bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
                              std::string_view conversation_id,
                              Agent::Conversation::Task task) {
@@ -933,10 +883,6 @@ bool AgentService::StartStandaloneTask(
     }
     Agent::Conversation implicit;
     implicit.id = task_id_copy;
-    implicit.title = task.title;
-    implicit.status = Agent::Conversation::Status::kOngoing;
-    implicit.last_activity_time = base::Time::Now();
-    implicit.unseen = false;
     implicit.is_standalone_task = true;
     agent->conversations.push_back(std::move(implicit));
   }

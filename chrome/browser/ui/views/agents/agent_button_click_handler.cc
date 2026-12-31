@@ -28,7 +28,6 @@ void DispatchAgentButtonClick(BrowserWindowInterface* browser,
                               base::FunctionRef<void()> toggle_flyout) {
   if (params.is_side_panel_active) {
     close_flyout();
-    agent_service.MarkConversationsSeen(extension_id);
     if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser)) {
       side_panel_ui->Close();
       return;
@@ -56,7 +55,6 @@ void DispatchAgentButtonClick(BrowserWindowInterface* browser,
       return;
     case prefs::LeftClickAction::kNewFullScreenChat:
       close_flyout();
-      agent_service.MarkConversationsSeen(extension_id);
       if (browser && browser->GetSessionID().is_valid()) {
         agent_service.NotifyEntryPointAction(
             extension_id,
@@ -66,7 +64,6 @@ void DispatchAgentButtonClick(BrowserWindowInterface* browser,
       return;
     case prefs::LeftClickAction::kChatAboutCurrentTab: {
       close_flyout();
-      agent_service.MarkConversationsSeen(extension_id);
       std::optional<int> tab_id;
       if (tabs::TabInterface* tab =
               browser ? browser->GetActiveTabInterface() : nullptr) {

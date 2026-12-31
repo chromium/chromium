@@ -260,18 +260,9 @@ class AgentService : public KeyedService,
   // preserves any existing `active_task` (and its `is_standalone_task` flag)
   // from the previously stored conversation with the same ID when left unset.
   // Active standalone tasks omitted from `conversations` are also preserved.
-  // Completed (`kFinished`) and failed (`kFailed`) conversations are marked
-  // unseen unless an existing conversation with the same ID, status, and
-  // `last_activity_time` was already seen. Returns false if there is no such
-  // agent.
+  // Returns false if there is no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
-
-  // Marks all unseen completed and failed conversations for the agent backed by
-  // `extension_id` as seen, and notifies observers if any changed. Only applies
-  // to legacy conversation unseen state until `SetConversations()` is removed.
-  // Returns false if there is no such agent.
-  bool MarkConversationsSeen(const extensions::ExtensionId& extension_id);
 
   // Sets the active task on the conversation identified by `conversation_id`
   // for the agent backed by `extension_id`, and notifies observers. Any

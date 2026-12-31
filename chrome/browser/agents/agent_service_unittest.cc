@@ -173,18 +173,6 @@ class AgentServiceTest : public testing::Test {
     return extension->id();
   }
 
-  static Agent::Conversation MakeConversation(
-      std::string id,
-      Agent::Conversation::Status status,
-      int64_t last_activity_ms = 0) {
-    Agent::Conversation conversation;
-    conversation.id = std::move(id);
-    conversation.status = status;
-    conversation.last_activity_time =
-        base::Time::FromMillisecondsSinceUnixEpoch(last_activity_ms);
-    return conversation;
-  }
-
   static Agent::Conversation::Task MakeTask(
       base::flat_set<tabs::TabHandle> write_tabs,
       base::flat_set<tabs::TabHandle> read_tabs = {}) {
@@ -717,7 +705,6 @@ TEST_F(AgentServiceTest, PermissionsManagerNotifiedOnTaskShrinkStopAndRemoval) {
   conv1_kept.id = "conv-1";
   Agent::Conversation conv2_renamed;
   conv2_renamed.id = "conv-2";
-  conv2_renamed.title = u"Updated Title";
   ASSERT_TRUE(service->SetConversations(id, {conv1_kept, conv2_renamed}));
   ASSERT_TRUE(service->SetConversations(id, {conv2_renamed}));
   task_environment_.RunUntilIdle();
@@ -789,14 +776,12 @@ TEST_F(AgentServiceTest, SetConversations) {
 
   Agent::Conversation first;
   first.id = "first";
-  first.title = u"First";
   EXPECT_TRUE(service->SetConversations(agent_extension->id(), {first}));
   EXPECT_EQ(1, observer.change_count());
   const Agent* agent = service->GetAgent(agent_extension->id());
   ASSERT_NE(nullptr, agent);
-  EXPECT_THAT(agent->conversations,
-              testing::ElementsAre(
-                  testing::Field(&Agent::Conversation::title, u"First")));
+  EXPECT_THAT(agent->conversations, testing::ElementsAre(testing::Field(
+                                        &Agent::Conversation::id, "first")));
 
   // Setting the same conversations again succeeds without notifying.
   EXPECT_TRUE(service->SetConversations(agent_extension->id(), {first}));
@@ -804,14 +789,12 @@ TEST_F(AgentServiceTest, SetConversations) {
 
   Agent::Conversation second;
   second.id = "second";
-  second.title = u"Second";
   EXPECT_TRUE(service->SetConversations(agent_extension->id(), {second}));
   EXPECT_EQ(2, observer.change_count());
   agent = service->GetAgent(agent_extension->id());
   ASSERT_NE(nullptr, agent);
-  EXPECT_THAT(agent->conversations,
-              testing::ElementsAre(
-                  testing::Field(&Agent::Conversation::title, u"Second")));
+  EXPECT_THAT(agent->conversations, testing::ElementsAre(testing::Field(
+                                        &Agent::Conversation::id, "second")));
 }
 
 TEST_F(AgentServiceTest, SetConversationsPreservesActiveTask) {
@@ -836,12 +819,10 @@ TEST_F(AgentServiceTest, SetConversationsPreservesActiveTask) {
 
   Agent::Conversation first;
   first.id = "first";
-  first.title = u"First";
   first.active_task = task;
 
   Agent::Conversation second;
   second.id = "second";
-  second.title = u"Second";
 
   ASSERT_TRUE(
       service->SetConversations(agent_extension->id(), {first, second}));
@@ -855,7 +836,6 @@ TEST_F(AgentServiceTest, SetConversationsPreservesActiveTask) {
   // preserves the existing task and does not notify when nothing else changed.
   Agent::Conversation first_without_task;
   first_without_task.id = "first";
-  first_without_task.title = u"First";
   EXPECT_TRUE(service->SetConversations(agent_extension->id(),
                                         {first_without_task, second}));
   EXPECT_EQ(0, observer.change_count());
@@ -863,28 +843,15 @@ TEST_F(AgentServiceTest, SetConversationsPreservesActiveTask) {
   ASSERT_NE(nullptr, agent);
   EXPECT_THAT(agent->conversations, testing::ElementsAre(first, second));
 
-  // Updating other fields while leaving `active_task` unset notifies and
-  // preserves the existing task and its permissions.
-  Agent::Conversation first_updated;
-  first_updated.id = "first";
-  first_updated.title = u"First updated";
-  EXPECT_TRUE(service->SetConversations(agent_extension->id(),
-                                        {first_updated, second}));
-  EXPECT_EQ(1, observer.change_count());
-  Agent::Conversation expected_first = first_updated;
-  expected_first.active_task = task;
-  EXPECT_THAT(agent->conversations,
-              testing::ElementsAre(expected_first, second));
-
   // Removing a conversation drops its active task; re-adding the same ID
   // starts with no active task.
   EXPECT_TRUE(service->SetConversations(agent_extension->id(), {second}));
-  EXPECT_EQ(2, observer.change_count());
+  EXPECT_EQ(1, observer.change_count());
   EXPECT_THAT(agent->conversations, testing::ElementsAre(second));
 
   EXPECT_TRUE(service->SetConversations(agent_extension->id(),
                                         {first_without_task, second}));
-  EXPECT_EQ(3, observer.change_count());
+  EXPECT_EQ(2, observer.change_count());
   ASSERT_EQ(2u, agent->conversations.size());
   EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
 }
@@ -918,7 +885,6 @@ TEST_F(AgentServiceTest, StartTask) {
 
   // Starting a task while one is already active fails without replacing it.
   Agent::Conversation::Task second_task;
-  second_task.title = u"Order groceries";
   EXPECT_FALSE(service->StartTask(id, "first", second_task));
   EXPECT_EQ(1, observer.change_count());
   EXPECT_EQ(first_task, agent->conversations[0].active_task);
@@ -1108,208 +1074,27 @@ TEST_F(AgentServiceTest, AgentGetStatusPriority) {
   Agent agent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
   EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
 
-  // Already-seen completed conversations do not show a status.
-  Agent::Conversation seen_finished;
-  seen_finished.id = "seen";
-  seen_finished.status = Agent::Conversation::Status::kFinished;
-  seen_finished.unseen = false;
-  agent.conversations = {seen_finished};
-  EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
-
-  // Unseen completed takes priority over idle.
-  Agent::Conversation unseen_finished;
-  unseen_finished.id = "unseen";
-  unseen_finished.status = Agent::Conversation::Status::kFinished;
-  unseen_finished.unseen = true;
-  agent.conversations.push_back(unseen_finished);
+  // Badge drives status while Chrome observes no active actuation.
+  auto make_badge = [](Agent::Badge::Type type) {
+    Agent::Badge badge;
+    badge.type = type;
+    return badge;
+  };
+  agent.badge = make_badge(Agent::Badge::Type::kDone);
   EXPECT_EQ(Agent::Status::kUnseenCompleted, agent.GetStatus());
-
-  // Ongoing takes priority over unseen completed.
-  Agent::Conversation ongoing;
-  ongoing.id = "ongoing";
-  ongoing.status = Agent::Conversation::Status::kOngoing;
-  agent.conversations.push_back(ongoing);
+  agent.badge = make_badge(Agent::Badge::Type::kWorking);
   EXPECT_EQ(Agent::Status::kOngoing, agent.GetStatus());
-
-  // Needs human input takes priority over ongoing and unseen completed.
-  Agent::Conversation needs_input;
-  needs_input.id = "needs_input";
-  needs_input.status = Agent::Conversation::Status::kNeedsHumanInput;
-  agent.conversations.push_back(needs_input);
+  agent.badge = make_badge(Agent::Badge::Type::kNeedsAttention);
   EXPECT_EQ(Agent::Status::kNeedsHumanInput, agent.GetStatus());
-
-  // Already-seen failed conversations do not show a status.
-  Agent::Conversation seen_failed;
-  seen_failed.id = "seen_failed";
-  seen_failed.status = Agent::Conversation::Status::kFailed;
-  seen_failed.unseen = false;
-  agent.conversations = {seen_failed};
-  EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
-
-  // Unseen failed takes priority over all other statuses regardless of order.
-  Agent::Conversation failed;
-  failed.id = "failed";
-  failed.status = Agent::Conversation::Status::kFailed;
-  failed.unseen = true;
-  agent.conversations = {seen_finished, unseen_finished, ongoing, needs_input,
-                         failed};
+  agent.badge = make_badge(Agent::Badge::Type::kError);
   EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
-  agent.conversations = {failed, needs_input, ongoing};
-  EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
-  agent.conversations = {failed};
-  EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
-}
 
-TEST_F(AgentServiceTest, TracksAndClearsUnseenCompletedConversations) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-
-  scoped_refptr<const extensions::Extension> agent_extension =
-      extensions::ExtensionBuilder("Test Agent")
-          .SetManifestKey("agent", base::DictValue())
-          .Build();
-  LoadExtension(agent_extension);
-  const extensions::ExtensionId& id = agent_extension->id();
-
-  TestObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  EXPECT_FALSE(service->MarkConversationsSeen("unknown-extension-id"));
-  EXPECT_EQ(0, observer.change_count());
-
-  // An ongoing conversation is not unseen.
+  // Active write-tab actuation takes precedence over any partner badge.
   Agent::Conversation conv;
   conv.id = "c1";
-  conv.title = u"Task";
-  conv.status = Agent::Conversation::Status::kOngoing;
-  conv.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(1000);
-  ASSERT_TRUE(service->SetConversations(id, {conv}));
-  EXPECT_EQ(1, observer.change_count());
-  ASSERT_EQ(1u, service->GetAgent(id)->conversations.size());
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kOngoing, service->GetAgent(id)->GetStatus());
-
-  // Transitioning to kFinished marks the conversation unseen.
-  conv.status = Agent::Conversation::Status::kFinished;
-  conv.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(2000);
-  ASSERT_TRUE(service->SetConversations(id, {conv}));
-  EXPECT_EQ(2, observer.change_count());
-  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kUnseenCompleted,
-            service->GetAgent(id)->GetStatus());
-
-  // Re-sending the same finished conversation keeps it unseen without
-  // notifying again.
-  ASSERT_TRUE(service->SetConversations(id, {conv}));
-  EXPECT_EQ(2, observer.change_count());
-  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-
-  // Marking seen clears unseen and notifies once; calling again is a no-op.
-  EXPECT_TRUE(service->MarkConversationsSeen(id));
-  EXPECT_EQ(3, observer.change_count());
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
-
-  EXPECT_TRUE(service->MarkConversationsSeen(id));
-  EXPECT_EQ(3, observer.change_count());
-
-  // Subsequent SetConversations calls preserve seen state when status and
-  // last_activity_time are unchanged (even if another conversation is added).
-  Agent::Conversation other;
-  other.id = "c2";
-  other.title = u"Other";
-  other.status = Agent::Conversation::Status::kOngoing;
-  other.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(2500);
-  ASSERT_TRUE(service->SetConversations(id, {conv, other}));
-  EXPECT_EQ(4, observer.change_count());
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kOngoing, service->GetAgent(id)->GetStatus());
-
-  // Removing the other conversation leaves the already-seen finished one idle.
-  ASSERT_TRUE(service->SetConversations(id, {conv}));
-  EXPECT_EQ(5, observer.change_count());
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
-
-  // Advancing last_activity_time on the finished conversation marks it unseen
-  // again.
-  conv.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(3000);
-  ASSERT_TRUE(service->SetConversations(id, {conv}));
-  EXPECT_EQ(6, observer.change_count());
-  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kUnseenCompleted,
-            service->GetAgent(id)->GetStatus());
-}
-
-TEST_F(AgentServiceTest, SetConversationsMarksFailedConversationUnseen) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
-
-  ASSERT_TRUE(service->SetConversations(
-      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
-
-  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-}
-
-TEST_F(AgentServiceTest,
-       SetConversationsKeepsFailedConversationSeenWithSameActivityTime) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
-  const Agent::Conversation failed =
-      MakeConversation("c1", Agent::Conversation::Status::kFailed, 1000);
-  ASSERT_TRUE(service->SetConversations(id, {failed}));
-  ASSERT_TRUE(service->MarkConversationsSeen(id));
-
-  ASSERT_TRUE(service->SetConversations(id, {failed}));
-
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-}
-
-TEST_F(AgentServiceTest,
-       SetConversationsMarksFailedConversationUnseenOnNewActivity) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
-  ASSERT_TRUE(service->SetConversations(
-      id,
-      {MakeConversation("c1", Agent::Conversation::Status::kFailed, 1000)}));
-  ASSERT_TRUE(service->MarkConversationsSeen(id));
-
-  ASSERT_TRUE(service->SetConversations(
-      id,
-      {MakeConversation("c1", Agent::Conversation::Status::kFailed, 2000)}));
-
-  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-}
-
-TEST_F(AgentServiceTest,
-       SetConversationsMarksConversationUnseenWhenFinishedBecomesFailed) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
-  ASSERT_TRUE(service->SetConversations(
-      id,
-      {MakeConversation("c1", Agent::Conversation::Status::kFinished, 1000)}));
-  ASSERT_TRUE(service->MarkConversationsSeen(id));
-
-  ASSERT_TRUE(service->SetConversations(
-      id,
-      {MakeConversation("c1", Agent::Conversation::Status::kFailed, 1000)}));
-
-  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
-}
-
-TEST_F(AgentServiceTest, MarkConversationsSeenClearsUnseenFailedConversation) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
-  ASSERT_TRUE(service->SetConversations(
-      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
-  ASSERT_EQ(Agent::Status::kFailed, service->GetAgent(id)->GetStatus());
-
-  ASSERT_TRUE(service->MarkConversationsSeen(id));
-
-  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
-  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
+  conv.active_task = MakeTask({tabs::TabHandle(1)});
+  agent.conversations = {conv};
+  EXPECT_EQ(Agent::Status::kOngoing, agent.GetStatus());
 }
 
 TEST_F(AgentServiceTest, AutoApprovePermissions) {
@@ -2288,7 +2073,6 @@ TEST_F(AgentServiceTest, TabStatesPruningAcrossPermissionsAndTaskLifecycle) {
   // is unset, and prunes unpermitted tab_states when an active_task is passed.
   Agent::Conversation c1_renamed;
   c1_renamed.id = "c1";
-  c1_renamed.title = u"Renamed";
   ASSERT_TRUE(service->SetConversations(id, {c1_renamed}));
   EXPECT_EQ(State::kReading, state(tab2));
   EXPECT_EQ(State::kWorking, state(tab3));
@@ -2451,7 +2235,6 @@ TEST_F(AgentServiceTest, GetTabIndicatorInfoAndAgentDoneTabs) {
   // done state alone.
   Agent::Conversation updated;
   updated.id = "c1";
-  updated.title = u"Updated";
   ASSERT_TRUE(service->SetConversations(id_a, {updated}));
   EXPECT_EQ(State::kDone, service->GetTabActivityState(write_tab));
   EXPECT_EQ(State::kDone, service->GetTabActivityState(read_tab));
@@ -2773,10 +2556,8 @@ TEST_F(AgentServiceTest, RecordAgentCreatedTab) {
   // Set up two conversations with active tasks on `agent_a`.
   Agent::Conversation conv1;
   conv1.id = "conv-1";
-  conv1.title = u"Conv 1";
   Agent::Conversation conv2;
   conv2.id = "conv-2";
-  conv2.title = u"Conv 2";
   ASSERT_TRUE(service->SetConversations(agent_a->id(), {conv1, conv2}));
 
   Agent::Conversation::Task task1;
@@ -3356,11 +3137,7 @@ TEST_F(AgentServiceTest, FlyoutUrlBadgeAndEntryPointAction) {
   // lower-priority badges.
   Agent::Conversation conv;
   conv.id = "c1";
-  conv.title = u"Work";
-  conv.status = Agent::Conversation::Status::kFinished;
-  conv.unseen = false;
   ASSERT_TRUE(service->SetConversations(agent_id, {conv}));
-  ASSERT_TRUE(service->MarkConversationsSeen(agent_id));
   Agent::Conversation::Task task;
   task.title = u"Actuate";
   task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};
@@ -3478,12 +3255,7 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
   // Legacy SetConversations() preserves live standalone tasks.
   Agent::Conversation legacy_conv;
   legacy_conv.id = "legacy-1";
-  legacy_conv.title = u"Legacy";
-  legacy_conv.status = Agent::Conversation::Status::kFinished;
   ASSERT_TRUE(service->SetConversations(extension->id(), {legacy_conv}));
-  // Newly reported finished conversations start unseen; mark seen so post-stop
-  // status reflects only the standalone task being cleared.
-  ASSERT_TRUE(service->MarkConversationsSeen(extension->id()));
   EXPECT_EQ(Agent::Status::kOngoing, agent->GetStatus());
   EXPECT_EQ(1u, service->GetActiveTasks(extension->id()).size());
 
@@ -3529,8 +3301,6 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
   // removes the entry.
   Agent::Conversation matching_conv;
   matching_conv.id = "task-1";
-  matching_conv.title = u"Legacy Rename";
-  matching_conv.status = Agent::Conversation::Status::kOngoing;
   ASSERT_TRUE(
       service->SetConversations(extension->id(), {legacy_conv, matching_conv}));
   ASSERT_TRUE(service->StopTask(extension->id(), "task-1"));
@@ -4066,10 +3836,8 @@ TEST_F(AgentServiceTest, HeadlessTabManagerLifecycleOnStopAndUnload) {
 
   Agent::Conversation c1;
   c1.id = "c1";
-  c1.title = u"Task 1";
   Agent::Conversation c2;
   c2.id = "c2";
-  c2.title = u"Task 2";
   ASSERT_TRUE(service->SetConversations(id, {c1, c2}));
 
   // Creating a headless tab requires an active task.
@@ -4121,7 +3889,6 @@ TEST_F(AgentServiceTest, HeadlessTabsCloseAfterSessionTeardown) {
 
   Agent::Conversation c1;
   c1.id = "c1";
-  c1.title = u"Task 1";
   ASSERT_TRUE(service->SetConversations(id, {c1}));
   ASSERT_TRUE(service->StartTask(id, "c1", MakeSampleTask()));
   ASSERT_NE(nullptr, RegisterAndAttachSession(service, id, "s-c1", "c1"));

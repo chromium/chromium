@@ -72,15 +72,6 @@ class AgentButtonClickHandlerTest : public testing::Test {
         .WillByDefault(testing::ReturnRef(user_data_host_));
   }
 
-  void AddUnseenFinishedConversation(std::string id = "done") {
-    Agent::Conversation conversation;
-    conversation.id = std::move(id);
-    conversation.status = Agent::Conversation::Status::kFinished;
-    ASSERT_TRUE(service_->SetConversations(kExtensionId, {conversation}));
-    ASSERT_EQ(Agent::Status::kUnseenCompleted,
-              service_->GetAgent(kExtensionId)->GetStatus());
-  }
-
   content::BrowserTaskEnvironment task_environment_;
   std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<AgentService> service_;
@@ -112,13 +103,10 @@ TEST_F(AgentButtonClickHandlerTest,
   profile_->GetPrefs()->SetInteger(
       prefs::kAgentsLeftClickAction,
       static_cast<int>(prefs::LeftClickAction::kNewFullScreenChat));
-  AddUnseenFinishedConversation();
   DispatchAgentButtonClick(&browser_, *service_, kExtensionId,
                            {.suppress_flyout_toggle = true}, close, toggle);
   EXPECT_EQ(2, close_count);
   EXPECT_EQ(1, toggle_count);
-  EXPECT_EQ(Agent::Status::kIdle,
-            service_->GetAgent(kExtensionId)->GetStatus());
   ASSERT_TRUE(observer_.last_entry_point_action());
   EXPECT_EQ(AgentService::EntryPointAction::Type::kNewConversation,
             observer_.last_entry_point_action()->type);
@@ -149,24 +137,18 @@ TEST_F(AgentButtonClickHandlerTest,
 
   {
     MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
-    AddUnseenFinishedConversation();
     EXPECT_CALL(side_panel_ui, Close(_, _));
     DispatchAgentButtonClick(&browser_, *service_, kExtensionId,
                              {.is_side_panel_active = true}, close, toggle);
     EXPECT_EQ(1, close_count);
     EXPECT_EQ(0, toggle_count);
-    EXPECT_EQ(Agent::Status::kIdle,
-              service_->GetAgent(kExtensionId)->GetStatus());
   }
 
   // With no SidePanelUI attached, fall through to the left-click action.
-  AddUnseenFinishedConversation("done-2");
   DispatchAgentButtonClick(&browser_, *service_, kExtensionId,
                            {.is_side_panel_active = true}, close, toggle);
   EXPECT_EQ(2, close_count);
   EXPECT_EQ(1, toggle_count);
-  EXPECT_EQ(Agent::Status::kIdle,
-            service_->GetAgent(kExtensionId)->GetStatus());
 }
 
 TEST_F(AgentButtonClickHandlerTest, ChatAboutCurrentTabForwardsActiveTabId) {
@@ -189,7 +171,6 @@ TEST_F(AgentButtonClickHandlerTest, ChatAboutCurrentTabForwardsActiveTabId) {
   profile_->GetPrefs()->SetInteger(
       prefs::kAgentsLeftClickAction,
       static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTab));
-  AddUnseenFinishedConversation();
 
   int close_count = 0;
   int toggle_count = 0;

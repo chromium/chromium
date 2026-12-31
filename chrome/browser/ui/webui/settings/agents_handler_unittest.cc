@@ -234,7 +234,6 @@ TEST_F(AgentsHandlerTest, AgentsChangedNotifiesPageAndDeduplicatesUpdates) {
   // Unrelated conversation updates do not trigger redundant notifications.
   agents::Agent::Conversation conversation;
   conversation.id = "conv-1";
-  conversation.title = u"Trip";
   ASSERT_TRUE(GetAgentService()->SetConversations(
       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(conversation)}));
   mock_page().FlushForTesting();
@@ -258,7 +257,6 @@ TEST_F(AgentsHandlerTest, AgentsChangedNotifiesPageAndDeduplicatesUpdates) {
   // stable).
   agents::Agent::Conversation second_conversation;
   second_conversation.id = "conv-2";
-  second_conversation.title = u"Budget";
   ASSERT_TRUE(GetAgentService()->SetConversations(
       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(second_conversation)}));
   mock_page().FlushForTesting();

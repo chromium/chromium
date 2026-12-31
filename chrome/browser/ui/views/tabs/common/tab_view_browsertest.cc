@@ -3979,6 +3979,7 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
   ASSERT_NE(nullptr, service);
   constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   agents::Agent agent(kExtensionId);
+  agent.title = u"Test Agent";
   agents::Agent::Conversation conversation;
   conversation.id = "c1";
   agent.conversations.push_back(std::move(conversation));

@@ -6,11 +6,14 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "base/scoped_observation.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
@@ -84,6 +87,27 @@ constexpr char kExtensionIdA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 constexpr char kExtensionIdB[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 constexpr char kExtensionIdC[] = "cccccccccccccccccccccccccccccccc";
 
+class NotificationChangedWaiter : public AgentNotificationManager::Observer {
+ public:
+  explicit NotificationChangedWaiter(AgentNotificationManager* manager) {
+    observation_.Observe(manager);
+  }
+  void Wait() { ASSERT_TRUE(future_.Wait()); }
+
+  void OnNotificationsChanged(
+      const extensions::ExtensionId& extension_id) override {
+    if (!future_.IsReady()) {
+      future_.SetValue();
+    }
+  }
+
+ private:
+  base::test::TestFuture<void> future_;
+  base::ScopedObservation<AgentNotificationManager,
+                          AgentNotificationManager::Observer>
+      observation_{this};
+};
+
 class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
  protected:
   void SetUp() override {
@@ -155,14 +179,46 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
     return buttons[0];
   }
 
-  // Replaces `extension_id`'s conversations with one that has `status`.
-  void SetConversationStatus(const char* extension_id,
-                             Agent::Conversation::Status status) {
-    Agent::Conversation conversation;
-    conversation.id = "c1";
-    conversation.title = u"Research";
-    conversation.status = status;
-    ASSERT_TRUE(service_->SetConversations(extension_id, {conversation}));
+  // Sets `extension_id`'s partner badge to `type`.
+  void SetBadgeStatus(const char* extension_id, Agent::Badge::Type type) {
+    Agent::Badge badge;
+    badge.type = type;
+    ASSERT_TRUE(service_->SetBadge(extension_id, std::move(badge)));
+  }
+
+  // Delivers or updates `extension_id`'s notification with `type`. When
+  // `container` is non-null, waits until its notification center button is
+  // visible.
+  void SetNotificationStatus(
+      const char* extension_id,
+      AgentNotificationIndicatorType type,
+      AgentToolbarButtonsContainer* container = nullptr) {
+    std::optional<NotificationChangedWaiter> waiter;
+    if (container) {
+      waiter.emplace(service_->GetNotificationManager());
+    }
+    AgentNotificationContent content;
+    content.id = "n1";
+    content.title = u"Research";
+    content.type = type;
+    ASSERT_TRUE(service_->GetNotificationManager()
+                    ->Deliver(extension_id, std::move(content))
+                    .has_value());
+    if (waiter) {
+      waiter->Wait();
+      ASSERT_TRUE(GetNotificationCenterButton(container)->GetVisible());
+    }
+  }
+
+  // Clears `extension_id`'s delivered notifications and waits until
+  // `container`'s notification center button hides.
+  void ClearNotifications(const char* extension_id,
+                          AgentToolbarButtonsContainer* container) {
+    NotificationChangedWaiter waiter(service_->GetNotificationManager());
+    ASSERT_TRUE(
+        service_->GetNotificationManager()->RemoveAllDelivered(extension_id));
+    waiter.Wait();
+    ASSERT_FALSE(GetNotificationCenterButton(container)->GetVisible());
   }
 
   // Sets the notification center button preference. When it is off, each agent
@@ -310,82 +366,65 @@ TEST_F(AgentToolbarButtonsContainerTest,
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonHiddenForSeenFinishedConversation) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFinished);
-  service_->MarkConversationsSeen(kExtensionIdA);
+       NotificationCenterButtonShowsForOngoingNotification) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
-}
-
-TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonHiddenForSeenFailedConversation) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFailed);
-  service_->MarkConversationsSeen(kExtensionIdA);
-  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
-}
-
-TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonShowsForOngoingConversation) {
-  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kWorking,
+                        container);
   EXPECT_TRUE(GetNotificationCenterButton(container)->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonShowsWorkingForOngoingConversation) {
+       NotificationCenterButtonShowsWorkingForOngoingNotification) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kWorking,
+                        container);
   EXPECT_EQ(Agent::Status::kOngoing,
             GetNotificationCenterButton(container)->GetDisplayState());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonShowsNeedsInputConversation) {
+       NotificationCenterButtonShowsNeedsInputNotification) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA,
-                        Agent::Conversation::Status::kNeedsHumanInput);
+  SetNotificationStatus(kExtensionIdA,
+                        AgentNotificationIndicatorType::kNeedsAttention,
+                        container);
   EXPECT_EQ(Agent::Status::kNeedsHumanInput,
             GetNotificationCenterButton(container)->GetDisplayState());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonShowsUnseenFinishedConversation) {
+       NotificationCenterButtonShowsDoneNotification) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFinished);
+  SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kDone,
+                        container);
   EXPECT_EQ(Agent::Status::kUnseenCompleted,
             GetNotificationCenterButton(container)->GetDisplayState());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonShowsUnseenFailedConversation) {
+       NotificationCenterButtonShowsErrorNotification) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFailed);
+  SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kError,
+                        container);
   EXPECT_EQ(Agent::Status::kNeedsHumanInput,
             GetNotificationCenterButton(container)->GetDisplayState());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonHidesWhenConversationsSeen) {
+       NotificationCenterButtonHidesWhenNotificationsRemoved) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFinished);
-  service_->MarkConversationsSeen(kExtensionIdA);
+  SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kWorking,
+                        container);
+  ClearNotifications(kExtensionIdA, container);
   EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonHidesWhenConversationsRemoved) {
+       NotificationCenterButtonResetsToIdleWhenNotificationsRemoved) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
-  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
-}
-
-TEST_F(AgentToolbarButtonsContainerTest,
-       NotificationCenterButtonResetsToIdleWhenConversationsRemoved) {
-  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
+  SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kWorking,
+                        container);
+  ClearNotifications(kExtensionIdA, container);
   EXPECT_EQ(Agent::Status::kIdle,
             GetNotificationCenterButton(container)->GetDisplayState());
 }
@@ -393,28 +432,30 @@ TEST_F(AgentToolbarButtonsContainerTest,
 TEST_F(AgentToolbarButtonsContainerTest,
        NotificationCenterButtonHiddenByDefault) {
   profile_->GetPrefs()->ClearPref(prefs::kAgentsShowNotificationCenterButton);
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA,
+                        AgentNotificationIndicatorType::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, ShowsAgentStatusIndicatorByDefault) {
   profile_->GetPrefs()->ClearPref(prefs::kAgentsShowNotificationCenterButton);
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
        HidesAgentStatusIndicatorWithNotificationCenterButton) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   EXPECT_FALSE(
       GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, PrefOffHidesNotificationCenterButton) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA,
+                        AgentNotificationIndicatorType::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
@@ -422,7 +463,8 @@ TEST_F(AgentToolbarButtonsContainerTest, PrefOffHidesNotificationCenterButton) {
 
 TEST_F(AgentToolbarButtonsContainerTest,
        PrefOffResetsNotificationCenterButtonToIdle) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA,
+                        AgentNotificationIndicatorType::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   EXPECT_EQ(Agent::Status::kIdle,
@@ -430,7 +472,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, PrefOffShowsAgentStatusIndicator) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
@@ -439,7 +481,7 @@ TEST_F(AgentToolbarButtonsContainerTest, PrefOffShowsAgentStatusIndicator) {
 TEST_F(AgentToolbarButtonsContainerTest,
        PrefOffAtCreationShowsAgentStatusIndicator) {
   SetShowNotificationCenterButton(false);
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
 }
@@ -454,7 +496,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
 TEST_F(AgentToolbarButtonsContainerTest,
        PrefBackOnShowsNotificationCenterButton) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA,
+                        AgentNotificationIndicatorType::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   SetShowNotificationCenterButton(true);
@@ -463,7 +506,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
 TEST_F(AgentToolbarButtonsContainerTest,
        PrefBackOnRestoresNotificationCenterButtonDisplayState) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA,
+                        AgentNotificationIndicatorType::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   SetShowNotificationCenterButton(true);
@@ -475,7 +519,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
        PrefOnAtCreationDoesNotRunAgentSpinner) {
   auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
       gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   EXPECT_FALSE(GetButton(container, 0)->IsSpinnerRunningForTesting());
 }
@@ -483,7 +527,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 TEST_F(AgentToolbarButtonsContainerTest, PrefOffStartsAgentSpinner) {
   auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
       gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   EXPECT_TRUE(GetButton(container, 0)->IsSpinnerRunningForTesting());
@@ -492,7 +536,7 @@ TEST_F(AgentToolbarButtonsContainerTest, PrefOffStartsAgentSpinner) {
 TEST_F(AgentToolbarButtonsContainerTest, PrefBackOnStopsAgentSpinner) {
   auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
       gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   SetShowNotificationCenterButton(true);
@@ -500,7 +544,7 @@ TEST_F(AgentToolbarButtonsContainerTest, PrefBackOnStopsAgentSpinner) {
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, PrefBackOnHidesAgentStatusIndicator) {
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetShowNotificationCenterButton(false);
   SetShowNotificationCenterButton(true);
@@ -515,7 +559,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   std::vector<Agent> agents;
   agents.emplace_back(kExtensionIdB);
   service_->SetAgentsForTesting(std::move(agents));
-  SetConversationStatus(kExtensionIdB, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdB, Agent::Badge::Type::kWorking);
   EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
 }
 
@@ -525,7 +569,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   std::vector<Agent> agents;
   agents.emplace_back(kExtensionIdB);
   service_->SetAgentsForTesting(std::move(agents));
-  SetConversationStatus(kExtensionIdB, Agent::Conversation::Status::kOngoing);
+  SetBadgeStatus(kExtensionIdB, Agent::Badge::Type::kWorking);
   EXPECT_FALSE(
       GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
 }
@@ -783,33 +827,6 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickClosesSidePanelWhenActive) {
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
-       ClickClearsUnseenCompletedConversations) {
-  profile_->GetPrefs()->SetInteger(
-      prefs::kAgentsLeftClickAction,
-      static_cast<int>(prefs::LeftClickAction::kNewFullScreenChat));
-  Agent::Conversation finished;
-  finished.id = "done";
-  finished.title = u"Done";
-  finished.status = Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdB, {finished}));
-  ASSERT_EQ(Agent::Status::kUnseenCompleted,
-            service_->GetAgent(kExtensionIdA)->GetStatus());
-  ASSERT_EQ(Agent::Status::kUnseenCompleted,
-            service_->GetAgent(kExtensionIdB)->GetStatus());
-
-  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  views::test::ButtonTestApi(GetButton(container, 0))
-      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
-                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
-
-  EXPECT_EQ(Agent::Status::kIdle,
-            service_->GetAgent(kExtensionIdA)->GetStatus());
-  EXPECT_EQ(Agent::Status::kUnseenCompleted,
-            service_->GetAgent(kExtensionIdB)->GetStatus());
-}
-
-TEST_F(AgentToolbarButtonsContainerTest,
        ReflectsAgentStatusInTooltipAndSpinnerLifecycle) {
   SetShowNotificationCenterButton(false);
   auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
@@ -824,11 +841,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
 
   // Ongoing work shows the working ring and starts the spinner animation.
-  Agent::Conversation ongoing;
-  ongoing.id = "c1";
-  ongoing.title = u"Research";
-  ongoing.status = Agent::Conversation::Status::kOngoing;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
 
   EXPECT_EQ(Agent::Status::kOngoing, button_a->status());
   EXPECT_EQ(u"Agent A - Working", button_a->GetTooltipText());
@@ -843,12 +856,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
   container->SetVisible(true);
   EXPECT_TRUE(button_a->IsSpinnerRunningForTesting());
 
-  // Needs-human-input takes priority over ongoing and stops the spinner.
-  Agent::Conversation approval;
-  approval.id = "c2";
-  approval.title = u"Approve";
-  approval.status = Agent::Conversation::Status::kNeedsHumanInput;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing, approval}));
+  // Needs-human-input stops the spinner.
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kNeedsAttention);
 
   EXPECT_EQ(Agent::Status::kNeedsHumanInput, button_a->status());
   EXPECT_EQ(u"Agent A - Needs your input", button_a->GetTooltipText());
@@ -857,13 +866,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
 
-  // Failed takes priority over ongoing and needs-human-input.
-  Agent::Conversation failed;
-  failed.id = "c3";
-  failed.title = u"Broken";
-  failed.status = Agent::Conversation::Status::kFailed;
-  ASSERT_TRUE(
-      service_->SetConversations(kExtensionIdA, {ongoing, approval, failed}));
+  // Failed shows the failed status and tooltip.
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kError);
 
   EXPECT_EQ(Agent::Status::kFailed, button_a->status());
   EXPECT_EQ(u"Agent A - Failed", button_a->GetTooltipText());
@@ -872,12 +876,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
 
-  // Completing all conversations transitions to unseen completed.
-  Agent::Conversation finished;
-  finished.id = "c1";
-  finished.title = u"Research";
-  finished.status = Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  // Done shows the completed status and tooltip.
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kDone);
 
   EXPECT_EQ(Agent::Status::kUnseenCompleted, button_a->status());
   EXPECT_EQ(u"Agent A - Completed", button_a->GetTooltipText());
@@ -886,24 +886,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
 
-  // Clicking the button clears unseen completed notifications back to idle.
-  profile_->GetPrefs()->SetInteger(
-      prefs::kAgentsLeftClickAction,
-      static_cast<int>(prefs::LeftClickAction::kNewFullScreenChat));
-  views::test::ButtonTestApi(button_a).NotifyClick(
-      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
-                     ui::EventTimeForNow(), 0, 0));
-  EXPECT_EQ(Agent::Status::kIdle, button_a->status());
-  EXPECT_EQ(u"Agent A", button_a->GetTooltipText());
-  EXPECT_EQ(u"Agent A", button_a->GetViewAccessibility().GetCachedName());
-  EXPECT_FALSE(button_a->StatusOverlayForTesting()->GetVisible());
-
-  // Clicking the button also clears unseen failed notifications back to idle.
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {failed}));
-  ASSERT_EQ(Agent::Status::kFailed, button_a->status());
-  views::test::ButtonTestApi(button_a).NotifyClick(
-      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
-                     ui::EventTimeForNow(), 0, 0));
+  // Clearing the badge returns to idle.
+  ASSERT_TRUE(service_->ClearBadge(kExtensionIdA));
   EXPECT_EQ(Agent::Status::kIdle, button_a->status());
   EXPECT_EQ(u"Agent A", button_a->GetTooltipText());
   EXPECT_EQ(u"Agent A", button_a->GetViewAccessibility().GetCachedName());
@@ -954,42 +938,30 @@ TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
   EXPECT_EQ(0, count_matching_pixels(idle_bitmap, overlay_bounds, error_color));
 
   // Ongoing paints the primary-colored rotating arc and leading dot.
-  Agent::Conversation ongoing;
-  ongoing.id = "c1";
-  ongoing.status = Agent::Conversation::Status::kOngoing;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   const SkBitmap ongoing_bitmap = views::test::PaintViewToBitmap(overlay);
   EXPECT_GT(
       count_matching_pixels(ongoing_bitmap, overlay_bounds, primary_color), 10);
 
-  // Unseen completed paints the green corner badge over the bottom-right
-  // corner of the overlay.
-  Agent::Conversation finished;
-  finished.id = "c1";
-  finished.status = Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  // Done paints the green corner badge over the bottom-right corner of the
+  // overlay.
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kDone);
   const SkBitmap finished_bitmap = views::test::PaintViewToBitmap(overlay);
   EXPECT_GT(count_matching_pixels(finished_bitmap, bottom_right_quadrant,
                                   completed_color),
             10);
 
-  // Needs human input paints the blue corner badge over the bottom-right
-  // corner of the overlay.
-  Agent::Conversation needs_input;
-  needs_input.id = "c1";
-  needs_input.status = Agent::Conversation::Status::kNeedsHumanInput;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {needs_input}));
+  // Needs attention paints the blue corner badge over the bottom-right corner
+  // of the overlay.
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kNeedsAttention);
   const SkBitmap input_bitmap = views::test::PaintViewToBitmap(overlay);
   EXPECT_GT(
       count_matching_pixels(input_bitmap, bottom_right_quadrant, primary_color),
       10);
 
-  // Failed paints the error corner badge over the bottom-right corner of the
+  // Error paints the error corner badge over the bottom-right corner of the
   // overlay.
-  Agent::Conversation failed;
-  failed.id = "c1";
-  failed.status = Agent::Conversation::Status::kFailed;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {failed}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kError);
   const SkBitmap failed_bitmap = views::test::PaintViewToBitmap(overlay);
   EXPECT_GT(
       count_matching_pixels(failed_bitmap, bottom_right_quadrant, error_color),
@@ -998,10 +970,7 @@ TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
 
 TEST_F(AgentToolbarButtonsContainerTest,
        StatusOverlayLayerStaysAboveImageAndInkDropWhenHighlighted) {
-  Agent::Conversation finished;
-  finished.id = "c1";
-  finished.status = Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kDone);
 
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   AgentToolbarButton* button = GetButton(container, 0);
@@ -1336,10 +1305,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   const SkColor active_halo_color =
       color_provider->GetColor(button_a->GetBackgroundColor());
 
-  Agent::Conversation ongoing;
-  ongoing.id = "c1";
-  ongoing.status = Agent::Conversation::Status::kOngoing;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kWorking);
   EXPECT_EQ(Agent::Status::kOngoing, button_a->status());
   EXPECT_EQ(u"Agent A - Working", button_a->GetTooltipText());
   EXPECT_TRUE(overlay->GetVisible());
@@ -1348,10 +1314,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_GT(
       count_matching_pixels(ongoing_bitmap, overlay_bounds, primary_color), 10);
 
-  Agent::Conversation finished;
-  finished.id = "c1";
-  finished.status = Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kDone);
   EXPECT_EQ(Agent::Status::kUnseenCompleted, button_a->status());
   EXPECT_EQ(u"Agent A - Completed", button_a->GetTooltipText());
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
@@ -1363,10 +1326,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
                                   active_halo_color),
             10);
 
-  Agent::Conversation needs_input;
-  needs_input.id = "c1";
-  needs_input.status = Agent::Conversation::Status::kNeedsHumanInput;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {needs_input}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kNeedsAttention);
   EXPECT_EQ(Agent::Status::kNeedsHumanInput, button_a->status());
   EXPECT_EQ(u"Agent A - Needs your input", button_a->GetTooltipText());
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
@@ -1376,10 +1336,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
       10);
 
   const SkColor error_color = color_provider->GetColor(ui::kColorSysError);
-  Agent::Conversation failed;
-  failed.id = "c1";
-  failed.status = Agent::Conversation::Status::kFailed;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {failed}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kError);
   EXPECT_EQ(Agent::Status::kFailed, button_a->status());
   EXPECT_EQ(u"Agent A - Failed", button_a->GetTooltipText());
   EXPECT_EQ(u"Agent A - Failed",
@@ -1394,10 +1351,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
 TEST_F(AgentToolbarButtonsContainerTest,
        TabStripStyleStatusOverlayLayerStaysAboveImageAndInkDrop) {
-  Agent::Conversation finished;
-  finished.id = "c1";
-  finished.status = Agent::Conversation::Status::kFinished;
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kDone);
 
   AgentToolbarButtonsContainer* container =
       CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
@@ -1594,10 +1548,11 @@ TEST_F(AgentToolbarButtonsContainerTest, UnpinningHidesButtonsAndEmpty) {
 
   // The notification center button keeps the container visible even when all
   // agents are unpinned.
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kWorking,
+                        container);
   EXPECT_TRUE(GetNotificationCenterButton(container)->GetVisible());
   EXPECT_TRUE(container->GetVisible());
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
+  ClearNotifications(kExtensionIdA, container);
   EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
   EXPECT_FALSE(container->GetVisible());
 
@@ -1735,11 +1690,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   // precedence over any partner badge tooltip.
   Agent::Conversation conv;
   conv.id = "c1";
-  conv.title = u"Actuate";
-  conv.status = Agent::Conversation::Status::kFinished;
-  conv.unseen = false;
   ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {conv}));
-  ASSERT_TRUE(service_->MarkConversationsSeen(kExtensionIdA));
   Agent::Conversation::Task task;
   task.title = u"Actuate";
   task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};

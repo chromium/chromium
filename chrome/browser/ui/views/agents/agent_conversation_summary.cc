@@ -19,29 +19,6 @@ AgentConversationSummary SummarizeConversations(
     const AgentNotificationManager* notification_manager) {
   AgentConversationSummary summary;
   for (const Agent& agent : agents) {
-    for (const Agent::Conversation& conversation : agent.conversations) {
-      if (conversation.is_standalone_task) {
-        continue;
-      }
-      switch (conversation.status) {
-        case Agent::Conversation::Status::kOngoing:
-          ++summary.ongoing_count;
-          break;
-        case Agent::Conversation::Status::kNeedsHumanInput:
-          ++summary.needs_human_input_count;
-          break;
-        case Agent::Conversation::Status::kFinished:
-          if (conversation.unseen) {
-            ++summary.unseen_finished_count;
-          }
-          break;
-        case Agent::Conversation::Status::kFailed:
-          if (conversation.unseen) {
-            ++summary.unseen_failed_count;
-          }
-          break;
-      }
-    }
     if (!notification_manager) {
       continue;
     }

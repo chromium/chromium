@@ -568,6 +568,7 @@ class TabDataObserverAgentActivityBrowserTest
       return nullptr;
     }
     agents::Agent agent(extension_id);
+    agent.title = u"Test Agent";
     agents::Agent::Conversation conversation;
     conversation.id = conversation_id;
     agent.conversations.push_back(std::move(conversation));

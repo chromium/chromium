@@ -17,54 +17,11 @@
 namespace agents {
 namespace {
 
-using Status = Agent::Conversation::Status;
-
-Agent::Conversation CreateConversation(Status status, bool unseen = false) {
-  Agent::Conversation conversation;
-  conversation.status = status;
-  conversation.unseen = unseen;
-  return conversation;
-}
-
 Agent CreateAgent(const char* extension_id,
                   std::vector<Agent::Conversation> conversations) {
   Agent agent(extension_id);
   agent.conversations = std::move(conversations);
   return agent;
-}
-
-TEST(AgentConversationSummaryTest, CountsConversationsAcrossAgents) {
-  std::vector<Agent> agents;
-  agents.push_back(
-      CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                  {CreateConversation(Status::kNeedsHumanInput),
-                   CreateConversation(Status::kFailed, /*unseen=*/true),
-                   CreateConversation(Status::kFailed, /*unseen=*/true),
-                   CreateConversation(Status::kFinished, /*unseen=*/true),
-                   CreateConversation(Status::kOngoing)}));
-  agents.push_back(CreateAgent("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", {}));
-  agents.push_back(
-      CreateAgent("cccccccccccccccccccccccccccccccc",
-                  {CreateConversation(Status::kFinished, /*unseen=*/true),
-                   CreateConversation(Status::kFinished, /*unseen=*/true),
-                   CreateConversation(Status::kOngoing),
-                   CreateConversation(Status::kOngoing),
-                   CreateConversation(Status::kOngoing)}));
-
-  EXPECT_EQ((AgentConversationSummary{.needs_human_input_count = 1,
-                                      .unseen_failed_count = 2,
-                                      .unseen_finished_count = 3,
-                                      .ongoing_count = 4}),
-            SummarizeConversations(agents, nullptr));
-}
-
-TEST(AgentConversationSummaryTest, SkipsSeenFinishedAndFailedConversations) {
-  std::vector<Agent> agents;
-  agents.push_back(CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                               {CreateConversation(Status::kFinished),
-                                CreateConversation(Status::kFailed)}));
-
-  EXPECT_TRUE(SummarizeConversations(agents, nullptr).IsEmpty());
 }
 
 TEST(AgentConversationSummaryTest, AgentWithNoConversationsIsEmpty) {
@@ -128,8 +85,10 @@ TEST(AgentConversationSummaryTest, CountsDeliveredNotificationsAcrossAgents) {
             SummarizeConversations(agents, &manager));
 }
 
-TEST(AgentConversationSummaryTest, SkipsStandaloneTasks) {
-  Agent::Conversation standalone = CreateConversation(Status::kOngoing);
+TEST(AgentConversationSummaryTest, IgnoresActiveTasksWithoutNotifications) {
+  Agent::Conversation standalone;
+  standalone.id = "task-1";
+  standalone.active_task.emplace();
   standalone.is_standalone_task = true;
   std::vector<Agent> agents;
   agents.push_back(

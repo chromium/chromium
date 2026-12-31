@@ -214,13 +214,10 @@ class AgentSharedTabsChipTest : public ChromeViewsTestBase {
     agent.title = u"Tabi";
     Agent::Conversation conv_a;
     conv_a.id = "conv-a";
-    conv_a.title = u"Trip Planning";
     Agent::Conversation conv_b;
     conv_b.id = "conv-b";
-    conv_b.title = u"Code Review";
     Agent::Conversation conv_empty;
     conv_empty.id = "conv-empty";
-    conv_empty.title = u"Idle Chat";
     agent.conversations = {std::move(conv_a), std::move(conv_b),
                            std::move(conv_empty)};
 
@@ -228,7 +225,6 @@ class AgentSharedTabsChipTest : public ChromeViewsTestBase {
     other_agent.title = u"Other";
     Agent::Conversation conv_other;
     conv_other.id = "conv-other";
-    conv_other.title = u"Other Chat";
     other_agent.conversations = {std::move(conv_other)};
 
     std::vector<Agent> agents;
@@ -379,10 +375,10 @@ TEST_F(AgentSharedTabsChipTest,
   FakeTab tab3 = CreateFakeTab(u"News", GURL("https://news.example/"));
 
   Agent::Conversation::Task task_a;
-  task_a.title = u"Task A";
+  task_a.title = u"Trip Planning";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   Agent::Conversation::Task task_b;
-  task_b.title = u"Task B";
+  task_b.title = u"Code Review";
   task_b.permissions.allowed_write_tabs.insert(tab2.handle());
   task_b.permissions.allowed_read_tabs.insert(tab3.handle());
   Agent::Conversation::Task task_other;
@@ -454,7 +450,7 @@ TEST_F(AgentSharedTabsChipTest,
   // A tab present in both read and write sets of the same task deduplicates to
   // a single write-capable entry.
   Agent::Conversation::Task task_a;
-  task_a.title = u"Task A";
+  task_a.title = u"Trip Planning";
   task_a.permissions.allowed_read_tabs.insert(tab1.handle());
   task_a.permissions.allowed_write_tabs.insert(tab1.handle());
   ASSERT_TRUE(service_->StartTask(kExtensionId, "conv-a", std::move(task_a)));
@@ -1017,8 +1013,8 @@ TEST_F(AgentSharedTabsChipTest,
   agent.title = u"  Tabi\nAgent  ";
   Agent::Conversation conv;
   conv.id = "conv-a";
-  conv.title = u"Trip\t\nPlan";
   Agent::Conversation::Task task;
+  task.title = u"Trip\t\nPlan";
   task.permissions.allowed_read_tabs.insert(http_tab.handle());
   task.permissions.allowed_write_tabs.insert(https_tab.handle());
   task.permissions.allowed_read_tabs.insert(blank_tab.handle());

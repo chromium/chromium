@@ -204,11 +204,6 @@ void AgentToolbarButtonsContainer::NotifyEntryPointAction(
   agent_service_->NotifyEntryPointAction(extension_id, action);
 }
 
-void AgentToolbarButtonsContainer::MarkConversationsSeen(
-    const extensions::ExtensionId& extension_id) {
-  agent_service_->MarkConversationsSeen(extension_id);
-}
-
 void AgentToolbarButtonsContainer::CloseFlyout() {
   for (AgentButtonBase* button : buttons_) {
     button->CancelPendingFlyout();

@@ -11,7 +11,6 @@
 
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
-#include "base/time/time.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
@@ -75,17 +74,6 @@ struct TabIndicatorInfo {
 struct Agent {
   // A conversation between the user and the agent.
   struct Conversation {
-    enum class Status {
-      // The agent is actively working.
-      kOngoing,
-      // The agent is blocked until the user responds.
-      kNeedsHumanInput,
-      // The agent completed the conversation.
-      kFinished,
-      // The agent stopped because of an error.
-      kFailed,
-    };
-
     // High-level browser/UI-facing permissions scoped to a conversation's
     // active task and exposed via `AgentService`. Distinct from
     // `AgentPermissionsManager`, which tracks low-level per-session WebDriver
@@ -160,16 +148,8 @@ struct Agent {
     // Identifies the conversation among its agent's conversations. Chosen by
     // the agent.
     std::string id;
-    // When the conversation last had activity, such as a new message.
-    base::Time last_activity_time;
-    std::u16string title;
-    std::u16string subtitle;
-    Status status = Status::kOngoing;
     // The currently active task in this conversation, if any.
     std::optional<Task> active_task;
-    // Whether this completed (`kFinished`) or failed (`kFailed`) conversation
-    // has not yet been seen by the user. Managed by `AgentService`.
-    bool unseen = false;
     // True for implicit task-only entries created by
     // `AgentService::StartStandaloneTask()`. Removed by `StopTask()` so
     // standalone tasks do not leave permanent `kOngoing` entries behind.
@@ -204,19 +184,18 @@ struct Agent {
     std::u16string tooltip;
   };
 
-  // Highest-priority status across an agent's conversations, used to drive
-  // toolbar iconography and notifications.
+  // Status derived from Chrome-observed active actuation and the agent's
+  // optional `badge`, used to drive toolbar iconography.
   enum class Status {
-    // No unseen failed conversations, active work, pending user input, or
-    // unseen completed requests.
+    // No active actuation or badge.
     kIdle,
-    // At least one completed conversation has not yet been seen by the user.
+    // Partner badge indicates completed work.
     kUnseenCompleted,
-    // At least one conversation is actively working.
+    // Chrome observes active write-tab actuation or badge is `kWorking`.
     kOngoing,
-    // At least one conversation is blocked waiting for user input.
+    // Partner badge indicates user attention is needed.
     kNeedsHumanInput,
-    // At least one failed conversation has not yet been seen by the user.
+    // Partner badge indicates an error.
     kFailed,
   };
 
@@ -231,15 +210,14 @@ struct Agent {
   Agent& operator=(Agent&&);
   ~Agent();
 
-  // Returns the highest-priority status across `conversations` and `badge`:
-  // Chrome's active-actuation indicator and non-idle conversation states take
-  // precedence over `badge`.
+  // Returns the agent's effective status: Chrome's active-actuation indicator
+  // (`kOngoing` when any task holds `allowed_write_tabs`) takes precedence over
+  // `badge`.
   Status GetStatus() const;
 
   // Returns `badge->tooltip` only when `badge` is driving the button's status
-  // (i.e. Chrome's active-actuation indicator and conversations are idle).
-  // Returns an empty string otherwise so partner tooltips cannot override
-  // Chrome-owned working/attention labels.
+  // (i.e. Chrome's active-actuation indicator is idle). Returns an empty string
+  // otherwise so partner tooltips cannot override Chrome-owned working labels.
   std::u16string GetEffectiveBadgeTooltip() const;
 
   extensions::ExtensionId extension_id;
