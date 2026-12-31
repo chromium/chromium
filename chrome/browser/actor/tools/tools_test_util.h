@@ -173,6 +173,11 @@ class MockActorLoginService : public actor_login::ActorLoginService {
       actor_login::LoginStatusResultOrErrorReply callback,
       base::WeakPtr<actor_login::ActionSequenceDelegate>
           action_sequence_delegate) override;
+  void AuthorizeFilling(
+      actor_login::ActorLoginDelegateClient* client,
+      const actor_login::Credential& credential,
+      base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+      actor_login::PasswordOrErrorReply callback) override;
 
   void SetCredentials(const actor_login::CredentialsOrError& credentials);
 

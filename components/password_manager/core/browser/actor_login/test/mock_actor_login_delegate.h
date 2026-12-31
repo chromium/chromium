@@ -37,6 +37,13 @@ class MockActorLoginDelegate : public ActorLoginDelegate {
                LoginStatusResultOrErrorReply done_callback,
                base::WeakPtr<ActionSequenceDelegate> action_sequence_delegate),
               (override));
+  MOCK_METHOD(
+      void,
+      AuthorizeFilling,
+      (const Credential& credential,
+       base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+       PasswordOrErrorReply callback),
+      (override));
 };
 
 }  // namespace actor_login

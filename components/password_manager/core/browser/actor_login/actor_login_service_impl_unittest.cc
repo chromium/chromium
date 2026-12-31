@@ -20,6 +20,7 @@
 #include "components/password_manager/core/browser/actor_login/test/fake_actor_login_delegate_client.h"
 #include "components/password_manager/core/browser/actor_login/test/mock_actor_login_delegate.h"
 #include "components/password_manager/core/browser/actor_login/test/mock_actor_login_quality_logger.h"
+#include "components/password_manager/core/browser/stub_password_manager_driver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -319,5 +320,35 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<AttemptLoginTestCase>& info) {
       return info.param.test_case_name;
     });
+
+TEST_F(ActorLoginServiceImplTest, AuthorizeFillingInvalidTabInterface) {
+  base::test::TestFuture<PasswordOrError> future;
+  service_->AuthorizeFilling(
+      /*client=*/nullptr, CreateTestCredential(), /*target_frame=*/nullptr,
+      future.GetCallback());
+
+  EXPECT_EQ(future.Get(),
+            base::unexpected(AuthorizeFillingError::kInvalidTabInterface));
+}
+
+TEST_F(ActorLoginServiceImplTest,
+       AuthorizeFillingDelegatesToActorLoginDelegate) {
+  auto client = std::make_unique<FakeActorLoginDelegateClient>(
+      /*prefs=*/nullptr, /*origin=*/url::Origin(), /*client=*/nullptr,
+      /*cleaning_service=*/nullptr);
+  const Credential credential = CreateTestCredential();
+  password_manager::StubPasswordManagerDriver driver;
+
+  EXPECT_CALL(
+      mock_delegate_,
+      AuthorizeFilling(
+          Eq(credential),
+          testing::Property(
+              &base::WeakPtr<password_manager::PasswordManagerDriver>::get,
+              &driver),
+          _));
+  service_->AuthorizeFilling(client.get(), credential, driver.AsWeakPtr(),
+                             base::DoNothing());
+}
 
 }  // namespace actor_login

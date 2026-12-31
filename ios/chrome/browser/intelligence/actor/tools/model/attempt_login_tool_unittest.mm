@@ -103,6 +103,16 @@ class FakeActorLoginService : public actor_login::ActorLoginService {
     std::move(done_callback).Run(result);
   }
 
+  void AuthorizeFilling(
+      actor_login::ActorLoginDelegateClient* client,
+      const actor_login::Credential& credential,
+      base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+      actor_login::PasswordOrErrorReply callback) override {
+    // Not used by the tool under test.
+    std::move(callback).Run(
+        base::unexpected(actor_login::AuthorizeFillingError::kFeatureDisabled));
+  }
+
   // Configures the sequential results returned by `AttemptLogin`.
   void SetSequentialResults(
       std::vector<actor_login::LoginStatusResult> results) {

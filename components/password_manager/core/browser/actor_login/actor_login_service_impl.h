@@ -40,6 +40,11 @@ class ActorLoginServiceImpl : public ActorLoginService {
       FrameFillingStartedCallback frame_filling_started_cb,
       LoginStatusResultOrErrorReply done_callback,
       base::WeakPtr<ActionSequenceDelegate> action_sequence_delegate) override;
+  void AuthorizeFilling(
+      ActorLoginDelegateClient* client,
+      const Credential& credential,
+      base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+      PasswordOrErrorReply callback) override;
   void SetActorLoginDelegateFactoryForTesting(
       base::RepeatingCallback<ActorLoginDelegate*(ActorLoginDelegateClient*)>
           factory);

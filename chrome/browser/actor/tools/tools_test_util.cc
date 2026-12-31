@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "base/containers/to_vector.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
@@ -178,6 +179,15 @@ void MockActorLoginService::AttemptLogin(
   }
 
   std::move(callback).Run(login_status_);
+}
+
+void MockActorLoginService::AuthorizeFilling(
+    actor_login::ActorLoginDelegateClient* client,
+    const actor_login::Credential& credential,
+    base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+    actor_login::PasswordOrErrorReply callback) {
+  // Not used by the tools under test.
+  NOTREACHED();
 }
 
 void MockActorLoginService::SetCredentials(

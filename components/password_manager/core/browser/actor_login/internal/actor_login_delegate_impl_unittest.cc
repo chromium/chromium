@@ -1651,4 +1651,60 @@ TEST_F(ActorLoginDelegateImplTest,
   EXPECT_TRUE(second_future.Get().has_value());
 }
 
+TEST_F(ActorLoginDelegateImplTest, AuthorizeFilling_FeatureOff) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      password_manager::features::kActorLogin);
+  const GURL url(kTestUrl);
+  const url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+  base::test::TestFuture<PasswordOrError> future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              future.GetCallback());
+
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error(), AuthorizeFillingError::kFeatureDisabled);
+}
+
+TEST_F(ActorLoginDelegateImplTest,
+       AuthorizeFilling_InvalidTabInterfaceAfterContextDestroyed) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  delegate_->OnContextDestroyed();
+  const GURL url(kTestUrl);
+  const url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+  base::test::TestFuture<PasswordOrError> future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              future.GetCallback());
+
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error(), AuthorizeFillingError::kInvalidTabInterface);
+}
+
+TEST_F(ActorLoginDelegateImplTest,
+       AuthorizeFilling_ServiceBusyWhileGetCredentialsActive) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  SetUpGetCredentialsDeps();
+  base::test::TestFuture<CredentialsOrError> get_future;
+  delegate_->GetCredentials(/*has_sign_in_with_google_button=*/false,
+                            mqls_logger(), get_future.GetCallback());
+
+  const GURL url(kTestUrl);
+  const url::Origin origin = url::Origin::Create(url);
+  const Credential credential =
+      CreateTestCredential(kTestUsername, url, origin);
+  base::test::TestFuture<PasswordOrError> authorize_future;
+  delegate_->AuthorizeFilling(credential, mock_driver_.AsWeakPtr(),
+                              authorize_future.GetCallback());
+
+  ASSERT_FALSE(authorize_future.Get().has_value());
+  EXPECT_EQ(authorize_future.Get().error(),
+            AuthorizeFillingError::kServiceBusy);
+  ASSERT_TRUE(get_future.Wait());
+}
+
 }  // namespace actor_login

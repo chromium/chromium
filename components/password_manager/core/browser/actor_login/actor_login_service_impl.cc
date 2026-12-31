@@ -87,6 +87,22 @@ void ActorLoginServiceImpl::AttemptLogin(
       std::move(action_sequence_delegate));
 }
 
+void ActorLoginServiceImpl::AuthorizeFilling(
+    ActorLoginDelegateClient* client,
+    const Credential& credential,
+    base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+    PasswordOrErrorReply callback) {
+  if (!client) {
+    std::move(callback).Run(
+        base::unexpected(AuthorizeFillingError::kInvalidTabInterface));
+    return;
+  }
+
+  ActorLoginDelegate* delegate = actor_login_delegate_factory_.Run(client);
+  delegate->AuthorizeFilling(credential, std::move(target_frame),
+                             std::move(callback));
+}
+
 void ActorLoginServiceImpl::SetActorLoginDelegateFactoryForTesting(
     base::RepeatingCallback<ActorLoginDelegate*(ActorLoginDelegateClient*)>
         factory) {

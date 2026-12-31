@@ -9,6 +9,11 @@
 #include "base/time/time.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_quality_logger_interface.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
+
+namespace password_manager {
+class PasswordManagerDriver;
+}  // namespace password_manager
+
 namespace actor_login {
 
 class ActorLoginDelegateClient;
@@ -50,6 +55,27 @@ class ActorLoginService {
       FrameFillingStartedCallback frame_filling_started_cb,
       LoginStatusResultOrErrorReply done_callback,
       base::WeakPtr<ActionSequenceDelegate> action_sequence_delegate) = 0;
+
+  // Asynchronously checks that `credential` may be filled into `target_frame`,
+  // and returns its password if so. For callers that fill the credential
+  // themselves. Callers that only fill `credential.username` must call this
+  // too, and can ignore the password. Doesn't need a parsed login form.
+  //
+  // Like for `AttemptLogin()`, the origin of the main frame must match or be
+  // affiliated with the origin `credential` was requested for, `target_frame`
+  // must be valid to fill (see `IsValidFrameAndOriginToFill()`), and
+  // `credential` must be saved for the origin of `target_frame`. A PSL match is
+  // enough, unless `credential` has a persistent permission. The user may have
+  // to pass device re-authentication. Unlike `AttemptLogin()`, doesn't check
+  // whether another login form on the page is a better match.
+  //
+  // The frame can navigate before `callback` runs, so callers must check that
+  // they fill the same document that they called this for.
+  virtual void AuthorizeFilling(
+      ActorLoginDelegateClient* client,
+      const Credential& credential,
+      base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+      PasswordOrErrorReply callback) = 0;
 };
 
 }  // namespace actor_login

@@ -283,6 +283,20 @@ class ActionSequenceDelegate {
   virtual void OnFederatedLoginOutcome(LoginStatusResult result) = 0;
 };
 
+enum class AuthorizeFillingError {
+  kServiceBusy,
+  kInvalidTabInterface,
+  kFillingNotAllowed,
+  kFeatureDisabled,
+  kInvalidCredential,
+  kDeviceReauthRequired,
+  kDeviceReauthFailed,
+  kPageChanged,
+};
+
+using PasswordOrError = base::expected<std::u16string, AuthorizeFillingError>;
+using PasswordOrErrorReply = base::OnceCallback<void(PasswordOrError)>;
+
 }  // namespace actor_login
 
 #endif  // COMPONENTS_PASSWORD_MANAGER_CORE_BROWSER_ACTOR_LOGIN_ACTOR_LOGIN_TYPES_H_

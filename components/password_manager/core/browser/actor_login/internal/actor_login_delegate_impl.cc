@@ -234,6 +234,46 @@ void ActorLoginDelegateImpl::AttemptLogin(
   credential_filler_->AttemptLogin(password_manager);
 }
 
+void ActorLoginDelegateImpl::AuthorizeFilling(
+    const Credential& credential,
+    base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+    PasswordOrErrorReply callback) {
+  CHECK(callback);
+
+  if (get_credentials_helper_ || pending_attempt_login_done_callback_) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback),
+                       base::unexpected(AuthorizeFillingError::kServiceBusy)));
+    return;
+  }
+
+  if (!base::FeatureList::IsEnabled(password_manager::features::kActorLogin)) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            std::move(callback),
+            base::unexpected(AuthorizeFillingError::kFeatureDisabled)));
+    return;
+  }
+
+  if (!actor_login_delegate_client_ || !password_manager_client_) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            std::move(callback),
+            base::unexpected(AuthorizeFillingError::kInvalidTabInterface)));
+    return;
+  }
+
+  // TODO(crbug.com/588331878): Wire ActorLoginFillingAuthorizer.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          std::move(callback),
+          base::unexpected(AuthorizeFillingError::kInvalidCredential)));
+}
+
 void ActorLoginDelegateImpl::OnLoginSuccessful(const PasswordForm& form) {
   // TODO(crbug.com/486089293): Double check that it's impossible to reach
   // this point if the credential is not a password and turn this into a CHECK.

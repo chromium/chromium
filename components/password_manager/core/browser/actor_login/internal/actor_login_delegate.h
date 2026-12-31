@@ -11,6 +11,10 @@
 #include "components/password_manager/core/browser/actor_login/actor_login_quality_logger_interface.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 
+namespace password_manager {
+class PasswordManagerDriver;
+}  // namespace password_manager
+
 namespace actor_login {
 
 // Interface for the `ActorLoginDelegate`.
@@ -37,6 +41,12 @@ class ActorLoginDelegate {
       FrameFillingStartedCallback frame_filling_started_cb,
       LoginStatusResultOrErrorReply done_callback,
       base::WeakPtr<ActionSequenceDelegate> action_sequence_delegate) = 0;
+
+  // See `ActorLoginService::AuthorizeFilling()`.
+  virtual void AuthorizeFilling(
+      const Credential& credential,
+      base::WeakPtr<password_manager::PasswordManagerDriver> target_frame,
+      PasswordOrErrorReply callback) = 0;
 };
 
 }  // namespace actor_login
