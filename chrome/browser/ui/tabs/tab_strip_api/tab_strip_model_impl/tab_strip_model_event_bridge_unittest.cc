@@ -16,7 +16,14 @@
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
+#include "base/observer_list.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-shared.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -45,6 +52,7 @@
 #include "components/browser_apis/tab_strip/types/node_id.h"
 #include "components/browser_apis/tab_strip/types/path.h"
 #include "components/browser_apis/tab_strip/types/tab.h"
+#include "components/contextual_tasks/public/features.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
@@ -72,6 +80,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/models/list_selection_model.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
@@ -1321,6 +1330,39 @@ class ConfigurableWebAppDelegate : public TestTabStripModelDelegate {
   bool is_tab_closable_ = true;
 };
 
+class FakeActiveTaskContextProvider
+    : public contextual_tasks::ActiveTaskContextProvider {
+ public:
+  ~FakeActiveTaskContextProvider() override {
+    for (auto& observer : observers_) {
+      observer.OnActiveTaskContextProviderDestroyed();
+    }
+  }
+
+  void AddObserver(Observer* observer) override {
+    observers_.AddObserver(observer);
+  }
+  void RemoveObserver(Observer* observer) override {
+    observers_.RemoveObserver(observer);
+  }
+  void SetContextualTasksPanelController(
+      contextual_tasks::ContextualTasksPanelController*) override {}
+  void AddLocalTabUnderline(tabs::TabHandle, content::WebContents*) override {}
+  void RemoveLocalTabUnderline(tabs::TabHandle,
+                               content::WebContents*) override {}
+  void ClearAllLocalTabUnderlines() override {}
+  void RefreshContext() override {}
+
+  void NotifyContextTabsChanged(const std::set<tabs::TabHandle>& tabs) {
+    for (auto& observer : observers_) {
+      observer.OnContextTabsChanged(tabs);
+    }
+  }
+
+ private:
+  base::ObserverList<Observer> observers_;
+};
+
 }  // namespace
 
 TEST_F(TabStripModelEventBridgeTest, SplitTabTopologyTracksSingleActiveTab) {
@@ -1737,6 +1779,172 @@ TEST_F(TabStripModelEventBridgeTest,
   EXPECT_TRUE(observer_.FindTabChange(t1)->mask->favicon);
   ASSERT_NE(observer_.FindTabChange(site_tab), nullptr);
   EXPECT_TRUE(observer_.FindTabChange(site_tab)->mask->favicon);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       GlicTabUnderlineControllerUpdatesUnderlineState) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(contextual_tasks::kContextualTasks);
+
+  ui::UnownedUserDataHost host;
+  FakeActiveTaskContextProvider context_provider;
+  ui::ScopedUnownedUserData<contextual_tasks::ActiveTaskContextProvider>
+      provider_registration(host, context_provider);
+
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(bwi), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(bwi, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(host));
+  ON_CALL(std::as_const(bwi), GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(host));
+  ON_CALL(bwi, GetTabStripModel()).WillByDefault(testing::Return(model_.get()));
+  ON_CALL(std::as_const(bwi), GetTabStripModel())
+      .WillByDefault(testing::Return(model_.get()));
+  delegate_.SetBrowserWindowInterface(&bwi);
+  base::ScopedClosureRunner clear_bwi(
+      base::BindOnce(&TestTabStripModelDelegate::SetBrowserWindowInterface,
+                     base::Unretained(&delegate_), nullptr));
+
+  const tabs::TabHandle handle = AppendTab(/*foreground=*/true);
+  EXPECT_FALSE(
+      events::ToUnderlineStateChangedEvent(*adapter_, tabs::TabHandle::Null()));
+  EXPECT_TRUE(converters::IsTabUnderlineEligible(handle.Get()));
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).phase,
+            TabUnderlinePhase::kHidden);
+
+  glic::TabUnderlineController::UiDelegate* ui_delegate =
+      bridge_->GetTabUnderlineUiDelegateForTesting(handle);
+  ASSERT_NE(ui_delegate, nullptr);
+
+  auto flush_tasks = []() {
+    base::RunLoop loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, loop.QuitClosure());
+    loop.Run();
+  };
+
+  // StopShowing(), StartRampingDown(), and ResetAnimationCycle() while hidden
+  // are no-ops.
+  observer_.Clear();
+  ui_delegate->StopShowing();
+  ui_delegate->StartRampingDown();
+  ui_delegate->ResetAnimationCycle();
+  flush_tasks();
+  EXPECT_TRUE(observer_.tab_changes().empty());
+
+  observer_.Clear();
+  context_provider.NotifyContextTabsChanged({handle});
+  const mojom::TabChange* show_change = observer_.FindTabChange(handle);
+  ASSERT_NE(show_change, nullptr);
+  EXPECT_TRUE(show_change->mask->glic_underline);
+  EXPECT_EQ(show_change->data.glic_underline.phase,
+            TabUnderlinePhase::kShowing);
+  EXPECT_EQ(show_change->data.glic_underline.cycle_seq, 1u);
+
+  // Discarding the tab replaces its WebContents while keeping the same
+  // TabHandle; underline state and controller must remain intact.
+  auto replacement =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  model_->DiscardWebContents(model_->GetWebContentsAt(0),
+                             std::move(replacement));
+  EXPECT_EQ(bridge_->GetTabUnderlineUiDelegateForTesting(handle), ui_delegate);
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).phase,
+            TabUnderlinePhase::kShowing);
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).cycle_seq, 1u);
+
+  // While FlushPendingStop() is deferred, IsShowing() is already false, but
+  // GetTabUnderlineState() stays kShowing until the event fires.
+  observer_.Clear();
+  context_provider.NotifyContextTabsChanged({});
+  EXPECT_FALSE(ui_delegate->IsShowing());
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).phase,
+            TabUnderlinePhase::kShowing);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return observer_.FindTabChange(handle) != nullptr; }));
+  const mojom::TabChange* hide_change = observer_.FindTabChange(handle);
+  ASSERT_NE(hide_change, nullptr);
+  EXPECT_TRUE(hide_change->mask->glic_underline);
+  EXPECT_EQ(hide_change->data.glic_underline.phase, TabUnderlinePhase::kHidden);
+
+  // Verify StartRampingDown() leaves `kShowing` immediately so IsShowing()
+  // returns false, snapshots report kRampingDown, and subsequent user input /
+  // ResetAnimationCycle() cannot resurrect the underline.
+  observer_.Clear();
+  ui_delegate->Show();
+  ASSERT_TRUE(ui_delegate->IsShowing());
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).phase,
+            TabUnderlinePhase::kShowing);
+  const uint32_t seq_after_show =
+      bridge_->GetTabUnderlineState(handle).cycle_seq;
+
+  observer_.Clear();
+  ui_delegate->StartRampingDown();
+  const mojom::TabChange* ramp_change = observer_.FindTabChange(handle);
+  ASSERT_NE(ramp_change, nullptr);
+  EXPECT_TRUE(ramp_change->mask->glic_underline);
+  EXPECT_EQ(ramp_change->data.glic_underline.phase,
+            TabUnderlinePhase::kRampingDown);
+  EXPECT_EQ(ramp_change->data.glic_underline.cycle_seq, seq_after_show);
+  EXPECT_FALSE(ui_delegate->IsShowing());
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).phase,
+            TabUnderlinePhase::kRampingDown);
+
+  // A duplicate StartRampingDown() or ResetAnimationCycle() while ramping down
+  // must be a no-op and must not resurrect the underline.
+  observer_.Clear();
+  ui_delegate->StartRampingDown();
+  ui_delegate->ResetAnimationCycle();
+  EXPECT_TRUE(observer_.tab_changes().empty());
+  EXPECT_FALSE(ui_delegate->IsShowing());
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).phase,
+            TabUnderlinePhase::kRampingDown);
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).cycle_seq, seq_after_show);
+
+  // StopShowing() while ramping down transitions to kHidden.
+  observer_.Clear();
+  ui_delegate->StopShowing();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return observer_.FindTabChange(handle) != nullptr; }));
+  EXPECT_EQ(observer_.FindTabChange(handle)->data.glic_underline.phase,
+            TabUnderlinePhase::kHidden);
+
+  // Re-showing starts a new cycle, and ResetAnimationCycle() while showing
+  // advances cycle_seq without leaving kShowing.
+  observer_.Clear();
+  ui_delegate->Show();
+  EXPECT_TRUE(ui_delegate->IsShowing());
+  EXPECT_EQ(bridge_->GetTabUnderlineState(handle).cycle_seq,
+            seq_after_show + 1);
+  observer_.Clear();
+  ui_delegate->ResetAnimationCycle();
+  const mojom::TabChange* reset_change = observer_.FindTabChange(handle);
+  ASSERT_NE(reset_change, nullptr);
+  EXPECT_EQ(reset_change->data.glic_underline.phase,
+            TabUnderlinePhase::kShowing);
+  EXPECT_EQ(reset_change->data.glic_underline.cycle_seq, seq_after_show + 2);
+
+  // StopShowing() immediately followed by Show() (as in
+  // TabUnderlineController::ShowAndAnimateUnderline()) must coalesce into a
+  // single showing event without emitting a transient hidden state.
+  observer_.Clear();
+  ui_delegate->StopShowing();
+  ui_delegate->Show();
+  // Drain the current task queue to verify no delayed stop event fires.
+  flush_tasks();
+  ASSERT_EQ(observer_.tab_changes().size(), 1u);
+  EXPECT_EQ(observer_.tab_changes()[0]->data.glic_underline.phase,
+            TabUnderlinePhase::kShowing);
+  EXPECT_EQ(observer_.tab_changes()[0]->data.glic_underline.cycle_seq,
+            seq_after_show + 3);
+
+  // Close the tab while FlushPendingStop() is pending; no stray event fires.
+  observer_.Clear();
+  ui_delegate->StopShowing();
+  CloseTabAt(0);
+  flush_tasks();
+  EXPECT_TRUE(observer_.tab_changes().empty());
 }
 
 TEST_F(TabStripModelEventBridgeTest,

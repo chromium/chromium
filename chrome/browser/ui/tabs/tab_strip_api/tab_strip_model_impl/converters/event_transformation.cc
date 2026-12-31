@@ -175,6 +175,14 @@ mojom::OnDataChangedEventPtr ToAlertStateChangedEvent(
   return BuildTabChangeEvent(adapter, handle, std::move(mask));
 }
 
+mojom::OnDataChangedEventPtr ToUnderlineStateChangedEvent(
+    const tabs_api::TabStripModelAdapter& adapter,
+    tabs::TabHandle handle) {
+  auto mask = tabs_api::mojom::TabFieldMask::New();
+  mask->glic_underline = true;
+  return BuildTabChangeEvent(adapter, handle, std::move(mask));
+}
+
 mojom::OnDataChangedEventPtr ToCanCloseChangedEvent(
     const tabs_api::TabStripModelAdapter& adapter,
     tabs::TabHandle handle) {

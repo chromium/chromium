@@ -85,6 +85,17 @@ void TabStripModelEventBridge::RemoveObserver(events::EventObserver* observer) {
   observers_.RemoveObserver(observer);
 }
 
+TabUnderlineState TabStripModelEventBridge::GetTabUnderlineState(
+    tabs::TabHandle tab) const {
+  return tab_data_event_bridge_->GetTabUnderlineState(tab);
+}
+
+glic::TabUnderlineController::UiDelegate*
+TabStripModelEventBridge::GetTabUnderlineUiDelegateForTesting(
+    tabs::TabHandle tab) const {
+  return tab_data_event_bridge_->GetTabUnderlineUiDelegateForTesting(tab);
+}
+
 void TabStripModelEventBridge::MaybeNotify(mojom::OnDataChangedEventPtr event) {
   if (event) {
     Notify(std::move(event));

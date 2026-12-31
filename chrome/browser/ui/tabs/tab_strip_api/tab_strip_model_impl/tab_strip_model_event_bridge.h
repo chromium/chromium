@@ -10,10 +10,12 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_adapter_impl.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/browser_apis/tab_strip/adapters/event_bridge.h"
 #include "components/browser_apis/tab_strip/types/path.h"
+#include "components/browser_apis/tab_strip/types/tab.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_collection_observer.h"
 
@@ -38,6 +40,15 @@ class TabStripModelEventBridge : public EventBridge,
   // Re-emits favicon updates for all tabs, or only generated default favicons
   // when `default_favicons_only` is true.
   void NotifyFaviconsChanged(bool default_favicons_only = false);
+
+  // Returns the current tracked Glic/contextual-task/dictation underline state
+  // for `tab`.
+  TabUnderlineState GetTabUnderlineState(tabs::TabHandle tab) const;
+
+  // Returns the per-tab underline UiDelegate for testing, or nullptr if `tab`
+  // is not underline-eligible.
+  glic::TabUnderlineController::UiDelegate* GetTabUnderlineUiDelegateForTesting(
+      tabs::TabHandle tab) const;
 
   // TabStripModelObserver:
   void OnTabStripModelChanged(

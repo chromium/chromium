@@ -10,16 +10,117 @@
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
+#include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_collector.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/tab_accessibility.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/event_transformation.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.h"
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
 #include "components/tabs/public/tab_alert.h"
 
 namespace tabs_api::tab_strip_model {
+
+namespace {
+
+class UnderlineUiDelegate : public glic::TabUnderlineController::UiDelegate {
+ public:
+  explicit UnderlineUiDelegate(base::RepeatingClosure on_changed)
+      : on_changed_(std::move(on_changed)) {}
+  ~UnderlineUiDelegate() override = default;
+
+  void set_suppress_notifications(bool suppress) {
+    suppress_notifications_ = suppress;
+  }
+
+  const TabUnderlineState& state() const { return state_; }
+
+  // glic::TabUnderlineController::UiDelegate:
+  void Show() override {
+    pending_stop_notification_ = false;
+    state_.phase = TabUnderlinePhase::kShowing;
+    ++state_.cycle_seq;
+    NotifyChanged();
+  }
+
+  void StopShowing() override {
+    if (pending_stop_notification_ ||
+        state_.phase == TabUnderlinePhase::kHidden) {
+      return;
+    }
+    // Defer transitioning to kHidden by one task (unless notifications are
+    // suppressed during initial setup) so
+    // TabUnderlineController::ShowAndAnimateUnderline() (which calls
+    // StopShowing() immediately followed by Show()) does not emit a transient
+    // hidden state or expose kHidden in snapshots without mask->glic_underline.
+    if (suppress_notifications_) {
+      state_.phase = TabUnderlinePhase::kHidden;
+      return;
+    }
+    pending_stop_notification_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&UnderlineUiDelegate::FlushPendingStop,
+                                  weak_ptr_factory_.GetWeakPtr()));
+  }
+
+  void ResetAnimationCycle() override {
+    if (!IsShowing()) {
+      return;
+    }
+    ++state_.cycle_seq;
+    NotifyChanged();
+  }
+
+  void StartRampingDown() override {
+    if (!IsShowing()) {
+      return;
+    }
+    // Mirror AnimatedEffectView::StartRampingDown(): leave `kShowing`
+    // immediately so IsShowing() returns false during ramp-down and subsequent
+    // user input cannot resurrect the underline on an unshared tab.
+    // Note: `phase` remains `kRampingDown` until the next Show()/StopShowing(),
+    // so clients should trigger the fade animation on
+    // `phase: kShowing -> kRampingDown`.
+    state_.phase = TabUnderlinePhase::kRampingDown;
+    NotifyChanged();
+  }
+
+  bool IsShowing() const override {
+    return state_.phase == TabUnderlinePhase::kShowing &&
+           !pending_stop_notification_;
+  }
+
+  bool CanShow() const override { return true; }
+
+ private:
+  void FlushPendingStop() {
+    if (!pending_stop_notification_) {
+      return;
+    }
+    pending_stop_notification_ = false;
+    state_.phase = TabUnderlinePhase::kHidden;
+    NotifyChanged();
+  }
+
+  void NotifyChanged() {
+    if (!suppress_notifications_) {
+      on_changed_.Run();
+    }
+  }
+
+  base::RepeatingClosure on_changed_;
+  TabUnderlineState state_;
+  bool suppress_notifications_ = false;
+  bool pending_stop_notification_ = false;
+  base::WeakPtrFactory<UnderlineUiDelegate> weak_ptr_factory_{this};
+};
+
+}  // namespace
 
 struct TabDataEventBridge::TabObservation {
   base::CallbackListSubscription will_discard_subscription;
@@ -35,11 +136,19 @@ struct TabDataEventBridge::TabObservation {
   tabs::TabNetworkState last_network_state = tabs::TabNetworkState::kNone;
 };
 
+struct TabDataEventBridge::UnderlineObservation {
+  // `underline_delegate` MUST outlive `underline_controller`.
+  std::unique_ptr<UnderlineUiDelegate> underline_delegate;
+  std::unique_ptr<glic::TabUnderlineController> underline_controller;
+};
+
 TabDataEventBridge::TabDataEventBridge(
     TabStripModelAdapterImpl& tab_strip_model_adapter,
     NotifyCallback notify_callback)
     : tab_strip_model_adapter_(tab_strip_model_adapter),
       notify_callback_(std::move(notify_callback)) {
+  tab_strip_model_adapter_->SetTabUnderlineStateProvider(base::BindRepeating(
+      &TabDataEventBridge::GetTabUnderlineState, base::Unretained(this)));
   // Ensure the singleton collector is started so TabResourceUsageTabHelper
   // receives periodic memory updates via TabDataObserver.
   TabResourceUsageCollector::Get();
@@ -50,8 +159,29 @@ TabDataEventBridge::TabDataEventBridge(
 }
 
 TabDataEventBridge::~TabDataEventBridge() {
+  underline_observations_.clear();
   tab_observations_.clear();
+  tab_strip_model_adapter_->SetTabUnderlineStateProvider(base::NullCallback());
   discarding_tabs_.clear();
+}
+
+TabUnderlineState TabDataEventBridge::GetTabUnderlineState(
+    tabs::TabHandle tab) const {
+  auto it = underline_observations_.find(tab);
+  if (it != underline_observations_.end()) {
+    return it->second->underline_delegate->state();
+  }
+  return TabUnderlineState();
+}
+
+glic::TabUnderlineController::UiDelegate*
+TabDataEventBridge::GetTabUnderlineUiDelegateForTesting(
+    tabs::TabHandle tab) const {
+  auto it = underline_observations_.find(tab);
+  if (it != underline_observations_.end()) {
+    return it->second->underline_delegate.get();
+  }
+  return nullptr;
 }
 
 void TabDataEventBridge::ObserveTab(tabs::TabHandle handle) {
@@ -96,12 +226,29 @@ void TabDataEventBridge::ObserveTab(tabs::TabHandle handle) {
   obs->last_network_state = ui_helper ? ui_helper->GetTabNetworkState()
                                       : tabs::TabNetworkState::kNone;
 
+  if (!underline_observations_.contains(handle) &&
+      converters::IsTabUnderlineEligible(tab)) {
+    auto underline_obs = std::make_unique<UnderlineObservation>();
+    underline_obs->underline_delegate = std::make_unique<UnderlineUiDelegate>(
+        base::BindRepeating(&TabDataEventBridge::OnTabUnderlineStateChanged,
+                            base::Unretained(this), handle));
+    underline_obs->underline_delegate->set_suppress_notifications(true);
+    underline_obs->underline_controller =
+        std::make_unique<glic::TabUnderlineController>(handle);
+    underline_obs->underline_controller->Initialize(
+        underline_obs->underline_delegate.get());
+    underline_obs->underline_controller->OnUiReady();
+    underline_obs->underline_delegate->set_suppress_notifications(false);
+    underline_observations_.emplace(handle, std::move(underline_obs));
+  }
+
   tab_observations_.emplace(handle, std::move(obs));
 }
 
 void TabDataEventBridge::UnobserveTab(tabs::TabHandle handle) {
   discarding_tabs_.erase(handle);
   tab_observations_.erase(handle);
+  underline_observations_.erase(handle);
 }
 
 void TabDataEventBridge::ObserveCollectionTabs(
@@ -118,7 +265,10 @@ void TabDataEventBridge::ObserveCollectionTabs(
 }
 
 void TabDataEventBridge::HandleTabReplaced(tabs::TabHandle handle) {
-  UnobserveTab(handle);
+  // Only reset `tab_observations_` so TabDataObserver refreshes cached
+  // tab_data_ while `underline_observations_` stays intact across discard.
+  discarding_tabs_.erase(handle);
+  tab_observations_.erase(handle);
   ObserveTab(handle);
   notify_callback_.Run(
       events::ToTabReplacedEvent(*tab_strip_model_adapter_, handle));
@@ -263,6 +413,14 @@ void TabDataEventBridge::OnTabAlertChanged(tabs::TabHandle handle) {
   UpdateCachedAccessibleName(handle);
   notify_callback_.Run(
       events::ToAlertStateChangedEvent(*tab_strip_model_adapter_, handle));
+}
+
+void TabDataEventBridge::OnTabUnderlineStateChanged(tabs::TabHandle handle) {
+  if (!IsLiveTab(handle)) {
+    return;
+  }
+  notify_callback_.Run(
+      events::ToUnderlineStateChangedEvent(*tab_strip_model_adapter_, handle));
 }
 
 }  // namespace tabs_api::tab_strip_model

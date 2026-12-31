@@ -72,6 +72,10 @@ mojom::OnDataChangedEventPtr ToAlertStateChangedEvent(
     const tabs_api::TabStripModelAdapter& adapter,
     tabs::TabHandle handle);
 
+mojom::OnDataChangedEventPtr ToUnderlineStateChangedEvent(
+    const tabs_api::TabStripModelAdapter& adapter,
+    tabs::TabHandle handle);
+
 mojom::OnDataChangedEventPtr ToCanCloseChangedEvent(
     const tabs_api::TabStripModelAdapter& adapter,
     tabs::TabHandle handle);

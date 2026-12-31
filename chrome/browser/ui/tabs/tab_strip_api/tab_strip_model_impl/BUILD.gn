@@ -25,6 +25,8 @@ source_set("tab_strip_model_impl") {
     "tab_strip_model_injector.h",
   ]
 
+  public_deps = [ "//chrome/browser/glic/browser_ui:glow" ]
+
   deps = [
     "converters",
     "tree_builder",
@@ -82,6 +84,8 @@ source_set("unit_tests") {
     "tree_builder",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/contextual_tasks",
+    "//chrome/browser/glic/browser_ui:glow",
     "//chrome/browser/performance_manager/public/user_tuning",
     "//chrome/browser/resource_coordinator:mojo_bindings_shared",
     "//chrome/browser/ui:browser_window_header",
@@ -102,6 +106,7 @@ source_set("unit_tests") {
     "//components/browser_apis/tab_strip:mojom",
     "//components/browser_apis/tab_strip/events",
     "//components/browser_apis/tab_strip/types",
+    "//components/contextual_tasks/public:feature_list",
     "//components/favicon/content",
     "//components/split_tabs",
     "//components/tab_groups",

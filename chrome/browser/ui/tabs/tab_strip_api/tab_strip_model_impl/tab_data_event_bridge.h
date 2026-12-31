@@ -11,9 +11,11 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_adapter_impl.h"
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom-forward.h"
+#include "components/browser_apis/tab_strip/types/tab.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/tabs/public/tab_network_state.h"
@@ -48,6 +50,9 @@ class TabDataEventBridge {
   void ObserveCollectionTabs(tabs::TabCollectionHandle collection_handle);
   void HandleTabReplaced(tabs::TabHandle handle);
 
+  TabUnderlineState GetTabUnderlineState(tabs::TabHandle tab) const;
+  glic::TabUnderlineController::UiDelegate* GetTabUnderlineUiDelegateForTesting(
+      tabs::TabHandle tab) const;
   void MaybeNotifyAccessibleNameChanged(tabs::TabHandle handle,
                                         bool verify_in_model = true);
   void NotifyCollectionAccessibleNamesChanged(
@@ -56,6 +61,7 @@ class TabDataEventBridge {
 
  private:
   struct TabObservation;
+  struct UnderlineObservation;
 
   bool IsLiveTab(tabs::TabHandle handle) const;
   void UpdateCachedAccessibleName(tabs::TabHandle handle);
@@ -69,6 +75,7 @@ class TabDataEventBridge {
                         TabChangeType change_type,
                         const tabs::TabData& tab_data);
   void OnTabAlertChanged(tabs::TabHandle handle);
+  void OnTabUnderlineStateChanged(tabs::TabHandle handle);
 
   void UpdateCachedActiveAlerts(tabs::TabHandle handle);
   void MaybeNotifyTabDataEvent(tabs::TabHandle handle,
@@ -81,6 +88,11 @@ class TabDataEventBridge {
   base::flat_set<tabs::TabHandle> discarding_tabs_;
   base::flat_map<tabs::TabHandle, std::unique_ptr<TabObservation>>
       tab_observations_;
+  // Stored separately from `tab_observations_` so HandleTabReplaced() (tab
+  // discard, where TabHandle is unchanged) preserves underline state and active
+  // context subscriptions.
+  base::flat_map<tabs::TabHandle, std::unique_ptr<UnderlineObservation>>
+      underline_observations_;
 };
 
 }  // namespace tabs_api::tab_strip_model
