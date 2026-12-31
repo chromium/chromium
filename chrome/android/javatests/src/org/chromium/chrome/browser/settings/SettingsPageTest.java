@@ -34,6 +34,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import static org.chromium.base.test.transit.ViewElement.initialSettleTimeOption;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.base.test.util.Batch.PER_CLASS;
 
@@ -92,6 +93,7 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.TestAnimations.EnableAnimations;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment;
 import org.chromium.chrome.browser.autofill.settings.AndroidPaymentAppsFragment;
 import org.chromium.chrome.browser.autofill.settings.AutofillPaymentMethodsFragment;
 import org.chromium.chrome.browser.autofill.settings.AutofillProfilesFragment;
@@ -106,6 +108,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.safety_hub.SafetyHubFragment;
 import org.chromium.chrome.browser.settings.search.SearchResultsPreferenceFragment;
+import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
@@ -139,6 +142,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Batch(PER_CLASS)
 @EnableFeatures(ChromeFeatureList.SETTINGS_IN_TAB)
 public class SettingsPageTest {
+    // Settle window for window insets, toolbar/search box width calculation, and layout passes to
+    // stabilize before measuring or asserting bounds (matching SettingsSearchTestUtils; note
+    // Fade + ChangeBounds defaults to 300ms if animations are enabled, though
+    // BaseJUnit4ClassRunner disables animations by default unless @EnableAnimations is set).
+    private static final int SEARCH_BOX_SETTLE_TIME_MS = 250;
+
     private static Integer sInitialOrientation;
     private boolean mFinishActivity;
 
@@ -1227,18 +1236,7 @@ public class SettingsPageTest {
     })
     public void testSearchBoxAlignmentInPortrait() {
         FeatureOverrides.disable(ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV);
-        Rect searchBoxBounds = openThemeSettingsFromSearchInPortrait();
-
-        // Simulate theme switch / activity recreation.
-        mActivityTestRule.recreateActivity();
-
-        // Navigate back from ThemeSettings to search results.
-        Espresso.pressBack();
-
-        // Exit search state back to MainSettings.
-        Espresso.pressBack();
-
-        tapSearchBoxAndAssertQueryAlignment(searchBoxBounds, "after navigating back");
+        recreateAndAssertSearchBoxAlignmentAfterNavigatingBack();
     }
 
     /** Regression test for https://crbug.com/549509308, with URL navigation. */
@@ -1251,18 +1249,87 @@ public class SettingsPageTest {
     })
     public void testSearchBoxAlignmentInPortrait_urlNav() {
         FeatureOverrides.enable(ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV);
+        recreateAndAssertSearchBoxAlignmentAfterNavigatingBack();
+    }
+
+    /**
+     * Opens {@link AppearanceSettingsFragment} from search in portrait, recreates the activity,
+     * waits for single-column restoration, navigates back through search results to {@link
+     * MainSettings}, and checks search box alignment.
+     */
+    private void recreateAndAssertSearchBoxAlignmentAfterNavigatingBack() {
         Rect searchBoxBounds = openThemeSettingsFromSearchInPortrait();
 
-        // Simulate theme switch / activity recreation.
         mActivityTestRule.recreateActivity();
+        waitForSettingsPageInTab("Settings page should reattach after recreation.");
+        // Wait for restoration before pressing back so the test doesn't hit the product-side race
+        // tracked in https://crbug.com/602063374.
+        waitForSingleColumnFragment(
+                AppearanceSettingsFragment.class,
+                /* expectOpen= */ true,
+                SettingsSearchCoordinator.FS_RESULTS);
+        waitForView(
+                withId(android.R.id.title),
+                withText(R.string.theme_settings),
+                isDescendantOfA(withId(R.id.preferences_detail)));
 
-        // Navigate back from ThemeSettings to search results.
+        // Navigate back from AppearanceSettings to search results.
         Espresso.pressBack();
+        waitForSingleColumnFragment(
+                SearchResultsPreferenceFragment.class,
+                /* expectOpen= */ true,
+                SettingsSearchCoordinator.FS_SEARCH);
+        waitForView(
+                allOf(
+                        withId(R.id.search_query_container),
+                        isDescendantOfA(withId(R.id.settings_activity))));
+        waitForView(
+                withId(android.R.id.title),
+                withText(R.string.theme_settings),
+                isDescendantOfA(withId(R.id.preferences_detail)));
 
         // Exit search state back to MainSettings.
+        Espresso.closeSoftKeyboard();
         Espresso.pressBack();
+        waitForSingleColumnFragment(
+                MainSettings.class, /* expectOpen= */ false, SettingsSearchCoordinator.FS_SETTINGS);
 
         tapSearchBoxAndAssertQueryAlignment(searchBoxBounds, "after navigating back");
+    }
+
+    /**
+     * Waits for single-column {@link MultiColumnSettings} to lay out with {@code fragmentClass}
+     * resumed, the sliding pane in {@code expectOpen}, and {@link SettingsSearchCoordinator} in
+     * {@code expectedSearchState} (and its search box ready when in {@code FS_SETTINGS}).
+     */
+    private void waitForSingleColumnFragment(
+            Class<? extends Fragment> fragmentClass, boolean expectOpen, int expectedSearchState) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    var activity = mActivityTestRule.getActivity();
+                    var host = SettingsHostFragment.get(activity);
+                    Criteria.checkThat(host, notNullValue());
+                    var multi = host.getMultiColumnSettings();
+                    Criteria.checkThat(multi, notNullValue());
+                    var pane = multi.getSlidingPaneLayoutOrNull();
+                    Criteria.checkThat(pane, notNullValue());
+                    Criteria.checkThat(pane.isLaidOut() && pane.isSlideable(), is(true));
+                    Criteria.checkThat(pane.isOpen(), is(expectOpen));
+                    int id = expectOpen ? R.id.preferences_detail : R.id.preferences_header;
+                    var displayed = multi.getChildFragmentManager().findFragmentById(id);
+                    Criteria.checkThat(displayed, instanceOf(fragmentClass));
+                    Criteria.checkThat(displayed.isResumed(), is(true));
+                    var coordinator = host.getSearchCoordinatorForTesting();
+                    Criteria.checkThat(coordinator, notNullValue());
+                    Criteria.checkThat(
+                            coordinator.getFragmentStateForTesting(), is(expectedSearchState));
+                    if (expectedSearchState == SettingsSearchCoordinator.FS_SETTINGS) {
+                        Criteria.checkThat(coordinator.isSearchBoxReadyForTesting(), is(true));
+                    }
+                });
+        // Drain any posted search UI tasks (such as initializeMultiColumnSearchUi()) before
+        // interacting with the fragment or dispatching back presses.
+        Espresso.onIdle();
     }
 
     /**
@@ -1277,6 +1344,11 @@ public class SettingsPageTest {
         // Load settings.
         mActivityTestRule.loadUrl("chrome-native://settings/");
         waitForView(withText(R.string.search_engine_settings));
+        waitForSingleColumnFragment(
+                MainSettings.class, /* expectOpen= */ false, SettingsSearchCoordinator.FS_SETTINGS);
+        waitForView(
+                allOf(withId(R.id.search_box), isDescendantOfA(withId(R.id.settings_activity))),
+                initialSettleTimeOption(SEARCH_BOX_SETTLE_TIME_MS));
 
         // Capture search_box screen bounds.
         Rect searchBoxBounds = getViewScreenBounds(R.id.search_box);
@@ -1289,9 +1361,15 @@ public class SettingsPageTest {
         searchQuery.performViewAction(closeSoftKeyboard());
 
         // Wait for search results to appear and click "Theme".
-        waitForView(withId(android.R.id.title), withText(R.string.theme_settings));
-        onView(allOf(withId(android.R.id.title), withText(R.string.theme_settings)))
-                .perform(click());
+        waitForView(
+                        withId(android.R.id.title),
+                        withText(R.string.theme_settings),
+                        isDescendantOfA(withId(R.id.preferences_detail)))
+                .click();
+        waitForSingleColumnFragment(
+                AppearanceSettingsFragment.class,
+                /* expectOpen= */ true,
+                SettingsSearchCoordinator.FS_RESULTS);
 
         return searchBoxBounds;
     }
@@ -1301,8 +1379,17 @@ public class SettingsPageTest {
      * the given search_box horizontal screen bounds.
      */
     private void tapSearchBoxAndAssertQueryAlignment(Rect searchBoxBounds, String when) {
-        waitForView(withId(R.id.search_box)).click();
-        waitForView(withId(R.id.search_query_container));
+        waitForView(
+                        allOf(
+                                withId(R.id.search_box),
+                                isDescendantOfA(withId(R.id.settings_activity))),
+                        initialSettleTimeOption(SEARCH_BOX_SETTLE_TIME_MS))
+                .click();
+        waitForView(
+                allOf(
+                        withId(R.id.search_query_container),
+                        isDescendantOfA(withId(R.id.settings_activity))),
+                initialSettleTimeOption(SEARCH_BOX_SETTLE_TIME_MS));
 
         Rect queryBounds = getViewScreenBounds(R.id.search_query_container);
         assertEquals(
