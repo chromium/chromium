@@ -1,6 +1,9 @@
 {
   "entries": [
     {
+      "path": "agents/skills/add-android-icon"
+    },
+    {
       "path": "agents/skills/android-do-not-mock"
     },
     {

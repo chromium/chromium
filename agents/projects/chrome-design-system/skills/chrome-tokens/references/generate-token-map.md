@@ -112,17 +112,21 @@ from the live Figma file when syncing):
 #### Clank (Android): XML Attributes, Macros, Resources & Java Methods
 
 - **Colors & surfaces**:
-  - `components/browser_ui/styles/android/java/res/values/semantic_colors_dynamic.xml`
+  - `components/browser_ui/styles/android/java/res_color_macros/values/semantic_colors_dynamic.xml`
     (`@macro/*`),
     `components/browser_ui/theme/android/templates/res/values/themes.xml`
     (`?attr/color*`), and
     `components/browser_ui/styles/android/java/src/org/chromium/components/browser_ui/styles/SemanticColorUtils.java`
     (`SemanticColorUtils.get*(context)`).
   - Baseline palette & component colors:
-    `ui/android/java/res/values/colors.xml`,
+    `ui/android/java/res/values/color_palette.xml` (`@color/baseline_*`,
+    `@color/gm3_baseline_*`, `@color/google_logo_*`),
     `components/browser_ui/styles/android/java/res/values/colors.xml`
-    (`@color/baseline_*`, `@color/gm3_baseline_*`, `@color/tab_group_*_refresh`,
-    `@color/google_logo_*`, `@color/default_scrim_color`).
+    (`@color/gm3_baseline_surface_tint` and component colors),
+    `ui/android/java/res/values/semantic_colors_non_adaptive.xml`
+    (`@color/default_scrim_color`), and
+    `components/tab_groups/android/java/res/values/colors.xml`
+    (`@color/tab_group_*_refresh`).
 - **Typography**: `ui/android/java/res/values/dimens.xml` and `styles.xml`
   (`@dimen/text_size_*`, `@dimen/headline*`, `@style/TextAppearance.*`).
 - **Spacing, Corner Radius & Elevation**:

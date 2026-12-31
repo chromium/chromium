@@ -1135,6 +1135,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     help='Output XML file path (default: stdout).',
   )
   parser.add_argument(
+    '--overwrite',
+    action='store_true',
+    help='Allow overwriting an existing file when using -o/--output.',
+  )
+  parser.add_argument(
     '-i',
     '--in-place',
     action='store_true',
@@ -1213,6 +1218,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         f'{icon_utils.UI_ICONS_DIR}/ to @macro/default_icon_color '
         '(breaks WebView). Pass --force-monochrome only if intentional.'
       )
+
+    if args.output and not args.overwrite:
+      existing_out = pathlib.Path(args.output)
+      if existing_out.exists():
+        existing_header = '(none)'
+        try:
+          existing_text = existing_out.read_text(encoding='utf-8')
+          existing_meta = icon_utils.parse_icon_metadata(existing_text)
+          if existing_meta is not None:
+            existing_header = f'<!-- icon: {existing_meta.raw} -->'
+        except (OSError, UnicodeDecodeError):
+          existing_header = '(unreadable)'
+        raise ValueError(
+          f'Output file "{args.output}" already exists '
+          f'(existing header: {existing_header}). '
+          'Confirm overwriting is intended and re-run with --overwrite.'
+        )
 
     if args.icon:
       fetch_style = args.style or DEFAULT_STYLE

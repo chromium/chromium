@@ -491,6 +491,101 @@ class NormalizeCliTest(unittest.TestCase):
       self.assertEqual(rc, 1)
       self.assertIn('frozen WebView icon', stderr.getvalue())
 
+  def test_cli_output_conflict_requires_overwrite_and_prints_header(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      repo = pathlib.Path(tmp)
+      svg_file = repo / 'input.svg'
+      svg_file.write_text(SAMPLE_GOOGLE_SYMBOLS_SVG, encoding='utf-8')
+      out_file = (
+        repo / 'components/browser_ui/icons/android/java/res/drawable/'
+        'ic_close_24dp.xml'
+      )
+      out_file.parent.mkdir(parents=True)
+      original_content = (
+        '<!-- icon: name=close style=gm3 wght=400 opsz=24 fill=0 -->\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"'
+        ' android:width="24dp" android:height="24dp"'
+        ' android:viewportWidth="24" android:viewportHeight="24">'
+        '<path android:fillColor="@macro/default_icon_color"'
+        ' android:pathData="M0,0h24v24z"/>'
+        '</vector>\n'
+      )
+      out_file.write_text(original_content, encoding='utf-8')
+
+      # Without --overwrite: exits non-zero, prints existing header, preserves
+      # file.
+      stderr = io.StringIO()
+      with mock.patch('sys.stderr', stderr):
+        rc = normalize_icon.main(
+          [
+            '--svg',
+            str(svg_file),
+            '--name',
+            'close',
+            '--style',
+            'gs2',
+            '--no-check-duplicates',
+            '--repo-root',
+            str(repo),
+            '-o',
+            str(out_file),
+          ]
+        )
+      self.assertEqual(rc, 1)
+      self.assertIn(
+        '<!-- icon: name=close style=gm3 wght=400 opsz=24 fill=0 -->',
+        stderr.getvalue(),
+      )
+      self.assertIn('--overwrite', stderr.getvalue())
+      self.assertEqual(out_file.read_text(encoding='utf-8'), original_content)
+
+      # With --overwrite: succeeds and replaces the existing file.
+      stderr_ok = io.StringIO()
+      with mock.patch('sys.stderr', stderr_ok):
+        rc = normalize_icon.main(
+          [
+            '--svg',
+            str(svg_file),
+            '--name',
+            'close',
+            '--style',
+            'gs2',
+            '--no-check-duplicates',
+            '--repo-root',
+            str(repo),
+            '--overwrite',
+            '-o',
+            str(out_file),
+          ]
+        )
+      self.assertEqual(rc, 0)
+      self.assertIn('style=gs2', out_file.read_text(encoding='utf-8'))
+
+  def test_cli_output_conflict_untagged_file_prints_none(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      repo = pathlib.Path(tmp)
+      svg_file = repo / 'input.svg'
+      svg_file.write_text(SAMPLE_GOOGLE_SYMBOLS_SVG, encoding='utf-8')
+      out_file = repo / 'existing.xml'
+      out_file.write_text('<vector/>\n', encoding='utf-8')
+
+      stderr = io.StringIO()
+      with mock.patch('sys.stderr', stderr):
+        rc = normalize_icon.main(
+          [
+            '--svg',
+            str(svg_file),
+            '--no-check-duplicates',
+            '--repo-root',
+            str(repo),
+            '-o',
+            str(out_file),
+          ]
+        )
+      self.assertEqual(rc, 1)
+      self.assertIn('(none)', stderr.getvalue())
+      self.assertIn('--overwrite', stderr.getvalue())
+
 
 if __name__ == '__main__':
   unittest.main()
