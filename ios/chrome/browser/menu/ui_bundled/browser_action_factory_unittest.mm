@@ -24,6 +24,7 @@
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
+#import "ios/chrome/browser/shared/public/commands/lens_commands.h"
 #import "ios/chrome/browser/shared/public/commands/qr_scanner_commands.h"
 #import "ios/chrome/browser/shared/public/commands/save_to_photos_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -674,4 +675,50 @@ TEST_F(BrowserActionFactoryTest, CopyURLActionWorksAfterFactoryDeallocated) {
 
   EXPECT_EQ(1u, fake_pasteboard_.write_count());
   EXPECT_EQ(GURL(kTestCopyURL), fake_pasteboard_.StoredURL());
+}
+
+// Tests that `UIAction`s created by `BrowserActionFactory` do not strongly
+// retain the browser's `CommandDispatcher` after the browser is destroyed.
+TEST_F(BrowserActionFactoryTest, ActionsDoNotRetainCommandDispatcher) {
+  __weak CommandDispatcher* weak_dispatcher = nil;
+  id mock_lens_handler = OCMStrictProtocolMock(@protocol(LensCommands));
+  NSArray<UIAction*>* actions = nil;
+  // Create a local `TestBrowser` inside the pool so `GetCommandDispatcher()`
+  // calls in `SetUp()` do not keep it alive in the outer autorelease pool.
+  @autoreleasepool {
+    auto browser = std::make_unique<TestBrowser>(profile_.get());
+    CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
+    [dispatcher startDispatchingToTarget:mock_scene_handler_
+                             forProtocol:@protocol(SceneCommands)];
+    [dispatcher startDispatchingToTarget:mock_qr_scanner_commands_handler_
+                             forProtocol:@protocol(QRScannerCommands)];
+    [dispatcher startDispatchingToTarget:mock_lens_handler
+                             forProtocol:@protocol(LensCommands)];
+    [dispatcher startDispatchingToTarget:mock_voice_search_handler_
+                             forProtocol:@protocol(VoiceSearchCommands)];
+    weak_dispatcher = dispatcher;
+    BrowserActionFactory* factory =
+        [[BrowserActionFactory alloc] initWithBrowser:browser.get()
+                                             scenario:kTestMenuScenario];
+    actions = @[
+      [factory actionToOpenNewTab],
+      [factory actionToOpenNewIncognitoTab],
+      [factory actionToShowQRScanner],
+      [factory actionToSearchWithLensWithEntryPoint:LensEntrypoint::PlusButton],
+      [factory actionToStartVoiceSearch],
+      [factory actionToStartNewSearch],
+      [factory actionToStartNewIncognitoSearch],
+      [factory actionToOpenAIMenu],
+    ];
+    browser.reset();
+  }
+
+  ASSERT_GT(actions.count, 0u);
+  EXPECT_EQ(nil, weak_dispatcher);
+
+  // Executing the retained actions after browser destruction is a no-op and
+  // does not invoke any of the strict mock handlers.
+  for (UIAction* action in actions) {
+    [action performWithSender:nil target:nil];
+  }
 }

@@ -242,7 +242,7 @@
 }
 
 - (UIAction*)actionToOpenNewTab {
-  id<SceneCommands> handler =
+  __weak id<SceneCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), SceneCommands);
   return [self actionToOpenNewTabWithBlock:^{
     [handler openURLInNewTab:[OpenNewTabCommand commandWithIncognito:NO]];
@@ -250,7 +250,7 @@
 }
 
 - (UIAction*)actionToOpenNewIncognitoTab {
-  id<SceneCommands> handler =
+  __weak id<SceneCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), SceneCommands);
   return [self actionToOpenNewIncognitoTabWithBlock:^{
     [handler openURLInNewTab:[OpenNewTabCommand commandWithIncognito:YES]];
@@ -272,7 +272,7 @@
 }
 
 - (UIAction*)actionToShowQRScanner {
-  id<QRScannerCommands> handler =
+  __weak id<QRScannerCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), QRScannerCommands);
   return [self
       actionWithTitle:l10n_util::GetNSString(IDS_IOS_TOOLS_MENU_QR_SCANNER)
@@ -285,7 +285,7 @@
 }
 
 - (UIAction*)actionToSearchWithLensWithEntryPoint:(LensEntrypoint)entryPoint {
-  id<LensCommands> handler =
+  __weak id<LensCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), LensCommands);
   return
       [self actionWithTitle:l10n_util::GetNSString(
@@ -341,7 +341,7 @@
 }
 
 - (UIAction*)actionToStartVoiceSearch {
-  id<VoiceSearchCommands> handler =
+  __weak id<VoiceSearchCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), VoiceSearchCommands);
   return [self
       actionWithTitle:l10n_util::GetNSString(IDS_IOS_TOOLS_MENU_VOICE_SEARCH)
@@ -355,7 +355,7 @@
 }
 
 - (UIAction*)actionToStartNewSearch {
-  id<SceneCommands> handler =
+  __weak id<SceneCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), SceneCommands);
   UIAction* action = [self
       actionWithTitle:l10n_util::GetNSString(IDS_IOS_TOOLS_MENU_NEW_SEARCH)
@@ -378,7 +378,7 @@
 }
 
 - (UIAction*)actionToStartNewIncognitoSearch {
-  id<SceneCommands> handler =
+  __weak id<SceneCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), SceneCommands);
   UIAction* action =
       [self actionWithTitle:l10n_util::GetNSString(
@@ -533,7 +533,7 @@
 }
 
 - (UIAction*)actionToOpenAIMenu {
-  id<SceneCommands> handler =
+  __weak id<SceneCommands> handler =
       HandlerForProtocol(_browser->GetCommandDispatcher(), SceneCommands);
   return [self actionWithTitle:@"Open AI menu"
                          image:SymbolWithPointSize(SymbolMagicStack,
