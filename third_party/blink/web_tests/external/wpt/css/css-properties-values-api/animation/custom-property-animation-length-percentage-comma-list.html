@@ -51,7 +51,7 @@ animation_test({
 }, {
   iterationComposite: "accumulate",
   keyframes: ["0px, 50%", "100%, 100px"],
-  expected: "250%, calc(25% + 50px)"
+  expected: "250%, calc(25% + 250px)"
 }, 'Animating a custom property of type <length-percentage># with iterationComposite');
 
 discrete_animation_test("<length-percentage>#", '10px, 20%', '30px', 'Animating a custom property of type <length-percentage># with different lengths is discrete');

@@ -1007,4 +1007,72 @@ test(t => {
     'Expected accumulated term (2 * max(...)) before current term (min(...))');
 }, 'iteration composition of complex math functions preserves AST left-to-right operand order');
 
+test(t => {
+  const div = createDiv(t);
+  div.style.position = 'absolute';
+  const anim =
+    div.animate({ clip: ['rect(auto, 50px, 50px, 10px)',
+                         'rect(10px, 50px, 50px, 10px)'] },
+                { duration: 100 * MS_PER_SEC,
+                  easing: 'linear',
+                  iterations: 10,
+                  iterationComposite: 'accumulate' });
+  anim.pause();
+
+  anim.currentTime = anim.effect.getComputedTiming().duration * 2;
+  // At 3rd iteration 0%, the start value has an auto edge where the end value
+  // has a length, so they can't be added and no edge accumulates.
+  assert_equals(getComputedStyle(div).clip, 'rect(auto, 50px, 50px, 10px)',
+    'Animated clip style at 0s of the third iteration');
+
+  anim.currentTime += anim.effect.getComputedTiming().duration / 2;
+  // At 3rd iteration 50%, the end value accumulates onto itself, including
+  // the top edge that is auto in the start value.
+  assert_equals(getComputedStyle(div).clip, 'rect(30px, 150px, 150px, 30px)',
+    'Animated clip style at 50s of the third iteration (accumulated)');
+}, 'iteration composition of clip rects where only the start value has an auto edge');
+
+test(t => {
+  const div = createDiv(t);
+  const anim =
+    div.animate({ borderImageWidth: ['10px 2 3 4', '5 4 6 8'] },
+                { duration: 100 * MS_PER_SEC,
+                  easing: 'linear',
+                  iterations: 10,
+                  iterationComposite: 'accumulate' });
+  anim.pause();
+
+  anim.currentTime = anim.effect.getComputedTiming().duration * 2;
+  // At 3rd iteration 0%, the top edges are a length and a number, so the
+  // values can't be added and none of the edges accumulate.
+  assert_equals(getComputedStyle(div).borderImageWidth, '10px 2 3 4',
+    'Animated border-image-width style at 0s of the third iteration');
+
+  anim.currentTime += anim.effect.getComputedTiming().duration / 2;
+  // At 3rd iteration 50%: end + 2 * end.
+  assert_equals(getComputedStyle(div).borderImageWidth, '15 12 18 24',
+    'Animated border-image-width style at 50s of the third iteration (accumulated)');
+}, 'iteration composition of border-image-width where only one edge has an incompatible type');
+
+test(t => {
+  const div = createDiv(t);
+  const anim =
+    div.animate({ textIndent: ['10px', 'calc(20% + 5px)'] },
+                { duration: 100 * MS_PER_SEC,
+                  easing: 'linear',
+                  iterations: 10,
+                  iterationComposite: 'accumulate' });
+  anim.pause();
+
+  anim.currentTime = anim.effect.getComputedTiming().duration * 2;
+  // At 3rd iteration 0%: 10px + 2 * (20% + 5px)
+  assert_equals(getComputedStyle(div).textIndent, 'calc(40% + 20px)',
+    'Animated text-indent style at 0s of the third iteration');
+
+  anim.currentTime += anim.effect.getComputedTiming().duration / 2;
+  // At 3rd iteration 50%: (10% + 7.5px) + 2 * (20% + 5px)
+  assert_equals(getComputedStyle(div).textIndent, 'calc(50% + 17.5px)',
+    'Animated text-indent style at 50s of the third iteration');
+}, 'iteration composition of text-indent from a length to a calc() value');
+
 </script>
