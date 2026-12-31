@@ -10,6 +10,7 @@
 #include "base/command_line.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -396,6 +397,28 @@ void AuthSessionAuthenticator::DoCompleteLogin(
         // to go through custom flow.
         NotifyOnlinePasswordUnusable(std::move(context),
                                      /*online_password_mismatch=*/false);
+        return;
+      }
+
+      if (!has_password && !switches::AreEmptyPasswordsAllowedForForTesting() &&
+          base::FeatureList::IsEnabled(
+              features::kAuthSessionSkipEmptyOnlinePasswordAuth)) {
+        LOGIN_LOG(EVENT)
+            << "Skipping online password auth because no password was provided";
+        if (local_state_ && ShouldAutoWipeOnOnlinePasswordMismatch(
+                                *local_state_, context->GetAccountId())) {
+          // With the DeviceOnlinePasswordMismatchBehavior AutoWipe policy,
+          // routing to the alternative authentication flow wipes the
+          // cryptohome without asking the user. An empty password does not
+          // prove a mismatch, so fail instead of wiping.
+          NotifyFailure(AuthFailure::COULD_NOT_MOUNT_CRYPTOHOME,
+                        std::move(context));
+          return;
+        }
+        // Preserve existing downstream alternative authentication behavior
+        // without attempting cryptohome password auth.
+        NotifyOnlinePasswordUnusable(std::move(context),
+                                     /*online_password_mismatch=*/true);
         return;
       }
 

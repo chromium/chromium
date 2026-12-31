@@ -18,6 +18,7 @@
 #include "base/command_line.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -314,6 +315,8 @@ class AuthSessionAuthenticatorTest : public testing::Test {
         .Times(AtMost(1))
         .WillOnce([this](std::unique_ptr<UserContext> user_context,
                          bool online_password_mismatch) {
+          on_online_password_unusable_future_.SetValue(
+              *user_context, online_password_mismatch);
           if (online_password_mismatch) {
             on_password_change_detected_future_.SetValue(*user_context);
           }
@@ -366,8 +369,23 @@ class AuthSessionAuthenticatorTest : public testing::Test {
   base::test::TestFuture<UserContext>& on_password_change_detected_future() {
     return on_password_change_detected_future_;
   }
+  base::test::TestFuture<UserContext, bool>&
+  on_online_password_unusable_future() {
+    return on_online_password_unusable_future_;
+  }
   base::test::TestFuture<bool>& on_off_the_record_auth_success_future() {
     return on_off_the_record_auth_success_future_;
+  }
+
+  // Configures the DeviceOnlinePasswordMismatchBehavior AutoWipe policy, for
+  // an enterprise-managed user if `managed`. Must be called after
+  // `CreateAuthenticator()`.
+  void SetAutoWipePolicy(bool managed) {
+    local_state_.SetInteger(
+        prefs::kDeviceOnlinePasswordMismatchBehavior,
+        static_cast<int>(DeviceOnlinePasswordMismatchBehavior::kAutoWipe));
+    user_manager::KnownUser(&local_state_)
+        .SetIsEnterpriseManaged(kAccountId, managed);
   }
 
   TestingPrefServiceSimple& local_state() { return local_state_; }
@@ -377,6 +395,7 @@ class AuthSessionAuthenticatorTest : public testing::Test {
   base::test::TestFuture<UserContext> on_auth_success_future_;
   base::test::TestFuture<AuthFailure> on_auth_failure_future_;
   base::test::TestFuture<UserContext> on_password_change_detected_future_;
+  base::test::TestFuture<UserContext, bool> on_online_password_unusable_future_;
   base::test::TestFuture<bool> on_off_the_record_auth_success_future_;
   MockUserDataAuthClient userdataauth_;
   MockAuthStatusConsumer auth_status_consumer_{
@@ -958,17 +977,6 @@ class AuthSessionAuthenticatorRecoveryRoutingTest
     EXPECT_CALL(userdataauth(), ListAuthFactors(_, _)).Times(0);
   }
 
-  // Configures the DeviceOnlinePasswordMismatchBehavior AutoWipe policy, for
-  // an enterprise-managed user if `managed`. Must be called after
-  // `CreateAuthenticator()`.
-  void SetAutoWipePolicy(bool managed) {
-    local_state().SetInteger(
-        prefs::kDeviceOnlinePasswordMismatchBehavior,
-        static_cast<int>(DeviceOnlinePasswordMismatchBehavior::kAutoWipe));
-    user_manager::KnownUser(&local_state())
-        .SetIsEnterpriseManaged(kAccountId, managed);
-  }
-
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -1169,6 +1177,145 @@ TEST_F(AuthSessionAuthenticatorTest, RecoveryRoutingIgnoredWhenFeatureOff) {
 
   EXPECT_EQ(on_auth_failure_future().Get().reason(),
             AuthFailure::COULD_NOT_MOUNT_CRYPTOHOME);
+}
+
+// Tests for skipping cryptohome password authentication in `CompleteLogin()`
+// when an existing user completes online sign-in without a password.
+class AuthSessionAuthenticatorEmptyPasswordTest
+    : public AuthSessionAuthenticatorTest {
+ protected:
+  std::unique_ptr<UserContext> CreateEmptyPasswordUserContext() {
+    auto user_context = std::make_unique<UserContext>(
+        user_manager::UserType::kRegular, kAccountId);
+    user_context->SetKey(Key(""));
+    return user_context;
+  }
+
+  void ExpectStartSessionWithOnlinePassword() {
+    EXPECT_CALL(
+        userdataauth(),
+        StartAuthSession(WithPersistentAccountId(AUTH_INTENT_DECRYPT), _))
+        .WillOnce(ReplyWith(BuildStartReply(
+            kFirstAuthSessionId, /*user_exists=*/true,
+            /*factors=*/{PasswordFactor(kCryptohomeGaiaKeyLabel)})));
+  }
+};
+
+// When an existing user with an online password factor completes online
+// sign-in with an empty password (e.g. passwordless Gaia login), skip
+// `AuthenticateAuthFactor` so no PinWeaver attempt is burned, and route to
+// alternative authentication preserving existing mismatch-flow behavior.
+TEST_F(AuthSessionAuthenticatorEmptyPasswordTest,
+       SkipsAuthAndNotifiesOnlinePasswordUnusable) {
+  CreateAuthenticator();
+  ExpectStartSessionWithOnlinePassword();
+  EXPECT_CALL(userdataauth(), AuthenticateAuthFactor(_, _)).Times(0);
+  EXPECT_CALL(userdataauth(), PreparePersistentVault(_, _)).Times(0);
+  EXPECT_CALL(userdataauth(), ListAuthFactors(_, _)).Times(0);
+
+  authenticator().CompleteLogin(/*ephemeral=*/false,
+                                CreateEmptyPasswordUserContext());
+
+  const auto [got_user_context, online_password_mismatch] =
+      on_online_password_unusable_future().Take();
+  EXPECT_EQ(got_user_context.GetAccountId(), kAccountId);
+  EXPECT_EQ(got_user_context.GetAuthSessionId(), kFirstAuthSessionId);
+  EXPECT_TRUE(online_password_mismatch);
+  EXPECT_FALSE(on_auth_failure_future().IsReady());
+  EXPECT_FALSE(on_auth_success_future().IsReady());
+}
+
+// With the AutoWipe policy on a managed user, an empty password does not prove
+// a password mismatch, so fail instead of routing to the flow that would wipe
+// the cryptohome.
+TEST_F(AuthSessionAuthenticatorEmptyPasswordTest,
+       AutoWipeManagedUserFailsWithoutAuth) {
+  CreateAuthenticator();
+  SetAutoWipePolicy(/*managed=*/true);
+  ExpectStartSessionWithOnlinePassword();
+  EXPECT_CALL(userdataauth(), AuthenticateAuthFactor(_, _)).Times(0);
+  EXPECT_CALL(userdataauth(), PreparePersistentVault(_, _)).Times(0);
+  EXPECT_CALL(userdataauth(), ListAuthFactors(_, _)).Times(0);
+
+  authenticator().CompleteLogin(/*ephemeral=*/false,
+                                CreateEmptyPasswordUserContext());
+
+  EXPECT_EQ(on_auth_failure_future().Get().reason(),
+            AuthFailure::COULD_NOT_MOUNT_CRYPTOHOME);
+  EXPECT_FALSE(on_online_password_unusable_future().IsReady());
+}
+
+// The AutoWipe policy does not apply to consumer users.
+TEST_F(AuthSessionAuthenticatorEmptyPasswordTest,
+       AutoWipeConsumerRoutesToAlternativeAuth) {
+  CreateAuthenticator();
+  SetAutoWipePolicy(/*managed=*/false);
+  ExpectStartSessionWithOnlinePassword();
+  EXPECT_CALL(userdataauth(), AuthenticateAuthFactor(_, _)).Times(0);
+
+  authenticator().CompleteLogin(/*ephemeral=*/false,
+                                CreateEmptyPasswordUserContext());
+
+  const auto [got_user_context, online_password_mismatch] =
+      on_online_password_unusable_future().Take();
+  EXPECT_EQ(got_user_context.GetAccountId(), kAccountId);
+  EXPECT_TRUE(online_password_mismatch);
+}
+
+// Legacy tests using `--allow-empty-passwords-in-tests` continue to
+// authenticate with an empty password.
+TEST_F(AuthSessionAuthenticatorEmptyPasswordTest,
+       AllowedInTestsSwitchStillAuthenticates) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kTemporaryAllowEmptyPasswordsInTests);
+  CreateAuthenticator();
+  ExpectStartSessionWithOnlinePassword();
+  EXPECT_CALL(userdataauth(),
+              AuthenticateAuthFactor(
+                  AllOf(WithFirstAuthSessionId(),
+                        WithPasswordFactorAuth(kCryptohomeGaiaKeyLabel)),
+                  _))
+      .WillOnce(ReplyWith(BuildAuthenticateFactorSuccessReply()));
+  EXPECT_CALL(userdataauth(),
+              PreparePersistentVault(WithFirstAuthSessionId(), _))
+      .WillOnce(ReplyWith(PreparePersistentVaultReply()));
+  EXPECT_CALL(userdataauth(), ListAuthFactors(WithAccountId(), _))
+      .WillOnce(ReplyWith(ListAuthFactorsReply()));
+
+  authenticator().CompleteLogin(/*ephemeral=*/false,
+                                CreateEmptyPasswordUserContext());
+
+  const UserContext got_user_context = on_auth_success_future().Get();
+  EXPECT_EQ(got_user_context.GetAccountId(), kAccountId);
+  EXPECT_EQ(got_user_context.GetAuthSessionId(), kFirstAuthSessionId);
+}
+
+// With the kill-switch disabled, legacy behavior is preserved: cryptohome
+// authentication is attempted with the empty password and fails as a password
+// mismatch.
+TEST_F(AuthSessionAuthenticatorEmptyPasswordTest,
+       KillSwitchDisabledAttemptsAuth) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAuthSessionSkipEmptyOnlinePasswordAuth);
+  CreateAuthenticator();
+  ExpectStartSessionWithOnlinePassword();
+  EXPECT_CALL(userdataauth(),
+              AuthenticateAuthFactor(
+                  AllOf(WithFirstAuthSessionId(),
+                        WithPasswordFactorAuth(kCryptohomeGaiaKeyLabel)),
+                  _))
+      .WillOnce(ReplyWith(BuildAuthenticateFactorFailureReply()));
+  EXPECT_CALL(userdataauth(), ListAuthFactors(_, _)).Times(0);
+
+  authenticator().CompleteLogin(/*ephemeral=*/false,
+                                CreateEmptyPasswordUserContext());
+
+  const auto [got_user_context, online_password_mismatch] =
+      on_online_password_unusable_future().Take();
+  EXPECT_EQ(got_user_context.GetAccountId(), kAccountId);
+  EXPECT_TRUE(online_password_mismatch);
 }
 
 }  // namespace ash

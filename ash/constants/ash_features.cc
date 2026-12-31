@@ -69,6 +69,14 @@ BASE_FEATURE(kAudioSelectionImprovement, base::FEATURE_DISABLED_BY_DEFAULT);
 // Controls whether to enable the audio focus enforcement toggle in settings.
 BASE_FEATURE(kAudioFocusSetting, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Skips authenticating against the online password auth factor in
+// AuthSessionAuthenticator::DoCompleteLogin when no password was provided
+// (e.g. passwordless online sign-in), avoiding burning a PinWeaver wrong
+// attempt before falling back to alternative authentication. Kill-switch for
+// b/513495366.
+BASE_FEATURE(kAuthSessionSkipEmptyOnlinePasswordAuth,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables the Auto Night Light feature which sets the default schedule type to
 // sunset-to-sunrise until the user changes it to something else. This feature
 // is not exposed to the end user, and is enabled only via cros_config for
