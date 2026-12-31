@@ -28,22 +28,38 @@
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include <tuple>
+
 #include "base/functional/callback_helpers.h"
 #include "base/memory_coordinator/memory_limit.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/chrome_browser_interface_binders_webui.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/new_tab_footer/mock_new_tab_footer_document.h"
+#include "chrome/browser/ui/webui/new_tab_footer/new_tab_footer.mojom.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/test/memory_coordinator_browsertest_util.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/test_utils.h"
+#include "mojo/public/cpp/bindings/binder_map.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "ui/webui/buildflags.h"
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"  // nogncheck
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #if BUILDFLAG(ENABLE_WEBUI_GENERATE_CODE_CACHE)
 #include "base/test/metrics/histogram_tester.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
@@ -616,6 +632,141 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.test_suffix;
     });
 #endif  // BUILDFLAG(ENABLE_WEBUI_GENERATE_CODE_CACHE)
+
+class WebUiNtpFooterHandlerBinderTest
+    : public WebUiNtpBrowserTest,
+      public testing::WithParamInterface<std::tuple<bool, bool>> {
+ public:
+  WebUiNtpFooterHandlerBinderTest() {
+    feature_list_.InitWithFeatureStates({
+        {ntp_features::kNtpFooter, ntp_footer_enabled()},
+        {ntp_features::kNtp1PFooterRedesign, redesign_enabled()},
+    });
+  }
+
+ protected:
+  bool ntp_footer_enabled() const { return std::get<0>(GetParam()); }
+  bool redesign_enabled() const { return std::get<1>(GetParam()); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(,
+                         WebUiNtpFooterHandlerBinderTest,
+                         testing::Combine(testing::Bool(), testing::Bool()));
+
+IN_PROC_BROWSER_TEST_P(WebUiNtpFooterHandlerBinderTest,
+                       BindsNewTabFooterHandlerFactoryByFeatureState) {
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::NavigateToURL(web_contents,
+                                     chrome::ChromeUINewTabPageURLAsGURL()));
+
+  content::RenderFrameHost* frame = web_contents->GetPrimaryMainFrame();
+  mojo::BinderMapWithContext<content::RenderFrameHost*> map;
+  chrome::internal::PopulateChromeWebUIFrameBinders(&map, frame);
+
+  // Registered unconditionally so the feature flags are not evaluated when
+  // populating binders for every RenderFrameHost.
+  EXPECT_TRUE(
+      map.Contains<new_tab_footer::mojom::NewTabFooterHandlerFactory>());
+
+  mojo::Remote<new_tab_footer::mojom::NewTabFooterHandlerFactory> factory;
+  mojo::GenericPendingReceiver receiver(factory.BindNewPipeAndPassReceiver());
+  mojo::test::BadMessageObserver bad_message_observer;
+  {
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    EXPECT_TRUE(map.TryBind(frame, &receiver));
+  }
+  if (ntp_footer_enabled() && redesign_enabled()) {
+    factory.FlushForTesting();
+    EXPECT_FALSE(bad_message_observer.got_bad_message());
+    EXPECT_TRUE(factory.is_connected());
+  } else {
+    EXPECT_EQ("1P NTP footer redesign is disabled.",
+              bad_message_observer.WaitForBadMessage());
+    factory.FlushForTesting();
+    EXPECT_FALSE(factory.is_connected());
+  }
+}
+
+class WebUiNtpFooterHandlerInlineTest : public WebUiNtpBrowserTest {
+ public:
+  WebUiNtpFooterHandlerInlineTest() {
+    feature_list_.InitWithFeatures(
+        {ntp_features::kNtpFooter, ntp_features::kNtp1PFooterRedesign}, {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebUiNtpFooterHandlerInlineTest,
+                       CreatesInlineHandlerAndRebindsFactory) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(GetProfile()),
+      policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, false);
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::NavigateToURL(web_contents,
+                                     chrome::ChromeUINewTabPageURLAsGURL()));
+
+  content::RenderFrameHost* frame = web_contents->GetPrimaryMainFrame();
+  mojo::BinderMapWithContext<content::RenderFrameHost*> map;
+  chrome::internal::PopulateChromeWebUIFrameBinders(&map, frame);
+
+  mojo::Remote<new_tab_footer::mojom::NewTabFooterHandlerFactory> factory1;
+  mojo::GenericPendingReceiver receiver1(factory1.BindNewPipeAndPassReceiver());
+  ASSERT_TRUE(map.TryBind(frame, &receiver1));
+
+  testing::NiceMock<MockNewTabFooterDocument> document;
+  mojo::Remote<new_tab_footer::mojom::NewTabFooterHandler> handler;
+  factory1->CreateNewTabFooterHandler(document.BindAndGetRemote(),
+                                      handler.BindNewPipeAndPassReceiver());
+  handler.FlushForTesting();
+  ASSERT_TRUE(handler.is_connected());
+
+  EXPECT_CALL(
+      document,
+      AttachedTabStateUpdated(
+          new_tab_footer::mojom::NewTabPageType::kFirstPartyWebUI, testing::_));
+  handler->UpdateAttachedTabState();
+  handler.FlushForTesting();
+  document.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document);
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  EXPECT_CALL(document, SetManagementNotice)
+      .WillOnce([](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        EXPECT_FALSE(notice);
+      });
+  handler->UpdateManagementNotice();
+  handler.FlushForTesting();
+  document.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document);
+
+  EXPECT_CALL(document, SetManagementNotice)
+      .WillOnce([](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        EXPECT_TRUE(notice);
+      });
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, true);
+  document.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document);
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+  mojo::Remote<new_tab_footer::mojom::NewTabFooterHandlerFactory> factory2;
+  mojo::GenericPendingReceiver receiver2(factory2.BindNewPipeAndPassReceiver());
+  ASSERT_TRUE(map.TryBind(frame, &receiver2));
+  factory1.FlushForTesting();
+  factory2.FlushForTesting();
+  EXPECT_FALSE(factory1.is_connected());
+  EXPECT_TRUE(factory2.is_connected());
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace

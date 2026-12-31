@@ -347,6 +347,18 @@ TEST_F(NewTabFooterHandlerExtensionTest, OpenUrlInCurrentTab_InvalidUrl) {
 }
 
 TEST_F(NewTabFooterHandlerExtensionTest,
+       InlineHandler_UpdateAttachedTabStateReportsFirstPartyWebUI) {
+  CreateHandler(/*is_inline=*/true);
+
+  EXPECT_CALL(
+      document_,
+      AttachedTabStateUpdated(
+          new_tab_footer::mojom::NewTabPageType::kFirstPartyWebUI, testing::_));
+  handler().UpdateAttachedTabState();
+  document_.FlushForTesting();
+}
+
+TEST_F(NewTabFooterHandlerExtensionTest,
        InlineHandler_DoesNotObserveExtensionRegistry) {
   CreateHandler(/*is_inline=*/true);
 

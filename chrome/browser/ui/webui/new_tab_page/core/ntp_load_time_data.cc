@@ -779,6 +779,11 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       {"focusModeToggleAriaLabel", IDS_NTP_FOCUS_MODE_TOGGLE_ARIA_LABEL},
       {"focusModeLabel", IDS_NTP_FOCUS_MODE_LABEL},
       {"startModeLabel", IDS_NTP_START_MODE_LABEL},
+
+      // New Tab Footer.
+      {"backgroundAttributionDesc",
+       IDS_NEW_TAB_FOOTER_BACKGROUND_ATTRIBUTION_ARIA_DESC},
+      {"managementLinkDesc", IDS_OPENS_MANAGEMENT_PAGE},
   };
 
   for (const auto& str : kStrings) {

@@ -303,6 +303,12 @@ void NewTabPageUI::BindInterface(
         pending_receiver) {
   handlers_->Bind(std::move(pending_receiver));
 }
+
+void NewTabPageUI::BindInterface(
+    mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandlerFactory>
+        pending_receiver) {
+  handlers_->Bind(std::move(pending_receiver));
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void NewTabPageUI::BindInterface(

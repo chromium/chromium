@@ -61,6 +61,7 @@ base::DictValue NewTabPageExtensionConfigProvider::GetLoadTimeData(
   dict.Set("wallpaperSearchButtonEnabled", false);
   dict.Set("widgetPlatformEnabled", false);
   dict.Set("browseWidgetsDismissed", false);
+  dict.Set("ntp1PFooterRedesignEnabled", false);
   dict.Set("backgroundColor", "var(--color-new-tab-page-background)");
   dict.Set("backgroundImageUrl", "");
 

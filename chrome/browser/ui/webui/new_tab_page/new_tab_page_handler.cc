@@ -120,10 +120,13 @@
 #include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/search/search.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 #include "components/user_education/webui/help_bubble_handler.h"  // nogncheck
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
 #endif
@@ -152,6 +155,20 @@ std::vector<std::string> GetSurveyEligibleModuleIds() {
           ntp_features::kNtpModulesEligibleForHappinessTrackingSurveyParam),
       ",:;", base::WhitespaceHandling::TRIM_WHITESPACE,
       base::SplitResult::SPLIT_WANT_NONEMPTY);
+}
+
+// Matches `NewTabFooterController` by checking the navigation entry's rewritten
+// URL rather than `GetLastCommittedURL()` (which can be `chrome://newtab/`).
+bool ShouldSuppressNativeFooter(content::WebContents* web_contents) {
+  content::NavigationController& controller = web_contents->GetController();
+  const content::NavigationEntry* entry = controller.GetLastCommittedEntry();
+  GURL url = entry ? entry->GetURL() : GURL();
+  if (url.is_empty()) {
+    entry = controller.GetVisibleEntry();
+    url = entry ? entry->GetURL() : GURL();
+  }
+  return search::IsNewTabPageOrigin(url) &&
+         base::FeatureList::IsEnabled(ntp_features::kNtp1PFooterRedesign);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -923,6 +940,11 @@ void NewTabPageHandler::UpdateFooterVisibility() {
     return;
   }
 
+  if (ShouldSuppressNativeFooter(web_contents_)) {
+    page_->FooterVisibilityUpdated(false);
+    return;
+  }
+
   // TODO(webium): FooterController depends on BrowserView, but WebUIBrowser
   // doesn't have a BrowserView.
   if (webui_browser::IsWebUIBrowserEnabled()) {
@@ -1300,7 +1322,9 @@ void NewTabPageHandler::OnLogoAvailable(
 void NewTabPageHandler::OnBrowserWindowInterfaceChanged() {
 // TODO(b/502297163): Implement for Android.
 #if !BUILDFLAG(IS_ANDROID)
-  if (!base::FeatureList::IsEnabled(ntp_features::kNtpFooter)) {
+  if (!base::FeatureList::IsEnabled(ntp_features::kNtpFooter) ||
+      ShouldSuppressNativeFooter(web_contents_)) {
+    footer_controller_observation_.Reset();
     return;
   }
 

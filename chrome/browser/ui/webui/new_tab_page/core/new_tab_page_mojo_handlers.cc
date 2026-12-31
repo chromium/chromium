@@ -67,8 +67,10 @@
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
 #include "chrome/browser/ui/browser_live_tab_context.h"  // nogncheck
 #include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"
+#include "chrome/browser/ui/webui/new_tab_footer/new_tab_footer_handler.h"
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo_handler.h"
 #include "components/user_education/webui/help_bubble_handler.h"  // nogncheck
+#include "mojo/public/cpp/bindings/message.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !defined(OFFICIAL_BUILD)
@@ -291,6 +293,20 @@ void NewTabPageMojoHandlers::Bind(
 }
 
 void NewTabPageMojoHandlers::Bind(
+    mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandlerFactory>
+        pending_receiver) {
+  if (!base::FeatureList::IsEnabled(ntp_features::kNtpFooter) ||
+      !base::FeatureList::IsEnabled(ntp_features::kNtp1PFooterRedesign)) {
+    mojo::ReportBadMessage("1P NTP footer redesign is disabled.");
+    return;
+  }
+  if (new_tab_footer_handler_factory_receiver_.is_bound()) {
+    new_tab_footer_handler_factory_receiver_.reset();
+  }
+  new_tab_footer_handler_factory_receiver_.Bind(std::move(pending_receiver));
+}
+
+void NewTabPageMojoHandlers::Bind(
     mojo::PendingReceiver<ntp_promo::mojom::NtpPromoHandlerFactory>
         pending_receiver) {
   if (ntp_promo_handler_factory_receiver_.is_bound()) {
@@ -471,6 +487,18 @@ void NewTabPageMojoHandlers::CreatePageHandler(
   launchpad_handler_ = std::make_unique<LaunchpadPageHandler>(
       std::move(pending_page_handler), std::move(pending_page), web_contents_,
       launchpad::TaskSurface::kNtp);
+}
+
+void NewTabPageMojoHandlers::CreateNewTabFooterHandler(
+    mojo::PendingRemote<new_tab_footer::mojom::NewTabFooterDocument>
+        pending_document,
+    mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandler>
+        pending_handler) {
+  new_tab_footer_handler_ = std::make_unique<NewTabFooterHandler>(
+      std::move(pending_handler), std::move(pending_document),
+      /*embedder=*/nullptr,
+      NtpCustomBackgroundServiceFactory::GetForProfile(profile_), web_contents_,
+      /*is_inline=*/true);
 }
 
 void NewTabPageMojoHandlers::CreateNtpPromoHandler(

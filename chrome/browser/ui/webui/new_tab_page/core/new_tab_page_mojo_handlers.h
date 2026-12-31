@@ -39,6 +39,7 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/launchpad/mojom/launchpad.mojom.h"  // nogncheck
+#include "chrome/browser/ui/webui/new_tab_footer/new_tab_footer.mojom.h"  // nogncheck
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom.h"  // nogncheck
 #endif
 
@@ -64,6 +65,7 @@ class WidgetPlatformPageHandler;
 class ChromeShortcutsPageHandler;
 class LaunchpadPageHandler;
 class MicrosoftFilesPageHandler;
+class NewTabFooterHandler;
 class NtpPromoHandler;
 class OutlookCalendarPageHandler;
 class TabGroupsPageHandler;
@@ -108,6 +110,7 @@ class NewTabPageMojoHandlers
       public ntp::recently_closed::mojom::PageHandlerFactory,
 #if !BUILDFLAG(IS_ANDROID)
       public launchpad::mojom::PageHandlerFactory,
+      public new_tab_footer::mojom::NewTabFooterHandlerFactory,
       public ntp_promo::mojom::NtpPromoHandlerFactory,
 #endif
       public browser_command::mojom::CommandHandlerFactory {
@@ -179,6 +182,9 @@ class NewTabPageMojoHandlers
 #if !BUILDFLAG(IS_ANDROID)
   void Bind(mojo::PendingReceiver<ntp::chrome_shortcuts::mojom::PageHandler>
                 pending_receiver);
+  void Bind(
+      mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandlerFactory>
+          pending_receiver);
   void Bind(mojo::PendingReceiver<ntp_promo::mojom::NtpPromoHandlerFactory>
                 pending_receiver);
   void Bind(mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>
@@ -259,6 +265,13 @@ class NewTabPageMojoHandlers
       mojo::PendingReceiver<launchpad::mojom::PageHandler> pending_page_handler)
       override;
 
+  // new_tab_footer::mojom::NewTabFooterHandlerFactory:
+  void CreateNewTabFooterHandler(
+      mojo::PendingRemote<new_tab_footer::mojom::NewTabFooterDocument>
+          pending_document,
+      mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandler>
+          pending_handler) override;
+
   // ntp_promo::mojom::NtpPromoHandlerFactory:
   void CreateNtpPromoHandler(
       mojo::PendingRemote<ntp_promo::mojom::NtpPromoClient> client,
@@ -321,6 +334,9 @@ class NewTabPageMojoHandlers
   std::unique_ptr<ComposeboxHandler> composebox_handler_;
 #if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<user_education::HelpBubbleHandler> help_bubble_handler_;
+  std::unique_ptr<NewTabFooterHandler> new_tab_footer_handler_;
+  mojo::Receiver<new_tab_footer::mojom::NewTabFooterHandlerFactory>
+      new_tab_footer_handler_factory_receiver_{this};
   std::unique_ptr<NtpPromoHandler> ntp_promo_handler_;
   mojo::Receiver<ntp_promo::mojom::NtpPromoHandlerFactory>
       ntp_promo_handler_factory_receiver_{this};

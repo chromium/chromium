@@ -233,6 +233,13 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
   RegisterWebUIControllerInterfaceBinder<
       ntp_promo::mojom::NtpPromoHandlerFactory, NewTabPageUI>(map);
 
+  // Register unconditionally so NTP footer flags are not evaluated on every
+  // RenderFrameHost; `NewTabPageMojoHandlers::Bind()` (called by
+  // `NewTabPageUI::BindInterface()`) enforces the feature check via
+  // `mojo::ReportBadMessage()`.
+  RegisterWebUIControllerInterfaceBinder<
+      new_tab_footer::mojom::NewTabFooterHandlerFactory, NewTabPageUI>(map);
+
   RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandlerFactory,
                                          HistoryUI>(map);
   RegisterWebUIControllerInterfaceBinder<

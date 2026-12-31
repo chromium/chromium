@@ -4,9 +4,11 @@
 
 #include "chrome/browser/ui/views/new_tab_footer/footer_controller.h"
 
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/search/search.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
@@ -15,6 +17,7 @@
 #include "chrome/browser/ui/webui/new_tab_footer/new_tab_footer_helper.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/search/ntp_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -153,13 +156,20 @@ void NewTabFooterController::ContentsViewFooterCotroller::
   const bool show_managed = ShouldShowManagedFooter(url);
   const bool show_extension = ShouldShowExtensionFooter(url);
   const bool show = show_managed || show_extension;
-  if (show) {
+  // When the inline 1P NTP footer is enabled, suppress only the native footer
+  // view and visibility notification so on-load metrics continue recording
+  // with the same triggers and semantics as 3P and extension NTPs.
+  const bool suppress_native =
+      base::FeatureList::IsEnabled(ntp_features::kNtp1PFooterRedesign) &&
+      search::IsNewTabPageOrigin(url);
+  const bool show_native = show && !suppress_native;
+  if (show_native) {
     footer_->ShowUI(load_start_timestamp, url, web_contents()->GetWeakPtr());
   } else {
     footer_->CloseUI();
   }
   owner_->observers_.Notify(
-      &NewTabFooterControllerObserver::OnFooterVisibilityUpdated, show);
+      &NewTabFooterControllerObserver::OnFooterVisibilityUpdated, show_native);
 
   if (!log_on_load_metric) {
     return;

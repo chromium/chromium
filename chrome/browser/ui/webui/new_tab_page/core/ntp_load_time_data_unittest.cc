@@ -617,6 +617,20 @@ TEST_F(NtpLoadTimeData1PFooterRedesignNtpFooterDisabledTest,
   EXPECT_EQ(dict.FindBool("ntp1PFooterRedesignEnabled"), false);
 }
 
+TEST_F(NtpLoadTimeDataTest, FooterAriaDescStringsPopulated) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  const std::string* background_attribution_desc =
+      dict.FindString("backgroundAttributionDesc");
+  ASSERT_NE(background_attribution_desc, nullptr);
+  EXPECT_FALSE(background_attribution_desc->empty());
+
+  const std::string* management_link_desc =
+      dict.FindString("managementLinkDesc");
+  ASSERT_NE(management_link_desc, nullptr);
+  EXPECT_FALSE(management_link_desc->empty());
+}
+
 TEST_F(NtpLoadTimeDataTest,
        FocusModeDisabledWhenFeatureDisabledEvenIfPrefEnabled) {
   base::test::ScopedFeatureList feature_list;

@@ -373,6 +373,108 @@ IN_PROC_BROWSER_TEST_P(FooterControllerEnterpriseTest,
   VerifyNoticeMetricsRecorded(/*total_count= */ 3, /*management_count= */ 2,
                               /*extension_count= */ 1);
 }
+
+class FooterController1PFooterRedesignTest
+    : public FooterControllerExtensionTestBase {
+ public:
+  FooterController1PFooterRedesignTest() {
+    feature_list_.InitWithFeatures(
+        {ntp_features::kNtpFooter, ntp_features::kNtp1PFooterRedesign}, {});
+  }
+  ~FooterController1PFooterRedesignTest() override = default;
+
+  PrefService* local_state() { return g_browser_process->local_state(); }
+};
+
+IN_PROC_BROWSER_TEST_F(FooterController1PFooterRedesignTest,
+                       SuppressesNativeFooterOn1PNtp) {
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+
+  // Non-NTP
+  ASSERT_FALSE(footer()->GetVisible());
+
+  // Default NTP
+  NavigateCurrentTab(chrome::ChromeUINewTabURLAsGURL());
+  EXPECT_FALSE(footer()->GetVisible());
+
+  // 1P NTP
+  NavigateCurrentTab(chrome::ChromeUINewTabPageURLAsGURL());
+  EXPECT_FALSE(footer()->GetVisible());
+
+  // Toggling the management notice policy does not show the native footer on
+  // 1P NTP.
+  local_state()->SetBoolean(prefs::kNTPFooterManagementNoticeEnabled, false);
+  EXPECT_FALSE(footer()->GetVisible());
+
+  local_state()->SetBoolean(prefs::kNTPFooterManagementNoticeEnabled, true);
+  EXPECT_FALSE(footer()->GetVisible());
+
+  // 3P NTP
+  NavigateCurrentTab(GURL(chrome::kChromeUINewTabPageThirdPartyURL));
+  EXPECT_TRUE(footer()->GetVisible());
+
+  // Extension NTP
+  auto extension = LoadNtpExtension();
+  NavigateCurrentTab(extension->url());
+  EXPECT_TRUE(footer()->GetVisible());
+
+  // Non-NTP
+  NavigateCurrentTab(GURL(kNonNtpUrl));
+  EXPECT_FALSE(footer()->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(FooterController1PFooterRedesignTest,
+                       RecordsOnLoadMetricsOn1PNtp) {
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+  constexpr char kVisibleOnLoad[] = "NewTabPage.Footer.VisibleOnLoad";
+
+  histogram_tester_.ExpectTotalCount(kVisibleOnLoad, 0);
+  VerifyNoticeMetricsRecorded(0);
+
+  // Default NTP: native footer stays hidden, on-load metrics still record.
+  NavigateCurrentTab(chrome::ChromeUINewTabURLAsGURL());
+  EXPECT_FALSE(footer()->GetVisible());
+  histogram_tester_.ExpectTotalCount(kVisibleOnLoad, 1);
+  histogram_tester_.ExpectBucketCount(kVisibleOnLoad, true, 1);
+  VerifyNoticeMetricsRecorded(/*total_count=*/1, /*management_count=*/1);
+
+  // 1P NTP
+  NavigateCurrentTab(chrome::ChromeUINewTabPageURLAsGURL());
+  EXPECT_FALSE(footer()->GetVisible());
+  histogram_tester_.ExpectTotalCount(kVisibleOnLoad, 2);
+  histogram_tester_.ExpectBucketCount(kVisibleOnLoad, true, 2);
+  VerifyNoticeMetricsRecorded(/*total_count=*/2, /*management_count=*/2);
+
+  // 1P NTP with user-hidden footer: pref update alone does not log; navigation
+  // records VisibleOnLoad=false without a notice item.
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, false);
+  histogram_tester_.ExpectTotalCount(kVisibleOnLoad, 2);
+  NavigateCurrentTab(chrome::ChromeUINewTabPageURLAsGURL());
+  EXPECT_FALSE(footer()->GetVisible());
+  histogram_tester_.ExpectTotalCount(kVisibleOnLoad, 3);
+  histogram_tester_.ExpectBucketCount(kVisibleOnLoad, true, 2);
+  histogram_tester_.ExpectBucketCount(kVisibleOnLoad, false, 1);
+  VerifyNoticeMetricsRecorded(/*total_count=*/2, /*management_count=*/2);
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, true);
+
+  // 3P NTP
+  NavigateCurrentTab(GURL(chrome::kChromeUINewTabPageThirdPartyURL));
+  histogram_tester_.ExpectTotalCount(kVisibleOnLoad, 4);
+  histogram_tester_.ExpectBucketCount(kVisibleOnLoad, true, 3);
+  VerifyNoticeMetricsRecorded(/*total_count=*/3, /*management_count=*/3);
+
+  // Extension NTP
+  auto extension = LoadNtpExtension();
+  NavigateCurrentTab(extension->url());
+  histogram_tester_.ExpectTotalCount(kVisibleOnLoad, 5);
+  histogram_tester_.ExpectBucketCount(kVisibleOnLoad, true, 4);
+  VerifyNoticeMetricsRecorded(/*total_count=*/5, /*management_count=*/4,
+                              /*extension_count=*/1);
+}
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 class FooterControllerSplitViewTest : public FooterControllerExtensionTestBase {

@@ -73,6 +73,8 @@ NewTabFooterHandler::NewTabFooterHandler(
       ntp_custom_background_service_(ntp_custom_background_service),
       theme_provider_(&ThemeService::GetThemeProviderForProfile(profile_)),
       feature_promo_helper_{std::make_unique<NewTabPageFeaturePromoHelper>()},
+      last_source_url_(is_inline ? chrome::ChromeUINewTabPageURLAsGURL()
+                                 : GURL()),
       is_inline_(is_inline),
       document_(std::move(pending_document)),
       handler_{this, std::move(pending_handler)} {

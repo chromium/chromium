@@ -61,6 +61,7 @@
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/new_tab_footer/footer_controller.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #endif
 
@@ -549,5 +550,119 @@ IN_PROC_BROWSER_TEST_P(NewTabPageHandlerManagedTest, SetCustomFooterLogo) {
   mock_page()->FlushForTesting();
 
   EXPECT_FALSE(visible);
+}
+
+class NewTabPageHandler1PFooterRedesignTest
+    : public NewTabPageHandlerBaseBrowserTest {
+ public:
+  NewTabPageHandler1PFooterRedesignTest() {
+    feature_list_.InitWithFeatures(
+        {ntp_features::kNtpFooter, ntp_features::kNtp1PFooterRedesign}, {});
+  }
+
+  void SetUpOnMainThread() override {
+    NewTabPageHandlerBaseBrowserTest::SetUpOnMainThread();
+
+    scoped_browser_management_ =
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForProfile(profile()),
+            policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+  }
+
+  void TearDownOnMainThread() override {
+    scoped_browser_management_.reset();
+    NewTabPageHandlerBaseBrowserTest::TearDownOnMainThread();
+  }
+
+  void NavigateTo(const GURL& url,
+                  ui::mojom::WindowOpenDisposition disposition =
+                      ui::mojom::WindowOpenDisposition::kCurrentTab) {
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), url, disposition,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  }
+
+  void NavigateAndCreateHandler(const GURL& url) {
+    NavigateTo(url);
+    CreateHandlerAndVerifyExpectations();
+    mock_page()->FlushForTesting();
+  }
+
+  PrefService* local_state() { return g_browser_process->local_state(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      scoped_browser_management_;
+};
+
+IN_PROC_BROWSER_TEST_F(NewTabPageHandler1PFooterRedesignTest,
+                       UpdateFooterVisibilityReportsFalse) {
+  NavigateAndCreateHandler(chrome::ChromeUINewTabPageURLAsGURL());
+
+  EXPECT_CALL(*mock_page(), FooterVisibilityUpdated(false)).Times(1);
+  handler().UpdateFooterVisibility();
+  mock_page()->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page());
+
+  // Also verify `chrome://newtab/`, whose virtual URL differs from the
+  // rewritten `chrome://new-tab-page/` entry URL.
+  NavigateTo(chrome::ChromeUINewTabURLAsGURL());
+  ASSERT_EQ(web_contents()->GetLastCommittedURL(),
+            chrome::ChromeUINewTabURLAsGURL());
+  EXPECT_CALL(*mock_page(), FooterVisibilityUpdated(false)).Times(1);
+  handler().UpdateFooterVisibility();
+  mock_page()->FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageHandler1PFooterRedesignTest,
+                       DoesNotObserveFooterController) {
+  NavigateAndCreateHandler(chrome::ChromeUINewTabURLAsGURL());
+
+  EXPECT_CALL(*mock_page(), FooterVisibilityUpdated).Times(0);
+
+  // Open a 3P NTP in another tab so native footer toggles broadcast across the
+  // window's `NewTabFooterController` observers.
+  NavigateTo(GURL(chrome::kChromeUINewTabPageThirdPartyURL),
+             ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  ASSERT_TRUE(
+      new_tab_footer::NewTabFooterController::From(browser())->GetFooterVisible(
+          web_contents()));
+
+  local_state()->SetBoolean(prefs::kNTPFooterManagementNoticeEnabled, false);
+  ASSERT_FALSE(
+      new_tab_footer::NewTabFooterController::From(browser())->GetFooterVisible(
+          web_contents()));
+
+  local_state()->SetBoolean(prefs::kNTPFooterManagementNoticeEnabled, true);
+  ASSERT_TRUE(
+      new_tab_footer::NewTabFooterController::From(browser())->GetFooterVisible(
+          web_contents()));
+
+  mock_page()->FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageHandler1PFooterRedesignTest,
+                       TracksFooterVisibilityOnNonFirstPartyNtp) {
+  // Non-1P NTP origins (such as the NTP component extension) keep the native
+  // footer, so `NewTabPageHandler` must continue reporting and observing it.
+  NavigateAndCreateHandler(GURL(chrome::kChromeUINewTabPageThirdPartyURL));
+  ASSERT_TRUE(
+      new_tab_footer::NewTabFooterController::From(browser())->GetFooterVisible(
+          web_contents()));
+
+  EXPECT_CALL(*mock_page(), FooterVisibilityUpdated(true)).Times(1);
+  handler().UpdateFooterVisibility();
+  mock_page()->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page());
+
+  EXPECT_CALL(*mock_page(), FooterVisibilityUpdated(false)).Times(1);
+  local_state()->SetBoolean(prefs::kNTPFooterManagementNoticeEnabled, false);
+  mock_page()->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page());
+
+  EXPECT_CALL(*mock_page(), FooterVisibilityUpdated(true)).Times(1);
+  local_state()->SetBoolean(prefs::kNTPFooterManagementNoticeEnabled, true);
+  mock_page()->FlushForTesting();
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
