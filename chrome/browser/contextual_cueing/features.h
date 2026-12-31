@@ -11,8 +11,13 @@
 
 namespace contextual_cueing {
 
+// Callers should check `IsContextualCueingV2Enabled()` instead of
+// `base::FeatureList::IsEnabled(kContextualCueingV2)`.
 BASE_DECLARE_FEATURE(kContextualCueingV2);
 BASE_DECLARE_FEATURE(kContextualCueingV2EnforceAgeRestriction);
+
+// Returns whether contextual cueing V2 is enabled.
+bool IsContextualCueingV2Enabled();
 
 // When enabled, a target returning true for OverridesUcbScoring() will bypass
 // the standard UCB scoring and automatically win the cue evaluation.

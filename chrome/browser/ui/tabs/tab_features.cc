@@ -652,7 +652,7 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
 
     contextual_cueing_helper_ = glic::ContextualCueingHelper::MaybeCreate(&tab);
     if (profile->IsRegularProfile() &&
-        base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2) &&
+        contextual_cueing::IsContextualCueingV2Enabled() &&
         glic::GlicKeyedService::Get(profile) &&
         glic::GlicCueTarget::IsAnyVerticalEnabled()) {
       glic_cue_tab_state_ = std::make_unique<glic::GlicCueTabState>(tab);
@@ -987,7 +987,7 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
 
   qwac_web_contents_observer_ = std::make_unique<QwacWebContentsObserver>(tab);
 
-  if (base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2)) {
+  if (contextual_cueing::IsContextualCueingV2Enabled()) {
     contextual_cueing_controller_ =
         GetUserDataFactory()
             .CreateInstance<contextual_cueing::ContextualCueingController>(
@@ -1121,7 +1121,7 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
     indigo_page_action_controller_ =
         std::make_unique<indigo::IndigoPageActionController>(
             tab, *page_action_controller_);
-    if (base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2) &&
+    if (contextual_cueing::IsContextualCueingV2Enabled() &&
         base::FeatureList::IsEnabled(features::kIndigoContextualCueingV2)) {
       indigo::IndigoCueTarget::Register(tab);
     }

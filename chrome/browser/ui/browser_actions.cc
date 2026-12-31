@@ -2631,7 +2631,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
             .Build());
   }
 
-  if (base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2)) {
+  if (contextual_cueing::IsContextualCueingV2Enabled()) {
     root_action_item_->AddChild(
         actions::ActionItem::Builder(
             base::BindRepeating(

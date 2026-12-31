@@ -407,7 +407,7 @@ bool IndigoService::IsModelImprovementAllowed() const {
 }
 
 bool IndigoService::CanShowContextualCue() const {
-  if (!base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2)) {
+  if (!contextual_cueing::IsContextualCueingV2Enabled()) {
     return false;
   }
 

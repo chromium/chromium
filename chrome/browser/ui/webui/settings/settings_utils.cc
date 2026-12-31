@@ -410,7 +410,7 @@ AiPageVisibility GetAiPageVisibility(Profile* profile,
       password_change_service &&
       password_change_service->UserIsActivePasswordChangeUser();
   const bool ai_suggestions_visible =
-      base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2);
+      contextual_cueing::IsContextualCueingV2Enabled();
   const bool skills_visible =
       glic::GetGlicProviderSpec(profile).SupportsFeature(
           glic::GlicFeature::kSkills);

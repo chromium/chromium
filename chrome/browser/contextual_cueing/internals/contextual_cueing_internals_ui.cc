@@ -4,7 +4,6 @@
 
 #include "chrome/browser/contextual_cueing/internals/contextual_cueing_internals_ui.h"
 
-#include "base/feature_list.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_cueing/internals/contextual_cueing_internals_page_handler.h"
 #include "chrome/browser/profiles/profile.h"
@@ -18,7 +17,7 @@ namespace contextual_cueing_internals {
 
 bool ContextualCueingInternalsUIConfig::IsWebUIEnabled(
     content::BrowserContext* browser_context) {
-  return base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2);
+  return contextual_cueing::IsContextualCueingV2Enabled();
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(ContextualCueingInternalsUI)

@@ -14,6 +14,10 @@ BASE_FEATURE(kContextualCueingV2EnforceAgeRestriction,
 BASE_FEATURE(kContextualCueingV2AllowOverridingUcbScoring,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+bool IsContextualCueingV2Enabled() {
+  return base::FeatureList::IsEnabled(kContextualCueingV2);
+}
+
 const base::FeatureParam<double> kEduClassifierThreshold(
     &kContextualCueingV2,
     "ContextualCueingV2EduClassifierThreshold",

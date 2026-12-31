@@ -443,7 +443,7 @@ void ContextualCueingHelper::OnCueingDecision(
     }
   }
 
-  if (base::FeatureList::IsEnabled(::contextual_cueing::kContextualCueingV2)) {
+  if (::contextual_cueing::IsContextualCueingV2Enabled()) {
     decision_recorder->set_nudge_decision(
         NudgeDecision::kNudgeNotShownContextualCueingV2);
     return;

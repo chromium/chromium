@@ -39,7 +39,7 @@ ContextualCueingServiceFactory::~ContextualCueingServiceFactory() = default;
 std::unique_ptr<KeyedService>
 ContextualCueingServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  if (!base::FeatureList::IsEnabled(kContextualCueingV2)) {
+  if (!IsContextualCueingV2Enabled()) {
     return nullptr;
   }
   Profile* profile = Profile::FromBrowserContext(context);
@@ -48,7 +48,7 @@ ContextualCueingServiceFactory::BuildServiceInstanceForBrowserContext(
 
 bool ContextualCueingServiceFactory::ServiceIsCreatedWithBrowserContext()
     const {
-  return base::FeatureList::IsEnabled(kContextualCueingV2);
+  return IsContextualCueingV2Enabled();
 }
 
 bool ContextualCueingServiceFactory::ServiceIsNULLWhileTesting() const {

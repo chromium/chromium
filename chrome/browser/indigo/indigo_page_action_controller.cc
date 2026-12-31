@@ -847,7 +847,7 @@ void IndigoPageActionController::UpdateEntryPointsState() {
   // is enabled and doing so will leave at least one functioning entry point
   // (either through CCV2 or alternate UI).
   const bool delegate_to_contextual_cues =
-      base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2) &&
+      contextual_cueing::IsContextualCueingV2Enabled() &&
       (base::FeatureList::IsEnabled(features::kIndigoContextualCueingV2) ||
        base::FeatureList::IsEnabled(features::kIndigoContextMenu));
 
@@ -1070,7 +1070,7 @@ bool IndigoPageActionController::ShouldOfferContextMenuSnoozeIph() const {
   // Users who can receive Indigo cues from Contextual Cueing may already see
   // a proactive anchored message, so they are not offered this promo.
   const bool cued_via_contextual_cues =
-      base::FeatureList::IsEnabled(contextual_cueing::kContextualCueingV2) &&
+      contextual_cueing::IsContextualCueingV2Enabled() &&
       base::FeatureList::IsEnabled(features::kIndigoContextualCueingV2);
   return base::FeatureList::IsEnabled(features::kIndigoContextMenu) &&
          !cued_via_contextual_cues;
