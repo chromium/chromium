@@ -6,22 +6,25 @@
 
 #include "build/build_config.h"
 
-namespace {
-#if BUILDFLAG(IS_IOS)
-// iOS label added to request to filter out unwanted collections.
-constexpr char kFilteringLabel[] = "chrome_ios_ntp";
-#elif BUILDFLAG(IS_ANDROID)
-// Android label added to request to filter out unwanted collections.
-constexpr char kFilteringLabel[] = "chrome_android_ntp";
-#else
-// Desktop label added to request to filter out unwanted collections.
-constexpr char kFilteringLabel[] = "chrome_desktop_ntp";
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
 #endif
 
-}  // namespace
-
 std::string GetFilteringLabel() {
-  return kFilteringLabel;
+#if BUILDFLAG(IS_IOS)
+  // iOS label added to request to filter out unwanted collections.
+  return "chrome_ios_ntp";
+#elif BUILDFLAG(IS_ANDROID)
+  // Desktop Android uses the same collections as other desktop platforms.
+  if (base::android::device_info::is_desktop()) {
+    return "chrome_desktop_ntp";
+  }
+  // Android label added to request to filter out unwanted collections.
+  return "chrome_android_ntp";
+#else
+  // Desktop label added to request to filter out unwanted collections.
+  return "chrome_desktop_ntp";
+#endif
 }
 
 CollectionInfo::CollectionInfo() = default;

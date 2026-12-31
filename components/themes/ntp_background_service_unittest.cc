@@ -4,6 +4,7 @@
 
 #include "components/themes/ntp_background_service.h"
 
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/search/ntp_features.h"
 #include "components/themes/ntp_background_data.h"
@@ -31,6 +33,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_features.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#endif
 
 using testing::Eq;
 using testing::StartsWith;
@@ -95,6 +101,41 @@ class NtpBackgroundServiceTest : public testing::Test {
     return &test_url_loader_factory_;
   }
 
+  void FetchAndParseCollectionsRequest(
+      ntp::background::GetCollectionsRequest* collection_request) {
+    application_locale_storage_->SetTag(
+        base::i18n::GetLanguageTagFromString("foo").value());
+
+    service()->FetchCollectionInfo();
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return test_url_loader_factory()->pending_requests()->size() == 1u;
+    }));
+
+    const network::ResourceRequest& request =
+        test_url_loader_factory()->pending_requests()->at(0).request;
+    ASSERT_TRUE(request.request_body);
+    ASSERT_FALSE(request.request_body->elements()->empty());
+    std::string request_body(request.request_body->elements()
+                                 ->at(0)
+                                 .As<network::DataElementBytes>()
+                                 .AsStringView());
+    ASSERT_TRUE(collection_request->ParseFromString(request_body));
+  }
+
+  void ExpectFilteringLabels(
+      const ntp::background::GetCollectionsRequest& collection_request,
+      const std::string& expected_label) {
+    ASSERT_EQ(4, collection_request.filtering_label_size());
+    EXPECT_EQ(expected_label, collection_request.filtering_label(0));
+    EXPECT_EQ(base::StrCat({expected_label, ".M"}) +
+                  version_info::GetMajorVersionNumber(),
+              collection_request.filtering_label(1));
+    EXPECT_EQ(base::StrCat({expected_label, ".panorama"}),
+              collection_request.filtering_label(2));
+    EXPECT_EQ(base::StrCat({expected_label, ".gm3"}),
+              collection_request.filtering_label(3));
+  }
+
  protected:
   // Required to run tests from UI and threads.
   base::test::TaskEnvironment task_environment_;
@@ -109,34 +150,56 @@ class NtpBackgroundServiceTest : public testing::Test {
 };
 
 TEST_F(NtpBackgroundServiceTest, CollectionRequest) {
-  application_locale_storage_->SetTag(
-      base::i18n::GetLanguageTagFromString("foo").value());
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_EQ(BUILDFLAG(IS_IOS) ? "chrome_ios_ntp" : "chrome_desktop_ntp",
+            GetFilteringLabel());
+#endif
 
-  service()->FetchCollectionInfo();
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return test_url_loader_factory()->pending_requests()->size() == 1u;
-  }));
-
-  std::string request_body(test_url_loader_factory()
-                               ->pending_requests()
-                               ->at(0)
-                               .request.request_body->elements()
-                               ->at(0)
-                               .As<network::DataElementBytes>()
-                               .AsStringPiece());
   ntp::background::GetCollectionsRequest collection_request;
-  EXPECT_TRUE(collection_request.ParseFromString(request_body));
+  ASSERT_NO_FATAL_FAILURE(FetchAndParseCollectionsRequest(&collection_request));
   EXPECT_EQ("foo", collection_request.language());
-  EXPECT_EQ(4, collection_request.filtering_label_size());
-  EXPECT_EQ(GetFilteringLabel(), collection_request.filtering_label(0));
-  EXPECT_EQ(base::StrCat({GetFilteringLabel(), ".M"}) +
-                version_info::GetMajorVersionNumber(),
-            collection_request.filtering_label(1));
-  EXPECT_EQ(base::StrCat({GetFilteringLabel(), ".panorama"}),
-            collection_request.filtering_label(2));
-  EXPECT_EQ(base::StrCat({GetFilteringLabel(), ".gm3"}),
-            collection_request.filtering_label(3));
+  ExpectFilteringLabels(collection_request, GetFilteringLabel());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+namespace {
+
+class NtpBackgroundServiceFilteringLabelAndroidTest
+    : public NtpBackgroundServiceTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  void SetUp() override {
+    NtpBackgroundServiceTest::SetUp();
+    base::android::device_info::set_is_desktop_for_testing(GetParam());
+  }
+
+  void TearDown() override {
+    base::android::device_info::reset_is_desktop_for_testing();
+    NtpBackgroundServiceTest::TearDown();
+  }
+};
+
+TEST_P(NtpBackgroundServiceFilteringLabelAndroidTest,
+       UsesExpectedFilteringLabelForFormFactor) {
+  const std::string expected_label =
+      GetParam() ? "chrome_desktop_ntp" : "chrome_android_ntp";
+  EXPECT_EQ(expected_label, GetFilteringLabel());
+
+  ntp::background::GetCollectionsRequest collection_request;
+  ASSERT_NO_FATAL_FAILURE(FetchAndParseCollectionsRequest(&collection_request));
+  EXPECT_EQ("foo", collection_request.language());
+  ExpectFilteringLabels(collection_request, expected_label);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         NtpBackgroundServiceFilteringLabelAndroidTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Desktop" : "NonDesktop";
+                         });
+
+}  // namespace
+#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(NtpBackgroundServiceTest, CollectionRequestWithFilteringLabel) {
   application_locale_storage_->SetTag(
