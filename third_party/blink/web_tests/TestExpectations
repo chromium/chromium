@@ -2516,6 +2516,7 @@ crbug.com/515776657 external/wpt/workers/shared-worker-runtime-error-is-not-pars
 
 crbug.com/517981164 external/wpt/css/css-overflow/table-max-content-with-scrollable-descendant.html [ Failure ]
 crbug.com/517989159 external/wpt/html/rendering/replaced-elements/images/abs-pos-transferred-max-width-from-percentage-max-height-in-auto-height-containing-block.html [ Failure ]
+crbug.com/599651586 external/wpt/html/rendering/replaced-elements/embedded-content/iframe-display-none-preserves-content-scroll-offset.tentative.html [ Failure ]
 crbug.com/517972312 external/wpt/webrtc/RTCError.html?rest [ Timeout ]
 
 # Potentially unstable floats in `*-expected.txt`
