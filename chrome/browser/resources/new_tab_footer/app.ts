@@ -7,6 +7,7 @@ import 'chrome://newtab-footer/shared/customize_buttons/customize_buttons.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/icons.html.js';
 
+import {FooterElement, handleBackgroundAttributionClick, handleContextMenu, handleManagementNoticeClick, recordFooterClick} from 'chrome://newtab-footer/shared/footer_utils.js';
 import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
@@ -43,24 +44,6 @@ export enum FooterCustomizeChromeEntryPoint {
   MAX_VALUE = URL,
 }
 
-/**
- * Elements on the New Tab Footer. This enum must match the numbering for
- * FooterElement in enums.xml. These values are persisted to logs. Entries
- * should not be renumbered, removed or reused.
- */
-// LINT.IfChange(FooterElement)
-export enum FooterElement {
-  OTHER = 0,
-  CUSTOMIZE_BUTTON = 1,
-  EXTENSION_NAME = 2,
-  MANAGEMENT_NOTICE = 3,
-  BACKGROUND_ATTRIBUTION = 4,
-  CONTEXT_MENU = 5,
-  MAX_VALUE = CONTEXT_MENU,
-}
-// LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:FooterElement,
-// //chrome/browser/resources/new_tab_page/footer.ts:FooterClickElement)
-
 const CUSTOMIZE_URL_PARAM: string = 'customize';
 
 const CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID =
@@ -70,11 +53,6 @@ function recordCustomizeChromeOpen(element: FooterCustomizeChromeEntryPoint) {
   chrome.metricsPrivate.recordEnumerationValue(
       'NewTabPage.Footer.CustomizeChromeOpened', element,
       FooterCustomizeChromeEntryPoint.MAX_VALUE + 1);
-}
-
-function recordClick(element: FooterElement) {
-  chrome.metricsPrivate.recordEnumerationValue(
-      'NewTabPage.Footer.Click', element, FooterElement.MAX_VALUE + 1);
 }
 
 const NewTabFooterAppElementBase = HelpBubbleMixinLit(CrLitElement);
@@ -268,32 +246,26 @@ export class NewTabFooterAppElement extends NewTabFooterAppElementBase {
   }
 
   protected onContextmenu_(e: MouseEvent) {
-    this.browserProxy_.handler.showContextMenu({x: e.clientX, y: e.clientY});
-    recordClick(FooterElement.CONTEXT_MENU);
+    handleContextMenu(this.browserProxy_.handler, e);
   }
 
   protected onExtensionNameClick_(e: Event) {
     e.preventDefault();
-    recordClick(FooterElement.EXTENSION_NAME);
+    recordFooterClick(FooterElement.EXTENSION_NAME);
     this.browserProxy_.handler.openExtensionOptionsPageWithFallback();
   }
 
   protected onManagementNoticeClick_(e: Event) {
-    e.preventDefault();
-    recordClick(FooterElement.MANAGEMENT_NOTICE);
-    this.browserProxy_.handler.openManagementPage();
+    handleManagementNoticeClick(this.browserProxy_.handler, e);
   }
 
   protected onBackgroundAttributionClick_(e: Event) {
-    e.preventDefault();
-    recordClick(FooterElement.BACKGROUND_ATTRIBUTION);
-    assert(!!this.backgroundAttributionLink_);
-    this.browserProxy_.handler.openUrlInCurrentTab(
-        this.backgroundAttributionLink_);
+    handleBackgroundAttributionClick(
+        this.browserProxy_.handler, this.backgroundAttributionLink_, e);
   }
 
   protected onCustomizeClick_() {
-    recordClick(FooterElement.CUSTOMIZE_BUTTON);
+    recordFooterClick(FooterElement.CUSTOMIZE_BUTTON);
     // Let side panel decide what page or section to show.
     this.selectedCustomizeDialogPage_ = null;
     this.setCustomizeChromeSidePanelVisible(!this.isCustomizeActive_);

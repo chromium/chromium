@@ -40,6 +40,7 @@ import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 // )
 
 export {CustomizeButtonsElement} from '/shared/customize_buttons/customize_buttons.js';
+export {FooterElement as FooterClickElement} from '/shared/footer_utils.js';
 export type {ComposeboxFile, ComposeboxFuseboxActionRequest} from 'chrome://resources/cr_components/composebox/common.js';
 export {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/common.js';
 export {AimButtonMode} from 'chrome://resources/cr_components/composebox/composebox_aim_button.js';
@@ -56,7 +57,7 @@ export type {ActionChipClickDetail} from './action_chips/action_chips.js';
 export {ActionChipsElement, resetRequestTimingRecordedForTesting} from './action_chips/action_chips.js';
 export {DoodleShareDialogElement} from './doodle_share_dialog.js';
 export {FocusModeToggleElement} from './focus_mode_toggle/focus_mode_toggle.js';
-export {FooterClickElement, FooterElement, FooterVariant} from './footer.js';
+export {FooterElement, FooterVariant} from './footer.js';
 export {IframeElement} from './iframe.js';
 export type {PageRemote as LaunchpadPageRemote} from './launchpad.mojom-webui.js';
 export {browserProxyFactory as launchpadProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP, PageHandlerRemote as LaunchpadPageHandlerRemote} from './launchpad.mojom-webui.js';

@@ -5,6 +5,7 @@
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/icons.html.js';
 
+import {handleBackgroundAttributionClick, handleContextMenu, handleManagementNoticeClick} from '/shared/footer_utils.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -12,32 +13,8 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './footer.css.js';
 import {getHtml} from './footer.html.js';
-import {recordEnumeration} from './metrics_utils.js';
 import type {ManagementNotice, NewTabFooterDocumentCallbackRouter, NewTabFooterHandlerInterface} from './new_tab_footer.mojom-webui.js';
 import {browserProxyFactory} from './new_tab_footer.mojom-webui.js';
-
-/**
- * Elements on the New Tab Footer. This enum must match the numbering for
- * FooterElement in enums.xml. These values are persisted to logs. Entries
- * should not be renumbered, removed or reused.
- */
-// LINT.IfChange(FooterClickElement)
-export enum FooterClickElement {
-  OTHER = 0,
-  CUSTOMIZE_BUTTON = 1,
-  EXTENSION_NAME = 2,
-  MANAGEMENT_NOTICE = 3,
-  BACKGROUND_ATTRIBUTION = 4,
-  CONTEXT_MENU = 5,
-  MAX_VALUE = CONTEXT_MENU,
-}
-// LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:FooterElement,
-// //chrome/browser/resources/new_tab_footer/app.ts:FooterElement)
-
-function recordClick(element: FooterClickElement) {
-  recordEnumeration(
-      'NewTabPage.Footer.Click', element, FooterClickElement.MAX_VALUE + 1);
-}
 
 /** Visual styling variations for `<ntp-footer>`. */
 export enum FooterVariant {
@@ -156,29 +133,16 @@ export class FooterElement extends FooterElementBase {
   }
 
   protected onManagementNoticeClick_(e: Event) {
-    e.preventDefault();
-    recordClick(FooterClickElement.MANAGEMENT_NOTICE);
-    this.handler_.openManagementPage();
+    handleManagementNoticeClick(this.handler_, e);
   }
 
   protected onBackgroundAttributionClick_(e: Event) {
-    e.preventDefault();
-    recordClick(FooterClickElement.BACKGROUND_ATTRIBUTION);
-    assert(this.backgroundAttributionUrl);
-    this.handler_.openUrlInCurrentTab(this.backgroundAttributionUrl);
+    handleBackgroundAttributionClick(
+        this.handler_, this.backgroundAttributionUrl, e);
   }
 
   protected onContextmenu_(e: MouseEvent) {
-    e.preventDefault();
-    let x = Math.round(e.clientX);
-    let y = Math.round(e.clientY);
-    if (e.clientX === 0 && e.clientY === 0) {
-      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      x = Math.round(rect.left);
-      y = Math.round(rect.bottom);
-    }
-    this.handler_.showContextMenu({x, y});
-    recordClick(FooterClickElement.CONTEXT_MENU);
+    handleContextMenu(this.handler_, e);
   }
 }
 

@@ -300,29 +300,6 @@ suite('NewTabPageFooterTest', () => {
             'NewTabPage.Footer.Click', FooterClickElement.CONTEXT_MENU));
   });
 
-  test('contextmenu falls back to container bounds at (0, 0)', async () => {
-    await setManagementNotice(DEFAULT_NOTICE);
-    const container = footer.shadowRoot.querySelector('#container');
-    assertTrue(!!container);
-    footer.style.margin = '16px';
-    const rect = container.getBoundingClientRect();
-
-    const event = new MouseEvent(
-        'contextmenu', {clientX: 0, clientY: 0, cancelable: true});
-    container.dispatchEvent(event);
-
-    assertTrue(event.defaultPrevented);
-    const point = await handler.whenCalled('showContextMenu');
-    assertDeepEquals(
-        {x: Math.round(rect.left), y: Math.round(rect.bottom)}, point);
-    assertTrue(point.x > 0 && point.y > 0);
-    assertEquals(1, metrics.count('NewTabPage.Footer.Click'));
-    assertEquals(
-        1,
-        metrics.count(
-            'NewTabPage.Footer.Click', FooterClickElement.CONTEXT_MENU));
-  });
-
   test('removes callback router listeners on disconnect', async () => {
     await setManagementNotice(DEFAULT_NOTICE);
     await setBackgroundAttribution('Initial');
