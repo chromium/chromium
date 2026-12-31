@@ -71,7 +71,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.Event;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninManager;
@@ -135,7 +135,7 @@ public class SeamlessSigninTest {
 
     @Mock private SigninManager mSigninManagerMock;
     @Mock private SigninPreferencesManager mSigninPreferencesManagerMock;
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
 
     private final FakeIdentityManager mIdentityManager =
             mAccountManagerTestRule.getIdentityManager();
@@ -937,7 +937,7 @@ public class SeamlessSigninTest {
                                     mIdentityManager,
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     mBottomSheetController,
                                     mAccountPickerDelegateMock,

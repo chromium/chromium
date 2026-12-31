@@ -42,7 +42,7 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
@@ -91,7 +91,7 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
     @Mock private SigninManager mSigninManagerMock;
     @Mock private SigninMetricsUtils.Natives mSigninMetricsUtilsJniMock;
     @Mock private Tracker mTrackerMock;
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
     @Mock private ExternalAuthUtils mExternalAuthUtilsMock;
     @Mock private PrefService mPrefServiceMock;
     @Mock private SyncService mSyncServiceMock;
@@ -419,8 +419,7 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
         UserPrefs.setPrefServiceForTesting(mProfileMock, mPrefServiceMock);
         when(mPrefServiceMock.getBoolean(Pref.SIGNIN_ALLOWED)).thenReturn(true);
         SyncServiceFactory.setInstanceForTesting(mSyncServiceMock);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
     }
 
     private FullscreenSigninAndHistorySyncCoordinator createCoordinator(

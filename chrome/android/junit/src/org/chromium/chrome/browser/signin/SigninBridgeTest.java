@@ -62,7 +62,7 @@ import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.settings.SettingsActivity;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
@@ -184,7 +184,7 @@ public class SigninBridgeTest {
     private SigninBridge.AccountPickerBottomSheetCoordinatorFactory
             mAccountPickerBottomSheetCoordinatorFactoryMock;
 
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
     @Mock private ModalDialogManager mModalDialogManagerMock;
     @Mock private WebSigninRedirectCoordinator mWebSigninRedirectCoordinatorMock;
     @Mock private AccountManagerFacade mAccountManagerFacadeMock;
@@ -219,8 +219,7 @@ public class SigninBridgeTest {
                 .thenReturn(mAccountManagerTestRule.getIdentityManager());
 
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
         SigninMetricsUtilsJni.setInstanceForTesting(mSigninMetricsUtilsJniMock);
         BottomSheetSigninAndHistorySyncCoordinatorSupplier.setInstanceForTesting(
                 mWebSigninAndHistorySyncCoordinatorSupplier);

@@ -26,8 +26,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManager;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -94,7 +94,7 @@ class FullscreenSigninMediatorLegacy
     private final ModalDialogManager mModalDialogManager;
     private final AccountManagerFacade mAccountManagerFacade;
     private @MonotonicNonNull SigninManager mSigninManager;
-    private @Nullable AccountPreviewDataService mAccountPreviewDataService;
+    private @Nullable AccountPreviewService mAccountPreviewService;
 
     private @MonotonicNonNull ForcedSigninStatusProvider mForcedSigninStatusProvider;
     private final Delegate mDelegate;
@@ -347,8 +347,7 @@ class FullscreenSigninMediatorLegacy
         List<AccountInfo> accounts = getAccounts();
         updateAccounts(accounts);
         mSigninManager = assertNonNull(IdentityServicesProvider.get().getSigninManager(profile));
-        mAccountPreviewDataService =
-                IdentityServicesProvider.get().getAccountPreviewDataService(profile);
+        mAccountPreviewService = IdentityServicesProvider.get().getAccountPreviewService(profile);
         mForcedSigninStatusProvider = ForcedSigninStatusProvider.getForProfile(profile);
 
         // If no account was preselected or just added, set the preferred account as default
@@ -1322,9 +1321,9 @@ class FullscreenSigninMediatorLegacy
 
     private @Nullable AccountPreviewPreference getValidAccountPreference(
             List<AccountInfo> accounts) {
-        if (isPreferredAccountEnabled() && mAccountPreviewDataService != null) {
+        if (isPreferredAccountEnabled() && mAccountPreviewService != null) {
             AccountPreviewPreference preference =
-                    mAccountPreviewDataService.getPreferredAccountForSignin();
+                    mAccountPreviewService.getPreferredAccountForSignin();
             if (preference != null
                     && AccountUtils.findAccountByGaiaId(accounts, preference.getGaiaId()) != null) {
                 return preference;

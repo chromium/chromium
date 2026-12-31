@@ -13,7 +13,7 @@ import androidx.annotation.MainThread;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -54,7 +54,7 @@ public class AccountPickerBottomSheetCoordinator
             IdentityManager identityManager,
             SigninManager signinManager,
             SigninPreferencesManager signinPreferencesManager,
-            @Nullable AccountPreviewDataService accountPreviewDataService,
+            @Nullable AccountPreviewService accountPreviewService,
             ModalDialogManager modalDialogManager,
             BottomSheetController bottomSheetController,
             AccountPickerDelegate accountPickerDelegate,
@@ -76,7 +76,7 @@ public class AccountPickerBottomSheetCoordinator
                         identityManager,
                         signinManager,
                         signinPreferencesManager,
-                        accountPreviewDataService,
+                        accountPreviewService,
                         accountPickerDelegate,
                         this::dismiss,
                         accountPickerBottomSheetStrings,

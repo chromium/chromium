@@ -21,8 +21,8 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger;
@@ -83,7 +83,7 @@ public class AccountPickerBottomSheetMediator
     private final Activity mActivity;
     private final IdentityManager mIdentityManager;
     private final SigninManager mSigninManager;
-    private final @Nullable AccountPreviewDataService mAccountPreviewDataService;
+    private final @Nullable AccountPreviewService mAccountPreviewService;
     private final AccountPickerDelegate mAccountPickerDelegate;
     private final Delegate mDelegate;
     private final Runnable mDismissBottomSheet;
@@ -132,7 +132,7 @@ public class AccountPickerBottomSheetMediator
             IdentityManager identityManager,
             SigninManager signinManager,
             SigninPreferencesManager signinPreferencesManager,
-            @Nullable AccountPreviewDataService accountPreviewDataService,
+            @Nullable AccountPreviewService accountPreviewService,
             AccountPickerDelegate accountPickerDelegate,
             Runnable dismissBottomSheet,
             AccountPickerBottomSheetStrings accountPickerBottomSheetStrings,
@@ -162,7 +162,7 @@ public class AccountPickerBottomSheetMediator
                 identityManager,
                 signinManager,
                 signinPreferencesManager,
-                accountPreviewDataService,
+                accountPreviewService,
                 accountPickerDelegate,
                 /* requestDisplayBottomSheet= */ null,
                 dismissBottomSheet,
@@ -181,7 +181,7 @@ public class AccountPickerBottomSheetMediator
             IdentityManager identityManager,
             SigninManager signinManager,
             SigninPreferencesManager signinPreferencesManager,
-            @Nullable AccountPreviewDataService accountPreviewDataService,
+            @Nullable AccountPreviewService accountPreviewService,
             AccountPickerDelegate accountPickerDelegate,
             Runnable requestDisplayBottomSheet,
             Runnable dismissBottomSheet,
@@ -195,7 +195,7 @@ public class AccountPickerBottomSheetMediator
                 identityManager,
                 signinManager,
                 signinPreferencesManager,
-                accountPreviewDataService,
+                accountPreviewService,
                 accountPickerDelegate,
                 requestDisplayBottomSheet,
                 dismissBottomSheet,
@@ -214,7 +214,7 @@ public class AccountPickerBottomSheetMediator
             IdentityManager identityManager,
             SigninManager signinManager,
             SigninPreferencesManager signinPreferencesManager,
-            @Nullable AccountPreviewDataService accountPreviewDataService,
+            @Nullable AccountPreviewService accountPreviewService,
             AccountPickerDelegate accountPickerDelegate,
             @Nullable Runnable requestDisplayBottomSheet,
             Runnable dismissBottomSheet,
@@ -230,7 +230,7 @@ public class AccountPickerBottomSheetMediator
         mActivity = assertNonNull(windowAndroid.getActivity().get());
         mIdentityManager = identityManager;
         mSigninManager = signinManager;
-        mAccountPreviewDataService = accountPreviewDataService;
+        mAccountPreviewService = accountPreviewService;
         mAccountPickerDelegate = accountPickerDelegate;
         mDelegate = delegate;
         mRequestDisplayBottomSheet = requestDisplayBottomSheet;
@@ -1009,11 +1009,11 @@ public class AccountPickerBottomSheetMediator
 
     private @Nullable AccountPreviewPreference getValidAccountPreference(
             List<AccountInfo> accounts) {
-        if (mAccountPreviewDataService != null
+        if (mAccountPreviewService != null
                 && SigninFeatureMap.isEnabled(
                         SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)) {
             AccountPreviewPreference preference =
-                    mAccountPreviewDataService.getPreferredAccountForSignin();
+                    mAccountPreviewService.getPreferredAccountForSignin();
             if (preference != null
                     && AccountUtils.findAccountByGaiaId(accounts, preference.getGaiaId()) != null) {
                 return preference;

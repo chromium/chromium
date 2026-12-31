@@ -40,7 +40,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
@@ -93,7 +93,7 @@ public class BottomSheetSigninAndHistorySyncCoordinatorTest {
     @Mock private BottomSheetController mBottomSheetControllerMock;
     @Mock private ModalDialogManager mModalDialogManagerMock;
     @Mock private SigninManager mSigninManagerMock;
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
     @Mock private SigninMetricsUtils.Natives mSigninMetricsUtilsJniMock;
 
     private Activity mActivity;
@@ -106,8 +106,7 @@ public class BottomSheetSigninAndHistorySyncCoordinatorTest {
 
         SigninMetricsUtilsJni.setInstanceForTesting(mSigninMetricsUtilsJniMock);
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
         // The coordinator takes the IdentityManager from the SigninManager.
         when(mSigninManagerMock.getIdentityManager())
                 .thenReturn(mAccountManagerTestRule.getIdentityManager());

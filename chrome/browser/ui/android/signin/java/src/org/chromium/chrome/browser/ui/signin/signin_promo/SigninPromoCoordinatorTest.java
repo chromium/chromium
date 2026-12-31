@@ -73,8 +73,8 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -172,7 +172,7 @@ public class SigninPromoCoordinatorTest {
     private @Mock SnackbarManager mSnackbarManager;
     private @Mock DeviceLockActivityLauncher mDeviceLockActivityLauncher;
     private @Mock ExternalAuthUtils mExternalAuthUtilsMock;
-    private @Mock AccountPreviewDataService mAccountPreviewDataServiceMock;
+    private @Mock AccountPreviewService mAccountPreviewServiceMock;
     private @Mock Runnable mOnPromoStateChange;
     private @Mock Runnable mOnOpenSettings;
 
@@ -318,7 +318,7 @@ public class SigninPromoCoordinatorTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[0],
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
         setUpSignInPromo(accessPoint);
 
         // Since the flag is enabled and Account2 is preferred, the promo should show Account2.
@@ -351,7 +351,7 @@ public class SigninPromoCoordinatorTest {
                                 .getString(
                                         R.string.sync_promo_continue_as,
                                         TestAccounts.ACCOUNT1.getGivenName())));
-        verify(mAccountPreviewDataServiceMock, never()).getPreferredAccountForSignin();
+        verify(mAccountPreviewServiceMock, never()).getPreferredAccountForSignin();
     }
 
     private void checkPrimaryButtonClick(@SigninAccessPoint int accessPoint) {
@@ -1031,8 +1031,7 @@ public class SigninPromoCoordinatorTest {
         ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtilsMock);
         lenient().when(mExternalAuthUtilsMock.canUseGooglePlayServices()).thenReturn(true);
         lenient().when(mExternalAuthUtilsMock.isGooglePlayServicesMissing(any())).thenReturn(false);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
     }
 
     private void resetState() {

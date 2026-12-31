@@ -25,6 +25,8 @@ public class IdentityServicesProvider {
     private static @Nullable IdentityServicesProvider sIdentityServicesProvider;
     private static @Nullable IdentityManager sIdentityManager;
     private static @Nullable SigninManager sSigninManager;
+    private static @Nullable AccountPreviewService sAccountPreviewServiceForTesting;
+    // TODO(crbug.com/601711350): Remove once internal callers are migrated.
     private static @Nullable AccountPreviewDataService sAccountPreviewDataServiceForTesting;
 
     private IdentityServicesProvider() {}
@@ -60,6 +62,18 @@ public class IdentityServicesProvider {
         ResettersForTesting.register(() -> sSigninManager = oldValue);
     }
 
+    public static void setAccountPreviewServiceForTesting(
+            @Nullable AccountPreviewService accountPreviewService) {
+        var oldValue = sAccountPreviewServiceForTesting;
+        sAccountPreviewServiceForTesting = accountPreviewService;
+        ResettersForTesting.register(() -> sAccountPreviewServiceForTesting = oldValue);
+    }
+
+    /**
+     * @deprecated Use {@link #setAccountPreviewServiceForTesting(AccountPreviewService)} instead.
+     *     <p>TODO(crbug.com/601711350): Remove once internal callers are migrated.
+     */
+    @Deprecated
     public static void setAccountPreviewDataServiceForTesting(
             @Nullable AccountPreviewDataService accountPreviewDataService) {
         var oldValue = sAccountPreviewDataServiceForTesting;
@@ -100,12 +114,27 @@ public class IdentityServicesProvider {
     }
 
     /**
-     * Getter for {@link AccountPreviewDataService} instance for given profile.
+     * Getter for {@link AccountPreviewService} instance for given profile.
      *
-     * @param profile The profile to get regarding account preview data service.
-     * @return a {@link AccountPreviewDataService} instance, or null if the incognito Profile is
+     * @param profile The profile to get regarding account preview service.
+     * @return a {@link AccountPreviewService} instance, or null if the incognito Profile is
      *     supplied.
      */
+    @MainThread
+    public @Nullable AccountPreviewService getAccountPreviewService(Profile profile) {
+        ThreadUtils.assertOnUiThread();
+        if (sAccountPreviewServiceForTesting != null) {
+            return sAccountPreviewServiceForTesting;
+        }
+
+        return IdentityServicesProviderJni.get().getAccountPreviewService(profile);
+    }
+
+    /**
+     * @deprecated Use {@link #getAccountPreviewService(Profile)} instead.
+     *     <p>TODO(crbug.com/601711350): Remove once internal callers are migrated.
+     */
+    @Deprecated
     @MainThread
     public @Nullable AccountPreviewDataService getAccountPreviewDataService(Profile profile) {
         ThreadUtils.assertOnUiThread();
@@ -113,7 +142,8 @@ public class IdentityServicesProvider {
             return sAccountPreviewDataServiceForTesting;
         }
 
-        return IdentityServicesProviderJni.get().getAccountPreviewDataService(profile);
+        AccountPreviewService service = getAccountPreviewService(profile);
+        return service != null ? new AccountPreviewDataService(service) : null;
     }
 
     @NativeMethods
@@ -124,7 +154,7 @@ public class IdentityServicesProvider {
         @Nullable SigninManager getSigninManager(@JniType("Profile*") Profile profile);
 
         @JniType("signin::AccountPreviewService*")
-        @Nullable AccountPreviewDataService getAccountPreviewDataService(
+        @Nullable AccountPreviewService getAccountPreviewService(
                 @JniType("Profile*") Profile profile);
     }
 }

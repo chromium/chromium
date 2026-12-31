@@ -17,8 +17,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManager;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -534,8 +534,8 @@ class FullscreenSigninMediator
                         SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)) {
             return null;
         }
-        AccountPreviewDataService service =
-                IdentityServicesProvider.get().getAccountPreviewDataService(getOriginalProfile());
+        AccountPreviewService service =
+                IdentityServicesProvider.get().getAccountPreviewService(getOriginalProfile());
         return service != null ? service.getPreferredAccountForSignin() : null;
     }
 

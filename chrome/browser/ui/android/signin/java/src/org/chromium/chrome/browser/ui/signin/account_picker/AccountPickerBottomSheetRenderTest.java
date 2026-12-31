@@ -44,8 +44,8 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.ui.signin.SigninUtils;
@@ -135,8 +135,8 @@ public class AccountPickerBottomSheetRenderTest {
 
     @Mock private SigninPreferencesManager mSigninPreferencesManagerMock;
 
-    // TODO(crbug.com/553426053): Use real implementation of AccountPreviewDataService instead.
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    // TODO(crbug.com/553426053): Use real implementation of AccountPreviewService instead.
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
 
     private final AtomicReference<Boolean> mIsNextSigninSuccessful = new AtomicReference<>();
     private WebPageStation mPage;
@@ -182,7 +182,7 @@ public class AccountPickerBottomSheetRenderTest {
         when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
         when(mSigninManagerMock.extractDomainName(any()))
                 .thenReturn(TestAccounts.ACCOUNT1.getEmail());
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(null);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(null);
     }
 
     @Test
@@ -254,7 +254,7 @@ public class AccountPickerBottomSheetRenderTest {
                         TestAccounts.ACCOUNT1.getGaiaId(),
                         new int[] {DataType.BOOKMARKS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
 
         buildAndShowCollapsedBottomSheet();
 
@@ -293,7 +293,7 @@ public class AccountPickerBottomSheetRenderTest {
                         TestAccounts.ACCOUNT1.getGaiaId(),
                         new int[] {DataType.BOOKMARKS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
 
         buildAndShowCollapsedBottomSheet();
 
@@ -518,7 +518,7 @@ public class AccountPickerBottomSheetRenderTest {
                                     mAccountManagerTestRule.getIdentityManager(),
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     getBottomSheetController(),
                                     mAccountPickerDelegate,

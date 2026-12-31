@@ -27,7 +27,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninManager;
@@ -735,8 +735,8 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
                 break;
         }
 
-        AccountPreviewDataService accountPreviewDataService =
-                IdentityServicesProvider.get().getAccountPreviewDataService(mProfile);
+        AccountPreviewService accountPreviewService =
+                IdentityServicesProvider.get().getAccountPreviewService(mProfile);
 
         mSigninBottomSheetCoordinator =
                 new SigninBottomSheetCoordinator(this, mDelegate.getSigninFlowVariant());
@@ -750,7 +750,7 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
                 mDeviceLockActivityLauncher,
                 mSigninManager,
                 SigninPreferencesManager.getInstance(mProfile),
-                accountPreviewDataService,
+                accountPreviewService,
                 mConfig.bottomSheetStrings,
                 accountPickerMode,
                 mConfig.withAccountSigninMode == WithAccountSigninMode.SEAMLESS_SIGNIN,

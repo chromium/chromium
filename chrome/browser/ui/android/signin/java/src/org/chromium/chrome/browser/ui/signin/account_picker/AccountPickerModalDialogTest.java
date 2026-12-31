@@ -163,7 +163,7 @@ public class AccountPickerModalDialogTest {
                                     mAccountManagerTestRule.getIdentityManager(),
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    /* accountPreviewDataService= */ null,
+                                    /* accountPreviewService= */ null,
                                     activity.getModalDialogManager(),
                                     BottomSheetControllerProvider.from(activity.getWindowAndroid()),
                                     mAccountPickerDelegateMock,

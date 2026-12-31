@@ -70,8 +70,8 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
 import org.chromium.chrome.browser.ui.signin.FullscreenSigninAndHistorySyncConfig;
@@ -132,7 +132,7 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
             new BaseActivityTestRule<>(SigninAndHistorySyncActivity.class);
 
     @Mock private HistorySyncHelper mHistorySyncHelperMock;
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
 
     private SigninAndHistorySyncActivity mActivity;
     private @SigninAccessPoint int mSigninAccessPoint = SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO;
@@ -148,10 +148,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
         HistorySyncHelper.setInstanceForTesting(mHistorySyncHelperMock);
         DeviceLockActivityLauncherImpl.setInstanceForTesting(mDeviceLockActivityLauncher);
         FullscreenSigninCoordinator.disableAnimationsForTesting();
-        // TODO(crbug.com/553426053): Use real implementation of AccountPreviewDataService instead.
-        lenient()
-                .when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin())
-                .thenReturn(null);
+        // TODO(crbug.com/553426053): Use real implementation of AccountPreviewService instead.
+        lenient().when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(null);
         // Simulate the real HistorySyncHelper's interaction with SyncService to ensure
         // UserSelectableType.HISTORY and UserSelectableType.TABS are correctly set.
         lenient()
@@ -1036,9 +1034,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         launchActivity();
 
@@ -1052,8 +1049,7 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
     @EnableFeatures(SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)
     public void testFullscreenSigninWithPreferredAccount_noAccountsOnDevice() {
         mSigninTestRule.removeAccount(TestAccounts.AADC_ADULT_ACCOUNT.getId());
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         launchActivity();
 
@@ -1062,7 +1058,7 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
         onView(withId(R.id.fullscreen_signin)).check(matches(isDisplayed()));
         onView(withId(R.id.signin_fre_selected_account)).check(matches(not(isDisplayed())));
         onView(withText(R.string.signin_add_account_to_device)).check(matches(isDisplayed()));
-        verify(mAccountPreviewDataServiceMock, never()).getPreferredAccountForSignin();
+        verify(mAccountPreviewServiceMock, never()).getPreferredAccountForSignin();
     }
 
     @Test
@@ -1075,9 +1071,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {DataType.BOOKMARKS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         launchActivity();
 
@@ -1104,9 +1099,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {DataType.PASSWORDS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_DESKTOP);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         launchActivity();
 
@@ -1133,9 +1127,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {DataType.AUTOFILL},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         launchActivity();
 
@@ -1160,10 +1153,9 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         new int[] {DataType.BOOKMARKS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
         lenient()
-                .when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin())
+                .when(mAccountPreviewServiceMock.getPreferredAccountForSignin())
                 .thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         FullscreenSigninAndHistorySyncConfig config =
                 getDefaultConfigBuilder()
@@ -1174,7 +1166,7 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
         // AADC_ADULT_ACCOUNT is preselected, so the default subtitle should be shown.
         onView(withId(R.id.fullscreen_signin)).check(matches(isDisplayed()));
         waitForView(withText(config.signinConfig.subtitle));
-        verify(mAccountPreviewDataServiceMock, never()).getPreferredAccountForSignin();
+        verify(mAccountPreviewServiceMock, never()).getPreferredAccountForSignin();
     }
 
     @Test
@@ -1187,9 +1179,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {DataType.UNSPECIFIED},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         FullscreenSigninAndHistorySyncConfig config = getDefaultConfigBuilder().build();
         launchActivity(/* shouldReplaceProgressBars= */ true, config);
@@ -1210,9 +1201,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {DataType.BOOKMARKS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         FullscreenSigninAndHistorySyncConfig config = getDefaultConfigBuilder().build();
         launchActivity(/* shouldReplaceProgressBars= */ true, config);
@@ -1227,15 +1217,14 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
     @DisableFeatures(SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)
     public void testFullscreenSigninWithPreferredAccount_preferredAccountDisabled() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT2);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         launchActivity();
 
         // Since the flag is disabled, it should default to the first account (AADC_ADULT_ACCOUNT).
         onView(withId(R.id.fullscreen_signin)).check(matches(isDisplayed()));
         waitForView(withText(TestAccounts.AADC_ADULT_ACCOUNT.getFullName()));
-        verify(mAccountPreviewDataServiceMock, never()).getPreferredAccountForSignin();
+        verify(mAccountPreviewServiceMock, never()).getPreferredAccountForSignin();
     }
 
     @Test
@@ -1249,10 +1238,9 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                         new int[] {},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
         lenient()
-                .when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin())
+                .when(mAccountPreviewServiceMock.getPreferredAccountForSignin())
                 .thenReturn(preference);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
 
         FullscreenSigninAndHistorySyncConfig config =
                 getDefaultConfigBuilder()

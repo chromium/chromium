@@ -28,10 +28,10 @@ import org.chromium.components.sync.DataType;
 import org.chromium.components.sync.protocol.SyncEnums.DeviceFormFactor;
 import org.chromium.google_apis.gaia.GaiaId;
 
-/** Unit tests for {@link AccountPreviewDataService} and {@link AccountPreviewPreference}. */
+/** Unit tests for {@link AccountPreviewService} and {@link AccountPreviewPreference}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures(SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)
-public class AccountPreviewDataServiceUnitTest {
+public class AccountPreviewServiceUnitTest {
     private static final long NATIVE_SERVICE_PTR = 12345L;
     private static final GaiaId GAIA_ID = new GaiaId("gaia-id-1");
     private static final @DataType int[] DATA_TYPES =
@@ -42,14 +42,14 @@ public class AccountPreviewDataServiceUnitTest {
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
-    @Mock private AccountPreviewDataService.Natives mNativeMock;
+    @Mock private AccountPreviewService.Natives mNativeMock;
     @Mock private Callback<AccountPreviewPreference> mCallbackMock;
-    private AccountPreviewDataService mService;
+    private AccountPreviewService mService;
 
     @Before
     public void setUp() {
-        AccountPreviewDataServiceJni.setInstanceForTesting(mNativeMock);
-        mService = new AccountPreviewDataService(NATIVE_SERVICE_PTR);
+        AccountPreviewServiceJni.setInstanceForTesting(mNativeMock);
+        mService = new AccountPreviewService(NATIVE_SERVICE_PTR);
     }
 
     @Test

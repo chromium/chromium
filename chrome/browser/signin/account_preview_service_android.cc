@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/signin/account_preview_data_service_android.h"
+#include "chrome/browser/signin/account_preview_service_android.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -23,20 +23,20 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after type headers used by JNI generated code.
-#include "chrome/browser/signin/services/android/jni_headers/AccountPreviewDataService_jni.h"
 #include "chrome/browser/signin/services/android/jni_headers/AccountPreviewPreference_jni.h"
+#include "chrome/browser/signin/services/android/jni_headers/AccountPreviewService_jni.h"
 
 namespace jni_zero {
 
-ScopedJavaLocalRef<JAccountPreviewDataService>
-ToJniTrait<JAccountPreviewDataService, signin::AccountPreviewService*>::Convert(
+ScopedJavaLocalRef<JAccountPreviewService>
+ToJniTrait<JAccountPreviewService, signin::AccountPreviewService*>::Convert(
     JNIEnv* env,
     signin::AccountPreviewService* service) {
   if (!service) {
     return nullptr;
   }
-  return AccountPreviewDataServiceJni::New(env,
-                                           reinterpret_cast<intptr_t>(service));
+  return AccountPreviewServiceJni::New(env,
+                                       reinterpret_cast<intptr_t>(service));
 }
 
 template <>
@@ -64,21 +64,21 @@ namespace signin {
 using AccountPreviewPreferenceCallback = base::OnceCallback<void(
     std::optional<AccountPreviewService::AccountPreviewPreference>)>;
 
-static void JNI_AccountPreviewDataService_GetPreferredAccountForSigninAsync(
-    int64_t account_preview_data_service_ptr,
+static void JNI_AccountPreviewService_GetPreferredAccountForSigninAsync(
+    int64_t account_preview_service_ptr,
     AccountPreviewPreferenceCallback&& callback,
     int64_t timeout_ms) {
-  reinterpret_cast<AccountPreviewService*>(account_preview_data_service_ptr)
+  reinterpret_cast<AccountPreviewService*>(account_preview_service_ptr)
       ->GetPreferredAccountForSigninAsync(std::move(callback),
                                           base::Milliseconds(timeout_ms));
 }
 
 static int64_t
-JNI_AccountPreviewDataService_GetPreferredAccountFREFetchTimeoutMs() {
+JNI_AccountPreviewService_GetPreferredAccountFREFetchTimeoutMs() {
   return switches::kAccountPreviewPreferredAccountFREFetchTimeout.Get()
       .InMilliseconds();
 }
 
 }  // namespace signin
 
-DEFINE_JNI(AccountPreviewDataService)
+DEFINE_JNI(AccountPreviewService)

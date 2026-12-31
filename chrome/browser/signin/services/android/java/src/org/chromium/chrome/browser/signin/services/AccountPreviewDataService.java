@@ -5,97 +5,29 @@
 package org.chromium.chrome.browser.signin.services;
 
 import androidx.annotation.MainThread;
-import androidx.annotation.VisibleForTesting;
 
-import org.jni_zero.CalledByNative;
-import org.jni_zero.JNINamespace;
-import org.jni_zero.JniType;
-import org.jni_zero.NativeMethods;
-
-import org.chromium.base.Callback;
-import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
 /**
- * AccountPreviewDataService provides access to native AccountPreviewDataService's public API to
- * Java components.
+ * Temporary compatibility wrapper around {@link AccountPreviewService} while internal callers are
+ * migrated.
+ *
+ * @deprecated Use {@link AccountPreviewService} instead.
+ *     <p>TODO(crbug.com/601711350): Remove once internal callers are migrated.
  */
+@Deprecated
 @NullMarked
-@JNINamespace("signin")
 public class AccountPreviewDataService {
-    private final long mNativeAccountPreviewDataService;
+    private final AccountPreviewService mDelegate;
 
-    @CalledByNative
-    @VisibleForTesting
-    AccountPreviewDataService(long nativeAccountPreviewDataService) {
-        assert nativeAccountPreviewDataService != 0;
-        mNativeAccountPreviewDataService = nativeAccountPreviewDataService;
-    }
-
-    /**
-     * Returns the preferred account and preferred data types when offering signed-out users to sign
-     * in.
-     */
-    @MainThread
-    public @Nullable AccountPreviewPreference getPreferredAccountForSignin() {
-        ThreadUtils.assertOnUiThread();
-        return AccountPreviewDataServiceJni.get()
-                .getPreferredAccountForSignin(mNativeAccountPreviewDataService);
-    }
-
-    /**
-     * Asynchronous version of {@link #getPreferredAccountForSignin()}, which returns the stored
-     * preferred account if available, or triggers a fetch and waits for the preferred account
-     * computation to complete.
-     *
-     * <p>{@code callback} is always run asynchronously once, with the preferred account or {@code
-     * null} if unavailable or if the computation does not complete within {@code timeoutMs}
-     * milliseconds.
-     */
-    @MainThread
-    public void getPreferredAccountForSigninAsync(
-            Callback<@Nullable AccountPreviewPreference> callback, long timeoutMs) {
-        ThreadUtils.assertOnUiThread();
-        AccountPreviewDataServiceJni.get()
-                .getPreferredAccountForSigninAsync(
-                        mNativeAccountPreviewDataService, callback, timeoutMs);
-    }
-
-    /**
-     * Returns the maximum duration in milliseconds the FRE waits for an ongoing preferred account
-     * computation to update the selected account.
-     */
-    @MainThread
-    public long getPreferredAccountFREFetchTimeoutMs() {
-        ThreadUtils.assertOnUiThread();
-        return AccountPreviewDataServiceJni.get().getPreferredAccountFREFetchTimeoutMs();
+    AccountPreviewDataService(AccountPreviewService delegate) {
+        mDelegate = delegate;
     }
 
     /** Updates the account currently used by the external app. */
     @MainThread
     public void updateExternalAppAccount(@Nullable String email) {
-        ThreadUtils.assertOnUiThread();
-        AccountPreviewDataServiceJni.get()
-                .updateExternalAppAccount(mNativeAccountPreviewDataService, email);
-    }
-
-    @NativeMethods
-    interface Natives {
-        @JniType("std::optional<signin::AccountPreviewService::AccountPreviewPreference>")
-        @Nullable AccountPreviewPreference getPreferredAccountForSignin(
-                @JniType("AccountPreviewService*") long nativeAccountPreviewService);
-
-        void getPreferredAccountForSigninAsync(
-                long accountPreviewDataServicePtr,
-                @JniType("signin::AccountPreviewPreferenceCallback")
-                        Callback<@Nullable AccountPreviewPreference> callback,
-                long timeoutMs);
-
-        long getPreferredAccountFREFetchTimeoutMs();
-
-        void updateExternalAppAccount(
-                @JniType("AccountPreviewService*") long nativeAccountPreviewService,
-                @JniType("std::optional<std::string>") @Nullable String email);
+        mDelegate.updateExternalAppAccount(email);
     }
 }

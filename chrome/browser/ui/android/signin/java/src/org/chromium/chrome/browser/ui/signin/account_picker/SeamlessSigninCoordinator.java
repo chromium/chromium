@@ -11,7 +11,7 @@ import androidx.annotation.MainThread;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -56,7 +56,7 @@ public class SeamlessSigninCoordinator
      * @param identityManager The IdentityManager for the current profile.
      * @param signinManager The sign-in manager to start the sign-in.
      * @param signinPreferencesManager The sign-in preferences manager of the profile to sign in.
-     * @param accountPreviewDataService The service to retrieve account preview data.
+     * @param accountPreviewService The service to retrieve account preview data.
      * @param modalDialogManager The {@link ModalDialogManager} for the current activity.
      * @param bottomSheetController The {@link BottomSheetController} for the current activity.
      * @param accountPickerDelegate The delegate for account picker actions.
@@ -72,7 +72,7 @@ public class SeamlessSigninCoordinator
             IdentityManager identityManager,
             SigninManager signinManager,
             SigninPreferencesManager signinPreferencesManager,
-            @Nullable AccountPreviewDataService accountPreviewDataService,
+            @Nullable AccountPreviewService accountPreviewService,
             ModalDialogManager modalDialogManager,
             BottomSheetController bottomSheetController,
             AccountPickerDelegate accountPickerDelegate,
@@ -108,7 +108,7 @@ public class SeamlessSigninCoordinator
                         identityManager,
                         signinManager,
                         signinPreferencesManager,
-                        accountPreviewDataService,
+                        accountPreviewService,
                         accountPickerDelegate,
                         this::requestDisplayUi,
                         this::dismiss,

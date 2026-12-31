@@ -69,8 +69,8 @@ import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -148,7 +148,7 @@ public class FullscreenSigninMediatorTest {
     @Mock private ProfileProvider mProfileProviderMock;
     @Mock private Profile mProfileMock;
     @Mock private SigninManager mSigninManagerMock;
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
     @Mock private ForcedSigninStatusProvider mForcedSigninStatusProviderMock;
     @Mock private SigninMetricsUtils.Natives mSigninMetricsUtilsJniMock;
     @Mock private ExternalAuthUtils mExternalAuthUtilsMock;
@@ -197,8 +197,7 @@ public class FullscreenSigninMediatorTest {
 
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
         lenient().when(mSigninManagerMock.canAddAccount()).thenReturn(true);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewServiceMock);
         ForcedSigninStatusProvider.setInstanceForTesting(mForcedSigninStatusProviderMock);
         SigninMetricsUtilsJni.setInstanceForTesting(mSigninMetricsUtilsJniMock);
 
@@ -1020,7 +1019,7 @@ public class FullscreenSigninMediatorTest {
         mAccountManagerTestRule.addAccount(TestAccounts.TEST_ACCOUNT_NO_NAME);
         setPrimaryAccountsOfOtherProfiles(TestAccounts.TEST_ACCOUNT_NO_NAME.getId());
         when(mDelegateMock.canUsePreferredAccount()).thenReturn(true);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin())
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin())
                 .thenReturn(
                         new AccountPreviewPreference(
                                 TestAccounts.ACCOUNT2.getGaiaId(),
@@ -1633,7 +1632,7 @@ public class FullscreenSigninMediatorTest {
         setUpSigninSupported(true);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         when(mDelegateMock.canUsePreferredAccount()).thenReturn(true);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin())
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin())
                 .thenReturn(
                         new AccountPreviewPreference(
                                 TestAccounts.ACCOUNT1.getGaiaId(),
@@ -1652,7 +1651,7 @@ public class FullscreenSigninMediatorTest {
 
         // The service clears the preferred account when sign-in becomes disallowed.
         changeSigninAllowedPref(false);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(null);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(null);
         changeSigninAllowedPref(true);
 
         assertEquals("subtitle", mModel.get(FullscreenSigninProperties.SUBTITLE_STRING));

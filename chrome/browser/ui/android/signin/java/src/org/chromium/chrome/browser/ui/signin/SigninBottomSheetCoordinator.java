@@ -13,7 +13,7 @@ import androidx.annotation.ColorInt;
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -100,7 +100,7 @@ public class SigninBottomSheetCoordinator implements AccountPickerDelegate {
      * @param deviceLockActivityLauncher The launcher to start up the device lock page.
      * @param signinManager The sign-in manager to start the sign-in.
      * @param signinPreferencesManager The sign-in preferences manager of the profile to sign in.
-     * @param accountPreviewDataService The service providing account preview data, or null if
+     * @param accountPreviewService The service providing account preview data, or null if
      *     unavailable.
      * @param bottomSheetStrings The object containing the strings shown by the bottom sheet.
      * @param accountPickerLaunchMode Indicate the first bottom sheet view shown to the user.
@@ -118,7 +118,7 @@ public class SigninBottomSheetCoordinator implements AccountPickerDelegate {
             DeviceLockActivityLauncher deviceLockActivityLauncher,
             SigninManager signinManager,
             SigninPreferencesManager signinPreferencesManager,
-            @Nullable AccountPreviewDataService accountPreviewDataService,
+            @Nullable AccountPreviewService accountPreviewService,
             AccountPickerBottomSheetStrings bottomSheetStrings,
             @AccountPickerLaunchMode int accountPickerLaunchMode,
             boolean isSeamlessSigninFlow,
@@ -134,7 +134,7 @@ public class SigninBottomSheetCoordinator implements AccountPickerDelegate {
                             signinManager.getIdentityManager(),
                             signinManager,
                             signinPreferencesManager,
-                            accountPreviewDataService,
+                            accountPreviewService,
                             modalDialogManager,
                             bottomSheetController,
                             this,
@@ -151,7 +151,7 @@ public class SigninBottomSheetCoordinator implements AccountPickerDelegate {
                             signinManager.getIdentityManager(),
                             signinManager,
                             signinPreferencesManager,
-                            accountPreviewDataService,
+                            accountPreviewService,
                             modalDialogManager,
                             bottomSheetController,
                             this,

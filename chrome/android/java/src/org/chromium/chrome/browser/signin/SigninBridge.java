@@ -27,7 +27,7 @@ import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
@@ -91,7 +91,7 @@ final class SigninBridge {
                 IdentityManager identityManager,
                 SigninManager signinManager,
                 SigninPreferencesManager signinPreferencesManager,
-                @Nullable AccountPreviewDataService accountPreviewDataService,
+                @Nullable AccountPreviewService accountPreviewService,
                 ModalDialogManager modalDialogManager,
                 BottomSheetController bottomSheetController,
                 AccountPickerDelegate accountPickerDelegate,
@@ -106,7 +106,7 @@ final class SigninBridge {
                     identityManager,
                     signinManager,
                     signinPreferencesManager,
-                    accountPreviewDataService,
+                    accountPreviewService,
                     modalDialogManager,
                     bottomSheetController,
                     accountPickerDelegate,
@@ -458,14 +458,14 @@ final class SigninBridge {
             return true;
         }
 
-        AccountPreviewDataService accountPreviewDataService =
-                IdentityServicesProvider.get().getAccountPreviewDataService(profile);
+        AccountPreviewService accountPreviewService =
+                IdentityServicesProvider.get().getAccountPreviewService(profile);
         factory.create(
                 windowAndroid,
                 signinManager.getIdentityManager(),
                 signinManager,
                 signinPreferencesManager,
-                accountPreviewDataService,
+                accountPreviewService,
                 assertNonNull(windowAndroid.getModalDialogManager()),
                 bottomSheetController,
                 new WebSigninAccountPickerDelegate(

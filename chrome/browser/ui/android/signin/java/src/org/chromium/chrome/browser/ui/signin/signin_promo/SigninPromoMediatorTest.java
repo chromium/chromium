@@ -38,8 +38,8 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.signin.services.SigninManager;
@@ -85,7 +85,7 @@ public class SigninPromoMediatorTest {
     private @Mock SigninPromoMediator.Delegate mMediatorDelegate;
     private @Mock Profile mProfile;
     private @Mock SigninManager mSigninManager;
-    private @Mock AccountPreviewDataService mAccountPreviewDataService;
+    private @Mock AccountPreviewService mAccountPreviewService;
     private @Mock SigninAndHistorySyncActivityLauncher mLauncher;
     private @Mock HistorySyncHelper mHistorySyncHelper;
     private @Mock Runnable mOnPromoStateChange;
@@ -147,7 +147,7 @@ public class SigninPromoMediatorTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[0],
                         DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
-        when(mAccountPreviewDataService.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewService.getPreferredAccountForSignin()).thenReturn(preference);
         createSigninPromoMediator(mPromoDelegate);
 
         assertEquals(
@@ -167,7 +167,7 @@ public class SigninPromoMediatorTest {
         assertEquals(
                 TestAccounts.ACCOUNT1.getEmail(),
                 mMediator.getModel().get(SigninPromoProperties.PROFILE_DATA).getAccountEmail());
-        verify(mAccountPreviewDataService, never()).getPreferredAccountForSignin();
+        verify(mAccountPreviewService, never()).getPreferredAccountForSignin();
     }
 
     @Test
@@ -184,7 +184,7 @@ public class SigninPromoMediatorTest {
         assertEquals(
                 TestAccounts.ACCOUNT1.getEmail(),
                 mMediator.getModel().get(SigninPromoProperties.PROFILE_DATA).getAccountEmail());
-        verify(mAccountPreviewDataService, never()).getPreferredAccountForSignin();
+        verify(mAccountPreviewService, never()).getPreferredAccountForSignin();
     }
 
     @Test
@@ -198,7 +198,7 @@ public class SigninPromoMediatorTest {
                         new GaiaId("unknown-gaia-id"),
                         new int[0],
                         DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
-        when(mAccountPreviewDataService.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewService.getPreferredAccountForSignin()).thenReturn(preference);
         createSigninPromoMediator(mPromoDelegate);
 
         assertEquals(
@@ -429,7 +429,7 @@ public class SigninPromoMediatorTest {
                 new SigninPromoMediator(
                         mIdentityManager,
                         mSigninManager,
-                        mAccountPreviewDataService,
+                        mAccountPreviewService,
                         mSyncService,
                         mProfileDataCache,
                         delegate,

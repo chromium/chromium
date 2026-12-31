@@ -30,7 +30,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
@@ -71,7 +71,7 @@ public class SigninBottomSheetCoordinatorTest {
     @Mock private DeviceLockActivityLauncher mDeviceLockActivityLauncherMock;
     @Mock private SigninManager mSigninManagerMock;
     @Mock private IdentityManager mIdentityManagerMock;
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
     @Mock private ModalDialogManager mModalDialogManagerMock;
     @Mock private SigninPreferencesManager mSigninPreferencesManagerMock;
 
@@ -104,7 +104,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
                 mSigninPreferencesManagerMock,
-                mAccountPreviewDataServiceMock,
+                mAccountPreviewServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
                 /* isSeamlessSigninFlow= */ false,
@@ -126,7 +126,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
                 mSigninPreferencesManagerMock,
-                mAccountPreviewDataServiceMock,
+                mAccountPreviewServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
                 /* isSeamlessSigninFlow= */ false,
@@ -149,7 +149,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
                 mSigninPreferencesManagerMock,
-                mAccountPreviewDataServiceMock,
+                mAccountPreviewServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
                 /* isSeamlessSigninFlow= */ false,
@@ -172,7 +172,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
                 mSigninPreferencesManagerMock,
-                mAccountPreviewDataServiceMock,
+                mAccountPreviewServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
                 /* isSeamlessSigninFlow= */ false,
@@ -196,7 +196,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
                 mSigninPreferencesManagerMock,
-                mAccountPreviewDataServiceMock,
+                mAccountPreviewServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
                 /* isSeamlessSigninFlow= */ false,
@@ -226,7 +226,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
                 mSigninPreferencesManagerMock,
-                mAccountPreviewDataServiceMock,
+                mAccountPreviewServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
                 /* isSeamlessSigninFlow= */ false,
@@ -260,7 +260,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
                 mSigninPreferencesManagerMock,
-                mAccountPreviewDataServiceMock,
+                mAccountPreviewServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
                 /* isSeamlessSigninFlow= */ false,

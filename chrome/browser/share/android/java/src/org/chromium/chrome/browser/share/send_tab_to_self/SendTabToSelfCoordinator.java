@@ -248,15 +248,14 @@ public class SendTabToSelfCoordinator
                                 IdentityServicesProvider.get().getIdentityManager(mProfile);
                         var signinManager =
                                 IdentityServicesProvider.get().getSigninManager(mProfile);
-                        var accountPreviewDataService =
-                                IdentityServicesProvider.get()
-                                        .getAccountPreviewDataService(mProfile);
+                        var accountPreviewService =
+                                IdentityServicesProvider.get().getAccountPreviewService(mProfile);
                         new AccountPickerBottomSheetCoordinator(
                                 assertNonNull(mWindowAndroid),
                                 assertNonNull(identityManager),
                                 assertNonNull(signinManager),
                                 SigninPreferencesManager.getInstance(mProfile),
-                                accountPreviewDataService,
+                                accountPreviewService,
                                 assertNonNull(mModalDialogManagerSupplier.get()),
                                 mBottomSheetController,
                                 new SendTabToSelfAccountPickerDelegate(this::onSignInComplete),

@@ -44,7 +44,7 @@ import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionCallback;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
@@ -103,7 +103,7 @@ public class RecentTabsManagerUnitTest {
     @Mock private Runnable mShowHistoryManager;
     @Mock private RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
     @Mock private SigninManager mSigninManager;
-    @Mock private AccountPreviewDataService mAccountPreviewDataService;
+    @Mock private AccountPreviewService mAccountPreviewService;
     @Mock private SyncService mSyncService;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninLauncher;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
@@ -143,7 +143,7 @@ public class RecentTabsManagerUnitTest {
         when(mFaviconHelperJniMock.init()).thenReturn(NATIVE_FAVICON_HELPER);
 
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManager);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(mAccountPreviewDataService);
+        IdentityServicesProvider.setAccountPreviewServiceForTesting(mAccountPreviewService);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(mSigninLauncher);
         when(mSigninLauncher.createBottomSheetSigninCoordinatorAndObserveAddAccountResult(

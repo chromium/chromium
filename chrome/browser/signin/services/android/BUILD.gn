@@ -8,8 +8,8 @@ import("//third_party/jni_zero/jni_zero.gni")
 generate_jni("jni_headers") {
   sources = [
     "java/src/org/chromium/chrome/browser/signin/services/AccountManagerFacadeBridge.java",
-    "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewDataService.java",
     "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewPreference.java",
+    "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewService.java",
     "java/src/org/chromium/chrome/browser/signin/services/IdentityServicesProvider.java",
     "java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java",
     "java/src/org/chromium/chrome/browser/signin/services/SigninMetricsUtils.java",
@@ -23,6 +23,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/signin/services/AccountManagerFacadeBridge.java",
     "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewDataService.java",
     "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewPreference.java",
+    "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewService.java",
     "java/src/org/chromium/chrome/browser/signin/services/BadgeConfig.java",
     "java/src/org/chromium/chrome/browser/signin/services/ChildAccountStatusSupplier.java",
     "java/src/org/chromium/chrome/browser/signin/services/DisplayableProfileData.java",
@@ -115,7 +116,7 @@ robolectric_library("junit") {
   sources = [
     "java/src/org/chromium/chrome/browser/signin/services/SigninFlowTimestampsLoggerUnitTest.java",
     "junit/src/org/chromium/chrome/browser/signin/services/AccountManagerFacadeBridgeTest.java",
-    "junit/src/org/chromium/chrome/browser/signin/services/AccountPreviewDataServiceUnitTest.java",
+    "junit/src/org/chromium/chrome/browser/signin/services/AccountPreviewServiceUnitTest.java",
     "junit/src/org/chromium/chrome/browser/signin/services/BadgeConfigBuilderUnitTest.java",
     "junit/src/org/chromium/chrome/browser/signin/services/ChildAccountStatusSupplierTest.java",
     "junit/src/org/chromium/chrome/browser/signin/services/DisplayableProfileDataUnitTest.java",

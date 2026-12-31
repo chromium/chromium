@@ -106,8 +106,8 @@ import org.chromium.chrome.browser.customtabs.CustomTabsIntentUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
-import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
+import org.chromium.chrome.browser.signin.services.AccountPreviewService;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -211,8 +211,8 @@ public class AccountPickerBottomSheetTest {
 
     @Mock private SigninPreferencesManager mSigninPreferencesManagerMock;
 
-    // TODO(crbug.com/553426053): Use real implementation of AccountPreviewDataService instead.
-    @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
+    // TODO(crbug.com/553426053): Use real implementation of AccountPreviewService instead.
+    @Mock private AccountPreviewService mAccountPreviewServiceMock;
 
     @Captor private ArgumentCaptor<Callback<Boolean>> mUpdateCredentialsSuccessCallbackCaptor;
 
@@ -275,7 +275,7 @@ public class AccountPickerBottomSheetTest {
                                 callback.onResult(PostSigninOperationResult.SUCCESS))
                 .when(mAccountPickerDelegateMock)
                 .runPostSigninAction(eq(TestAccounts.ACCOUNT1), any());
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(null);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(null);
     }
 
     @Test
@@ -391,7 +391,7 @@ public class AccountPickerBottomSheetTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
 
         var accountConsistencyHistogram =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -415,7 +415,7 @@ public class AccountPickerBottomSheetTest {
                         TestAccounts.ACCOUNT2.getGaiaId(),
                         new int[] {},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_UNSPECIFIED);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
 
         var accountConsistencyHistogram =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -441,7 +441,7 @@ public class AccountPickerBottomSheetTest {
                         TestAccounts.ACCOUNT1.getGaiaId(),
                         new int[] {DataType.BOOKMARKS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
 
         var accountConsistencyHistogram =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -474,7 +474,7 @@ public class AccountPickerBottomSheetTest {
                         TestAccounts.ACCOUNT1.getGaiaId(),
                         new int[] {DataType.BOOKMARKS},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
 
         var accountConsistencyHistogram =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -506,7 +506,7 @@ public class AccountPickerBottomSheetTest {
                         TestAccounts.ACCOUNT1.getGaiaId(),
                         new int[] {DataType.UNSPECIFIED},
                         SyncEnums.DeviceFormFactor.DEVICE_FORM_FACTOR_PHONE);
-        when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
+        when(mAccountPreviewServiceMock.getPreferredAccountForSignin()).thenReturn(preference);
 
         var accountConsistencyHistogram =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -536,7 +536,7 @@ public class AccountPickerBottomSheetTest {
         // Since the flag is disabled, it should default to the first account (Account1).
         checkCollapsedAccountListForWebSignin(TestAccounts.ACCOUNT1);
         accountConsistencyHistogram.assertExpected();
-        verify(mAccountPreviewDataServiceMock, never()).getPreferredAccountForSignin();
+        verify(mAccountPreviewServiceMock, never()).getPreferredAccountForSignin();
     }
 
     @Test
@@ -651,7 +651,7 @@ public class AccountPickerBottomSheetTest {
                                     mFakeIdentityManager,
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     getBottomSheetController(),
                                     mAccountPickerDelegateMock,
@@ -680,7 +680,7 @@ public class AccountPickerBottomSheetTest {
                                     mFakeIdentityManager,
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     getBottomSheetController(),
                                     mAccountPickerDelegateMock,
@@ -978,7 +978,7 @@ public class AccountPickerBottomSheetTest {
                                     mFakeIdentityManager,
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     getBottomSheetController(),
                                     mAccountPickerDelegateMock,
@@ -1009,7 +1009,7 @@ public class AccountPickerBottomSheetTest {
                                         mFakeIdentityManager,
                                         mSigninManagerMock,
                                         mSigninPreferencesManagerMock,
-                                        mAccountPreviewDataServiceMock,
+                                        mAccountPreviewServiceMock,
                                         mActivityTestRule.getActivity().getModalDialogManager(),
                                         getBottomSheetController(),
                                         mAccountPickerDelegateMock,
@@ -1800,7 +1800,7 @@ public class AccountPickerBottomSheetTest {
                                     mFakeIdentityManager,
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     getBottomSheetController(),
                                     mAccountPickerDelegateMock,
@@ -2492,7 +2492,7 @@ public class AccountPickerBottomSheetTest {
                                     mFakeIdentityManager,
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     getBottomSheetController(),
                                     mAccountPickerDelegateMock,
@@ -2535,7 +2535,7 @@ public class AccountPickerBottomSheetTest {
                                     mFakeIdentityManager,
                                     mSigninManagerMock,
                                     mSigninPreferencesManagerMock,
-                                    mAccountPreviewDataServiceMock,
+                                    mAccountPreviewServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     getBottomSheetController(),
                                     mAccountPickerDelegateMock,
