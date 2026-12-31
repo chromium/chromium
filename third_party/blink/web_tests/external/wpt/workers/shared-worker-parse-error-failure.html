@@ -5,8 +5,12 @@
 <script src="./support/check-error-arguments.js"></script>
 <script>
 
+// Use a unique URL fragment to prevent potential interference from other tests
+// which might use the same SharedWorker URL.
+const uniqueFragment = '#classic-shared-worker-parse-error-failure';
+
 promise_test(async () => {
-  const scriptURL = 'modules/resources/syntax-error.js';
+  const scriptURL = 'modules/resources/syntax-error.js' + uniqueFragment;
   const worker = new SharedWorker(scriptURL, { type: 'classic' });
   const args = await new Promise(resolve =>
       worker.onerror = (...args) => resolve(args));
@@ -15,7 +19,7 @@ promise_test(async () => {
    'dispatch an event named error.');
 
 promise_test(async () => {
-  const scriptURL = 'modules/resources/static-import-worker.js';
+  const scriptURL = 'modules/resources/static-import-worker.js' + uniqueFragment;
   const worker = new SharedWorker(scriptURL, { type: 'classic' });
   const args = await new Promise(resolve =>
       worker.onerror = (...args) => resolve(args));

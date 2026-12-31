@@ -4,8 +4,13 @@
 <script src="/resources/testharnessreport.js"></script>
 <script>
 
+// Use a unique URL fragment to prevent potential interference from other tests
+// which might use the same SharedWorker URL.
+const uniqueFragment = '#shared-worker-runtime-error-is-not-parse-error';
+
 promise_test(async t => {
-  const worker = new SharedWorker('support/shared-worker-eval-syntax-error.js');
+  const worker = new SharedWorker(
+      'support/shared-worker-eval-syntax-error.js' + uniqueFragment);
   worker.onerror = t.unreached_func(
       'onerror should not be invoked for eval() runtime error');
   const data = await new Promise(resolve => worker.port.onmessage = e => resolve(e.data));
@@ -14,7 +19,8 @@ promise_test(async t => {
 }, 'eval() with syntax error fires at global scope but not at SharedWorker');
 
 promise_test(async t => {
-  const worker = new SharedWorker('support/shared-worker-json-parse-error.js');
+  const worker = new SharedWorker(
+      'support/shared-worker-json-parse-error.js' + uniqueFragment);
   worker.onerror = t.unreached_func(
       'onerror should not be invoked for JSON.parse() runtime error');
   const data = await new Promise(resolve => worker.port.onmessage = e => resolve(e.data));
@@ -23,7 +29,8 @@ promise_test(async t => {
 }, 'JSON.parse() error fires at global scope but not at SharedWorker');
 
 promise_test(async () => {
-  const worker = new SharedWorker('modules/resources/syntax-error.js');
+  const worker = new SharedWorker(
+      'modules/resources/syntax-error.js' + uniqueFragment);
   const event = await new Promise(resolve => {
     worker.onerror = e => { e.preventDefault(); resolve(e); };
   });
