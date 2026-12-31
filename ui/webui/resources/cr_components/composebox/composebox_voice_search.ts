@@ -463,13 +463,26 @@ export class ComposeboxVoiceSearchElement extends
     super.disconnectedCallback();
   }
 
-  override updated(changedProperties: PropertyValues) {
-    super.updated(changedProperties as PropertyValues<this>);
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if ((changedPrivateProperties.has('transcript_') ||
+         changedProperties.has('audioWaveEnabled') ||
+         changedProperties.has('liveTranscriptEnabled')) &&
+        (!this.audioWaveEnabled || !this.liveTranscriptEnabled ||
+         !this.transcript_)) {
+      this.transcriptLines = MIN_TRANSCRIPT_LINES;
+      this.hasMultilineTranscript = false;
+    }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
     // When `pageCallbackRouter` is set or replaced by the parent, (re-)attach
     // listeners for the callback router.
     if (changedProperties.has('pageCallbackRouter')) {
-      const prevRouter = changedProperties.get('pageCallbackRouter') as
-          typeof this.pageCallbackRouter;
+      const prevRouter = changedProperties.get('pageCallbackRouter');
       if (prevRouter && this.listenerIds_.length > 0) {
         for (const id of this.listenerIds_) {
           assert(prevRouter.removeListener(id));
@@ -478,26 +491,25 @@ export class ComposeboxVoiceSearchElement extends
       }
       this.attachPageCallbackListeners_();
     }
-    if (changedProperties.has('transcript_') ||
-        changedProperties.has('audioWaveEnabled') ||
-        changedProperties.has('liveTranscriptEnabled')) {
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if ((changedPrivateProperties.has('transcript_') ||
+         changedProperties.has('audioWaveEnabled') ||
+         changedProperties.has('liveTranscriptEnabled')) &&
+        this.audioWaveEnabled && this.liveTranscriptEnabled &&
+        this.transcript_) {
       const input = this.shadowRoot.querySelector<HTMLElement>('#input');
-      if (input && this.audioWaveEnabled && this.liveTranscriptEnabled) {
+      if (input) {
         input.scrollTop = input.scrollHeight;
-        const lines = !this.transcript_ ?
-            MIN_TRANSCRIPT_LINES :
-            Math.min(
-                MAX_TRANSCRIPT_LINES,
-                Math.max(
-                    MIN_TRANSCRIPT_LINES,
-                    Math.round(
-                        (input.scrollHeight - TRANSCRIPT_TOP_PADDING_PX) /
-                        TRANSCRIPT_LINE_HEIGHT_PX)));
+        const lines = Math.min(
+            MAX_TRANSCRIPT_LINES,
+            Math.max(
+                MIN_TRANSCRIPT_LINES,
+                Math.round(
+                    (input.scrollHeight - TRANSCRIPT_TOP_PADDING_PX) /
+                    TRANSCRIPT_LINE_HEIGHT_PX)));
         this.transcriptLines = lines;
         this.hasMultilineTranscript = lines > MIN_TRANSCRIPT_LINES;
-      } else {
-        this.transcriptLines = MIN_TRANSCRIPT_LINES;
-        this.hasMultilineTranscript = false;
       }
     }
   }

@@ -403,6 +403,8 @@ export const ComposeboxEmbedderMixin =
         // Incremented on disconnect so async flows spanning `await` abort on
         // disconnect+reconnect.
         private connectionGeneration_: number = 0;
+        private shouldResetInputHeightOnUpdate_: boolean = false;
+        private shouldUnselectDropdownOnUpdate_: boolean = false;
         // <if expr="not is_android">
         private smartTabSharingUpdateGeneration_: number = 0;
         // </if>
@@ -581,6 +583,10 @@ export const ComposeboxEmbedderMixin =
             this.clearContextForSmartTabSharingActive();
           }
           // </if>
+          if (changedPrivateProperties.has('selectedMatchIndex')) {
+            this.syncInputToSelectedMatch_();
+          }
+
           // When the result initially gets set check if dropdown should show.
           if (changedPrivateProperties.has('input') ||
               changedPrivateProperties.has('result') ||
@@ -684,31 +690,13 @@ export const ComposeboxEmbedderMixin =
 
           const changedPrivateProperties =
               changedProperties as Map<PropertyKey, unknown>;
-          if (changedPrivateProperties.has('selectedMatchIndex')) {
-            if (this.selectedMatch &&
-                this.shouldPreviewMatchInInput_(
-                    this.selectedMatch, this.selectedMatchIndex)) {
-              // Update the input.
-              if (this.input !== this.selectedMatch.fillIntoEdit) {
-                this.getInputElement().resetHeight();
-                this.input = this.selectedMatch.fillIntoEdit;
-              }
-            } else if (!this.selectedMatch && !this.lastQueriedInput) {
-              // This is for cases when focus leaves the matches/input in
-              // zero-state.
-              // If there was already text in the input do not clear it.
-              // Only clear input when not empty, otherwise this impacts
-              // suggestions getting fetched for zero state.
-              if (this.input) {
-                this.clearInput();
-              }
-            } else if (this.input !== this.lastQueriedInput) {
-              // Reset the input back to the last queried value (which is ''
-              // in zero-state) when focus leaves the match or a match that is
-              // not previewed is selected.
-              this.getInputElement().resetHeight();
-              this.input = this.lastQueriedInput;
-            }
+          if (this.shouldResetInputHeightOnUpdate_) {
+            this.shouldResetInputHeightOnUpdate_ = false;
+            this.getInputElement().resetHeight();
+          }
+          if (this.shouldUnselectDropdownOnUpdate_) {
+            this.shouldUnselectDropdownOnUpdate_ = false;
+            this.getDropdownElement().unselect();
           }
           if (changedPrivateProperties.has('showDropdown') &&
               !this.showDropdown && this.selectedMatchIndex >= 0 &&
@@ -2638,6 +2626,36 @@ export const ComposeboxEmbedderMixin =
           }
         }
 
+        private syncInputToSelectedMatch_() {
+          if (this.selectedMatch &&
+              this.shouldPreviewMatchInInput_(
+                  this.selectedMatch, this.selectedMatchIndex)) {
+            // Update the input.
+            if (this.input !== this.selectedMatch.fillIntoEdit) {
+              this.shouldResetInputHeightOnUpdate_ = true;
+              this.input = this.selectedMatch.fillIntoEdit;
+            }
+          } else if (!this.selectedMatch && !this.lastQueriedInput) {
+            // This is for cases when focus leaves the matches/input in
+            // zero-state.
+            // If there was already text in the input do not clear it.
+            // Only clear input when not empty, otherwise this impacts
+            // suggestions getting fetched for zero state.
+            if (this.input) {
+              this.input = '';
+              this.activeQueryId = -1;
+              this.lastQueriedInput = '';
+              this.shouldUnselectDropdownOnUpdate_ = true;
+            }
+          } else if (this.input !== this.lastQueriedInput) {
+            // Reset the input back to the last queried value (which is ''
+            // in zero-state) when focus leaves the match or a match that is
+            // not previewed is selected.
+            this.shouldResetInputHeightOnUpdate_ = true;
+            this.input = this.lastQueriedInput;
+          }
+        }
+
         // The default match at index 0 represents the user's current input
         // rather than a suggestion preview (its `fillIntoEdit` collapses
         // whitespace, which would strip trailing spaces). `kHint` matches only
@@ -2804,8 +2822,12 @@ export const ComposeboxEmbedderMixin =
           // Mirror the unselect now rather than waiting for the dropdown's
           // change event, so that any match preview is dropped in the same
           // update as state set by the caller.
+          const hadSelectedMatch = this.selectedMatchIndex !== -1;
           this.selectedMatchIndex = -1;
           this.selectedMatch = null;
+          if (hadSelectedMatch) {
+            this.syncInputToSelectedMatch_();
+          }
           this.getSearchboxHandler().stopAutocomplete(/*clearResult=*/ true);
           // Autocomplete sends updates once it is stopped. Invalidate those
           // results by setting `activeQueryId` to -1.

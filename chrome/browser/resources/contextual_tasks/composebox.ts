@@ -380,34 +380,45 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     this.searchboxListenerIds_ = [];
   }
 
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('isZeroState')) {
+      if (!this.isZeroState) {
+        this.glifAnimationState_ = GlifAnimationState.INELIGIBLE;
+      } else if (!loadTimeData.getBoolean(
+                     'contextMenuAnimationLimitingEnabled')) {
+        this.glifAnimationState_ = GlifAnimationState.STARTED;
+      }
+    }
+  }
+
   // Must have `$` access in updated to avoid violating Lit contract since
   // `willUpdate` runs before `render`, which will cause `$` to not be
   // populated yet.
-  override async updated(changedProperties: PropertyValues<this>) {
+  override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
-    if (changedProperties.has('isZeroState')) {
-      if (this.isZeroState) {
-        // Opening zero state triggers animation.
-        this.$.composebox.animationState = GlowAnimationState.SUBMITTING;
-        const limitingEnabled =
-            loadTimeData.getBoolean('contextMenuAnimationLimitingEnabled');
-        if (limitingEnabled) {
-          const {canShow: allowed} =
-              await this.pageHandler_.canShowNextboxAnimation();
-          if (allowed) {
-            this.glifAnimationState_ = GlifAnimationState.STARTED;
-            this.pageHandler_.recordNextboxAnimationImpression(true);
-          } else {
-            this.glifAnimationState_ = GlifAnimationState.INELIGIBLE;
-            this.pageHandler_.recordNextboxAnimationImpression(false);
-          }
-        } else {
-          this.glifAnimationState_ = GlifAnimationState.STARTED;
-          this.pageHandler_.recordNextboxAnimationImpression(true);
-        }
+    if (changedProperties.has('isZeroState') && this.isZeroState) {
+      void this.onEnterZeroState_();
+    }
+  }
+
+  private async onEnterZeroState_() {
+    // Opening zero state triggers animation.
+    this.$.composebox.animationState = GlowAnimationState.SUBMITTING;
+    const limitingEnabled =
+        loadTimeData.getBoolean('contextMenuAnimationLimitingEnabled');
+    if (limitingEnabled) {
+      const {canShow: allowed} =
+          await this.pageHandler_.canShowNextboxAnimation();
+      if (allowed) {
+        this.glifAnimationState_ = GlifAnimationState.STARTED;
+        this.pageHandler_.recordNextboxAnimationImpression(true);
       } else {
         this.glifAnimationState_ = GlifAnimationState.INELIGIBLE;
+        this.pageHandler_.recordNextboxAnimationImpression(false);
       }
+    } else {
+      this.pageHandler_.recordNextboxAnimationImpression(true);
     }
   }
 
