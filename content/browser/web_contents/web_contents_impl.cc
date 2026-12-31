@@ -6446,13 +6446,27 @@ gfx::Rect WebContentsImpl::ConstrainPopupBoundsInternal(
     }
   }
   if (constrained_bounds.y() < *line_of_death) {
+#if BUILDFLAG(IS_WIN)
+    // On Windows, the block below always fits popups into the hosting display's
+    // work area (reducing height to zero when the view is below it).
+    const bool view_below_work_area = false;
+#else
+    // On Wayland, clients don't know their window's position, so the top-level
+    // view can lie below its display's work area (e.g. when the output is at
+    // negative coordinates). The work area then says nothing about the space
+    // around the popup (the renderer may have placed it above its anchor only
+    // because of it), so only move the popup's top down to the line of death.
+    const bool view_below_work_area =
+        !work_area.IsEmpty() && *line_of_death >= work_area.bottom();
+#endif
     // When a popup is placed above its anchor rect (e.g. a <select> near the
     // bottom of the screen), clip its top to the line of death instead of
     // shifting it down over the anchor, as long as there is at least as much
     // space above the anchor as below it. Keeping the bottom at or above
     // `anchor_rect->y()` also allows anchor-placed platforms (Wayland) to keep
     // flipping the popup above the anchor.
-    if (anchor_rect && constrained_bounds.bottom() > *line_of_death &&
+    if (anchor_rect && !view_below_work_area &&
+        constrained_bounds.bottom() > *line_of_death &&
         constrained_bounds.bottom() <= anchor_rect->y() &&
         (work_area.IsEmpty() ||
          base::ClampSub(anchor_rect->y(), *line_of_death) >=
@@ -6464,7 +6478,7 @@ gfx::Rect WebContentsImpl::ConstrainPopupBoundsInternal(
     } else {
       constrained_bounds.set_y(*line_of_death);
     }
-    if (!work_area.IsEmpty() &&
+    if (!work_area.IsEmpty() && !view_below_work_area &&
         constrained_bounds.bottom() > work_area.bottom()) {
       constrained_bounds.set_height(
           std::max(0, work_area.bottom() - constrained_bounds.y()));

@@ -6086,6 +6086,18 @@ TEST_F(WebContentsImplTest, ConstrainPopupBounds) {
       contents()->ConstrainPopupBounds(tall_popup_above_line_of_death),
       gfx::Rect(100, kLineOfDeath, 200, work_area.bottom() - kLineOfDeath));
 
+#if !BUILDFLAG(IS_WIN)
+  // If the top-level view is below the work area (e.g. a Wayland window, whose
+  // origin doesn't match its output's), the popup keeps its height instead of
+  // being clipped to empty. Windows always fits popups to the display work area
+  // (see ConstrainPopupBoundsToDisplayWorkArea).
+  const int kBelowWorkArea = work_area.bottom() + 100;
+  view->SetBounds(gfx::Rect(50, kBelowWorkArea, 800, 600));
+  EXPECT_EQ(contents()->ConstrainPopupBounds(above_line_of_death),
+            gfx::Rect(100, kBelowWorkArea, 200, 100));
+  view->SetBounds(gfx::Rect(50, kLineOfDeath, 800, 600));
+#endif
+
   // A popup whose top is exactly at the line of death is unchanged.
   gfx::Rect at_line_of_death(100, kLineOfDeath, 200, 100);
   EXPECT_EQ(contents()->ConstrainPopupBounds(at_line_of_death),
@@ -6155,6 +6167,20 @@ TEST_F(WebContentsImplTest, ConstrainPopupBoundsWithAnchor) {
   EXPECT_EQ(
       contents()->ConstrainPopupBoundsInternal(completely_above, bottom_anchor),
       gfx::Rect(100, kLineOfDeath, 200, 50));
+
+#if !BUILDFLAG(IS_WIN)
+  // If the top-level view is below the work area (e.g. a Wayland window, whose
+  // origin doesn't match its output's), a popup above its anchor is shifted
+  // down instead of being clipped to the line of death or the work area.
+  // Windows always fits popups to the display work area (see
+  // ConstrainPopupBoundsToDisplayWorkArea).
+  const int kBelowWorkArea = work_area.bottom() + 100;
+  view->SetBounds(gfx::Rect(50, kBelowWorkArea, 800, 600));
+  const gfx::Rect anchor(100, kBelowWorkArea + 100, 200, 20);
+  const gfx::Rect above_anchor(100, anchor.y() - 150, 200, 150);
+  EXPECT_EQ(contents()->ConstrainPopupBoundsInternal(above_anchor, anchor),
+            gfx::Rect(100, kBelowWorkArea, 200, 150));
+#endif
 }
 
 #if BUILDFLAG(IS_WIN)
