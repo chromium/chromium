@@ -2421,6 +2421,8 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//media/midi/midi_manager.cc:Usage) -->
 
+<!-- LINT.IfChange(MirroringServiceErrorType) -->
+
 <enum name="MirroringServiceErrorType">
   <int value="0" label="ANSWER_TIME_OUT"/>
   <int value="1" label="ANSWER_NOT_OK"/>
@@ -2436,7 +2438,11 @@ chromium-metrics-reviews@google.com.
   <int value="11" label="ENCODING_ERROR"/>
   <int value="12" label="CAST_TRANSPORT_ERROR"/>
   <int value="13" label="OPENSCREEN_SESSION_ERROR"/>
+  <int value="14" label="OPENSCREEN_SESSION_INACTIVITY_TIMEOUT"/>
+  <int value="15" label="OPENSCREEN_MESSAGE_PARSE_ERROR"/>
 </enum>
+
+<!-- LINT.ThenChange(//components/mirroring/mojom/session_observer.mojom:MirroringServiceErrorType) -->
 
 <enum name="MirrorType">
   <int value="0" label="Tab"/>

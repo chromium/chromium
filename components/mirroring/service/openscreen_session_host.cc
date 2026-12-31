@@ -220,6 +220,8 @@ constexpr bool IsAnswerError(SessionError error) {
     case SessionError::ENCODING_ERROR:
     case SessionError::CAST_TRANSPORT_ERROR:
     case SessionError::OPENSCREEN_SESSION_ERROR:
+    case SessionError::OPENSCREEN_SESSION_INACTIVITY_TIMEOUT:
+    case SessionError::OPENSCREEN_MESSAGE_PARSE_ERROR:
       return false;
   }
 }
@@ -675,6 +677,20 @@ void OpenscreenSessionHost::OnError(
       }
       logger_.LogInfo(base::StrCat(
           {"Remoting is disabled for this session. error=", error.ToString()}));
+      return;
+
+    case openscreen::Error::Code::kSessionInactivityTimeout:
+      ReportAndLogError(SessionError::OPENSCREEN_SESSION_INACTIVITY_TIMEOUT,
+                        error.ToString());
+      return;
+
+    case openscreen::Error::Code::kJsonParseError:
+    case openscreen::Error::Code::kParseError:
+    case openscreen::Error::Code::kUnknownMessageType:
+    case openscreen::Error::Code::kCastV2InvalidMessage:
+    case openscreen::Error::Code::kParameterInvalid:
+      ReportAndLogError(SessionError::OPENSCREEN_MESSAGE_PARSE_ERROR,
+                        error.ToString());
       return;
 
     // Default behavior is to report a generic Open Screen session error.

@@ -579,6 +579,11 @@ class OpenscreenSessionHostTest : public mojom::ResourceProvider,
         openscreen::Error(openscreen::Error::Code::kNoStreamSelected));
   }
 
+  void SignalOpenscreenError(openscreen::Error::Code code) {
+    session_host_->OnError(session_host_->session_.get(),
+                           openscreen::Error(code, "test error"));
+  }
+
   void SendRemotingCapabilities(bool supports_hevc = true) {
     openscreen::cast::RemotingCapabilities capabilities{
         {openscreen::cast::AudioCapability::kBaselineSet,
@@ -3109,5 +3114,59 @@ TEST_F(OpenscreenSessionHostTest,
   histogram_tester.ExpectTotalCount(
       "CastStreaming.Sender.Video.PercentDroppedFrames.HevcEligible", 2);
 }
+
+struct OpenscreenErrorMappingCase {
+  openscreen::Error::Code openscreen_code;
+  SessionError expected_session_error;
+};
+
+class OpenscreenSessionHostErrorMappingTest
+    : public OpenscreenSessionHostTest,
+      public ::testing::WithParamInterface<OpenscreenErrorMappingCase> {};
+
+TEST_P(OpenscreenSessionHostErrorMappingTest, MapsErrorToSessionErrorBucket) {
+  const OpenscreenErrorMappingCase& test_case = GetParam();
+  base::HistogramTester histogram_tester;
+  CreateSession(SessionType::AUDIO_AND_VIDEO);
+  StartSession();
+
+  base::RunLoop stop_loop;
+  EXPECT_CALL(*this, LogErrorMessage(_));
+  EXPECT_CALL(*this, OnError(test_case.expected_session_error));
+  EXPECT_CALL(*this, DidStop())
+      .WillOnce(InvokeWithoutArgs(&stop_loop, &base::RunLoop::Quit));
+  SignalOpenscreenError(test_case.openscreen_code);
+  stop_loop.Run();
+
+  histogram_tester.ExpectUniqueSample(
+      "MediaRouter.MirroringService.SessionError",
+      test_case.expected_session_error, 1);
+  Mock::VerifyAndClear(this);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    OpenscreenSessionHostErrorMappingTest,
+    ::testing::Values(
+        OpenscreenErrorMappingCase{
+            openscreen::Error::Code::kSessionInactivityTimeout,
+            SessionError::OPENSCREEN_SESSION_INACTIVITY_TIMEOUT},
+        OpenscreenErrorMappingCase{
+            openscreen::Error::Code::kJsonParseError,
+            SessionError::OPENSCREEN_MESSAGE_PARSE_ERROR},
+        OpenscreenErrorMappingCase{
+            openscreen::Error::Code::kParseError,
+            SessionError::OPENSCREEN_MESSAGE_PARSE_ERROR},
+        OpenscreenErrorMappingCase{
+            openscreen::Error::Code::kUnknownMessageType,
+            SessionError::OPENSCREEN_MESSAGE_PARSE_ERROR},
+        OpenscreenErrorMappingCase{
+            openscreen::Error::Code::kCastV2InvalidMessage,
+            SessionError::OPENSCREEN_MESSAGE_PARSE_ERROR},
+        OpenscreenErrorMappingCase{
+            openscreen::Error::Code::kParameterInvalid,
+            SessionError::OPENSCREEN_MESSAGE_PARSE_ERROR},
+        OpenscreenErrorMappingCase{openscreen::Error::Code::kUnknownError,
+                                   SessionError::OPENSCREEN_SESSION_ERROR}));
 
 }  // namespace mirroring
