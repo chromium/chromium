@@ -37,7 +37,6 @@
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/extension_id.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 class GURL;
 
@@ -145,22 +144,6 @@ enum class AgentTabStateRequest {
 class AgentService : public KeyedService,
                      public extensions::ExtensionRegistryObserver {
  public:
-  // Partial update to an existing conversation. Omitted fields are left
-  // unchanged.
-  struct ConversationUpdate {
-    ConversationUpdate();
-    ConversationUpdate(const ConversationUpdate&);
-    ConversationUpdate& operator=(const ConversationUpdate&);
-    ConversationUpdate(ConversationUpdate&&);
-    ConversationUpdate& operator=(ConversationUpdate&&);
-    ~ConversationUpdate();
-
-    std::optional<std::u16string> title;
-    std::optional<std::u16string> subtitle;
-    std::optional<Agent::Conversation::Status> status;
-    std::optional<base::Time> last_activity_time;
-  };
-
   // An entry-point action the user took on an agent's toolbar/tabstrip icon,
   // dispatched to `chrome.agent.action.onEntryPointAction`.
   struct EntryPointAction {
@@ -191,15 +174,6 @@ class AgentService : public KeyedService,
     // the agent backed by `extension_id`.
     virtual void OnEntryPointAction(const extensions::ExtensionId& extension_id,
                                     const EntryPointAction& action) {}
-
-    // Called after OnAgentsChanged() when the conversation identified by
-    // `conversation_id` for the agent backed by `extension_id` is added with or
-    // changes to `status`. Not called for the first conversations an agent
-    // sets after it is added.
-    virtual void OnConversationStatusChanged(
-        const extensions::ExtensionId& extension_id,
-        const std::string& conversation_id,
-        Agent::Conversation::Status status) {}
 
     // Called after `OnAgentsChanged()` when an active task belonging to
     // `extension_id` is stopped by user action or policy via
@@ -286,28 +260,17 @@ class AgentService : public KeyedService,
   // preserves any existing `active_task` (and its `is_standalone_task` flag)
   // from the previously stored conversation with the same ID when left unset.
   // Active standalone tasks omitted from `conversations` are also preserved.
-  // Completed
-  // (`kFinished`) and failed (`kFailed`) conversations are marked unseen unless
-  // an existing conversation with the same ID, status, and `last_activity_time`
-  // was already seen. Calls OnConversationStatusChanged() for added
-  // conversations and conversations whose status changed, except on the agent's
-  // first call. Returns false if there is no such agent.
+  // Completed (`kFinished`) and failed (`kFailed`) conversations are marked
+  // unseen unless an existing conversation with the same ID, status, and
+  // `last_activity_time` was already seen. Returns false if there is no such
+  // agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
-  // Updates fields present in `update` on the conversation identified by
-  // `conversation_id` for the agent backed by `extension_id`, and notifies
-  // observers if at least one field changed. Completed (`kFinished`) and failed
-  // (`kFailed`) conversations become unseen when their status or
-  // `last_activity_time` changes. Calls OnConversationStatusChanged() if the
-  // status changed. Returns false if there is no such agent or conversation.
-  bool UpdateConversation(const extensions::ExtensionId& extension_id,
-                          std::string_view conversation_id,
-                          ConversationUpdate update);
-
   // Marks all unseen completed and failed conversations for the agent backed by
-  // `extension_id` as seen, and notifies observers if any changed. Returns
-  // false if there is no such agent.
+  // `extension_id` as seen, and notifies observers if any changed. Only applies
+  // to legacy conversation unseen state until `SetConversations()` is removed.
+  // Returns false if there is no such agent.
   bool MarkConversationsSeen(const extensions::ExtensionId& extension_id);
 
   // Sets the active task on the conversation identified by `conversation_id`
@@ -675,18 +638,6 @@ class AgentService : public KeyedService,
   void RemoveObserver(Observer* observer);
 
  private:
-  // A conversation's new status to report to observers.
-  struct ConversationStatusChange {
-    std::string conversation_id;
-    Agent::Conversation::Status status;
-  };
-
-  // Notifies observers of `status_changes` for conversations of the agent
-  // backed by `extension_id`.
-  void NotifyConversationStatusChanges(
-      extensions::ExtensionId extension_id,
-      const std::vector<ConversationStatusChange>& status_changes);
-
   // Adds an agent for `extension`, keeping `agents_` sorted, and starts loading
   // its icon.
   void AddAgent(const extensions::Extension& extension);
@@ -961,11 +912,6 @@ class AgentService : public KeyedService,
   std::unique_ptr<HeadlessTabObserver> headless_tab_observer_;
 #endif  // !BUILDFLAG(IS_ANDROID)
   base::ObserverList<Observer> observers_;
-  // Agents that set their conversations at least once since they were added.
-  // An agent's first SetConversations() call restores its existing
-  // conversations, so it reports no status changes.
-  absl::flat_hash_set<extensions::ExtensionId>
-      agents_with_initialized_conversations_;
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>
       registry_observation_{this};
