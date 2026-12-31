@@ -251,9 +251,12 @@ WaylandWindow* XdgActivation::TokenRequest::DetermineRequestor(
         break;
     }
   }
-  // Compositors don't accept a subsurface (WaylandBubble) as the requestor;
-  // use its xdg-role ancestor.
-  if (window && window->AsWaylandBubble()) {
+  // Compositors don't accept a subsurface (WaylandBubble) or an unmapped
+  // surface as the requester; use the closest mapped xdg-role ancestor. A menu
+  // popup is hidden before its command runs, but keeps pointer focus here until
+  // the compositor sends wl_pointer.leave.
+  while (window && (window->AsWaylandBubble() ||
+                    (window->AsWaylandPopup() && !window->IsVisible()))) {
     window = window->GetXdgParentWindow();
   }
   return window;

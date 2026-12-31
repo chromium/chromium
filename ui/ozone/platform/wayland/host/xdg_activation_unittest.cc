@@ -183,6 +183,45 @@ TEST_F(XdgActivationTest, RequestNewTokenFromBubbleUsesToplevelSurface) {
   SetPointerFocusedWindow(nullptr);
 }
 
+// Tests that a token requested right after a clicked menu was hidden, i.e.
+// before the compositor sent wl_pointer.leave for it, uses the surface of the
+// toplevel instead of the unmapped popups.
+TEST_F(XdgActivationTest, RequestNewTokenFromHiddenMenuUsesToplevelSurface) {
+  MockWaylandPlatformWindowDelegate menu_delegate(connection_.get());
+  MockWaylandPlatformWindowDelegate submenu_delegate(connection_.get());
+  std::unique_ptr<WaylandWindow> menu = CreateWaylandWindowWithParams(
+      PlatformWindowType::kMenu, gfx::Rect(10, 10, 50, 50), &menu_delegate,
+      window_->GetWidget());
+  ASSERT_TRUE(menu);
+  std::unique_ptr<WaylandWindow> submenu = CreateWaylandWindowWithParams(
+      PlatformWindowType::kMenu, gfx::Rect(60, 10, 50, 50), &submenu_delegate,
+      menu->GetWidget());
+  ASSERT_TRUE(submenu);
+
+  // Emulate a click on an item of the submenu, which closes the menus.
+  SetPointerFocusedWindow(submenu.get());
+  connection_->serial_tracker().UpdateSerial(wl::SerialType::kMousePress, 42);
+  submenu->Hide();
+  menu->Hide();
+
+  const uint32_t toplevel_id = window_->root_surface()->get_surface_id();
+  PostToServerAndWait([toplevel_id](wl::TestWaylandServerThread* server) {
+    wl::MockXdgActivationV1* const xdg_activation = server->xdg_activation_v1();
+    wl_resource* const toplevel_surface =
+        server->GetObject<wl::MockSurface>(toplevel_id)->resource();
+    EXPECT_CALL(*xdg_activation, TokenSetSerial(_, _, 42, _));
+    EXPECT_CALL(*xdg_activation, TokenSetSurface(_, _, toplevel_surface));
+    EXPECT_CALL(*xdg_activation, TokenCommit(_, _));
+  });
+  connection_->xdg_activation()->RequestNewToken(base::DoNothing());
+  SyncDisplay();
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    testing::Mock::VerifyAndClearExpectations(server->xdg_activation_v1());
+  });
+
+  SetPointerFocusedWindow(nullptr);
+}
+
 // Tests that the most recent press or keyboard focus serial is used: a pointer
 // press newer than the keyboard focus serial, or a wl_keyboard.enter sent after
 // the pointer has left (e.g. after a drag and drop session), even if the
