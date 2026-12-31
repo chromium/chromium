@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_EVENT_BRIDGE_H_
 #define CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_EVENT_BRIDGE_H_
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -17,6 +18,8 @@
 #include "components/tabs/public/tab_collection_observer.h"
 
 namespace tabs_api::tab_strip_model {
+
+class TabDataEventBridge;
 
 class TabStripModelEventBridge : public EventBridge,
                                  public TabStripModelObserver,
@@ -87,6 +90,7 @@ class TabStripModelEventBridge : public EventBridge,
   // batching.
   int event_batch_depth_ = 0;
   std::vector<events::Event> pending_events_;
+  std::unique_ptr<TabDataEventBridge> tab_data_event_bridge_;
 };
 
 }  // namespace tabs_api::tab_strip_model

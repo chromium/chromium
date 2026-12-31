@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/browser_window_theme_observer/browser_window_theme_observer.h"
+#include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
@@ -47,16 +48,22 @@
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tabs/public/split_tab_collection.h"
 #include "components/tabs/public/split_tab_data.h"
+#include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/tabs/public/tab_network_state.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -219,6 +226,7 @@ class RecordingEventObserver : public events::EventObserver {
 struct AttachedTabHelpers {
   std::unique_ptr<TabUIHelper> ui_helper;
   std::unique_ptr<tabs::TabAlertController> alert_controller;
+  std::unique_ptr<TabResourceUsageTabHelper> resource_usage_helper;
 };
 
 // Destroys test tab helpers on kRemoved before TabStripModel destroys TabModel
@@ -282,6 +290,8 @@ class TabStripModelEventBridgeTest : public testing::Test {
     AttachedTabHelpers helpers;
     helpers.ui_helper = std::make_unique<TabUIHelper>(*tab);
     helpers.alert_controller = std::make_unique<tabs::TabAlertController>(*tab);
+    helpers.resource_usage_helper =
+        std::make_unique<TabResourceUsageTabHelper>(*tab);
     tab_helpers_.emplace(handle, std::move(helpers));
 
     target_model->AppendTab(std::move(tab_model), foreground);
@@ -1495,6 +1505,173 @@ TEST_F(TabStripModelEventBridgeTest, NullTabHandlesReturnNullptr) {
 }
 
 TEST_F(TabStripModelEventBridgeTest,
+       DiscardWebContentsWithTabDataObserverEmitsSingleTabChange) {
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(bwi), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(bwi, GetType())
+      .WillByDefault(
+          testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
+  ON_CALL(bwi, GetTabStripModel()).WillByDefault(testing::Return(model_.get()));
+  ON_CALL(std::as_const(bwi), GetTabStripModel())
+      .WillByDefault(testing::Return(model_.get()));
+  delegate_.SetBrowserWindowInterface(&bwi);
+  base::ScopedClosureRunner clear_bwi(
+      base::BindOnce(&TestTabStripModelDelegate::SetBrowserWindowInterface,
+                     base::Unretained(&delegate_), nullptr));
+
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle target_handle = AppendTab(/*foreground=*/false);
+  tabs::TabInterface* tab = target_handle.Get();
+  observer_.Clear();
+
+  auto replacement =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  content::WebContentsTester::For(replacement.get())
+      ->SetLastCommittedURL(GURL("https://example.com/"));
+  replacement->SetWasDiscarded(true);
+  performance_manager::user_tuning::UserPerformanceTuningManager::
+      PreDiscardResourceUsage::CreateForWebContents(
+          replacement.get(), base::MiB(128),
+          ::mojom::LifecycleUnitDiscardReason::PROACTIVE);
+
+  model_->DiscardWebContents(model_->GetWebContentsAt(1),
+                             std::move(replacement));
+  model_->GetWebContentsAt(1)->NotifyWasDiscarded();
+
+  ASSERT_EQ(observer_.tab_changes().size(), 1u);
+  const mojom::TabChange* discard_change =
+      observer_.FindTabChange(target_handle);
+  ASSERT_NE(discard_change, nullptr);
+  EXPECT_TRUE(discard_change->mask->should_show_discard_status);
+  EXPECT_TRUE(discard_change->mask->network_state);
+  EXPECT_TRUE(discard_change->data.should_show_discard_status);
+
+  // Subsequent TabDataObserver kAll updates must not be suppressed.
+  observer_.Clear();
+  TabUIHelper::From(tab)->SetNeedsAttention(true);
+  const mojom::TabChange* attention_change =
+      observer_.FindTabChange(target_handle);
+  ASSERT_NE(attention_change, nullptr);
+  EXPECT_TRUE(attention_change->data.needs_attention);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       TabDataObserverAlertResourceUsageEmitEvents) {
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(bwi), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(bwi, GetType())
+      .WillByDefault(
+          testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
+  ON_CALL(bwi, GetTabStripModel()).WillByDefault(testing::Return(model_.get()));
+  ON_CALL(std::as_const(bwi), GetTabStripModel())
+      .WillByDefault(testing::Return(model_.get()));
+  delegate_.SetBrowserWindowInterface(&bwi);
+  base::ScopedClosureRunner clear_bwi(
+      base::BindOnce(&TestTabStripModelDelegate::SetBrowserWindowInterface,
+                     base::Unretained(&delegate_), nullptr));
+
+  const tabs::TabHandle handle = AppendTab(/*foreground=*/true);
+  tabs::TabInterface* tab = handle.Get();
+  content::WebContentsTester::For(tab->GetContents())->SetTitle(u"Live Tab");
+  TabResourceUsageTabHelper* resource_helper =
+      TabResourceUsageTabHelper::From(tab);
+
+  // 1. TabUIHelper change (needs_attention) propagates via TabDataObserver.
+  observer_.Clear();
+  TabUIHelper::From(tab)->SetNeedsAttention(true);
+  const mojom::TabChange* attention_change = observer_.FindTabChange(handle);
+  ASSERT_NE(attention_change, nullptr);
+  EXPECT_TRUE(attention_change->data.needs_attention);
+  EXPECT_TRUE(attention_change->mask->needs_attention);
+  EXPECT_FALSE(attention_change->mask->network_state);
+
+  // 1b. Network state changes set mask->network_state once under
+  // TabDataObserver, without setting it again on subsequent unrelated updates.
+  observer_.Clear();
+  auto loading_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com/loading"), tab->GetContents());
+  loading_nav->Start();
+  TabUIHelper::From(tab)->SetNeedsAttention(false);
+  const mojom::TabChange* loading_change = observer_.FindTabChange(handle);
+  ASSERT_NE(loading_change, nullptr);
+  EXPECT_TRUE(loading_change->mask->network_state);
+  EXPECT_EQ(loading_change->data.network_state,
+            tabs::TabNetworkState::kWaiting);
+
+  observer_.Clear();
+  TabUIHelper::From(tab)->SetNeedsAttention(true);
+  const mojom::TabChange* steady_loading_change =
+      observer_.FindTabChange(handle);
+  ASSERT_NE(steady_loading_change, nullptr);
+  EXPECT_FALSE(steady_loading_change->mask->network_state);
+  loading_nav->Commit();
+
+  // 2. TabAlertController update emits alert_states + updated accessible_name
+  // without duplicating when TabDataObserver also fires.
+  observer_.Clear();
+  tabs::TabAlertController::From(tab)->MediaPictureInPictureChanged(true);
+  EXPECT_EQ(observer_.tab_changes().size(), 1u);
+  const mojom::TabChange* alert_change = observer_.FindTabChange(handle);
+  ASSERT_NE(alert_change, nullptr);
+  EXPECT_TRUE(alert_change->mask->alert_states);
+  EXPECT_TRUE(alert_change->mask->accessible_name);
+  ASSERT_EQ(alert_change->data.alert_states.size(), 1u);
+  EXPECT_EQ(alert_change->data.alert_states[0], tabs::TabAlert::kPipPlaying);
+  EXPECT_EQ(alert_change->data.accessible_name,
+            tabs::GetAccessibleTabLabel(tab, /*is_for_tab=*/true));
+
+  // 2b. Removing a lower-priority alert while VR stays top-priority must still
+  // emit an alert_states update via AddActiveAlertsChangedCallback.
+  tabs::TabAlertController::From(tab)->OnIsContentDisplayedInHeadsetChanged(
+      true);
+  observer_.Clear();
+  tabs::TabAlertController::From(tab)->MediaPictureInPictureChanged(false);
+  EXPECT_EQ(observer_.tab_changes().size(), 1u);
+  const mojom::TabChange* lower_alert_change = observer_.FindTabChange(handle);
+  ASSERT_NE(lower_alert_change, nullptr);
+  EXPECT_TRUE(lower_alert_change->mask->alert_states);
+  ASSERT_EQ(lower_alert_change->data.alert_states.size(), 1u);
+  EXPECT_EQ(lower_alert_change->data.alert_states[0],
+            tabs::TabAlert::kVrPresentingInHeadset);
+
+  // 2c. OnTabChanged and OnTabBlockedStateChanged are deduplicated when
+  // TabDataObserver is attached.
+  observer_.Clear();
+  bridge_->OnTabChanged(handle, TabChangeType::kAll);
+  bridge_->OnTabBlockedStateChanged(handle);
+  EXPECT_EQ(observer_.tab_changes().size(), 0u);
+
+  // 2d. Stale TabHandles return nullptr instead of leaving mask null.
+  EXPECT_FALSE(
+      events::ToAlertStateChangedEvent(*adapter_, tabs::TabHandle::Null()));
+
+  // 3. Resource usage update emits kResourceUsageOnly (accessible_name only)
+  // when the accessible label changes, and suppresses no-op updates when the
+  // formatted label is unchanged.
+  observer_.Clear();
+  resource_helper->SetMemoryUsage(TabResourceUsage::kHighMemoryUsageThreshold +
+                                  base::MiB(32));
+  const mojom::TabChange* memory_change = observer_.FindTabChange(handle);
+  ASSERT_NE(memory_change, nullptr);
+  EXPECT_TRUE(memory_change->mask->accessible_name);
+  EXPECT_FALSE(memory_change->mask->title);
+  EXPECT_EQ(memory_change->data.accessible_name,
+            tabs::GetAccessibleTabLabel(tab, /*is_for_tab=*/true));
+
+  // A subsequent update with a tiny delta that produces the same formatted
+  // accessible label must be suppressed rather than triggering redundant
+  // favicon serialization.
+  observer_.Clear();
+  resource_helper->SetMemoryUsage(TabResourceUsage::kHighMemoryUsageThreshold +
+                                  base::MiB(32) + base::KiB(1));
+  EXPECT_TRUE(observer_.tab_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest,
        BrowserEventBridgeRefreshesFaviconsOnWindowActivation) {
   ui::UnownedUserDataHost host;
   testing::NiceMock<MockBrowserWindowInterface> bwi;
@@ -1560,6 +1737,143 @@ TEST_F(TabStripModelEventBridgeTest,
   EXPECT_TRUE(observer_.FindTabChange(t1)->mask->favicon);
   ASSERT_NE(observer_.FindTabChange(site_tab), nullptr);
   EXPECT_TRUE(observer_.FindTabChange(site_tab)->mask->favicon);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       AccessibleNameUpdatesOnGroupRenameSplitLayoutAndMoves) {
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(bwi), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(bwi, GetType())
+      .WillByDefault(
+          testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
+  ON_CALL(bwi, GetTabStripModel()).WillByDefault(testing::Return(model_.get()));
+  ON_CALL(std::as_const(bwi), GetTabStripModel())
+      .WillByDefault(testing::Return(model_.get()));
+  delegate_.SetBrowserWindowInterface(&bwi);
+  base::ScopedClosureRunner clear_bwi(
+      base::BindOnce(&TestTabStripModelDelegate::SetBrowserWindowInterface,
+                     base::Unretained(&delegate_), nullptr));
+
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  content::WebContentsTester::For(t0.Get()->GetContents())->SetTitle(u"Alpha");
+  content::WebContentsTester::For(t1.Get()->GetContents())->SetTitle(u"Beta");
+
+  auto is_ax_change = [](const mojom::TabChange& change) {
+    return change.mask && change.mask->accessible_name;
+  };
+
+  // 1. Adding t0 to a new group emits an accessible_name update.
+  observer_.Clear();
+  const tab_groups::TabGroupId group_id = model_->AddToNewGroup({0});
+  const mojom::TabChange* grouped_t0 =
+      observer_.FindTabChangeMatching(t0, is_ax_change);
+  ASSERT_NE(grouped_t0, nullptr);
+  EXPECT_EQ(grouped_t0->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t0.Get(), /*is_for_tab=*/true));
+
+  // 2. Renaming the group emits an accessible_name update for member tabs.
+  observer_.Clear();
+  model_->ChangeTabGroupVisuals(
+      group_id, tab_groups::TabGroupVisualData(
+                    u"Work", tab_groups::TabGroupColorId::kBlue));
+  const mojom::TabChange* renamed_t0 =
+      observer_.FindTabChangeMatching(t0, is_ax_change);
+  ASSERT_NE(renamed_t0, nullptr);
+  EXPECT_EQ(renamed_t0->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t0.Get(), /*is_for_tab=*/true));
+  EXPECT_NE(renamed_t0->data.accessible_name.find(u"Work"),
+            std::u16string::npos);
+
+  // Changing only the group color leaves accessible_name unchanged -> no
+  // redundant TabChange emitted.
+  observer_.Clear();
+  model_->ChangeTabGroupVisuals(
+      group_id, tab_groups::TabGroupVisualData(
+                    u"Work", tab_groups::TabGroupColorId::kRed));
+  EXPECT_TRUE(observer_.tab_changes().empty());
+
+  // 3. Removing t0 from the group emits an accessible_name update.
+  observer_.Clear();
+  model_->RemoveFromGroup({0});
+  const mojom::TabChange* ungrouped_t0 =
+      observer_.FindTabChangeMatching(t0, is_ax_change);
+  ASSERT_NE(ungrouped_t0, nullptr);
+  EXPECT_EQ(ungrouped_t0->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t0.Get(), /*is_for_tab=*/true));
+  EXPECT_EQ(ungrouped_t0->data.accessible_name.find(u"Work"),
+            std::u16string::npos);
+
+  // 4. Adding t0 and t1 to a split emits accessible_name updates for both tabs.
+  observer_.Clear();
+  const split_tabs::SplitTabId split_id =
+      model_->AddToNewSplit({1}, split_tabs::SplitTabVisualData(),
+                            split_tabs::SplitTabCreatedSource::kToolbarButton);
+  const mojom::TabChange* split_add_t0 =
+      observer_.FindTabChangeMatching(t0, is_ax_change);
+  const mojom::TabChange* split_add_t1 =
+      observer_.FindTabChangeMatching(t1, is_ax_change);
+  ASSERT_NE(split_add_t0, nullptr);
+  ASSERT_NE(split_add_t1, nullptr);
+  const std::u16string side_by_side_t0 =
+      tabs::GetAccessibleTabLabel(t0.Get(), /*is_for_tab=*/true);
+  const std::u16string side_by_side_t1 =
+      tabs::GetAccessibleTabLabel(t1.Get(), /*is_for_tab=*/true);
+  EXPECT_EQ(split_add_t0->data.accessible_name, side_by_side_t0);
+  EXPECT_EQ(split_add_t1->data.accessible_name, side_by_side_t1);
+
+  // 5. Reversing tabs within the split updates BOTH tabs' accessible_name.
+  observer_.Clear();
+  model_->ReverseTabsInSplit(split_id);
+  const mojom::TabChange* reversed_t0 =
+      observer_.FindTabChangeMatching(t0, is_ax_change);
+  const mojom::TabChange* reversed_t1 =
+      observer_.FindTabChangeMatching(t1, is_ax_change);
+  ASSERT_NE(reversed_t0, nullptr);
+  ASSERT_NE(reversed_t1, nullptr);
+  EXPECT_EQ(reversed_t0->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t0.Get(), /*is_for_tab=*/true));
+  EXPECT_EQ(reversed_t1->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t1.Get(), /*is_for_tab=*/true));
+  EXPECT_NE(reversed_t0->data.accessible_name, side_by_side_t0);
+  EXPECT_NE(reversed_t1->data.accessible_name, side_by_side_t1);
+
+  // 6. Updating only split ratio does NOT change accessible_name -> no
+  // redundant TabChange emitted.
+  observer_.Clear();
+  model_->UpdateSplitRatio(split_id, 0.35);
+  EXPECT_TRUE(observer_.tab_changes().empty());
+
+  // 7. Toggling split layout kSideBySide -> kStacked emits accessible_name
+  // updates for both tabs.
+  observer_.Clear();
+  model_->UpdateSplitLayout(split_id, split_tabs::SplitTabLayout::kStacked);
+  const mojom::TabChange* stacked_t0 =
+      observer_.FindTabChangeMatching(t0, is_ax_change);
+  const mojom::TabChange* stacked_t1 =
+      observer_.FindTabChangeMatching(t1, is_ax_change);
+  ASSERT_NE(stacked_t0, nullptr);
+  ASSERT_NE(stacked_t1, nullptr);
+  EXPECT_EQ(stacked_t0->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t0.Get(), /*is_for_tab=*/true));
+  EXPECT_EQ(stacked_t1->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t1.Get(), /*is_for_tab=*/true));
+
+  // 8. Unsplitting emits accessible_name updates clearing split formatting.
+  observer_.Clear();
+  model_->RemoveSplit(split_id);
+  const mojom::TabChange* unsplit_t0 =
+      observer_.FindTabChangeMatching(t0, is_ax_change);
+  const mojom::TabChange* unsplit_t1 =
+      observer_.FindTabChangeMatching(t1, is_ax_change);
+  ASSERT_NE(unsplit_t0, nullptr);
+  ASSERT_NE(unsplit_t1, nullptr);
+  EXPECT_EQ(unsplit_t0->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t0.Get(), /*is_for_tab=*/true));
+  EXPECT_EQ(unsplit_t1->data.accessible_name,
+            tabs::GetAccessibleTabLabel(t1.Get(), /*is_for_tab=*/true));
 }
 
 TEST_F(TabStripModelEventBridgeTest,

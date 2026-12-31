@@ -5,14 +5,17 @@
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_event_bridge.h"
 
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/notimplemented.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/event_transformation.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_data_event_bridge.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
@@ -54,12 +57,17 @@ class TabStripModelEventBridge::ScopedEventBatch {
 
 TabStripModelEventBridge::TabStripModelEventBridge(
     TabStripModelAdapterImpl& tab_strip_model_adapter)
-    : tab_strip_model_adapter_(tab_strip_model_adapter) {
+    : tab_strip_model_adapter_(tab_strip_model_adapter),
+      tab_data_event_bridge_(std::make_unique<TabDataEventBridge>(
+          tab_strip_model_adapter,
+          base::BindRepeating(&TabStripModelEventBridge::MaybeNotify,
+                              base::Unretained(this)))) {
   tab_strip_model_adapter_->AddModelObserver(this);
   tab_strip_model_adapter_->AddCollectionObserver(this);
 }
 
 TabStripModelEventBridge::~TabStripModelEventBridge() {
+  tab_data_event_bridge_.reset();
   tab_strip_model_adapter_->RemoveModelObserver(this);
   tab_strip_model_adapter_->RemoveCollectionObserver(this);
   pending_events_.clear();
@@ -137,6 +145,7 @@ void TabStripModelEventBridge::OnChildrenAdded(
         continue;
       }
       ++added_tab_count;
+      tab_data_event_bridge_->ObserveTab(*tab_handle_ptr);
       Notify(events::ToEvent(*tab_handle_ptr, position,
                              *tab_strip_model_adapter_));
     } else if (const auto* collection_handle_ptr =
@@ -147,6 +156,7 @@ void TabStripModelEventBridge::OnChildrenAdded(
       }
       if (insert_from_detached) {
         added_tab_count += static_cast<int>(collection->TabCountRecursive());
+        tab_data_event_bridge_->ObserveCollectionTabs(*collection_handle_ptr);
       }
       Notify(events::ToEvent(
           *collection_handle_ptr, position, *tab_strip_model_adapter_,
@@ -208,6 +218,21 @@ void TabStripModelEventBridge::OnChildMoved(
   Notify(events::ToEvent(to_position, from_position, node_handle,
                          *tab_strip_model_adapter_,
                          std::move(from_path_override)));
+
+  // Moves into/out of groups or splits and reorders within a split affect
+  // tabs::GetAccessibleTabLabel() (group title, Left/Right or Top/Bottom view).
+  if (const auto* tab_handle = std::get_if<tabs::TabHandle>(&node_handle)) {
+    tab_data_event_bridge_->MaybeNotifyAccessibleNameChanged(*tab_handle);
+    if (const tabs::TabCollection* to_parent = to_position.parent_handle.Get();
+        to_parent && to_parent->type() == tabs::TabCollection::Type::SPLIT) {
+      tab_data_event_bridge_->NotifyCollectionAccessibleNamesChanged(
+          to_parent, /*exclude=*/*tab_handle);
+    }
+  } else if (const auto* collection_handle =
+                 std::get_if<tabs::TabCollectionHandle>(&node_handle)) {
+    tab_data_event_bridge_->NotifyCollectionAccessibleNamesChanged(
+        collection_handle->Get());
+  }
 }
 
 void TabStripModelEventBridge::OnTabWillBeRemoved(tabs::TabHandle tab) {
@@ -245,6 +270,7 @@ void TabStripModelEventBridge::OnTabStripModelChanged(
     removed_nodes.reserve(remove->contents.size());
     for (const auto& contents : remove->contents) {
       const tabs::TabHandle handle = contents.tab->GetHandle();
+      tab_data_event_bridge_->UnobserveTab(handle);
       const mojom::NodeCloseReason reason =
           TabRemoveReasonUtils::WillDeleteTab(contents.remove_reason)
               ? mojom::NodeCloseReason::kClosed
@@ -269,8 +295,7 @@ void TabStripModelEventBridge::OnTabStripModelChanged(
   if (change.type() == TabStripModelChange::Type::kReplaced) {
     const TabStripModelChange::Replace* replace = change.GetReplace();
     if (replace->tab) {
-      MaybeNotify(events::ToTabReplacedEvent(*tab_strip_model_adapter_,
-                                             replace->tab->GetHandle()));
+      tab_data_event_bridge_->HandleTabReplaced(replace->tab->GetHandle());
     }
   }
 
@@ -287,13 +312,12 @@ void TabStripModelEventBridge::OnTabStripModelChanged(
 
 void TabStripModelEventBridge::OnTabChanged(tabs::TabHandle tab,
                                             TabChangeType change_type) {
-  MaybeNotify(events::ToEvent(*tab_strip_model_adapter_, tab, change_type));
+  if (change_type == TabChangeType::kResourceUsageOnly) {
+    tab_data_event_bridge_->MaybeNotifyAccessibleNameChanged(tab);
+  }
 }
 
-void TabStripModelEventBridge::OnTabBlockedStateChanged(tabs::TabHandle tab) {
-  MaybeNotify(
-      events::ToBlockedStateChangedEvent(*tab_strip_model_adapter_, tab));
-}
+void TabStripModelEventBridge::OnTabBlockedStateChanged(tabs::TabHandle tab) {}
 
 void TabStripModelEventBridge::OnTabGroupChanged(const TabGroupChange& change) {
   if (change.type == TabGroupChange::Type::kEditorOpened) {
@@ -304,6 +328,9 @@ void TabStripModelEventBridge::OnTabGroupChanged(const TabGroupChange& change) {
   if (change.type == TabGroupChange::Type::kVisualsChanged) {
     ScopedEventBatch batch(*this);
     Notify(events::ToEvent(change, *tab_strip_model_adapter_));
+    tab_data_event_bridge_->NotifyCollectionAccessibleNamesChanged(
+        tab_strip_model_adapter_->GetCollectionHandleForTabGroupId(change.group)
+            .Get());
     return;
   }
 }
@@ -312,6 +339,10 @@ void TabStripModelEventBridge::OnSplitTabChanged(const SplitTabChange& change) {
   if (change.type == SplitTabChange::Type::kVisualsChanged) {
     ScopedEventBatch batch(*this);
     Notify(events::ToEvent(change, *tab_strip_model_adapter_));
+    tab_data_event_bridge_->NotifyCollectionAccessibleNamesChanged(
+        tab_strip_model_adapter_
+            ->GetCollectionHandleForSplitTabId(change.split_id)
+            .Get());
   }
 }
 

@@ -166,6 +166,15 @@ mojom::OnDataChangedEventPtr ToBlockedStateChangedEvent(
   return BuildTabChangeEvent(adapter, handle, std::move(mask));
 }
 
+mojom::OnDataChangedEventPtr ToAlertStateChangedEvent(
+    const tabs_api::TabStripModelAdapter& adapter,
+    tabs::TabHandle handle) {
+  auto mask = tabs_api::mojom::TabFieldMask::New();
+  mask->alert_states = true;
+  mask->accessible_name = true;
+  return BuildTabChangeEvent(adapter, handle, std::move(mask));
+}
+
 mojom::OnDataChangedEventPtr ToCanCloseChangedEvent(
     const tabs_api::TabStripModelAdapter& adapter,
     tabs::TabHandle handle) {
