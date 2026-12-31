@@ -8,6 +8,7 @@
 #import "components/ui_metrics/sadtab_metrics_types.h"
 #import "components/ukm/ios/ukm_url_recorder.h"
 #import "ios/chrome/browser/context_menu/ui_bundled/context_menu_configuration_provider.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_controller.h"
 #import "ios/chrome/browser/sad_tab/ui_bundled/sad_tab_view_controller.h"
@@ -68,8 +69,9 @@
 
   id<FullscreenCommands> handler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), FullscreenCommands);
-  _fullscreenDisabler =
-      std::make_unique<ScopedFullscreenDisabler>(handler, /*animated=*/false);
+  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(
+      handler, FullscreenModeTransitionTrigger::kDisabledBySadTab,
+      /*animated=*/false);
 
   _viewController = [[SadTabViewController alloc] init];
   _viewController.delegate = self;

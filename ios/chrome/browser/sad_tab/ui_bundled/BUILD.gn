@@ -40,6 +40,7 @@ source_set("coordinator") {
     "//components/ui_metrics",
     "//components/ukm/ios:ukm_url_recorder",
     "//ios/chrome/browser/context_menu/ui_bundled:coordinator",
+    "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/fullscreen/ui_bundled",
     "//ios/chrome/browser/overscroll_actions/ui_bundled",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
@@ -67,6 +68,7 @@ source_set("unit_tests") {
   ]
   deps = [
     "//components/strings",
+    "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/fullscreen/ui_bundled",
     "//ios/chrome/browser/lens/model",
     "//ios/chrome/browser/sad_tab/ui_bundled",

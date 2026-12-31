@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/sad_tab/ui_bundled/sad_tab_coordinator.h"
 
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/lens/model/lens_browser_agent.h"
 #import "ios/chrome/browser/sad_tab/ui_bundled/sad_tab_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -284,5 +285,34 @@ TEST_F(SadTabCoordinatorTest, IgnoreSadTabFromHiddenWebState) {
   [coordinator stop];
   // TODO(crbug.com/40823248): To remove after cleaning as it should be handle
   // in the stop function.
+  [coordinator disconnect];
+}
+
+// Tests that starting the coordinator disables fullscreen with
+// `kDisabledBySadTab` and stopping it reenables fullscreen.
+TEST_F(SadTabCoordinatorTest, StartAndStopDisablesFullscreenWithSadTabTrigger) {
+  [browser_->GetCommandDispatcher()
+      stopDispatchingToTarget:mock_fullscreen_handler_];
+  id strict_fullscreen_handler =
+      OCMStrictProtocolMock(@protocol(FullscreenCommands));
+  [browser_->GetCommandDispatcher()
+      startDispatchingToTarget:strict_fullscreen_handler
+                   forProtocol:@protocol(FullscreenCommands)];
+
+  SadTabCoordinator* coordinator = [[SadTabCoordinator alloc]
+      initWithBaseViewController:base_view_controller_
+                         browser:browser_.get()];
+
+  OCMExpect([strict_fullscreen_handler
+      disableFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                       kDisabledBySadTab
+                          animated:NO]);
+  [coordinator start];
+  EXPECT_OCMOCK_VERIFY(strict_fullscreen_handler);
+
+  OCMExpect([strict_fullscreen_handler reenableFullscreen]);
+  [coordinator stop];
+  EXPECT_OCMOCK_VERIFY(strict_fullscreen_handler);
+
   [coordinator disconnect];
 }
