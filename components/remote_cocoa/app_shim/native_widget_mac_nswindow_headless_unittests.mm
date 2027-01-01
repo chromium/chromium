@@ -5,12 +5,25 @@
 #import "components/remote_cocoa/app_shim/native_widget_mac_nswindow_headless.h"
 
 #include <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
+#include <array>
 #include <memory>
+#include <tuple>
+#include <vector>
 
+#import "base/apple/foundation_util.h"
+#import "base/apple/scoped_objc_class_swizzler.h"
+#include "base/test/mock_chrome_application_mac.h"
+#include "base/test/task_environment.h"
 #import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
 #import "components/remote_cocoa/app_shim/native_widget_mac_overlay_nswindow.h"
+#import "components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h"
+#import "components/remote_cocoa/app_shim/views_nswindow_delegate.h"
+#include "components/remote_cocoa/common/native_widget_ns_window_host.mojom-test-utils.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #include "ui/base/cocoa/window_size_constants.h"
 #include "ui/display/display.h"
 #import "ui/display/mac/test/test_screen_mac.h"
@@ -19,6 +32,166 @@
 #include "ui/gfx/mac/coordinate_conversion.h"
 
 namespace {
+
+struct CallbackRecord {
+  SEL selector = nullptr;
+  NSNotification* __strong notification;
+};
+
+struct ExpectedCallback {
+  SEL selector = nullptr;
+  NSNotificationName name = nil;
+};
+
+class RecordingNativeWidgetNSWindowHost
+    : public remote_cocoa::mojom::
+          NativeWidgetNSWindowHostInterceptorForTesting {
+ public:
+  RecordingNativeWidgetNSWindowHost() {
+    // Drop the receiver so forwarded one-way calls are discarded instead of
+    // buffering on an unread pipe.
+    std::ignore = remote_.BindNewPipeAndPassReceiver();
+  }
+
+  const std::vector<bool>& key_status_changes() const {
+    return key_status_changes_;
+  }
+
+ private:
+  NativeWidgetNSWindowHost* GetForwardingInterface() override {
+    return remote_.get();
+  }
+  void OnWindowKeyStatusChanged(bool is_key,
+                                bool is_content_first_responder,
+                                bool full_keyboard_access_enabled) override {
+    key_status_changes_.push_back(is_key);
+  }
+  // Sync overloads hit NOTREACHED() on the base class unless overridden.
+  using NativeWidgetNSWindowHost::GetAlwaysRenderWindowAsKey;
+  using NativeWidgetNSWindowHost::GetCanWindowBecomeKey;
+  using NativeWidgetNSWindowHost::GetShouldShowWindowTitle;
+  bool GetShouldShowWindowTitle(bool* show_title) override {
+    *show_title = false;
+    return true;
+  }
+  bool GetCanWindowBecomeKey(bool* can_become_key) override {
+    *can_become_key = false;
+    return true;
+  }
+  bool GetAlwaysRenderWindowAsKey(bool* always_render_as_key) override {
+    *always_render_as_key = false;
+    return true;
+  }
+
+  mojo::Remote<NativeWidgetNSWindowHost> remote_;
+  std::vector<bool> key_status_changes_;
+};
+
+}  // namespace
+
+@interface RecordingViewsNSWindowDelegate : ViewsNSWindowDelegate
+- (const std::vector<CallbackRecord>&)callbacks;
+@end
+
+@implementation RecordingViewsNSWindowDelegate {
+  std::vector<CallbackRecord> _callbacks;
+}
+- (const std::vector<CallbackRecord>&)callbacks {
+  return _callbacks;
+}
+- (void)windowDidBecomeKey:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)windowDidResignKey:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)windowWillEnterFullScreen:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)windowDidEnterFullScreen:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)windowWillExitFullScreen:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)windowDidExitFullScreen:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)windowDidMiniaturize:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)windowDidDeminiaturize:(NSNotification*)n {
+  _callbacks.push_back({_cmd, n});
+}
+- (void)onWindowOrderChanged:(NSNotification*)n {
+}
+- (void)windowDidChangeOcclusionState:(NSNotification*)n {
+}
+- (void)windowDidMove:(NSNotification*)n {
+}
+- (void)windowDidResize:(NSNotification*)n {
+}
+@end
+
+// Simulates an active NSApplication whose real keyWindow is nil (the headless
+// state when makeKeyAndOrderFront: is swizzled).
+@interface FakeActiveNilKeyNSAppDonor : NSObject
+@end
+
+@implementation FakeActiveNilKeyNSAppDonor
+- (BOOL)isActive {
+  return YES;
+}
+- (NSWindow*)keyWindow {
+  return nil;
+}
+@end
+
+namespace {
+
+// Owns a headless NativeWidgetMacNSWindow + bridge and restores any swapped
+// delegate before closing so NativeWidgetNSWindowBridge cleans up cleanly.
+struct ScopedHeadlessBridgeWindow {
+  explicit ScopedHeadlessBridgeWindow(bool record_callbacks) {
+    if (!NSApp) {
+      mock_cr_app::RegisterMockCrApp();
+    }
+    window = [[NativeWidgetMacNSWindow alloc]
+        initWithContentRect:ui::kWindowSizeDeterminedLater
+                  styleMask:NSWindowStyleMaskResizable |
+                            NSWindowStyleMaskClosable |
+                            NSWindowStyleMaskMiniaturizable
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+    bridge = std::make_unique<remote_cocoa::NativeWidgetNSWindowBridge>(
+        1, &host, /*host_helper=*/nullptr, /*text_input_host=*/nullptr);
+    bridge->SetWindow(window);
+    if (record_callbacks) {
+      original_delegate =
+          base::apple::ObjCCastStrict<ViewsNSWindowDelegate>(window.delegate);
+      recording_delegate = [[RecordingViewsNSWindowDelegate alloc]
+          initWithBridgedNativeWidget:bridge.get()];
+      window.delegate = recording_delegate;
+    }
+    [window setIsHeadless:YES];
+  }
+
+  ~ScopedHeadlessBridgeWindow() {
+    if (original_delegate) {
+      window.delegate = original_delegate;
+    }
+    [window close];
+  }
+
+  // Declared in reverse teardown order: `bridge` before `host` before
+  // `task_environment`.
+  base::test::SingleThreadTaskEnvironment task_environment;
+  RecordingNativeWidgetNSWindowHost host;
+  std::unique_ptr<remote_cocoa::NativeWidgetNSWindowBridge> bridge;
+  ViewsNSWindowDelegate* __strong original_delegate;
+  RecordingViewsNSWindowDelegate* __strong recording_delegate;
+  NativeWidgetMacNSWindow* __strong window;
+};
 
 class NativeWidgetMacNSWindowHeadlessTest : public ::testing::Test {
  public:
@@ -403,6 +576,80 @@ TEST_F(NativeWidgetMacNSWindowHeadlessTest,
   [window setFrame:new_frame display:NO animate:NO];
   EXPECT_TRUE(NSEqualRects([window frame], new_frame));
   EXPECT_EQ(gfx::ScreenRectFromNSRect([window frame]), new_bounds);
+}
+
+TEST_F(NativeWidgetMacNSWindowHeadlessTest,
+       DelegateCallbacksPassNonNilNotifications) {
+  CreateTestScreen(gfx::Size(1600, 1200));
+  @autoreleasepool {
+    ScopedHeadlessBridgeWindow test_window(/*record_callbacks=*/true);
+    NativeWidgetMacNSWindow* window = test_window.window;
+    ASSERT_TRUE([window isHeadless]);
+
+    [window makeKeyAndOrderFront:nil];
+    [window orderOut:nil];
+    [window toggleFullScreen:nil];
+    [window toggleFullScreen:nil];
+    [window makeKeyAndOrderFront:nil];
+    [window miniaturize:nil];
+    [window deminiaturize:nil];
+
+    const auto expected = std::to_array<ExpectedCallback>({
+        {@selector(windowDidBecomeKey:), NSWindowDidBecomeKeyNotification},
+        {@selector(windowDidResignKey:), NSWindowDidResignKeyNotification},
+        {@selector(windowWillEnterFullScreen:),
+         NSWindowWillEnterFullScreenNotification},
+        {@selector(windowDidEnterFullScreen:),
+         NSWindowDidEnterFullScreenNotification},
+        {@selector(windowWillExitFullScreen:),
+         NSWindowWillExitFullScreenNotification},
+        {@selector(windowDidExitFullScreen:),
+         NSWindowDidExitFullScreenNotification},
+        {@selector(windowDidBecomeKey:), NSWindowDidBecomeKeyNotification},
+        {@selector(windowDidResignKey:), NSWindowDidResignKeyNotification},
+        {@selector(windowDidMiniaturize:), NSWindowDidMiniaturizeNotification},
+        {@selector(windowDidDeminiaturize:),
+         NSWindowDidDeminiaturizeNotification},
+        {@selector(windowDidBecomeKey:), NSWindowDidBecomeKeyNotification},
+    });
+    const auto& actual = [test_window.recording_delegate callbacks];
+    ASSERT_EQ(actual.size(), expected.size());
+    for (size_t i = 0; i < actual.size(); ++i) {
+      SCOPED_TRACE(i);
+      EXPECT_STREQ(sel_getName(actual[i].selector),
+                   sel_getName(expected[i].selector));
+      ASSERT_NE(actual[i].notification, nil);
+      EXPECT_NSEQ(actual[i].notification.name, expected[i].name);
+      EXPECT_EQ(actual[i].notification.object, window);
+    }
+  }
+}
+
+TEST_F(NativeWidgetMacNSWindowHeadlessTest,
+       WindowDidResignKeyNotifiesHostWhenAppActiveAndKeyWindowNil) {
+  CreateTestScreen(gfx::Size(1600, 1200));
+  @autoreleasepool {
+    ScopedHeadlessBridgeWindow test_window(/*record_callbacks=*/false);
+    ASSERT_TRUE(NSApp);
+    NativeWidgetMacNSWindow* window = test_window.window;
+    ASSERT_TRUE([window isHeadless]);
+
+    base::apple::ScopedObjCClassSwizzler active_swizzler(
+        [NSApplication class], [FakeActiveNilKeyNSAppDonor class],
+        @selector(isActive));
+    base::apple::ScopedObjCClassSwizzler key_swizzler(
+        [NSApplication class], [FakeActiveNilKeyNSAppDonor class],
+        @selector(keyWindow));
+    ASSERT_TRUE([NSApp isActive]);
+    ASSERT_EQ([NSApp keyWindow], nil);
+
+    [window makeKeyAndOrderFront:nil];
+    [window orderOut:nil];
+    [window makeKeyAndOrderFront:nil];
+    [window miniaturize:nil];
+    EXPECT_EQ(test_window.host.key_status_changes(),
+              (std::vector<bool>{true, false, true, false}));
+  }
 }
 
 }  // namespace
