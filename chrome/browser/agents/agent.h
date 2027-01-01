@@ -156,7 +156,7 @@ struct Agent {
     // No active actuation or badge.
     kIdle,
     // Partner badge indicates completed work.
-    kUnseenCompleted,
+    kDone,
     // Chrome observes active write-tab actuation or badge is `kWorking`.
     kOngoing,
     // Partner badge indicates user attention is needed.

@@ -39,7 +39,7 @@ class AgentNotificationCenterButtonBase {
 
   // Returns the status currently shown by the button. The button uses its own
   // priority order (kNeedsHumanInput for needs-input and failed
-  // notifications, kOngoing, kUnseenCompleted, kIdle), which differs from
+  // notifications, kOngoing, kDone, kIdle), which differs from
   // Agent::GetStatus() and never returns kFailed.
   Agent::Status GetDisplayState() const;
 

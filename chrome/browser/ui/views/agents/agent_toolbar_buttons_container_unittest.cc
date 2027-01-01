@@ -397,7 +397,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetNotificationStatus(kExtensionIdA, AgentNotificationIndicatorType::kDone,
                         container);
-  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+  EXPECT_EQ(Agent::Status::kDone,
             GetNotificationCenterButton(container)->GetDisplayState());
 }
 
@@ -879,7 +879,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   // Done shows the completed status and tooltip.
   SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kDone);
 
-  EXPECT_EQ(Agent::Status::kUnseenCompleted, button_a->status());
+  EXPECT_EQ(Agent::Status::kDone, button_a->status());
   EXPECT_EQ(u"Agent A - Completed", button_a->GetTooltipText());
   EXPECT_EQ(u"Agent A - Completed",
             button_a->GetViewAccessibility().GetCachedName());
@@ -1315,7 +1315,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
       count_matching_pixels(ongoing_bitmap, overlay_bounds, primary_color), 10);
 
   SetBadgeStatus(kExtensionIdA, Agent::Badge::Type::kDone);
-  EXPECT_EQ(Agent::Status::kUnseenCompleted, button_a->status());
+  EXPECT_EQ(Agent::Status::kDone, button_a->status());
   EXPECT_EQ(u"Agent A - Completed", button_a->GetTooltipText());
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
   const SkBitmap finished_bitmap = views::test::PaintViewToBitmap(overlay);
@@ -1729,8 +1729,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
   task_environment()->RunUntilIdle();
   EXPECT_TRUE(notification_center->GetVisible());
-  EXPECT_EQ(Agent::Status::kUnseenCompleted,
-            notification_center->GetDisplayState());
+  EXPECT_EQ(Agent::Status::kDone, notification_center->GetDisplayState());
 
   ASSERT_TRUE(manager->RemoveDelivered(kExtensionIdA, {*delivered_id}));
   task_environment()->RunUntilIdle();

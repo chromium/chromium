@@ -941,7 +941,7 @@ TEST_F(AgentServiceTest, AgentGetStatusPriority) {
     return badge;
   };
   agent.badge = make_badge(Agent::Badge::Type::kDone);
-  EXPECT_EQ(Agent::Status::kUnseenCompleted, agent.GetStatus());
+  EXPECT_EQ(Agent::Status::kDone, agent.GetStatus());
   agent.badge = make_badge(Agent::Badge::Type::kWorking);
   EXPECT_EQ(Agent::Status::kOngoing, agent.GetStatus());
   agent.badge = make_badge(Agent::Badge::Type::kNeedsAttention);

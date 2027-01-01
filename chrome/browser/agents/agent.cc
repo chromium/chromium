@@ -21,7 +21,7 @@ Agent::Status ToAgentStatus(const Agent::Badge& badge) {
     case Agent::Badge::Type::kNeedsAttention:
       return Agent::Status::kNeedsHumanInput;
     case Agent::Badge::Type::kDone:
-      return Agent::Status::kUnseenCompleted;
+      return Agent::Status::kDone;
     case Agent::Badge::Type::kError:
       return Agent::Status::kFailed;
   }

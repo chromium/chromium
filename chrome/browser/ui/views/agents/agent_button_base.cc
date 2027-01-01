@@ -68,7 +68,7 @@ std::u16string FormatButtonLabel(const std::u16string& title,
     case Agent::Status::kOngoing:
       return l10n_util::GetStringFUTF16(IDS_AGENTS_TOOLBAR_BUTTON_WORKING,
                                         title);
-    case Agent::Status::kUnseenCompleted:
+    case Agent::Status::kDone:
       return l10n_util::GetStringFUTF16(IDS_AGENTS_TOOLBAR_BUTTON_COMPLETED,
                                         title);
     case Agent::Status::kNeedsHumanInput:
@@ -193,7 +193,7 @@ class AgentButtonBase::StatusOverlayView
       case Agent::Status::kOngoing:
         PaintOngoingRing(canvas, *color_provider);
         return;
-      case Agent::Status::kUnseenCompleted:
+      case Agent::Status::kDone:
       case Agent::Status::kNeedsHumanInput:
       case Agent::Status::kFailed:
         PaintCornerBadge(canvas, *color_provider, button_->status());
@@ -335,11 +335,11 @@ class AgentButtonBase::StatusOverlayView
     canvas->DrawCircle(center, kCornerBadgeRadius + kCornerBadgeHaloStroke,
                        halo_flags);
 
-    const bool is_completed = status == Agent::Status::kUnseenCompleted;
+    const bool is_completed = status == Agent::Status::kDone;
     SkColor badge_color = SK_ColorTRANSPARENT;
     SkColor glyph_color = SK_ColorTRANSPARENT;
     switch (status) {
-      case Agent::Status::kUnseenCompleted:
+      case Agent::Status::kDone:
         badge_color = color_provider.GetColor(ui::kColorAlertLowSeverity);
         glyph_color = color_utils::GetColorWithMaxContrast(badge_color);
         break;

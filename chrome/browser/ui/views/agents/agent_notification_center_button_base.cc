@@ -38,7 +38,7 @@ Agent::Status GetDisplayStateForSummary(
     return Agent::Status::kOngoing;
   }
   if (summary.finished_count > 0) {
-    return Agent::Status::kUnseenCompleted;
+    return Agent::Status::kDone;
   }
   return Agent::Status::kIdle;
 }
@@ -53,7 +53,7 @@ std::u16string GetLabel(Agent::Status state,
           IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_NEEDS_INPUT);
     case Agent::Status::kFailed:
       NOTREACHED();
-    case Agent::Status::kUnseenCompleted:
+    case Agent::Status::kDone:
       return l10n_util::GetStringFUTF16Int(
           IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FINISHED,
           base::checked_cast<int>(summary.finished_count));
@@ -75,7 +75,7 @@ ui::ImageModel GetStatusIcon(Agent::Status state,
                                             icon_size);
     case Agent::Status::kFailed:
       NOTREACHED();
-    case Agent::Status::kUnseenCompleted:
+    case Agent::Status::kDone:
       return ui::ImageModel::FromVectorIcon(vector_icons::kCheckCircleIcon,
                                             color_id, icon_size);
     case Agent::Status::kOngoing:

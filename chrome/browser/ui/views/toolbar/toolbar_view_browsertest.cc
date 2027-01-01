@@ -1027,7 +1027,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 
   badge.type = agents::Agent::Badge::Type::kDone;
   ASSERT_TRUE(service->SetBadge(kAgentIdA, badge));
-  EXPECT_EQ(agents::Agent::Status::kUnseenCompleted, button->status());
+  EXPECT_EQ(agents::Agent::Status::kDone, button->status());
   EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
   EXPECT_EQ(u"Agent A - Completed", button->GetTooltipText());
 
