@@ -9189,3 +9189,5 @@ crbug.com/602180167 [ Linux Release ] external/wpt/webdriver/tests/classic/eleme
 crbug.com/602180167 [ Android ] external/wpt/webdriver/tests/classic/element_send_keys/content_editable.py [ Failure Pass ]
 crbug.com/602025885 [ Linux Release ] external/wpt/webdriver/tests/classic/element_click/events.py [ Failure Pass ]
 crbug.com/602025885 [ Android ] external/wpt/webdriver/tests/classic/element_click/events.py [ Failure Pass ]
+crbug.com/602180167 [ Linux Release ] external/wpt/webdriver/tests/classic/element_click/bubbling.py [ Failure Pass ]
+crbug.com/602180167 [ Android ] external/wpt/webdriver/tests/classic/element_click/bubbling.py [ Failure Pass ]
