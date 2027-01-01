@@ -2,10 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+
 #include "base/base_paths.h"
 #include "base/check.h"
+#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/test/launcher/unit_test_launcher.h"
 #include "base/test/test_suite.h"
@@ -30,7 +34,7 @@ class ExamplesTestSuite : public views::ViewsTestSuite {
 
     // ViewsTestSuite initializes the ResourceBundle with ui_test.pak; add the
     // views examples resources and color mixers once per test process so tests
-    // batched into the same process do not load them multiple times.
+    // run in the same process do not load them multiple times.
     base::FilePath assets_path;
     CHECK(base::PathService::Get(base::DIR_ASSETS, &assets_path));
     ui::ResourceBundle::GetSharedInstance().AddDataPackFromPath(
@@ -44,9 +48,15 @@ class ExamplesTestSuite : public views::ViewsTestSuite {
 }  // namespace
 
 int main(int argc, char** argv) {
+  base::CommandLine::SetDuplicateSwitchHandler(
+      std::make_unique<base::MergeTestFilterSwitchHandler>());
   mojo::core::Init();
   ExamplesTestSuite test_suite(argc, argv);
-  return base::LaunchUnitTests(
-      argc, argv,
+  // Run each test serially in its own process: pixel tests open top-level
+  // windows and initialize Viz/DirectComposition/DirectWrite, which produce
+  // subpixel glyph diffs on Windows 11 when run batched or in parallel.
+  return base::LaunchUnitTestsWithOptions(
+      argc, argv, /*parallel_jobs=*/1, /*default_batch_limit=*/1,
+      /*use_job_objects=*/true, base::DoNothing(),
       base::BindOnce(&base::TestSuite::Run, base::Unretained(&test_suite)));
 }
