@@ -2,22 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
+#include "chrome/browser/ui/views/agents/agent_notification_summary.h"
 
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_notification_manager.h"
 
 namespace agents {
 
-bool AgentConversationSummary::IsEmpty() const {
-  return needs_human_input_count == 0 && unseen_failed_count == 0 &&
-         unseen_finished_count == 0 && ongoing_count == 0;
+bool AgentNotificationSummary::IsEmpty() const {
+  return needs_human_input_count == 0 && failed_count == 0 &&
+         finished_count == 0 && ongoing_count == 0;
 }
 
-AgentConversationSummary SummarizeConversations(
+AgentNotificationSummary SummarizeNotifications(
     base::span<const Agent> agents,
     const AgentNotificationManager* notification_manager) {
-  AgentConversationSummary summary;
+  AgentNotificationSummary summary;
   for (const Agent& agent : agents) {
     if (!notification_manager) {
       continue;
@@ -25,7 +25,7 @@ AgentConversationSummary SummarizeConversations(
     for (const AgentDeliveredNotification& notification :
          notification_manager->GetDelivered(agent.extension_id)) {
       if (!notification.content.type.has_value()) {
-        ++summary.unseen_finished_count;
+        ++summary.finished_count;
         continue;
       }
       switch (*notification.content.type) {
@@ -36,10 +36,10 @@ AgentConversationSummary SummarizeConversations(
           ++summary.needs_human_input_count;
           break;
         case AgentNotificationIndicatorType::kDone:
-          ++summary.unseen_finished_count;
+          ++summary.finished_count;
           break;
         case AgentNotificationIndicatorType::kError:
-          ++summary.unseen_failed_count;
+          ++summary.failed_count;
           break;
       }
     }

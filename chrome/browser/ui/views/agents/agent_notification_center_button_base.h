@@ -22,10 +22,10 @@ class Throbber;
 
 namespace agents {
 
-struct AgentConversationSummary;
+struct AgentNotificationSummary;
 
 // Shared base class for the button that shows a single status across all
-// agents' conversations, inherited by AgentNotificationCenterToolbarButton and
+// agents' notifications, inherited by AgentNotificationCenterToolbarButton and
 // AgentNotificationCenterTabStripButton.
 class AgentNotificationCenterButtonBase {
  public:
@@ -38,14 +38,13 @@ class AgentNotificationCenterButtonBase {
   virtual ~AgentNotificationCenterButtonBase();
 
   // Returns the status currently shown by the button. The button uses its own
-  // priority order (kNeedsHumanInput for needs-input and unseen failed
-  // conversations, kOngoing, kUnseenCompleted, kIdle), which differs from
-  // Agent::GetStatus() and never returns kFailed. It counts only unseen
-  // failures and finished conversations via AgentConversationSummary.
+  // priority order (kNeedsHumanInput for needs-input and failed
+  // notifications, kOngoing, kUnseenCompleted, kIdle), which differs from
+  // Agent::GetStatus() and never returns kFailed.
   Agent::Status GetDisplayState() const;
 
   // Updates the icon, label, and tooltip from `summary`.
-  void UpdateFromSummary(const AgentConversationSummary& summary);
+  void UpdateFromSummary(const AgentNotificationSummary& summary);
 
   // Updates outer border insets for button styles that vertically align with
   // tab strip controls. No-op for toolbar buttons.

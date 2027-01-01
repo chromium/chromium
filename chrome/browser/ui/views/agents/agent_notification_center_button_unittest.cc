@@ -19,10 +19,10 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
-#include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_button_base.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
+#include "chrome/browser/ui/views/agents/agent_notification_summary.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/test/base/testing_profile.h"
@@ -122,33 +122,31 @@ class AgentNotificationCenterButtonTest : public ChromeViewsTestBase {
 };
 
 TEST_F(AgentNotificationCenterButtonTest, NeedsHumanInputTakesPriority) {
-  button_->UpdateFromSummary({.needs_human_input_count = 1,
-                              .unseen_finished_count = 1,
-                              .ongoing_count = 1});
+  button_->UpdateFromSummary(
+      {.needs_human_input_count = 1, .finished_count = 1, .ongoing_count = 1});
 
   EXPECT_EQ(u"Needs you", button_->GetText());
 }
 
 TEST_F(AgentNotificationCenterButtonTest,
        FailedTakesPriorityOverFinishedAndWorking) {
-  button_->UpdateFromSummary({.unseen_failed_count = 1,
-                              .unseen_finished_count = 1,
-                              .ongoing_count = 1});
+  button_->UpdateFromSummary(
+      {.failed_count = 1, .finished_count = 1, .ongoing_count = 1});
 
   EXPECT_EQ(u"Needs you", button_->GetText());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, WorkingTakesPriorityOverFinished) {
-  button_->UpdateFromSummary({.unseen_finished_count = 1, .ongoing_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1, .ongoing_count = 1});
 
   EXPECT_EQ(u"1 working", button_->GetText());
 }
 
 TEST_F(AgentNotificationCenterButtonTest,
        UpdatingUnseenFinishedCountUpdatesLabel) {
-  button_->UpdateFromSummary({.unseen_finished_count = 2});
+  button_->UpdateFromSummary({.finished_count = 2});
 
-  button_->UpdateFromSummary({.unseen_finished_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1});
 
   EXPECT_EQ(u"1 done", button_->GetText());
 }
@@ -168,25 +166,25 @@ TEST_F(AgentNotificationCenterButtonTest, UpdatingOngoingCountUpdatesLabel) {
 }
 
 TEST_F(AgentNotificationCenterButtonTest, SetsDisplayState) {
-  button_->UpdateFromSummary({.unseen_failed_count = 2});
+  button_->UpdateFromSummary({.failed_count = 2});
 
   EXPECT_EQ(Agent::Status::kNeedsHumanInput, button_->GetDisplayState());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, SetsTooltipToLabel) {
-  button_->UpdateFromSummary({.unseen_finished_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1});
 
   EXPECT_EQ(u"1 done", button_->GetTooltipText());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, SetsAccessibleNameToLabel) {
-  button_->UpdateFromSummary({.unseen_finished_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1});
 
   EXPECT_EQ(u"1 done", button_->GetViewAccessibility().GetCachedName());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, EmptySummaryClearsAccessibleName) {
-  button_->UpdateFromSummary({.unseen_finished_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1});
   ASSERT_EQ(u"1 done", button_->GetViewAccessibility().GetCachedName());
 
   button_->UpdateFromSummary({});
@@ -207,13 +205,13 @@ TEST_F(AgentNotificationCenterButtonTest, NeedsHumanInputShowsErrorIcon) {
 }
 
 TEST_F(AgentNotificationCenterButtonTest, FailedShowsErrorIcon) {
-  button_->UpdateFromSummary({.unseen_failed_count = 1});
+  button_->UpdateFromSummary({.failed_count = 1});
 
   EXPECT_EQ(&vector_icons::kErrorIcon, GetStatusVectorIcon().vector_icon());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, FinishedShowsCheckCircleIcon) {
-  button_->UpdateFromSummary({.unseen_finished_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1});
 
   EXPECT_EQ(&vector_icons::kCheckCircleIcon,
             GetStatusVectorIcon().vector_icon());
@@ -266,7 +264,7 @@ TEST_F(AgentNotificationCenterButtonTest, WorkingShowsSpinner) {
 TEST_F(AgentNotificationCenterButtonTest, LeavingWorkingHidesSpinner) {
   button_->UpdateFromSummary({.ongoing_count = 1});
 
-  button_->UpdateFromSummary({.unseen_finished_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1});
 
   ASSERT_TRUE(GetSpinner());
   EXPECT_FALSE(GetSpinner()->GetVisible());
@@ -282,7 +280,7 @@ TEST_F(AgentNotificationCenterButtonTest, WorkingStartsSpinnerAnimation) {
 TEST_F(AgentNotificationCenterButtonTest, LeavingWorkingStopsSpinnerAnimation) {
   button_->UpdateFromSummary({.ongoing_count = 1});
 
-  button_->UpdateFromSummary({.unseen_finished_count = 1});
+  button_->UpdateFromSummary({.finished_count = 1});
 
   ASSERT_TRUE(GetSpinner());
   EXPECT_FALSE(ThrobberRunningState::Get(*GetSpinner()));
@@ -502,7 +500,7 @@ TEST_F(AgentNotificationCenterTabStripButtonTest, SetsAccessibleNameToLabel) {
 }
 
 TEST_F(AgentNotificationCenterTabStripButtonTest, PreferredWidthFitsLabel) {
-  button_->UpdateFromSummary({.unseen_failed_count = 1});
+  button_->UpdateFromSummary({.failed_count = 1});
 
   EXPECT_GT(button_->GetPreferredSize().width(),
             TabStripControlButton::kButtonSize.width());

@@ -11,7 +11,7 @@
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "chrome/browser/agents/agent.h"
-#include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
+#include "chrome/browser/ui/views/agents/agent_notification_summary.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/vector_icons/vector_icons.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -30,21 +30,21 @@ namespace agents {
 namespace {
 
 Agent::Status GetDisplayStateForSummary(
-    const AgentConversationSummary& summary) {
-  if (summary.needs_human_input_count > 0 || summary.unseen_failed_count > 0) {
+    const AgentNotificationSummary& summary) {
+  if (summary.needs_human_input_count > 0 || summary.failed_count > 0) {
     return Agent::Status::kNeedsHumanInput;
   }
   if (summary.ongoing_count > 0) {
     return Agent::Status::kOngoing;
   }
-  if (summary.unseen_finished_count > 0) {
+  if (summary.finished_count > 0) {
     return Agent::Status::kUnseenCompleted;
   }
   return Agent::Status::kIdle;
 }
 
 std::u16string GetLabel(Agent::Status state,
-                        const AgentConversationSummary& summary) {
+                        const AgentNotificationSummary& summary) {
   switch (state) {
     case Agent::Status::kIdle:
       return std::u16string();
@@ -56,7 +56,7 @@ std::u16string GetLabel(Agent::Status state,
     case Agent::Status::kUnseenCompleted:
       return l10n_util::GetStringFUTF16Int(
           IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FINISHED,
-          base::checked_cast<int>(summary.unseen_finished_count));
+          base::checked_cast<int>(summary.finished_count));
     case Agent::Status::kOngoing:
       return l10n_util::GetStringFUTF16Int(
           IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_WORKING,
@@ -99,7 +99,7 @@ Agent::Status AgentNotificationCenterButtonBase::GetDisplayState() const {
 }
 
 void AgentNotificationCenterButtonBase::UpdateFromSummary(
-    const AgentConversationSummary& summary) {
+    const AgentNotificationSummary& summary) {
   views::LabelButton* button = GetLabelButton();
   const Agent::Status new_state = GetDisplayStateForSummary(summary);
   const std::u16string label = GetLabel(new_state, summary);

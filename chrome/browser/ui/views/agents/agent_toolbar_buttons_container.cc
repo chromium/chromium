@@ -23,11 +23,11 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/agents/agent_button_base.h"
-#include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_button_base.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
+#include "chrome/browser/ui/views/agents/agent_notification_summary.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -389,11 +389,11 @@ void AgentToolbarButtonsContainer::UpdateNotificationCenterButtonPosition() {
 }
 
 void AgentToolbarButtonsContainer::UpdateNotificationCenterButton() {
-  const AgentConversationSummary summary =
+  const AgentNotificationSummary summary =
       show_notification_center_button_
-          ? SummarizeConversations(agent_service_->agents(),
+          ? SummarizeNotifications(agent_service_->agents(),
                                    agent_service_->GetNotificationManager())
-          : AgentConversationSummary();
+          : AgentNotificationSummary();
   const bool visible = !summary.IsEmpty();
   if (visible) {
     notification_center_button_->UpdateFromSummary(summary);

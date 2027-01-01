@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
+#include "chrome/browser/ui/views/agents/agent_notification_summary.h"
 
 #include <optional>
 #include <utility>
@@ -23,35 +23,35 @@ Agent CreateAgent(const char* extension_id, std::vector<Agent::Task> tasks) {
   return agent;
 }
 
-TEST(AgentConversationSummaryTest, AgentWithNoConversationsIsEmpty) {
+TEST(AgentNotificationSummaryTest, AgentWithNoNotificationsIsEmpty) {
   std::vector<Agent> agents;
   agents.push_back(CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {}));
 
-  EXPECT_TRUE(SummarizeConversations(agents, nullptr).IsEmpty());
+  EXPECT_TRUE(SummarizeNotifications(agents, nullptr).IsEmpty());
 }
 
-TEST(AgentConversationSummaryTest, NoAgentsIsEmpty) {
-  EXPECT_TRUE(SummarizeConversations({}, nullptr).IsEmpty());
+TEST(AgentNotificationSummaryTest, NoAgentsIsEmpty) {
+  EXPECT_TRUE(SummarizeNotifications({}, nullptr).IsEmpty());
 }
 
-TEST(AgentConversationSummaryTest, NeedsHumanInputCountIsNotEmpty) {
+TEST(AgentNotificationSummaryTest, NeedsHumanInputCountIsNotEmpty) {
   EXPECT_FALSE(
-      AgentConversationSummary{.needs_human_input_count = 1}.IsEmpty());
+      AgentNotificationSummary{.needs_human_input_count = 1}.IsEmpty());
 }
 
-TEST(AgentConversationSummaryTest, UnseenFailedCountIsNotEmpty) {
-  EXPECT_FALSE(AgentConversationSummary{.unseen_failed_count = 1}.IsEmpty());
+TEST(AgentNotificationSummaryTest, FailedCountIsNotEmpty) {
+  EXPECT_FALSE(AgentNotificationSummary{.failed_count = 1}.IsEmpty());
 }
 
-TEST(AgentConversationSummaryTest, UnseenFinishedCountIsNotEmpty) {
-  EXPECT_FALSE(AgentConversationSummary{.unseen_finished_count = 1}.IsEmpty());
+TEST(AgentNotificationSummaryTest, FinishedCountIsNotEmpty) {
+  EXPECT_FALSE(AgentNotificationSummary{.finished_count = 1}.IsEmpty());
 }
 
-TEST(AgentConversationSummaryTest, OngoingCountIsNotEmpty) {
-  EXPECT_FALSE(AgentConversationSummary{.ongoing_count = 1}.IsEmpty());
+TEST(AgentNotificationSummaryTest, OngoingCountIsNotEmpty) {
+  EXPECT_FALSE(AgentNotificationSummary{.ongoing_count = 1}.IsEmpty());
 }
 
-TEST(AgentConversationSummaryTest, CountsDeliveredNotificationsAcrossAgents) {
+TEST(AgentNotificationSummaryTest, CountsDeliveredNotificationsAcrossAgents) {
   base::test::SingleThreadTaskEnvironment task_environment;
   constexpr char kAgentA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   constexpr char kAgentB[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -77,20 +77,20 @@ TEST(AgentConversationSummaryTest, CountsDeliveredNotificationsAcrossAgents) {
   agents.push_back(CreateAgent(kAgentA, {}));
   agents.push_back(CreateAgent(kAgentB, {}));
 
-  EXPECT_EQ((AgentConversationSummary{.needs_human_input_count = 1,
-                                      .unseen_failed_count = 1,
-                                      .unseen_finished_count = 2,
+  EXPECT_EQ((AgentNotificationSummary{.needs_human_input_count = 1,
+                                      .failed_count = 1,
+                                      .finished_count = 2,
                                       .ongoing_count = 1}),
-            SummarizeConversations(agents, &manager));
+            SummarizeNotifications(agents, &manager));
 }
 
-TEST(AgentConversationSummaryTest, IgnoresActiveTasksWithoutNotifications) {
+TEST(AgentNotificationSummaryTest, IgnoresActiveTasksWithoutNotifications) {
   Agent::Task task;
   task.id = "task-1";
   std::vector<Agent> agents;
   agents.push_back(
       CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(task)}));
-  EXPECT_TRUE(SummarizeConversations(agents, nullptr).IsEmpty());
+  EXPECT_TRUE(SummarizeNotifications(agents, nullptr).IsEmpty());
 }
 
 }  // namespace
