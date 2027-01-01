@@ -233,4 +233,82 @@ TEST_F(DemuxerStreamDataProviderTest, BufferPreloading) {
       media::mojom::DecoderBuffer::From(*first_buffer_));
 }
 
+TEST_F(DemuxerStreamDataProviderTest,
+       ReplayEnableBitstreamConverterOnSetClientDefersRead) {
+  // Simulate mirroring where no DemuxerStreamClient is attached yet.
+  data_provider_->SetClient(nullptr);
+
+  bool enabled = false;
+  remote_->EnableBitstreamConverter(
+      base::BindLambdaForTesting([&](bool success) { enabled = success; }));
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(enabled);
+
+  // Attaching a remoting client should replay EnableBitstreamConverter() and
+  // hold GetBuffer() requests until it completes.
+  DemuxerStreamClient::BitstreamConverterEnabledCB deferred_cb;
+  EXPECT_CALL(client_, EnableBitstreamConverter(testing::_))
+      .WillOnce([&](DemuxerStreamClient::BitstreamConverterEnabledCB cb) {
+        deferred_cb = std::move(cb);
+      });
+  data_provider_->SetClient(client_.weak_factory_.GetWeakPtr());
+  ASSERT_TRUE(deferred_cb);
+
+  remote_->GetBuffer(base::BindOnce(
+      &DemuxerStreamDataProviderTest::Callbacks::OnGetBufferDone,
+      base::Unretained(&callbacks_), std::nullopt, first_buffer_));
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(callbacks_, RequestBuffer(testing::_));
+  std::move(deferred_cb).Run(true);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(callbacks_, OnGetBufferDoneCalled());
+  data_provider_->ProvideBuffer(
+      media::mojom::DecoderBuffer::From(*first_buffer_));
+  task_environment_.RunUntilIdle();
+}
+
+TEST_F(DemuxerStreamDataProviderTest,
+       ReplayEnableBitstreamConverterFailureTriggersFatalError) {
+  data_provider_->SetClient(nullptr);
+  remote_->EnableBitstreamConverter(base::BindLambdaForTesting([](bool) {}));
+  task_environment_.RunUntilIdle();
+
+  DemuxerStreamClient::BitstreamConverterEnabledCB deferred_cb;
+  EXPECT_CALL(client_, EnableBitstreamConverter(testing::_))
+      .WillOnce([&](DemuxerStreamClient::BitstreamConverterEnabledCB cb) {
+        deferred_cb = std::move(cb);
+      });
+  data_provider_->SetClient(client_.weak_factory_.GetWeakPtr());
+  ASSERT_TRUE(deferred_cb);
+
+  EXPECT_CALL(client_, OnError());
+  EXPECT_CALL(callbacks_, OnMojoDisconnect());
+  std::move(deferred_cb).Run(false);
+}
+
+TEST_F(DemuxerStreamDataProviderTest,
+       SetClientWithSameLiveClientDoesNotReplayEnableBitstreamConverter) {
+  DemuxerStreamClient::BitstreamConverterEnabledCB deferred_cb;
+  EXPECT_CALL(client_, EnableBitstreamConverter(testing::_))
+      .WillOnce([&](DemuxerStreamClient::BitstreamConverterEnabledCB cb) {
+        deferred_cb = std::move(cb);
+      });
+
+  bool enabled = false;
+  remote_->EnableBitstreamConverter(
+      base::BindLambdaForTesting([&](bool success) { enabled = success; }));
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(deferred_cb);
+
+  // Mid-remoting config changes re-attach the same live client. SetClient()
+  // must not replay EnableBitstreamConverter() or cancel the in-flight RPC.
+  data_provider_->SetClient(client_.weak_factory_.GetWeakPtr());
+
+  std::move(deferred_cb).Run(true);
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(enabled);
+}
+
 }  // namespace cast_streaming

@@ -173,9 +173,14 @@ class FrameInjectingDemuxerStream
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     CHECK(!!pending_read_cb_ != was_read_aborted_, base::NotFatalUntil::M163);
 
-    decoder_config_ = std::move(config);
     was_read_aborted_ = false;
-    pending_config_change_ = true;
+    // Install the new pipe without forcing a decoder reset when the config
+    // hasn't changed (for example, an audio-only config change or same-config
+    // mirroring/remoting switch).
+    if (!decoder_config_.Matches(config)) {
+      decoder_config_ = std::move(config);
+      pending_config_change_ = true;
+    }
 
     if (pending_read_cb_) {
       ReadInternal();

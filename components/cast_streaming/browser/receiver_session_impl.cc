@@ -137,7 +137,16 @@ void ReceiverSessionImpl::OnSessionInitialization(
   demuxer_connector_->OnStreamsInitialized(std::move(audio_info),
                                            std::move(video_info));
 
-  PreloadBuffersAndStartPlayback();
+  // Remoting senders start playback via RPC_R_STARTPLAYINGFROM. Preloading here
+  // would issue RPC_DS_READUNTIL before the renderer enables the bitstream
+  // converter.
+  // NOTE: Skipping preload also skips the TryStartPlayback() fallback for
+  // senders that omit StartPlayingFrom(), and RendererControlMultiplexer drops
+  // StartPlayingFrom() arriving during a renegotiation Flush(). Deferring
+  // StartPlayingFrom() or adding a post-setup fallback is left for a follow-up.
+  if (!initialization_info.is_remoting) {
+    PreloadBuffersAndStartPlayback();
+  }
 }
 
 void ReceiverSessionImpl::OnAudioBufferReceived(
@@ -178,35 +187,27 @@ void ReceiverSessionImpl::OnSessionReinitialization(
   CHECK_EQ(!!video_pipe_consumer, !!video_demuxer_stream_data_provider_,
            base::NotFatalUntil::M163);
 
+  // Each offer creates new pipes and can change the stream clients even
+  // when the decoder configs match.
   if (audio_pipe_consumer) {
-    if (!audio_demuxer_stream_data_provider_->config().Matches(
-            initialization_info.audio_stream_info->config)) {
-      audio_demuxer_stream_data_provider_->SetClient(std::move(
-          initialization_info.audio_stream_info->demuxer_stream_client));
-      audio_demuxer_stream_data_provider_->OnNewStreamInfo(
-          std::move(initialization_info.audio_stream_info->config),
-          std::move(*audio_pipe_consumer));
-    } else {
-      DVLOG(1) << "Skipping application of new AudioDecoderConfig as no "
-                  "config parameters have changed";
-    }
+    audio_demuxer_stream_data_provider_->SetClient(std::move(
+        initialization_info.audio_stream_info->demuxer_stream_client));
+    audio_demuxer_stream_data_provider_->OnNewStreamInfo(
+        std::move(initialization_info.audio_stream_info->config),
+        std::move(*audio_pipe_consumer));
   }
 
   if (video_pipe_consumer) {
-    if (!video_demuxer_stream_data_provider_->config().Matches(
-            initialization_info.video_stream_info->config)) {
-      video_demuxer_stream_data_provider_->SetClient(std::move(
-          initialization_info.video_stream_info->demuxer_stream_client));
-      video_demuxer_stream_data_provider_->OnNewStreamInfo(
-          std::move(initialization_info.video_stream_info->config),
-          std::move(*video_pipe_consumer));
-    } else {
-      DVLOG(1) << "Skipping application of new VideoDecoderConfig as no "
-                  "config parameters have changed";
-    }
+    video_demuxer_stream_data_provider_->SetClient(std::move(
+        initialization_info.video_stream_info->demuxer_stream_client));
+    video_demuxer_stream_data_provider_->OnNewStreamInfo(
+        std::move(initialization_info.video_stream_info->config),
+        std::move(*video_pipe_consumer));
   }
 
-  PreloadBuffersAndStartPlayback();
+  if (!initialization_info.is_remoting) {
+    PreloadBuffersAndStartPlayback();
+  }
 }
 
 void ReceiverSessionImpl::OnSessionEnded() {

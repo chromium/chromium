@@ -5,6 +5,10 @@
 #ifndef COMPONENTS_CAST_STREAMING_BROWSER_FRAME_DEMUXER_STREAM_DATA_PROVIDER_H_
 #define COMPONENTS_CAST_STREAMING_BROWSER_FRAME_DEMUXER_STREAM_DATA_PROVIDER_H_
 
+#include <utility>
+#include <vector>
+
+#include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -60,6 +64,7 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
         request_buffer_(std::move(request_buffer)),
         on_mojo_disconnect_(std::move(on_mojo_disconnect)),
         receiver_(this, std::move(pending_receiver)),
+        bitstream_enable_weak_factory_(this),
         weak_factory_(this) {
     receiver_.set_disconnect_handler(base::BindOnce(
         &DemuxerStreamDataProvider::OnFatalError, weak_factory_.GetWeakPtr()));
@@ -75,6 +80,7 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
     next_stream_info_ =
         StreamInfoType::element_type::New(config_, std::move(handle));
     if (current_callback_) {
+      is_buffer_request_deferred_ = false;
       std::move(current_callback_)
           .Run(GetBufferResponseType::element_type::NewStreamInfo(
               std::move(next_stream_info_)));
@@ -86,6 +92,11 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
   void WaitForNewStreamInfo() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     is_new_stream_info_pending_ = true;
+    // A pending mirroring preload would block the first remoting read.
+    preload_buffer_cb_.Reset();
+    bitstream_enable_weak_factory_.InvalidateWeakPtrs();
+    is_bitstream_enable_in_progress_ = false;
+    is_buffer_request_deferred_ = false;
     if (current_callback_) {
       std::move(current_callback_).Run(nullptr);
     }
@@ -99,6 +110,7 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
     // Only occurs on a FlushUntil() call. If preloading is ongoing, that will
     // occur as part of the next GetBuffer() call.
     if (!buffer) {
+      is_buffer_request_deferred_ = false;
       if (current_callback_) {
         std::move(current_callback_).Run(nullptr);
       }
@@ -116,6 +128,7 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
 
     CHECK(current_callback_, base::NotFatalUntil::M163);
     CHECK(!next_stream_info_, base::NotFatalUntil::M163);
+    is_buffer_request_deferred_ = false;
     std::move(current_callback_)
         .Run(GetBufferResponseType::element_type::NewBuffer(std::move(buffer)));
   }
@@ -127,7 +140,27 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
 
   void SetClient(base::WeakPtr<DemuxerStreamClient> client) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (client_ && client_.get() == client.get()) {
+      return;
+    }
+    bitstream_enable_weak_factory_.InvalidateWeakPtrs();
+    is_bitstream_enable_in_progress_ = false;
+    is_buffer_request_deferred_ = false;
+    auto pending_cbs = std::exchange(pending_bitstream_enable_cbs_, {});
     client_ = std::move(client);
+    if (client_ && is_bitstream_converter_enabled_) {
+      // Replay the renderer's earlier EnableBitstreamConverter() request on the
+      // new client. During mirroring `client_` was null so the call was
+      // dropped, and DecoderStream does not re-issue it on config changes.
+      pending_bitstream_enable_cbs_ = std::move(pending_cbs);
+      StartEnableBitstreamConverter();
+      return;
+    }
+    for (auto& cb : pending_cbs) {
+      if (cb) {
+        std::move(cb).Run(true);
+      }
+    }
   }
 
   // Pre-loads a buffer before receiving any calls from the DemuxerStream, then
@@ -158,7 +191,47 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
     if (client_) {
       client_->OnError();
     }
-    std::move(on_mojo_disconnect_).Run();
+    if (on_mojo_disconnect_) {
+      std::move(on_mojo_disconnect_).Run();
+    }
+  }
+
+  void StartEnableBitstreamConverter() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CHECK(client_, base::NotFatalUntil::M163);
+    CHECK(!is_bitstream_enable_in_progress_, base::NotFatalUntil::M163);
+    is_bitstream_enable_in_progress_ = true;
+    client_->EnableBitstreamConverter(
+        base::BindOnce(&DemuxerStreamDataProvider::OnBitstreamConverterEnabled,
+                       bitstream_enable_weak_factory_.GetWeakPtr()));
+  }
+
+  void OnBitstreamConverterEnabled(bool success) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    is_bitstream_enable_in_progress_ = false;
+    const bool had_deferred_request =
+        std::exchange(is_buffer_request_deferred_, false);
+    auto pending_cbs = std::exchange(pending_bitstream_enable_cbs_, {});
+    const bool had_mojo_caller = !pending_cbs.empty();
+    for (auto& cb : pending_cbs) {
+      if (cb) {
+        std::move(cb).Run(success);
+      }
+    }
+    if (!success) {
+      // When a Mojo caller was waiting, FrameInjectingDemuxer disconnects on
+      // failure; otherwise tear down the session directly.
+      if (!had_mojo_caller) {
+        OnFatalError();
+      }
+      return;
+    }
+    if (had_deferred_request && current_callback_ &&
+        !is_new_stream_info_pending_ && !next_stream_info_ &&
+        !preload_buffer_cb_) {
+      request_buffer_.Run(
+          base::BindOnce(&DemuxerStreamClient::OnNoBuffersAvailable, client_));
+    }
   }
 
   // TMojoReceiverType implementation.
@@ -190,25 +263,40 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
     // Instead just continue the preloading callback which will call this
     // upon completion.
     if (!preload_buffer_cb_) {
-      request_buffer_.Run(
-          base::BindOnce(&DemuxerStreamClient::OnNoBuffersAvailable, client_));
+      if (is_bitstream_enable_in_progress_) {
+        is_buffer_request_deferred_ = true;
+      } else {
+        request_buffer_.Run(base::BindOnce(
+            &DemuxerStreamClient::OnNoBuffersAvailable, client_));
+      }
     }
   }
 
   void EnableBitstreamConverter(
       EnableBitstreamConverterCallback callback) override {
-    if (client_) {
-      client_->EnableBitstreamConverter(std::move(callback));
-    } else {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    is_bitstream_converter_enabled_ = true;
+    if (!client_) {
       std::move(callback).Run(true);
       LOG(WARNING)
           << "EnableBitstreamConverter() called when no client was available";
+      return;
+    }
+    pending_bitstream_enable_cbs_.push_back(std::move(callback));
+    if (!is_bitstream_enable_in_progress_) {
+      StartEnableBitstreamConverter();
     }
   }
 
   // Set by WaitForNewStreamInfo() to signify that a new StreamInfo is expected
   // and all GetBuffer() calls prior to this change should be blocked.
   bool is_new_stream_info_pending_ = false;
+
+  // Set once the renderer requests bitstream conversion, so we can replay it
+  // when attaching a new remoting client later.
+  bool is_bitstream_converter_enabled_ = false;
+  bool is_bitstream_enable_in_progress_ = false;
+  bool is_buffer_request_deferred_ = false;
 
   PreloadBufferCB preload_buffer_cb_;
 
@@ -221,6 +309,8 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
 
   // The callback associated with the most recent GetBuffer() call.
   GetBufferCallback current_callback_;
+
+  std::vector<EnableBitstreamConverterCallback> pending_bitstream_enable_cbs_;
 
   // Callback to request a new buffer be read from the receiver.
   RequestBufferCB request_buffer_;
@@ -236,6 +326,8 @@ class DemuxerStreamDataProvider : public DemuxerStreamTraits<TMojoReceiverType>,
 
   mojo::Receiver<TMojoReceiverType> receiver_;
 
+  base::WeakPtrFactory<DemuxerStreamDataProvider>
+      bitstream_enable_weak_factory_;
   base::WeakPtrFactory<DemuxerStreamDataProvider> weak_factory_;
 };
 

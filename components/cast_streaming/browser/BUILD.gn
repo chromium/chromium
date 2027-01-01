@@ -104,12 +104,17 @@ source_set("unit_tests") {
     sources += [
       "cast_message_port_impl_unittest.cc",
       "cast_streaming_session_unittest.cc",
+      "receiver_session_impl_unittest.cc",
     ]
     deps += [
       "//components/cast/message_port",
       "//components/cast/message_port:test_message_port_receiver",
+      "//components/cast_streaming/browser/common",
+      "//components/cast_streaming/common",
       "//components/cast_streaming/common:conversions",
       "//components/openscreen_platform",
+      "//media:test_support",
+      "//mojo/public/cpp/system",
       "//third_party/openscreen/src/cast/common:public",
       "//third_party/openscreen/src/platform:base",
     ]

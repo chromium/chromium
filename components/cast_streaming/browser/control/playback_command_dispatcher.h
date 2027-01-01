@@ -68,10 +68,9 @@ class PlaybackCommandDispatcher
   // Call Flush() on the Renderer associated with this streaming session.
   void Flush(media::mojom::Renderer::FlushCallback callback);
 
-  // Begins playback of the streaming session via calls to the Renderer if it
-  // has not yet begun. This is required because the remote device will
-  // sometimes, but not always, call StartPlayingFrom() on a session that it
-  // wants to be playing.
+  // Begins playback of a mirroring streaming session via calls to the Renderer
+  // if it has not yet begun. Mirroring senders do not send StartPlayingFrom(),
+  // whereas remoting senders drive playback via RPC_R_STARTPLAYINGFROM.
   void TryStartPlayback(base::TimeDelta timestamp);
 
   // remoting::RemotingSessionClient overrides.

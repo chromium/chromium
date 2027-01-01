@@ -841,4 +841,47 @@ TEST_F(FrameInjectingDemuxerTest,
   EXPECT_EQ(received->timestamp(), base::Milliseconds(25));
 }
 
+TEST_F(FrameInjectingDemuxerTest,
+       MatchingConfigInstallsNewPipeWithoutConfigChanged) {
+  AudioStreamHarness harness(demuxer_connector_, media_task_runner_);
+  ASSERT_TRUE(harness.stream());
+
+  std::optional<media::DemuxerStream::Status> read_status;
+  scoped_refptr<media::DecoderBuffer> received;
+  base::RunLoop read_loop;
+  media_task_runner_->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        harness.stream()->Read(
+            1, base::BindLambdaForTesting(
+                   [&](media::DemuxerStream::Status status,
+                       media::DemuxerStream::DecoderBufferVector buffers) {
+                     read_status = status;
+                     if (!buffers.empty()) {
+                       received = std::move(buffers[0]);
+                     }
+                     read_loop.Quit();
+                   }));
+      }));
+  harness.requester().WaitForPendingGetBuffer();
+
+  // Send a replacement pipe with an identical AudioDecoderConfig. The stream
+  // should swap pipes and retry the read transparently without emitting
+  // kConfigChanged.
+  mojo::ScopedDataPipeProducerHandle new_producer;
+  mojo::ScopedDataPipeConsumerHandle new_consumer;
+  ASSERT_EQ(mojo::CreateDataPipe(nullptr, new_producer, new_consumer),
+            MOJO_RESULT_OK);
+  harness.requester().RespondWithStreamInfo(mojom::AudioStreamInfo::New(
+      media::TestAudioConfig::Normal(), std::move(new_consumer)));
+
+  harness.requester().WaitForPendingGetBuffer();
+  harness.requester().ResetProducer(std::move(new_producer));
+  harness.requester().EnqueueBuffer(MakeAudioBuffer(base::Milliseconds(45)));
+
+  read_loop.Run();
+  EXPECT_EQ(read_status, media::DemuxerStream::kOk);
+  ASSERT_TRUE(received);
+  EXPECT_EQ(received->timestamp(), base::Milliseconds(45));
+}
+
 }  // namespace cast_streaming
