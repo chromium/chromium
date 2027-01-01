@@ -7,6 +7,11 @@
 
 #include "base/functional/callback_forward.h"
 
+namespace base {
+template <typename T>
+class NoDestructor;
+}  // namespace base
+
 namespace dev_ui {
 
 class DevUiModuleProvider {
@@ -35,6 +40,9 @@ class DevUiModuleProvider {
   virtual ~DevUiModuleProvider();
   DevUiModuleProvider(const DevUiModuleProvider&) = delete;
   DevUiModuleProvider& operator=(const DevUiModuleProvider&) = delete;
+
+ private:
+  friend class base::NoDestructor<DevUiModuleProvider>;
 };
 
 }  // namespace dev_ui

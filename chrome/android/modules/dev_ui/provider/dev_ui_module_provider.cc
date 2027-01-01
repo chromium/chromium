@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
+#include "base/no_destructor.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -29,8 +30,8 @@ DevUiModuleProvider* DevUiModuleProvider::GetInstance() {
   if (g_test_instance)
     return g_test_instance;
 
-  static DevUiModuleProvider instance;
-  return &instance;
+  static base::NoDestructor<DevUiModuleProvider> instance;
+  return instance.get();
 }
 
 // static
