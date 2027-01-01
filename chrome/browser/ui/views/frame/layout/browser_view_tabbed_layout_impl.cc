@@ -237,10 +237,10 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
   SidePanelContentAnimation side_panel_content_animation;
 
   int GetToolbarMinimumWidth(const views::View& toolbar) {
-    if (!cached_toolbar_minimum_width_.has_value()) {
-      cached_toolbar_minimum_width_ = toolbar.GetMinimumSize().width();
+    if (!toolbar_minimum_width_.has_value()) {
+      toolbar_minimum_width_ = toolbar.GetMinimumSize().width();
     }
-    return *cached_toolbar_minimum_width_;
+    return *toolbar_minimum_width_;
   }
 
   double vertical_tabs_top_corner() const {
@@ -279,7 +279,7 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
   }
 
  private:
-  std::optional<int> cached_toolbar_minimum_width_;
+  std::optional<int> toolbar_minimum_width_;
 };
 
 BrowserViewTabbedLayoutImpl::BrowserViewTabbedLayoutImpl(
