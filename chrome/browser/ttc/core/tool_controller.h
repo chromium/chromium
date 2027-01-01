@@ -165,11 +165,16 @@ class ToolController {
   // tracked by the session (see
   // SessionControllerImpl::GetVoiceFocusedWebContents()), replying to
   // `callback` with the result. Replies with an error if there's no actor
-  // surface to act on, in which case `create_action` isn't invoked.
+  // surface to act on, in which case `create_action` isn't invoked. Pass
+  // `opens_new_tab = true` when the action opens a new tab rather than
+  // navigating the tracked tab in place.
+  // TODO(b/599922871): Reevaluate how the TTC debug tracer observes tab changes
+  // instead of predicting `opens_new_tab` at ToolController.
   void PerformActionOnTrackedContents(
       base::FunctionRef<std::unique_ptr<actor::ToolRequest>(
           actor::ActorSurfaceHandle)> create_action,
-      ToolResponseCallback callback);
+      ToolResponseCallback callback,
+      bool opens_new_tab = false);
 
   // Runs `action` in the session's actor task and replies to `callback` with
   // the result.

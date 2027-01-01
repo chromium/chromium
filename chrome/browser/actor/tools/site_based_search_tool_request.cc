@@ -20,12 +20,12 @@
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/template_url_search_tool_request.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/actor/tools/tool_result.h"
-#include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "url/gurl.h"
@@ -62,11 +62,13 @@ class SiteBasedSearchDispatcher : public CompositeToolDispatcher {
   SiteBasedSearchDispatcher(ActorSurfaceHandle actor_surface_handle,
                             GURL site_url,
                             std::string query,
+                            TabDisposition tab_disposition,
                             bool skip_observation_delay)
       : CompositeToolDispatcher(SiteBasedSearchToolRequest::kName),
         actor_surface_handle_(actor_surface_handle),
         site_url_(std::move(site_url)),
         query_(std::move(query)),
+        tab_disposition_(tab_disposition),
         skip_observation_delay_(skip_observation_delay) {}
   ~SiteBasedSearchDispatcher() override = default;
 
@@ -75,17 +77,22 @@ class SiteBasedSearchDispatcher : public CompositeToolDispatcher {
   StepGenerators GetToolSequence() override {
     return DefineToolSequence(
         // First `GetNext()` call: search the site with its registered search
-        // TemplateURL.
+        // TemplateURL, forwarding `tab_disposition_` to
+        // `TemplateUrlSearchToolRequest` (which resolves `kDefault` against the
+        // site search URL and preserves explicit overrides).
         base::BindOnce(
             [](SiteBasedSearchDispatcher* self, ToolDelegate&) -> StepResult {
               return std::make_unique<TemplateUrlSearchToolRequest>(
-                  self->actor_surface_handle_, self->site_url_, self->query_);
+                  self->actor_surface_handle_, self->site_url_, self->query_,
+                  self->tab_disposition_);
             },
             base::Unretained(this)),
 
         // Second `GetNext()` call: if the site has no usable search
-        // TemplateURL, fall back to a default search restricted to the site.
-        // Otherwise, report the site search's result.
+        // TemplateURL, fall back to a default search restricted to the site,
+        // forwarding `tab_disposition_` so `TemplateUrlSearchToolRequest`
+        // resolves `kDefault` against the DSE destination and preserves
+        // explicit overrides. Otherwise, report the site search's result.
         base::BindOnce(
             [](SiteBasedSearchDispatcher* self, ToolDelegate&,
                const ToolResultWithLatencyInfo* result) -> StepResult {
@@ -101,7 +108,8 @@ class SiteBasedSearchDispatcher : public CompositeToolDispatcher {
                   self->actor_surface_handle_, /*site_url=*/std::nullopt,
                   base::StrCat({self->query_, " site:",
                                 TemplateUrlSearchToolRequest::GetSiteDomain(
-                                    self->site_url_)}));
+                                    self->site_url_)}),
+                  self->tab_disposition_);
             },
             base::Unretained(this)),
 
@@ -124,6 +132,7 @@ class SiteBasedSearchDispatcher : public CompositeToolDispatcher {
   const ActorSurfaceHandle actor_surface_handle_;
   const GURL site_url_;
   const std::string query_;
+  const TabDisposition tab_disposition_;
   const bool skip_observation_delay_;
 };
 
@@ -132,10 +141,12 @@ class SiteBasedSearchDispatcher : public CompositeToolDispatcher {
 SiteBasedSearchToolRequest::SiteBasedSearchToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     GURL site_url,
-    std::string query)
+    std::string query,
+    TabDisposition tab_disposition)
     : TabToolRequest(actor_surface_handle),
       site_url_(std::move(site_url)),
-      query_(base::TrimWhitespaceASCII(query, base::TRIM_ALL)) {}
+      query_(base::TrimWhitespaceASCII(query, base::TRIM_ALL)),
+      tab_disposition_(tab_disposition) {}
 
 SiteBasedSearchToolRequest::~SiteBasedSearchToolRequest() = default;
 
@@ -177,7 +188,8 @@ ToolRequest::CreateToolResult SiteBasedSearchToolRequest::CreateTool(
 std::unique_ptr<ExecutionEngineDispatcher>
 SiteBasedSearchToolRequest::CreateDispatcher() const {
   return std::make_unique<SiteBasedSearchDispatcher>(
-      GetActorSurfaceHandle(), site_url_, query_, ShouldSkipObservationDelay());
+      GetActorSurfaceHandle(), site_url_, query_, tab_disposition_,
+      ShouldSkipObservationDelay());
 }
 
 void SiteBasedSearchToolRequest::Apply(ToolRequestVisitorFunctor& f) const {

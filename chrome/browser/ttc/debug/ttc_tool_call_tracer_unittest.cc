@@ -271,6 +271,26 @@ TEST_F(TtcToolCallTracerTest, ToolWithoutTargetIsNotChecked) {
   EXPECT_EQ(tool_call().effect, ToolEffect::kNotChecked);
 }
 
+// When a navigation tool opens a new tab, the tracked source tab is preserved,
+// so same-tab effect verification is skipped.
+TEST_F(TtcToolCallTracerTest, ToolOpeningNewTabSkipsEffectVerification) {
+  session().OnServerFrame(
+      DebugSink::ToolCall{.call_id = "call-1",
+                          .name = "perform_search",
+                          .arguments_json = R"({"query":"cats"})"});
+  base::DictValue arguments;
+  arguments.Set("query", "cats");
+  tracer_->OnToolDispatched("call-1", "perform_search", arguments);
+  tracer_->OnToolTarget("call-1", *web_contents(), /*opens_new_tab=*/true);
+  EXPECT_EQ(tool_call().effect, ToolEffect::kNotChecked);
+
+  tracer_->OnToolFinished("call-1", ToolResponse::Success());
+  task_environment()->FastForwardBy(TtcToolEffectVerifier::kTimeout);
+  EXPECT_EQ(tool_call().status, ToolStatus::kOk);
+  EXPECT_EQ(tool_call().effect, ToolEffect::kNotChecked);
+  EXPECT_THAT(IssueKeys(), Not(Contains("tool_no_effect:1")));
+}
+
 // Only what the actor framework logs for the session's own task is recorded.
 TEST_F(TtcToolCallTracerTest, RecordsOnlyTheActorFrameworksTracks) {
   const actor::TaskId other_task(8);

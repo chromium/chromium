@@ -57,8 +57,12 @@ class TtcToolCallTracer : public actor::AggregatedJournal::Observer {
                         const base::DictValue& arguments);
   // The tool acts on `target`, the voice-focused tab. Only reported by tools
   // that act on a tab: browser-level tools such as switch_tab have no target.
-  // Must follow OnToolDispatched() for `call_id`.
-  void OnToolTarget(std::string_view call_id, content::WebContents& target);
+  // Set `opens_new_tab` when the browser routes the tool into a new tab rather
+  // than navigating `target` in place, so same-tab effect verification is
+  // skipped. Must follow OnToolDispatched() for `call_id`.
+  void OnToolTarget(std::string_view call_id,
+                    content::WebContents& target,
+                    bool opens_new_tab = false);
   // The tool call finished with `response`. Must follow OnToolDispatched() for
   // `call_id`, once.
   void OnToolFinished(std::string_view call_id, const ToolResponse& response);

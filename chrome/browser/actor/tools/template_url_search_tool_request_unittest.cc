@@ -8,19 +8,26 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
-#include "chrome/browser/actor/tools/tool.h"
+#include "chrome/browser/actor/execution_engine_dispatcher.h"
+#include "chrome/browser/actor/tools/navigate_tool_request.h"
+#include "chrome/browser/actor/tools/open_url_tool_request.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
+#include "chrome/browser/actor/tools/tab_management_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/aggregated_journal.h"
-#include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/search_engines/default_search_manager.h"
 #include "components/search_engines/template_url.h"
@@ -29,6 +36,7 @@
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -92,11 +100,60 @@ class TemplateUrlSearchToolRequestTest : public testing::Test {
     template_url_service_->SetUserSelectedDefaultSearchProvider(default_url);
   }
 
-  ToolRequest::CreateToolResult CreateTool(std::optional<GURL> site_url,
-                                           const std::string& query) {
-    return TemplateUrlSearchToolRequest(actor_surface_->GetHandle(),
-                                        std::move(site_url), query)
-        .CreateTool(TaskId(), delegate_);
+  struct DispatchedSearch {
+    GURL url;
+    OpenUrlToolRequest::TargetTab target_tab;
+  };
+
+  DispatchedSearch DispatchSearch(
+      std::optional<GURL> site_url,
+      const std::string& query,
+      TabDisposition tab_disposition = TabDisposition::kDefault) {
+    TemplateUrlSearchToolRequest request(actor_surface_->GetHandle(),
+                                         std::move(site_url), query,
+                                         tab_disposition);
+    std::unique_ptr<ExecutionEngineDispatcher> dispatcher =
+        request.CreateDispatcher();
+    CHECK(dispatcher);
+    ExecutionEngineDispatcher::NextAction first =
+        dispatcher->GetNext(delegate_);
+    CHECK(std::holds_alternative<std::unique_ptr<ToolRequest>>(first));
+    const ToolRequest& first_req =
+        *std::get<std::unique_ptr<ToolRequest>>(first);
+    if (first_req.Name() == NavigateToolRequest::kName) {
+      return {static_cast<const NavigateToolRequest&>(first_req).url(),
+              OpenUrlToolRequest::TargetTab::kExistingTab};
+    }
+    CHECK_EQ(first_req.Name(), "OpenUrlValidate");
+    const GURL url = first_req.GetURLForJournal();
+    const base::TimeTicks now = base::TimeTicks::Now();
+    dispatcher->OnToolCompleted(
+        ToolResultWithLatencyInfo(now, now, MakeOkResult(), first_req.Name()));
+    ExecutionEngineDispatcher::NextAction second =
+        dispatcher->GetNext(delegate_);
+    CHECK(std::holds_alternative<std::unique_ptr<ToolRequest>>(second));
+    CHECK_EQ(std::get<std::unique_ptr<ToolRequest>>(second)->Name(),
+             CreateTabToolRequest::kName);
+    return {url, OpenUrlToolRequest::TargetTab::kNewForegroundTab};
+  }
+
+  mojom::ActionResultPtr CreateFailingTool(
+      std::optional<GURL> site_url,
+      const std::string& query,
+      TabDisposition tab_disposition = TabDisposition::kDefault) {
+    TemplateUrlSearchToolRequest request(actor_surface_->GetHandle(),
+                                         std::move(site_url), query,
+                                         tab_disposition);
+    CHECK(!request.CreateDispatcher());
+    ToolRequest::CreateToolResult result =
+        request.CreateTool(TaskId(), delegate_);
+    CHECK(!result.tool);
+    return std::move(result.result);
+  }
+
+  void NavigateTab(const GURL& url) {
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents_,
+                                                               url);
   }
 
  protected:
@@ -111,19 +168,43 @@ class TemplateUrlSearchToolRequestTest : public testing::Test {
   testing::NiceMock<MockToolDelegate> delegate_;
 };
 
-// With a search engine for the site, navigates to the site's search results
-// URL.
+// With a search engine for the site, delegates via OpenUrlToolRequest's
+// dispatcher for the site's search results URL.
 TEST_F(TemplateUrlSearchToolRequestTest, NavigatesToSiteSearchUrl) {
   template_url_service_->Load();
   ASSERT_TRUE(template_url_service_->loaded());
   AddSiteSearch("example.com");
 
-  ToolRequest::CreateToolResult result =
-      CreateTool(GURL("https://example.com/"), "  kittens ");
-  ASSERT_TRUE(result.tool);
-  EXPECT_EQ(result.result->code, mojom::ActionResultCode::kOk);
-  EXPECT_EQ(result.tool->DebugString(),
-            "NavigateTool[https://example.com/search?q=kittens]");
+  DispatchedSearch search =
+      DispatchSearch(GURL("https://example.com/"), "  kittens ");
+  EXPECT_EQ(search.url, GURL("https://example.com/search?q=kittens"));
+  // Empty/blank initial page reuses the current tab.
+  EXPECT_EQ(search.target_tab, OpenUrlToolRequest::TargetTab::kExistingTab);
+}
+
+TEST_F(TemplateUrlSearchToolRequestTest,
+       SiteSearchOnOtherContentPageOpensNewTabAndRespectsOverrides) {
+  template_url_service_->Load();
+  ASSERT_TRUE(template_url_service_->loaded());
+  AddSiteSearch("example.com");
+  NavigateTab(GURL("https://other.test/article.html"));
+
+  DispatchedSearch default_search =
+      DispatchSearch(GURL("https://example.com/"), "kittens");
+  EXPECT_EQ(default_search.target_tab,
+            OpenUrlToolRequest::TargetTab::kNewForegroundTab);
+
+  DispatchedSearch existing_search = DispatchSearch(
+      GURL("https://example.com/"), "kittens", TabDisposition::kExistingTab);
+  EXPECT_EQ(existing_search.target_tab,
+            OpenUrlToolRequest::TargetTab::kExistingTab);
+
+  NavigateTab(GURL("https://www.example.com/product/1"));
+  DispatchedSearch new_tab_search =
+      DispatchSearch(GURL("https://example.com/"), "kittens",
+                     TabDisposition::kNewForegroundTab);
+  EXPECT_EQ(new_tab_search.target_tab,
+            OpenUrlToolRequest::TargetTab::kNewForegroundTab);
 }
 
 // Fails with kSiteBasedSearchNotAvailable, which callers can fall back on,
@@ -132,11 +213,27 @@ TEST_F(TemplateUrlSearchToolRequestTest, FailsWhenSiteHasNoSearchEngine) {
   template_url_service_->Load();
   ASSERT_TRUE(template_url_service_->loaded());
 
-  ToolRequest::CreateToolResult result =
-      CreateTool(GURL("https://example.com/"), "kittens");
-  EXPECT_FALSE(result.tool);
-  EXPECT_EQ(result.result->code,
+  mojom::ActionResultPtr result =
+      CreateFailingTool(GURL("https://example.com/"), "kittens");
+  EXPECT_EQ(result->code,
             mojom::ActionResultCode::kSiteBasedSearchNotAvailable);
+}
+
+// Returns kTabWentAway instead of kSiteBasedSearchNotAvailable when the target
+// surface is gone, even for a site without a registered search engine.
+TEST_F(TemplateUrlSearchToolRequestTest,
+       ReturnsTabWentAwayWhenSurfaceMissingForUnregisteredSite) {
+  template_url_service_->Load();
+  ASSERT_TRUE(template_url_service_->loaded());
+
+  TemplateUrlSearchToolRequest request(ActorSurfaceHandle::CreateForTesting(),
+                                       GURL("https://example.com/"), "kittens",
+                                       TabDisposition::kExistingTab);
+  EXPECT_FALSE(request.CreateDispatcher());
+  ToolRequest::CreateToolResult result =
+      request.CreateTool(TaskId(), delegate_);
+  ASSERT_FALSE(result.tool);
+  EXPECT_EQ(result.result->code, mojom::ActionResultCode::kTabWentAway);
 }
 
 // Fails when the TemplateURLService has not loaded yet (and does not trigger
@@ -146,11 +243,9 @@ TEST_F(TemplateUrlSearchToolRequestTest, FailsWhenTemplateURLServiceNotLoaded) {
   ASSERT_FALSE(template_url_service_->loaded());
   AddSiteSearch("example.com");
 
-  ToolRequest::CreateToolResult result =
-      CreateTool(GURL("https://example.com/"), "kittens");
-  EXPECT_FALSE(result.tool);
-  EXPECT_EQ(result.result->code,
-            mojom::ActionResultCode::kSearchServiceUnavailable);
+  mojom::ActionResultPtr result =
+      CreateFailingTool(GURL("https://example.com/"), "kittens");
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kSearchServiceUnavailable);
   EXPECT_FALSE(template_url_service_->loaded());
 }
 
@@ -158,10 +253,9 @@ TEST_F(TemplateUrlSearchToolRequestTest, FailsWhenSiteHasNoRegistrableDomain) {
   template_url_service_->Load();
   ASSERT_TRUE(template_url_service_->loaded());
 
-  ToolRequest::CreateToolResult result =
-      CreateTool(GURL("http://localhost:8080/"), "status");
-  EXPECT_FALSE(result.tool);
-  EXPECT_EQ(result.result->code, mojom::ActionResultCode::kArgumentsInvalid);
+  mojom::ActionResultPtr result =
+      CreateFailingTool(GURL("http://localhost:8080/"), "status");
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kArgumentsInvalid);
 }
 
 TEST_F(TemplateUrlSearchToolRequestTest, FailsWhenQueryIsBlank) {
@@ -169,22 +263,11 @@ TEST_F(TemplateUrlSearchToolRequestTest, FailsWhenQueryIsBlank) {
   ASSERT_TRUE(template_url_service_->loaded());
   AddSiteSearch("example.com");
 
-  ToolRequest::CreateToolResult empty_site =
-      CreateTool(GURL("https://example.com/"), "");
-  EXPECT_FALSE(empty_site.tool);
-  EXPECT_EQ(empty_site.result->code,
+  EXPECT_EQ(CreateFailingTool(GURL("https://example.com/"), "")->code,
             mojom::ActionResultCode::kArgumentsInvalid);
-
-  ToolRequest::CreateToolResult whitespace_site =
-      CreateTool(GURL("https://example.com/"), "   ");
-  EXPECT_FALSE(whitespace_site.tool);
-  EXPECT_EQ(whitespace_site.result->code,
+  EXPECT_EQ(CreateFailingTool(GURL("https://example.com/"), "   ")->code,
             mojom::ActionResultCode::kArgumentsInvalid);
-
-  ToolRequest::CreateToolResult whitespace_default =
-      CreateTool(std::nullopt, "   ");
-  EXPECT_FALSE(whitespace_default.tool);
-  EXPECT_EQ(whitespace_default.result->code,
+  EXPECT_EQ(CreateFailingTool(std::nullopt, "   ")->code,
             mojom::ActionResultCode::kArgumentsInvalid);
 }
 
@@ -195,11 +278,38 @@ TEST_F(TemplateUrlSearchToolRequestTest, NavigatesToDefaultSearchUrl) {
   ASSERT_FALSE(template_url_service_->loaded());
   SetDefaultSearchProviderUrl("http://search.example.com/?q={searchTerms}");
 
-  ToolRequest::CreateToolResult result = CreateTool(std::nullopt, "  kittens ");
-  ASSERT_TRUE(result.tool);
-  EXPECT_EQ(result.result->code, mojom::ActionResultCode::kOk);
-  EXPECT_EQ(result.tool->DebugString(),
-            "NavigateTool[http://search.example.com/?q=kittens]");
+  DispatchedSearch search = DispatchSearch(std::nullopt, "  kittens ");
+  EXPECT_EQ(search.url, GURL("http://search.example.com/?q=kittens"));
+  EXPECT_EQ(search.target_tab, OpenUrlToolRequest::TargetTab::kExistingTab);
+}
+
+TEST_F(TemplateUrlSearchToolRequestTest,
+       DefaultSearchDispositionPolicyAndOverrides) {
+  SetDefaultSearchProviderUrl(
+      "https://search.example.com/search?q={searchTerms}");
+
+  // DSE SERP stays in the current tab by default.
+  NavigateTab(GURL("https://search.example.com/search?q=dogs"));
+  EXPECT_EQ(DispatchSearch(std::nullopt, "kittens").target_tab,
+            OpenUrlToolRequest::TargetTab::kExistingTab);
+
+  // Content page opens a new foreground tab by default.
+  NavigateTab(GURL("https://news.example.org/article"));
+  EXPECT_EQ(DispatchSearch(std::nullopt, "kittens").target_tab,
+            OpenUrlToolRequest::TargetTab::kNewForegroundTab);
+
+  // Explicit override forces kExistingTab even on a content page.
+  EXPECT_EQ(
+      DispatchSearch(std::nullopt, "kittens", TabDisposition::kExistingTab)
+          .target_tab,
+      OpenUrlToolRequest::TargetTab::kExistingTab);
+
+  // Explicit override forces kNewForegroundTab even on NTP.
+  NavigateTab(GURL(chrome::kChromeUINewTabURL));
+  EXPECT_EQ(
+      DispatchSearch(std::nullopt, "kittens", TabDisposition::kNewForegroundTab)
+          .target_tab,
+      OpenUrlToolRequest::TargetTab::kNewForegroundTab);
 }
 
 TEST_F(TemplateUrlSearchToolRequestTest, FailsWhenDefaultSearchProviderNotSet) {
@@ -214,9 +324,8 @@ TEST_F(TemplateUrlSearchToolRequestTest, FailsWhenDefaultSearchProviderNotSet) {
   template_url_service_->SetUserSelectedDefaultSearchProvider(nullptr);
   ASSERT_FALSE(template_url_service_->GetDefaultSearchProvider());
 
-  ToolRequest::CreateToolResult result = CreateTool(std::nullopt, "kittens");
-  EXPECT_FALSE(result.tool);
-  EXPECT_EQ(result.result->code,
+  mojom::ActionResultPtr result = CreateFailingTool(std::nullopt, "kittens");
+  EXPECT_EQ(result->code,
             mojom::ActionResultCode::kDefaultSearchProviderNotSet);
 }
 
@@ -224,10 +333,8 @@ TEST_F(TemplateUrlSearchToolRequestTest,
        FailsWhenDefaultSearchProviderLacksReplacement) {
   SetDefaultSearchProviderUrl("https://search.example.com/static");
 
-  ToolRequest::CreateToolResult result = CreateTool(std::nullopt, "kittens");
-  EXPECT_FALSE(result.tool);
-  EXPECT_EQ(result.result->code,
-            mojom::ActionResultCode::kSearchUrlGenerationFailed);
+  mojom::ActionResultPtr result = CreateFailingTool(std::nullopt, "kittens");
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kSearchUrlGenerationFailed);
 }
 
 }  // namespace

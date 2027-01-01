@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
@@ -32,7 +33,6 @@ class ToolRequestVisitorFunctor;
 // search TemplateURL for the site. If it doesn't, it then runs a
 // `TemplateUrlSearchToolRequest` with no site URL (using the default search
 // engine) for the query restricted to the site, e.g. "hats site:example.com".
-// TODO(b/586637613): Consider adding option to open the site in a new tab.
 class SiteBasedSearchToolRequest : public TabToolRequest {
  public:
   static constexpr char kName[] = "SiteBasedSearch";
@@ -46,9 +46,11 @@ class SiteBasedSearchToolRequest : public TabToolRequest {
   // JSON argument key for the search query string parameter.
   static constexpr std::string_view kQueryParam = "query";
 
-  SiteBasedSearchToolRequest(ActorSurfaceHandle actor_surface_handle,
-                             GURL site_url,
-                             std::string query);
+  SiteBasedSearchToolRequest(
+      ActorSurfaceHandle actor_surface_handle,
+      GURL site_url,
+      std::string query,
+      TabDisposition tab_disposition = TabDisposition::kDefault);
   ~SiteBasedSearchToolRequest() override;
 
   SiteBasedSearchToolRequest(const SiteBasedSearchToolRequest&);
@@ -68,10 +70,12 @@ class SiteBasedSearchToolRequest : public TabToolRequest {
 
   const GURL& site_url() const { return site_url_; }
   const std::string& query() const { return query_; }
+  TabDisposition tab_disposition() const { return tab_disposition_; }
 
  private:
   GURL site_url_;
   std::string query_;
+  TabDisposition tab_disposition_ = TabDisposition::kDefault;
 };
 
 }  // namespace actor

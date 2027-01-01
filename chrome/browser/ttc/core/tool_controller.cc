@@ -113,6 +113,10 @@
 #endif
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+#include "chrome/browser/actor/tools/tab_disposition.h"
+#endif
+
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 #include "chrome/browser/ttc/debug/ttc_tool_call_tracer.h"
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 
@@ -988,7 +992,7 @@ void ToolController::CreateNewTab(ToolResponseCallback callback) {
             actor_surface_handle, GURL(chrome::kChromeUINewTabURL),
             actor::OpenUrlToolRequest::TargetTab::kNewForegroundTab);
       },
-      std::move(callback));
+      std::move(callback), /*opens_new_tab=*/true);
 }
 
 void ToolController::CreateNewWindow(ToolResponseCallback callback) {
@@ -1298,13 +1302,25 @@ void ToolController::PerformSearch(const base::DictValue& arguments,
     return;
   }
 
+  bool opens_new_tab = false;
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+  if (content::WebContents* contents =
+          session_controller_->GetVoiceFocusedWebContents()) {
+    opens_new_tab =
+        actor::ResolveTabDisposition(actor::TabDisposition::kDefault,
+                                     *GetProfile(),
+                                     contents->GetLastCommittedURL()) !=
+        actor::ResolvedTabDisposition::kExistingTab;
+  }
+#endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+
   PerformActionOnTrackedContents(
       [&query](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::TemplateUrlSearchToolRequest>(
             actor_surface_handle, /*site_url=*/std::nullopt, *query);
       },
-      std::move(callback));
+      std::move(callback), opens_new_tab);
 }
 
 void ToolController::PlayVideo(ToolResponseCallback callback) {
@@ -1498,13 +1514,26 @@ void ToolController::SiteBasedSearch(const base::DictValue& arguments,
     site_url = GURL(base::StrCat({url::kHttpsScheme, "://", *url}));
   }
 
+  bool opens_new_tab = false;
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+  if (content::WebContents* contents =
+          session_controller_->GetVoiceFocusedWebContents()) {
+    opens_new_tab =
+        actor::ResolveTabDisposition(actor::TabDisposition::kDefault,
+                                     *GetProfile(),
+                                     contents->GetLastCommittedURL(),
+                                     site_url) !=
+        actor::ResolvedTabDisposition::kExistingTab;
+  }
+#endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+
   PerformActionOnTrackedContents(
       [&site_url, &query](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::SiteBasedSearchToolRequest>(
             actor_surface_handle, site_url, *query);
       },
-      std::move(callback));
+      std::move(callback), opens_new_tab);
 }
 
 void ToolController::SwitchTab(const base::DictValue& arguments,
@@ -1638,7 +1667,8 @@ void ToolController::UndoCloseTab(ToolResponseCallback callback) {
 void ToolController::PerformActionOnTrackedContents(
     base::FunctionRef<std::unique_ptr<actor::ToolRequest>(
         actor::ActorSurfaceHandle)> create_action,
-    ToolResponseCallback callback) {
+    ToolResponseCallback callback,
+    bool opens_new_tab) {
   // Resolved via the session's VoiceFocusedContentsTracker rather than a
   // TabStripModel, which Android doesn't have.
   content::WebContents* contents =
@@ -1659,7 +1689,8 @@ void ToolController::PerformActionOnTrackedContents(
   // Every actor tool that acts on the tracked contents runs through here, so
   // no tool has to say which tab it acts on.
   if (TtcToolCallTracer* tracer = session_controller_->tool_call_tracer()) {
-    tracer->OnToolTarget(in_flight_tool_call_->call.request.call_id, *contents);
+    tracer->OnToolTarget(in_flight_tool_call_->call.request.call_id, *contents,
+                         opens_new_tab);
   }
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 

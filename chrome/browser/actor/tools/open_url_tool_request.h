@@ -49,6 +49,15 @@ class OpenUrlToolRequest : public ToolRequest {
   // Returns the `ToolId::kOpenUrl` tool schema definition.
   static std::optional<ToolDefinition> GetToolDefinition();
 
+  // Creates an `ExecutionEngineDispatcher` for opening `url` with `target_tab`
+  // under the specified `tool_name` journal/result attribution.
+  static std::unique_ptr<ExecutionEngineDispatcher> CreateDispatcher(
+      ActorSurfaceHandle actor_surface_handle,
+      GURL url,
+      TargetTab target_tab,
+      bool skip_observation_delay,
+      std::string_view tool_name = kName);
+
   const GURL& url() const { return url_; }
   TargetTab target_tab() const { return target_tab_; }
   bool open_in_new_tab() const {

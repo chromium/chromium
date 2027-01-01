@@ -79,14 +79,15 @@ void TtcToolCallTracer::OnToolDispatched(std::string_view call_id,
 }
 
 void TtcToolCallTracer::OnToolTarget(std::string_view call_id,
-                                     content::WebContents& target) {
+                                     content::WebContents& target,
+                                     bool opens_new_tab) {
   // ToolController reports the target of the tool call it's running, which
   // it reported dispatched first.
   auto it = pending_tools_.find(call_id);
   CHECK(it != pending_tools_.end());
   PendingTool& pending = it->second;
   pending.target = target.GetWeakPtr();
-  if (pending.expectation) {
+  if (pending.expectation && !opens_new_tab) {
     pending.verifier = std::make_unique<TtcToolEffectVerifier>(
         &target, *pending.expectation, std::move(pending.expected_host),
         TtcToolEffectVerifier::kTimeout, base::DefaultTickClock::GetInstance(),

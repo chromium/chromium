@@ -68,8 +68,9 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
   OpenUrlDispatcher(ActorSurfaceHandle actor_surface_handle,
                     GURL url,
                     OpenUrlToolRequest::TargetTab target_tab,
-                    bool skip_observation_delay)
-      : CompositeToolDispatcher(OpenUrlToolRequest::kName),
+                    bool skip_observation_delay,
+                    std::string_view tool_name)
+      : CompositeToolDispatcher(tool_name),
         actor_surface_handle_(actor_surface_handle),
         url_(std::move(url)),
         target_tab_(target_tab),
@@ -244,10 +245,22 @@ ToolRequest::CreateToolResult OpenUrlToolRequest::CreateTool(
   NOTREACHED();
 }
 
+// static
+std::unique_ptr<ExecutionEngineDispatcher> OpenUrlToolRequest::CreateDispatcher(
+    ActorSurfaceHandle actor_surface_handle,
+    GURL url,
+    TargetTab target_tab,
+    bool skip_observation_delay,
+    std::string_view tool_name) {
+  return std::make_unique<OpenUrlDispatcher>(actor_surface_handle,
+                                             std::move(url), target_tab,
+                                             skip_observation_delay, tool_name);
+}
+
 std::unique_ptr<ExecutionEngineDispatcher>
 OpenUrlToolRequest::CreateDispatcher() const {
-  return std::make_unique<OpenUrlDispatcher>(
-      GetActorSurfaceHandle(), url_, target_tab_, ShouldSkipObservationDelay());
+  return CreateDispatcher(GetActorSurfaceHandle(), url_, target_tab_,
+                          ShouldSkipObservationDelay(), kName);
 }
 
 void OpenUrlToolRequest::Apply(ToolRequestVisitorFunctor& f) const {

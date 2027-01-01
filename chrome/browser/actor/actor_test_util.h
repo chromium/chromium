@@ -32,6 +32,7 @@
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/media_control_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
@@ -249,13 +250,16 @@ std::unique_ptr<ToolRequest> MakeMouseMoveRequest(tabs::TabInterface& tab,
                                                   const gfx::Point& move_point);
 std::unique_ptr<ToolRequest> MakeNavigateRequest(tabs::TabInterface& tab,
                                                  std::string_view target_url);
-std::unique_ptr<ToolRequest> MakeSiteBasedSearchRequest(tabs::TabInterface& tab,
-                                                        const GURL& site_url,
-                                                        std::string_view query);
+std::unique_ptr<ToolRequest> MakeSiteBasedSearchRequest(
+    tabs::TabInterface& tab,
+    const GURL& site_url,
+    std::string_view query,
+    TabDisposition tab_disposition = TabDisposition::kDefault);
 std::unique_ptr<ToolRequest> MakeTemplateUrlSearchRequest(
     tabs::TabInterface& tab,
     std::optional<GURL> site_url,
-    std::string_view query);
+    std::string_view query,
+    TabDisposition tab_disposition = TabDisposition::kDefault);
 std::unique_ptr<ToolRequest> MakeTypeRequest(content::RenderFrameHost& rfh,
                                              int content_node_id,
                                              std::string_view text,

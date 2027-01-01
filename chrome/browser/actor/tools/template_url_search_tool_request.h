@@ -5,11 +5,13 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_TEMPLATE_URL_SEARCH_TOOL_REQUEST_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_TEMPLATE_URL_SEARCH_TOOL_REQUEST_H_
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "base/types/expected.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
@@ -20,6 +22,7 @@ class Profile;
 
 namespace actor {
 
+class ExecutionEngineDispatcher;
 class ToolDelegate;
 class ToolRequestVisitorFunctor;
 
@@ -42,9 +45,11 @@ class TemplateUrlSearchToolRequest : public TabToolRequest {
  public:
   static constexpr char kName[] = "TemplateUrlSearch";
 
-  TemplateUrlSearchToolRequest(ActorSurfaceHandle actor_surface_handle,
-                               std::optional<GURL> site_url,
-                               std::string query);
+  TemplateUrlSearchToolRequest(
+      ActorSurfaceHandle actor_surface_handle,
+      std::optional<GURL> site_url,
+      std::string query,
+      TabDisposition tab_disposition = TabDisposition::kDefault);
   ~TemplateUrlSearchToolRequest() override;
 
   TemplateUrlSearchToolRequest(const TemplateUrlSearchToolRequest&);
@@ -67,16 +72,19 @@ class TemplateUrlSearchToolRequest : public TabToolRequest {
   bool RequiresUrlCheckInCurrentTab() const override;
   CreateToolResult CreateTool(TaskId task_id,
                               ToolDelegate& tool_delegate) const override;
+  std::unique_ptr<ExecutionEngineDispatcher> CreateDispatcher() const override;
   void Apply(ToolRequestVisitorFunctor& f) const override;
   std::string_view Name() const override;
   bool ActsOnWebContents() const override;
 
   const std::optional<GURL>& site_url() const { return site_url_; }
   const std::string& query() const { return query_; }
+  TabDisposition tab_disposition() const { return tab_disposition_; }
 
  private:
   std::optional<GURL> site_url_;
   std::string query_;
+  TabDisposition tab_disposition_ = TabDisposition::kDefault;
 };
 
 }  // namespace actor

@@ -14,10 +14,12 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/site_based_search_tool_request.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -171,13 +173,15 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
 }
 
 // An http:// site URL matches the site's https:// search template, even when
-// the template is on a different host of the same site (here, www.).
+// the template is on a different host of the same site (here, www.), and opens
+// in a new tab when starting on another site's content page.
 IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
                        HttpSiteUrlMatchesHttpsWwwTemplate) {
   const GURL url_start =
       embedded_https_test_server().GetURL("a.com", kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
   ASSERT_TRUE(AddSiteSearch("www.example.com"));
+  content::WebContents* original_contents = web_contents();
 
   const GURL http_site_url(base::StrCat(
       {"http://example.com:",
@@ -188,18 +192,22 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
 
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetLastCommittedURL(), url_start);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(),
             embedded_https_test_server().GetURL("www.example.com",
                                                 "/actor/blank.html?q=kittens"));
 }
 
-// The named site doesn't have to be the current site.
+// The named site doesn't have to be the current site; searching another site
+// opens in a new tab and leaves the starting page intact.
 IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
                        SearchesOtherSiteWithRegisteredTemplate) {
   const GURL url_start =
       embedded_https_test_server().GetURL("a.com", kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
   ASSERT_TRUE(AddSiteSearch("b.com"));
+  content::WebContents* original_contents = web_contents();
 
   // Pass a deep URL: the lookup only cares about the site.
   std::unique_ptr<ToolRequest> action = MakeSiteBasedSearchRequest(
@@ -210,19 +218,22 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
 
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetLastCommittedURL(), url_start);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(),
             embedded_https_test_server().GetURL("b.com",
                                                 "/actor/blank.html?q=kittens"));
 }
 
 // Without a registered template for the site, the tool searches the default
-// search engine for the query restricted to the site.
+// search engine for the query restricted to the site in a new tab.
 IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
                        FallsBackToDefaultSearchWhenSiteHasNoTemplate) {
   const GURL url_start =
       embedded_https_test_server().GetURL("a.com", kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
   const GURL expected_url = GetDefaultSearchUrl(u"kittens site:b.com");
+  content::WebContents* original_contents = web_contents();
 
   std::unique_ptr<ToolRequest> action = MakeSiteBasedSearchRequest(
       *active_tab(), embedded_https_test_server().GetURL("b.com", "/"),
@@ -231,6 +242,8 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
 
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetLastCommittedURL(), url_start);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), expected_url);
 }
 
@@ -256,11 +269,12 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectErrorResult(result,
                     mojom::ActionResultCode::kDefaultSearchProviderNotSet);
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 1);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), url_start);
 }
 
 // A template whose search URL isn't HTTPS is ignored, and the tool falls back
-// to the default search engine instead.
+// to the default search engine in a new tab instead.
 IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
                        IgnoresInsecureTemplate) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -268,6 +282,7 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
       embedded_https_test_server().GetURL("example.com", kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
   const GURL expected_url = GetDefaultSearchUrl(u"kittens site:b.com");
+  content::WebContents* original_contents = web_contents();
 
   const GURL site_url = embedded_https_test_server().GetURL("b.com", "/");
   TemplateURLData data;
@@ -281,6 +296,9 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
+
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetLastCommittedURL(), url_start);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), expected_url);
 }
 
@@ -340,7 +358,89 @@ IN_PROC_BROWSER_TEST_F(
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectErrorResult(result,
                     mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 1);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), url_start);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
+                       ExplicitExistingTabOnOtherSiteReusesTab) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("a.com", kStartUrlPath);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  ASSERT_TRUE(AddSiteSearch("b.com"));
+
+  std::unique_ptr<ToolRequest> action = MakeSiteBasedSearchRequest(
+      *active_tab(), embedded_https_test_server().GetURL("b.com", "/"),
+      "kittens", TabDisposition::kExistingTab);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 1);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(),
+            embedded_https_test_server().GetURL("b.com",
+                                                "/actor/blank.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
+                       ExplicitNewTabOnSameSiteOpensNewTab) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("example.com", kStartUrlPath);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  ASSERT_TRUE(AddSiteSearch("example.com"));
+  content::WebContents* original_contents = web_contents();
+
+  std::unique_ptr<ToolRequest> action = MakeSiteBasedSearchRequest(
+      *active_tab(), embedded_https_test_server().GetURL("example.com", "/"),
+      "kittens", TabDisposition::kNewForegroundTab);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetLastCommittedURL(), url_start);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(),
+            embedded_https_test_server().GetURL("example.com",
+                                                "/actor/blank.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
+                       FallbackFromDefaultSearchResultsPageReusesCurrentTab) {
+  const GURL serp_url = GetDefaultSearchUrl(u"boots");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), serp_url));
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 1);
+
+  std::unique_ptr<ToolRequest> action = MakeSiteBasedSearchRequest(
+      *active_tab(), embedded_https_test_server().GetURL("b.com", "/"),
+      "kittens");
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 1);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(),
+            GetDefaultSearchUrl(u"kittens site:b.com"));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
+                       FallbackFromSameSiteWithoutTemplateOpensNewTab) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("b.com", kStartUrlPath);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  content::WebContents* original_contents = web_contents();
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 1);
+
+  std::unique_ptr<ToolRequest> action = MakeSiteBasedSearchRequest(
+      *active_tab(), embedded_https_test_server().GetURL("b.com", "/"),
+      "kittens");
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetLastCommittedURL(), url_start);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(),
+            GetDefaultSearchUrl(u"kittens site:b.com"));
 }
 
 }  // namespace

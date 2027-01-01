@@ -674,17 +674,20 @@ std::unique_ptr<ToolRequest> MakeNavigateRequest(TabInterface& tab,
 std::unique_ptr<ToolRequest> MakeSiteBasedSearchRequest(
     TabInterface& tab,
     const GURL& site_url,
-    std::string_view query) {
+    std::string_view query,
+    TabDisposition tab_disposition) {
   return std::make_unique<SiteBasedSearchToolRequest>(
-      ActorSurfaceHandle::From(tab.GetHandle()), site_url, std::string(query));
+      ActorSurfaceHandle::From(tab.GetHandle()), site_url, std::string(query),
+      tab_disposition);
 }
 std::unique_ptr<ToolRequest> MakeTemplateUrlSearchRequest(
     TabInterface& tab,
     std::optional<GURL> site_url,
-    std::string_view query) {
+    std::string_view query,
+    TabDisposition tab_disposition) {
   return std::make_unique<TemplateUrlSearchToolRequest>(
       ActorSurfaceHandle::From(tab.GetHandle()), std::move(site_url),
-      std::string(query));
+      std::string(query), tab_disposition);
 }
 std::unique_ptr<ToolRequest> MakeTypeRequest(content::RenderFrameHost& rfh,
                                              int content_node_id,

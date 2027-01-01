@@ -14,6 +14,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -101,8 +102,9 @@ IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
   const GURL url_start = embedded_test_server()->GetURL(kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
 
-  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
-      *active_tab(), /*site_url=*/std::nullopt, kQuery);
+  std::unique_ptr<ToolRequest> action =
+      MakeTemplateUrlSearchRequest(*active_tab(), /*site_url=*/std::nullopt,
+                                   kQuery, TabDisposition::kExistingTab);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
@@ -124,14 +126,83 @@ IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
   content::CrashTab(web_contents());
   ASSERT_TRUE(web_contents()->IsCrashed());
 
-  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
-      *active_tab(), /*site_url=*/std::nullopt, kQuery);
+  std::unique_ptr<ToolRequest> action =
+      MakeTemplateUrlSearchRequest(*active_tab(), /*site_url=*/std::nullopt,
+                                   kQuery, TabDisposition::kExistingTab);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
 
   EXPECT_FALSE(web_contents()->IsCrashed());
   EXPECT_EQ(web_contents()->GetURL(), GetDefaultSearchURLForQuery(kQuery));
+}
+
+// Verifies that default-engine TemplateUrlSearch with default disposition opens
+// search results in a new foreground tab when invoked from a content page,
+// preserving the source tab.
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
+                       DefaultSearch_DefaultOpensNewTabOnContentPage) {
+  constexpr char kQuery[] = "test query";
+  SetDefaultSearchProviderUrl(
+      embedded_https_test_server().GetURL("b.test", kSearchUrlPath));
+  const GURL url_start =
+      embedded_https_test_server().GetURL("a.test", kStartUrlPath);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  content::WebContents* original_contents = web_contents();
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 1);
+
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, kQuery);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetURL(), url_start);
+  EXPECT_EQ(web_contents()->GetURL(), GetDefaultSearchURLForQuery(kQuery));
+  EXPECT_NE(web_contents(), original_contents);
+}
+
+// Verifies that default-engine TemplateUrlSearch with default disposition
+// reuses an existing search results page in place.
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
+                       DefaultSearch_DefaultReusesSearchResultsPage) {
+  const GURL serp_url = GetDefaultSearchURLForQuery("initial query");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), serp_url));
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 1);
+
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, "refined query");
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 1);
+  EXPECT_EQ(web_contents()->GetURL(),
+            GetDefaultSearchURLForQuery("refined query"));
+}
+
+// Verifies that explicit kNewForegroundTab opens a new tab even when invoked
+// from an existing search results page.
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
+                       DefaultSearch_ExplicitNewTabOnSearchResultsPage) {
+  SetDefaultSearchProviderUrl(
+      embedded_https_test_server().GetURL("b.test", kSearchUrlPath));
+  const GURL serp_url = GetDefaultSearchURLForQuery("initial query");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), serp_url));
+  content::WebContents* original_contents = web_contents();
+
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, "second query",
+      TabDisposition::kNewForegroundTab);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 2);
+  EXPECT_EQ(original_contents->GetURL(), serp_url);
+  EXPECT_EQ(web_contents()->GetURL(),
+            GetDefaultSearchURLForQuery("second query"));
 }
 
 // Verifies that default-engine TemplateUrlSearch grants the default search

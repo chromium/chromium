@@ -14,6 +14,7 @@
 #include "base/check.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/execution_engine_dispatcher.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/template_url_search_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
@@ -39,8 +40,10 @@ class SiteBasedSearchToolRequestTest : public testing::Test {
   // `TemplateUrlSearchToolRequest` that searches the site.
   std::unique_ptr<ExecutionEngineDispatcher> StartSearch(
       const GURL& site_url,
-      const std::string& query) {
-    SiteBasedSearchToolRequest request(surface_handle_, site_url, query);
+      const std::string& query,
+      TabDisposition tab_disposition = TabDisposition::kDefault) {
+    SiteBasedSearchToolRequest request(surface_handle_, site_url, query,
+                                       tab_disposition);
     std::unique_ptr<ExecutionEngineDispatcher> dispatcher =
         request.CreateDispatcher();
     CHECK(dispatcher);
@@ -178,6 +181,83 @@ TEST_F(SiteBasedSearchToolRequestTest, DoesNotFallBackOnOtherFailures) {
       std::get<ToolResultWithLatencyInfo>(next);
   EXPECT_EQ(result.tool_result.deprecated_action_result()->code,
             mojom::ActionResultCode::kSearchServiceUnavailable);
+  EXPECT_EQ(result.tool_name, SiteBasedSearchToolRequest::kName);
+}
+
+TEST_F(SiteBasedSearchToolRequestTest,
+       ForwardsDefaultDispositionToSiteAndFallback) {
+  SiteBasedSearchToolRequest request(
+      surface_handle_, GURL("https://www.example.com/"), "kittens");
+  std::unique_ptr<ExecutionEngineDispatcher> dispatcher =
+      request.CreateDispatcher();
+  ASSERT_TRUE(dispatcher);
+
+  ExecutionEngineDispatcher::NextAction first = dispatcher->GetNext(delegate_);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(first));
+  const auto& site_search = static_cast<const TemplateUrlSearchToolRequest&>(
+      *std::get<std::unique_ptr<ToolRequest>>(first));
+  EXPECT_EQ(site_search.site_url(), GURL("https://www.example.com/"));
+  EXPECT_EQ(site_search.tab_disposition(), TabDisposition::kDefault);
+
+  CompleteSubRequest(
+      *dispatcher, TemplateUrlSearchToolRequest::kName,
+      MakeErrorResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable));
+
+  ExecutionEngineDispatcher::NextAction second = dispatcher->GetNext(delegate_);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(second));
+  const auto& fallback_search =
+      static_cast<const TemplateUrlSearchToolRequest&>(
+          *std::get<std::unique_ptr<ToolRequest>>(second));
+  EXPECT_EQ(fallback_search.site_url(), std::nullopt);
+  EXPECT_EQ(fallback_search.query(), "kittens site:example.com");
+  EXPECT_EQ(fallback_search.tab_disposition(), TabDisposition::kDefault);
+}
+
+TEST_F(SiteBasedSearchToolRequestTest,
+       ForwardsExplicitDispositionsToSiteAndFallback) {
+  for (TabDisposition disposition :
+       {TabDisposition::kExistingTab, TabDisposition::kNewForegroundTab}) {
+    SiteBasedSearchToolRequest request(surface_handle_,
+                                       GURL("https://www.example.com/"),
+                                       "kittens", disposition);
+    std::unique_ptr<ExecutionEngineDispatcher> dispatcher =
+        request.CreateDispatcher();
+    ASSERT_TRUE(dispatcher);
+
+    ExecutionEngineDispatcher::NextAction first =
+        dispatcher->GetNext(delegate_);
+    ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(first));
+    const auto& site_search = static_cast<const TemplateUrlSearchToolRequest&>(
+        *std::get<std::unique_ptr<ToolRequest>>(first));
+    EXPECT_EQ(site_search.tab_disposition(), disposition);
+
+    CompleteSubRequest(
+        *dispatcher, TemplateUrlSearchToolRequest::kName,
+        MakeErrorResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable));
+
+    ExecutionEngineDispatcher::NextAction second =
+        dispatcher->GetNext(delegate_);
+    ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(second));
+    const auto& fallback_search =
+        static_cast<const TemplateUrlSearchToolRequest&>(
+            *std::get<std::unique_ptr<ToolRequest>>(second));
+    EXPECT_EQ(fallback_search.site_url(), std::nullopt);
+    EXPECT_EQ(fallback_search.tab_disposition(), disposition);
+  }
+}
+
+TEST_F(SiteBasedSearchToolRequestTest, DoesNotFallbackOnTabWentAway) {
+  std::unique_ptr<ExecutionEngineDispatcher> dispatcher =
+      StartSearch(GURL("https://www.example.com/"), "kittens");
+  CompleteSubRequest(*dispatcher, TemplateUrlSearchToolRequest::kName,
+                     MakeErrorResult(mojom::ActionResultCode::kTabWentAway));
+
+  ExecutionEngineDispatcher::NextAction next = dispatcher->GetNext(delegate_);
+  ASSERT_TRUE(std::holds_alternative<ToolResultWithLatencyInfo>(next));
+  const ToolResultWithLatencyInfo& result =
+      std::get<ToolResultWithLatencyInfo>(next);
+  EXPECT_EQ(result.tool_result.deprecated_action_result()->code,
+            mojom::ActionResultCode::kTabWentAway);
   EXPECT_EQ(result.tool_name, SiteBasedSearchToolRequest::kName);
 }
 

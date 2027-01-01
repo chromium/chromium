@@ -4,27 +4,33 @@
 
 #include "chrome/browser/actor/tools/template_url_search_tool_request.h"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
-#include "chrome/browser/actor/tools/navigate_tool_request.h"
+#include "chrome/browser/actor/execution_engine_dispatcher.h"
+#include "chrome/browser/actor/tools/open_url_tool_request.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/actor/action_result.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
+#include "content/public/browser/web_contents.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -146,15 +152,30 @@ base::expected<GURL, mojom::ActionResultPtr> ResolveSiteSearchUrl(
   return *search_url;
 }
 
+OpenUrlToolRequest::TargetTab ToOpenUrlTargetTab(
+    ResolvedTabDisposition disposition) {
+  switch (disposition) {
+    case ResolvedTabDisposition::kExistingTab:
+      return OpenUrlToolRequest::TargetTab::kExistingTab;
+    case ResolvedTabDisposition::kNewForegroundTab:
+      return OpenUrlToolRequest::TargetTab::kNewForegroundTab;
+    case ResolvedTabDisposition::kNewBackgroundTab:
+      return OpenUrlToolRequest::TargetTab::kNewBackgroundTab;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 TemplateUrlSearchToolRequest::TemplateUrlSearchToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     std::optional<GURL> site_url,
-    std::string query)
+    std::string query,
+    TabDisposition tab_disposition)
     : TabToolRequest(actor_surface_handle),
       site_url_(std::move(site_url)),
-      query_(std::move(query)) {}
+      query_(std::move(query)),
+      tab_disposition_(tab_disposition) {}
 
 TemplateUrlSearchToolRequest::~TemplateUrlSearchToolRequest() = default;
 
@@ -221,7 +242,8 @@ TemplateUrlSearchToolRequest::ResolveDefaultSearchUrl(Profile& profile,
   return search_url;
 }
 
-// Navigates away from the current page to the search results.
+// Either navigates away from the current page or opens a new tab; never acts
+// within the current page.
 bool TemplateUrlSearchToolRequest::RequiresUrlCheckInCurrentTab() const {
   return false;
 }
@@ -229,16 +251,55 @@ bool TemplateUrlSearchToolRequest::RequiresUrlCheckInCurrentTab() const {
 ToolRequest::CreateToolResult TemplateUrlSearchToolRequest::CreateTool(
     TaskId task_id,
     ToolDelegate& tool_delegate) const {
+  // ExecutionEngine calls `CreateTool()` only when `CreateDispatcher()` returns
+  // `nullptr` because the surface went away or search URL resolution failed.
+  ActorSurface* surface = GetActorSurfaceHandle().Get();
+  content::WebContents* contents =
+      surface ? surface->GetWebContents() : nullptr;
+  Profile* profile =
+      contents ? Profile::FromBrowserContext(contents->GetBrowserContext())
+               : nullptr;
+  if (!profile) {
+    return {/*tool=*/nullptr,
+            MakeResult(mojom::ActionResultCode::kTabWentAway,
+                       /*requires_page_stabilization=*/false,
+                       "The target tab is no longer present.")};
+  }
   base::expected<GURL, mojom::ActionResultPtr> search_url =
-      site_url_.has_value()
-          ? ResolveSiteSearchUrl(tool_delegate.GetProfile(), *site_url_, query_)
-          : ResolveDefaultSearchUrl(tool_delegate.GetProfile(), query_);
+      site_url_.has_value() ? ResolveSiteSearchUrl(*profile, *site_url_, query_)
+                            : ResolveDefaultSearchUrl(*profile, query_);
   if (!search_url.has_value()) {
     return {/*tool=*/nullptr, std::move(search_url.error())};
   }
+  return {/*tool=*/nullptr, MakeResult(mojom::ActionResultCode::kTabWentAway,
+                                       /*requires_page_stabilization=*/false,
+                                       "The target tab is no longer present.")};
+}
 
-  return NavigateToolRequest(GetActorSurfaceHandle(), std::move(*search_url))
-      .CreateTool(task_id, tool_delegate);
+std::unique_ptr<ExecutionEngineDispatcher>
+TemplateUrlSearchToolRequest::CreateDispatcher() const {
+  ActorSurface* surface = GetActorSurfaceHandle().Get();
+  content::WebContents* contents =
+      surface ? surface->GetWebContents() : nullptr;
+  Profile* profile =
+      contents ? Profile::FromBrowserContext(contents->GetBrowserContext())
+               : nullptr;
+  if (!profile) {
+    return nullptr;
+  }
+
+  base::expected<GURL, mojom::ActionResultPtr> search_url =
+      site_url_.has_value() ? ResolveSiteSearchUrl(*profile, *site_url_, query_)
+                            : ResolveDefaultSearchUrl(*profile, query_);
+  if (!search_url.has_value()) {
+    return nullptr;
+  }
+
+  const ResolvedTabDisposition resolved = ResolveTabDisposition(
+      tab_disposition_, *profile, contents->GetLastCommittedURL(), *search_url);
+  return OpenUrlToolRequest::CreateDispatcher(
+      GetActorSurfaceHandle(), std::move(*search_url),
+      ToOpenUrlTargetTab(resolved), ShouldSkipObservationDelay(), kName);
 }
 
 void TemplateUrlSearchToolRequest::Apply(ToolRequestVisitorFunctor& f) const {
