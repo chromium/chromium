@@ -7,10 +7,12 @@
 namespace ttc {
 
 MockTtcBackend::MockTtcBackend() {
-  ON_CALL(*this, Connect).WillByDefault([this](TtcBackend::Observer* observer) {
-    observer_ = observer;
-    is_transport_connected_ = true;
-  });
+  ON_CALL(*this, Connect)
+      .WillByDefault([this](TtcBackend::Observer* observer,
+                            base::span<const ToolDefinition>) {
+        observer_ = observer;
+        is_transport_connected_ = true;
+      });
   ON_CALL(*this, Close()).WillByDefault([this]() {
     is_transport_connected_ = false;
   });

@@ -68,9 +68,11 @@ class TtcBackend {
   // Binds the owning `conversation` to this backend after construction.
   virtual void BindConversation(Conversation& conversation) {}
 
-  // Starts the streaming session with the backend. `observer` must be non-null
-  // and must outlive the connection.
-  virtual void Connect(Observer* observer) = 0;
+  // Starts the streaming session with the backend, declaring `complete_toolset`
+  // on the initial setup request. `observer` must be non-null and must outlive
+  // the connection.
+  virtual void Connect(Observer* observer,
+                       base::span<const ToolDefinition> complete_toolset) = 0;
 
   // Sends dynamic tool definitions to the backend server.
   virtual void SendToolSetUpdate(const std::vector<ToolDefinition>& tools) = 0;

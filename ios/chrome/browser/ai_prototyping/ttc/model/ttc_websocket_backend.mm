@@ -122,7 +122,9 @@ bool TtcWebSocketBackend::is_transport_connected() const {
 
 #pragma mark - TTCBackend Connection Lifecycle
 
-void TtcWebSocketBackend::Connect(Observer* observer) {
+void TtcWebSocketBackend::Connect(
+    Observer* observer,
+    base::span<const ttc::ToolDefinition> complete_toolset) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(observer);
 

@@ -115,6 +115,11 @@ message SessionSetupRequest {
   // default model. Setting this to MODEL_PREFERENCE_FALLBACK explicitly
   // requests the fallback model.
   ModelPreference model_preference = 4;
+
+  // Required complete browser tool manifest declared at session setup.
+  // The server registers these tools directly on the initial setup request and
+  // evaluates tool-conditional system prompt templates against them.
+  ToolsetUpdate complete_toolset = 5;
 }
 
 // Acknowledges session readiness and connection status.

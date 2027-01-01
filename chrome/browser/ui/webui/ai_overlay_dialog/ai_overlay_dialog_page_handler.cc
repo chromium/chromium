@@ -587,7 +587,7 @@ void AiOverlayDialogPageHandler::StartStreamingSession() {
         OptimizationGuideKeyedServiceFactory::GetForProfile(
             browser_->GetProfile()));
   }
-  ttc_mes_client_->Connect(this);
+  ttc_mes_client_->Connect(this, {});
   SendToolSetUpdate();
 }
 

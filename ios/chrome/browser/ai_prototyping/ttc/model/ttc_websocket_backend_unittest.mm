@@ -327,7 +327,7 @@ TEST_F(TtcWebSocketBackendTest, TestConnectWithoutValidConfig) {
 
   EXPECT_CALL(observer_, OnBackendError(ttc::ErrorCode::kInternalBackendError));
 
-  backend_->Connect(&observer_);
+  backend_->Connect(&observer_, {});
 
   EXPECT_FALSE(backend_->is_transport_connected());
 }
@@ -580,7 +580,7 @@ TEST_F(TtcWebSocketBackendTest, TestConnectFailsGracefullyWithInvalidScheme) {
 
   EXPECT_CALL(observer_, OnBackendError(ttc::ErrorCode::kInternalBackendError));
 
-  backend_->Connect(&observer_);
+  backend_->Connect(&observer_, {});
 
   EXPECT_FALSE(backend_->is_transport_connected());
 }

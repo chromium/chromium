@@ -187,7 +187,7 @@ class TtcConversationTest : public PlatformTest {
 
 // Tests that Start successfully begins capture and connects the backend.
 TEST_F(TtcConversationTest, TestStartSuccess) {
-  EXPECT_CALL(*mock_backend_, Connect(_));
+  EXPECT_CALL(*mock_backend_, Connect(_, _));
 
   conversation_->Start();
 
@@ -310,8 +310,21 @@ TEST_F(TtcConversationTest, TestDisconnect) {
 
 // Tests that Start connects to the backend.
 TEST_F(TtcConversationTest, TestStartConnectsBackend) {
-  EXPECT_CALL(*mock_backend_, Connect(_));
+  EXPECT_CALL(*mock_backend_, Connect(_, _));
   conversation_->Start();
+  EXPECT_TRUE(mock_backend_->is_transport_connected());
+}
+
+// Tests that Start forwards `complete_toolset` to the backend.
+TEST_F(TtcConversationTest, TestStartForwardsCompleteToolsetToBackend) {
+  std::vector<ttc::ToolDefinition> tools;
+  tools.emplace_back(
+      actor::ToolDeclaration("open_url", "", base::DictValue(), {}),
+      ttc::ToolDefinition::Behavior::kBlocking,
+      ttc::ToolDefinition::Verbalization::kSilentAction);
+
+  EXPECT_CALL(*mock_backend_, Connect(_, Not(IsEmpty()))).Times(1);
+  conversation_->Start(tools);
   EXPECT_TRUE(mock_backend_->is_transport_connected());
 }
 

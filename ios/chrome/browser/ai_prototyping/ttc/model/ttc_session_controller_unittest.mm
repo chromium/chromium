@@ -53,6 +53,7 @@
 #import "testing/platform_test.h"
 #import "url/gurl.h"
 
+using ::testing::_;
 using ::testing::IsEmpty;
 using ::testing::Not;
 
@@ -594,12 +595,14 @@ TEST_F(TtcSessionControllerTest,
   FakeTtcSessionControllerObserver observer;
   controller.AddObserver(&observer);
 
+  EXPECT_CALL(*mock_backend, Connect(_, testing::Not(testing::IsEmpty())))
+      .Times(1);
   controller.StartSession();
   EXPECT_EQ(controller.lifecycle(), TTCSessionLifecycle::kInitializing);
   EXPECT_EQ(observer.lifecycle_change_count(), 0);
 
   ASSERT_NE(conversation_ptr->delegate(), nullptr);
-  EXPECT_CALL(*mock_backend, SendToolSetUpdate(Not(IsEmpty()))).Times(1);
+  EXPECT_CALL(*mock_backend, SendToolSetUpdate(_)).Times(0);
   conversation_ptr->delegate()->OnConversationInitialized();
 
   EXPECT_EQ(controller.lifecycle(), TTCSessionLifecycle::kLive);
@@ -611,8 +614,8 @@ TEST_F(TtcSessionControllerTest,
 
 // Tests that `TtcSessionController` does not start extracting page context or
 // forwarding `AnnotatedPageContent` during `kInitializing`, and only begins
-// tracking after `OnConversationInitialized` transitions the session to `kLive`
-// and sends `SendToolSetUpdate`.
+// tracking after `OnConversationInitialized` transitions the session to
+// `kLive`.
 TEST_F(TtcSessionControllerTest,
        TestContextNotExtractedBeforeConversationInitialized) {
   std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
@@ -637,6 +640,8 @@ TEST_F(TtcSessionControllerTest,
       std::move(conversation),
       std::make_unique<TtcVoiceFocusedWebStateTracker>(browser_list));
 
+  EXPECT_CALL(*mock_backend_ptr, Connect(_, testing::Not(testing::IsEmpty())))
+      .Times(1);
   controller.StartSession();
   EXPECT_EQ(controller.lifecycle(), TTCSessionLifecycle::kInitializing);
   EXPECT_EQ(controller.GetVoiceFocusedWebState(), first_tab_ptr);
@@ -655,9 +660,9 @@ TEST_F(TtcSessionControllerTest,
   premature_context->mutable_annotated_page_content();
   controller.OnPageContextFetched(base::ok(std::move(premature_context)));
 
-  // Once the conversation initializes, `SendToolSetUpdate` is sent and the
-  // active tab monitor is created.
-  EXPECT_CALL(*mock_backend_ptr, SendToolSetUpdate(Not(IsEmpty()))).Times(1);
+  // Once the conversation initializes, the active tab monitor is created and
+  // no redundant `SendToolSetUpdate` is sent.
+  EXPECT_CALL(*mock_backend_ptr, SendToolSetUpdate(_)).Times(0);
   controller.OnConversationInitialized();
   EXPECT_EQ(controller.lifecycle(), TTCSessionLifecycle::kLive);
   EXPECT_TRUE(HasActivePageContextMonitor(controller));

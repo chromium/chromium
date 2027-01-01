@@ -87,7 +87,6 @@ void TtcSessionController::OnConversationInitialized() {
   if (lifecycle_ != TTCSessionLifecycle::kInitializing) {
     return;
   }
-  conversation_->SendToolSetUpdate(ttc::GetDefaultToolDefinitions());
   base::WeakPtr<TtcSessionController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   SetLifecycle(TTCSessionLifecycle::kLive);
@@ -100,9 +99,9 @@ void TtcSessionController::OnConversationInitialized() {
       return;
     }
   }
-  // Starts tracking and extracting page context only after session setup and
-  // toolset registration have completed, so `ContextUpdate` is never queued
-  // ahead of `SessionSetupRequest` or `ToolsetUpdate`.
+  // Starts tracking and extracting page context only after session setup has
+  // completed, so `ContextUpdate` is never queued ahead of
+  // `SessionSetupRequest`.
   if (voice_focused_web_state_tracker_ &&
       !voice_focused_web_state_tracker_observation_.IsObserving()) {
     voice_focused_web_state_tracker_observation_.Observe(
@@ -321,7 +320,7 @@ void TtcSessionController::StartSession() {
   if (lifecycle_ == TTCSessionLifecycle::kFinished) {
     return;
   }
-  conversation_->Start();
+  conversation_->Start(ttc::GetDefaultToolDefinitions());
 }
 
 bool TtcSessionController::SetMicMuted(bool muted) {

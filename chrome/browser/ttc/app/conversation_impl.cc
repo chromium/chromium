@@ -12,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "chrome/browser/ttc/app/playback_status_reporter.h"
@@ -49,7 +50,9 @@ ConversationImpl::~ConversationImpl() {
 
 void ConversationImpl::Start() {
   audio_controller_observation_.Observe(audio_controller_.get());
-  backend_->Connect(this);
+  const std::vector<ToolDefinition> complete_toolset =
+      session_controller_->GetToolDefinitions();
+  backend_->Connect(this, complete_toolset);
 }
 
 void ConversationImpl::Stop() {
@@ -304,7 +307,6 @@ void ConversationImpl::OnBackendInitialized() {
   }
   CHECK(!session_id->empty());
   session_controller_->SetSessionId(*session_id);
-  backend_->SendToolSetUpdate(session_controller_->GetToolDefinitions());
   audio_controller_->StartCapture(/*device_id=*/"");
   session_controller_->SetSessionLifecycle(SessionLifecycle::kLive);
 }

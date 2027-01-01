@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -46,7 +47,8 @@ class TtcMesClient
 
   // TtcBackend implementation:
   void BindConversation(Conversation& conversation) override;
-  void Connect(Observer* observer) override;
+  void Connect(Observer* observer,
+               base::span<const ToolDefinition> complete_toolset) override;
   void SendToolSetUpdate(const std::vector<ToolDefinition>& tools) override;
   void SendAudioChunk(base::span<const int16_t> audio_data) override;
   void SendAudioStreamEnd() override;

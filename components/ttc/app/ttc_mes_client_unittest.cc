@@ -330,7 +330,7 @@ class TtcMesClientTest : public testing::Test {
 
     client_ =
         std::make_unique<TestTtcMesClient>(&model_executor_, &debug_sink_);
-    client_->Connect(&observer_);
+    client_->Connect(&observer_, {});
   }
 
  protected:
@@ -453,7 +453,7 @@ TEST_F(TtcMesClientTest, ReportsOutOfRangeServerErrorAsUnknown) {
 TEST_F(TtcMesClientTest, ReportsErrorWhenModelExecutorIsNull) {
   FakeObserver observer;
   TestTtcMesClient client(/*model_executor=*/nullptr);
-  client.Connect(&observer);
+  client.Connect(&observer, {});
 
   EXPECT_EQ(observer.last_error(), ErrorCode::kOptimizationGuideUnavailable);
 }
@@ -879,7 +879,7 @@ TEST_F(TtcMesClientTest, DebugSinkGetsServerErrorDetails) {
 TEST_F(TtcMesClientTest, NullDebugSinkIsSafe) {
   FakeObserver observer;
   TestTtcMesClient client(&model_executor_, /*debug_sink=*/nullptr);
-  client.Connect(&observer);
+  client.Connect(&observer, {});
 
   std::vector<optimization_guide::proto::TtcServerFrame> frames;
   frames.emplace_back();  // FRAME_NOT_SET.
@@ -982,7 +982,7 @@ TEST_F(TtcMesClientTest,
   });
 
   TestTtcMesClient local_client(&model_executor_);
-  local_client.Connect(&observer_);
+  local_client.Connect(&observer_, {});
 
   ASSERT_TRUE(sent.has_value());
   ASSERT_TRUE(sent->has_setup_request());
@@ -1002,7 +1002,7 @@ TEST_F(TtcMesClientTest,
   });
 
   TestTtcMesClient local_client(&model_executor_);
-  local_client.Connect(&observer_);
+  local_client.Connect(&observer_, {});
 
   ASSERT_TRUE(sent.has_value());
   ASSERT_TRUE(sent->has_setup_request());
@@ -1021,7 +1021,7 @@ TEST_F(TtcMesClientTest, SetupRequestUsesDefaultModelPreferenceWhenConfigured) {
   });
 
   TestTtcMesClient local_client(&model_executor_);
-  local_client.Connect(&observer_);
+  local_client.Connect(&observer_, {});
 
   ASSERT_TRUE(sent.has_value());
   ASSERT_TRUE(sent->has_setup_request());
@@ -1153,6 +1153,45 @@ TEST_F(TtcMesClientTest, SendAudioStreamEndDropsFrameWhenDisconnected) {
 
   EXPECT_FALSE(last_sent_frame_.has_value());
   EXPECT_EQ(debug_sink_.dropped, 1);
+}
+
+TEST_F(TtcMesClientTest, ConnectPopulatesCompleteToolsetOnSetupRequest) {
+  std::optional<optimization_guide::proto::TtcClientFrame> sent;
+  EXPECT_CALL(model_executor_, StartStreamingSession).WillOnce([&sent] {
+    return std::make_unique<FakeRemoteModelExecutionSession>(sent);
+  });
+
+  std::vector<ToolDefinition> tools;
+  tools.emplace_back(
+      actor::ToolDeclaration("open_url", "Opens a URL.",
+                             base::DictValue().Set("type", "object"), {}),
+      ToolDefinition::Behavior::kBlocking,
+      ToolDefinition::Verbalization::kSilentAction);
+
+  TestTtcMesClient local_client(&model_executor_);
+  local_client.Connect(&observer_, base::span<const ToolDefinition>(tools));
+
+  ASSERT_TRUE(sent.has_value());
+  ASSERT_TRUE(sent->setup_request().has_complete_toolset());
+  const auto& active_tools =
+      sent->setup_request().complete_toolset().active_tools();
+  ASSERT_EQ(active_tools.size(), 1);
+  EXPECT_EQ(active_tools[0].tool_declaration().name(), "open_url");
+}
+
+TEST_F(TtcMesClientTest, ConnectWithEmptyToolsetStillSetsCompleteToolset) {
+  std::optional<optimization_guide::proto::TtcClientFrame> sent;
+  EXPECT_CALL(model_executor_, StartStreamingSession).WillOnce([&sent] {
+    return std::make_unique<FakeRemoteModelExecutionSession>(sent);
+  });
+
+  TestTtcMesClient local_client(&model_executor_);
+  local_client.Connect(&observer_, {});
+
+  ASSERT_TRUE(sent.has_value());
+  ASSERT_TRUE(sent->has_setup_request());
+  EXPECT_TRUE(sent->setup_request().has_complete_toolset());
+  EXPECT_TRUE(sent->setup_request().complete_toolset().active_tools().empty());
 }
 
 }  // namespace ttc

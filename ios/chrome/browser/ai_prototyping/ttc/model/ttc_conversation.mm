@@ -164,7 +164,8 @@ void TtcConversation::set_journal(TTCJournal* journal) {
 
 #pragma mark - Public
 
-void TtcConversation::Start() {
+void TtcConversation::Start(
+    base::span<const ttc::ToolDefinition> complete_toolset) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   is_mic_muted_ = false;
   const uint64_t current_generation = ++session_generation_;
@@ -172,7 +173,8 @@ void TtcConversation::Start() {
 
   if (backend_) {
     LogBackendSetupStarted();
-    backend_->Connect(this);
+    LogToolDefinitionsSent(complete_toolset);
+    backend_->Connect(this, complete_toolset);
   }
   // `Connect()` may synchronously fail and notify the delegate of a fatal
   // error, which calls `Stop()` and increments `session_generation_`. Bail out
@@ -626,7 +628,7 @@ void TtcConversation::LogToolCallReceived(const std::string& tool_name) {
 }
 
 void TtcConversation::LogToolDefinitionsSent(
-    const std::vector<ttc::ToolDefinition>& tool_definitions) {
+    base::span<const ttc::ToolDefinition> tool_definitions) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!journal_) {
     return;

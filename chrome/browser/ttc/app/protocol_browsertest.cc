@@ -102,6 +102,25 @@ IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest, StartSessionSendsSetupRequest) {
             proto::AUDIO_CODEC_PCM16K16BIT);
   EXPECT_EQ(sent_frame.Get().setup_request().model_preference(),
             proto::MODEL_PREFERENCE_UNSPECIFIED);
+  EXPECT_TRUE(sent_frame.Get().setup_request().has_complete_toolset());
+  const auto& active_tools =
+      sent_frame.Get().setup_request().complete_toolset().active_tools();
+  EXPECT_FALSE(active_tools.empty());
+  auto find_tool = [&](std::string_view name) {
+    return std::ranges::find(
+        active_tools, name,
+        [](const proto::ToolDefinition& tool) -> std::string_view {
+          return tool.tool_declaration().name();
+        });
+  };
+  auto open_url = find_tool(actor::OpenUrlToolRequest::kModelFacingName);
+  ASSERT_NE(open_url, active_tools.end());
+  EXPECT_TRUE(open_url->tool_declaration().has_parameters_json_schema());
+  EXPECT_FALSE(open_url->tool_declaration().parameters_json_schema().empty());
+  // Parameterless registry tools omit parameters_json_schema on the wire.
+  auto go_back = find_tool(actor::HistoryBackToolRequest::kModelFacingName);
+  ASSERT_NE(go_back, active_tools.end());
+  EXPECT_FALSE(go_back->tool_declaration().has_parameters_json_schema());
 
   // Note: the backend connected state is the transport layer; the session
   // isn't live until the server sets up the application.
@@ -174,39 +193,17 @@ IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest,
   EXPECT_LE(delta, max_midpoint - server_time);
 }
 
-IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest, SetupResponseSendsToolSet) {
+IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest,
+                       SetupResponseDoesNotSendToolSetUpdate) {
   StartSessionAndConnectBackend();
 
-  // Respond to the setup successfully. This should send a tool set update
-  // frame.
-  TestFuture<proto::TtcClientFrame> tool_set_frame;
-  EXPECT_CLIENT_FRAME(Send, tool_set_frame);
+  EXPECT_CALL(*model_execution_session(), Send(testing::_)).Times(0);
 
   RespondSessionStatus(proto::SessionStatusResponse::STATE_CONNECTED,
                        "session_1");
 
-  ASSERT_TRUE(tool_set_frame.IsReady());
-  ASSERT_TRUE(tool_set_frame.Get().has_toolset_update());
-
-  const auto& active_tools =
-      tool_set_frame.Get().toolset_update().active_tools();
-  auto find_tool = [&](std::string_view name) {
-    return std::ranges::find(
-        active_tools, name,
-        [](const proto::ToolDefinition& tool) -> std::string_view {
-          return tool.tool_declaration().name();
-        });
-  };
-
-  auto open_url = find_tool(actor::OpenUrlToolRequest::kModelFacingName);
-  ASSERT_NE(open_url, active_tools.end());
-  EXPECT_TRUE(open_url->tool_declaration().has_parameters_json_schema());
-  EXPECT_FALSE(open_url->tool_declaration().parameters_json_schema().empty());
-
-  // Parameterless registry tools omit parameters_json_schema on the wire.
-  auto go_back = find_tool(actor::HistoryBackToolRequest::kModelFacingName);
-  ASSERT_NE(go_back, active_tools.end());
-  EXPECT_FALSE(go_back->tool_declaration().has_parameters_json_schema());
+  EXPECT_EQ(session_controller()->GetSessionLifecycle(),
+            SessionLifecycle::kLive);
 
   // The session sends more frames later, e.g. when it ends.
   testing::Mock::VerifyAndClearExpectations(model_execution_session());

@@ -35,7 +35,10 @@ class MockTtcBackend : public TtcBackend {
   TtcBackend::Observer* observer() const { return observer_; }
 
   MOCK_METHOD(void, BindConversation, (Conversation&), (override));
-  MOCK_METHOD(void, Connect, (TtcBackend::Observer*), (override));
+  MOCK_METHOD(void,
+              Connect,
+              (TtcBackend::Observer*, base::span<const ToolDefinition>),
+              (override));
   MOCK_METHOD(void, Close, (), (override));
   MOCK_METHOD(bool, is_transport_connected, (), (const, override));
   MOCK_METHOD(std::optional<std::string>, GetSessionId, (), (const, override));

@@ -92,9 +92,9 @@ class TtcConversation : public ttc::TtcBackend::Observer {
   // Underlying model execution backend.
   ttc::TtcBackend* backend() const { return backend_.get(); }
 
-  // Starts the conversation session: connects to the backend and begins audio
-  // capture.
-  void Start();
+  // Starts the conversation session: connects to the backend with
+  // `complete_toolset` and begins audio capture.
+  void Start(base::span<const ttc::ToolDefinition> complete_toolset = {});
 
   // Mutes or unmutes microphone capture while keeping backend transport and
   // model audio playback active.
@@ -193,7 +193,7 @@ class TtcConversation : public ttc::TtcBackend::Observer {
   // Logs a `TtcToolDefinitionsSent` journal entry recording the active
   // `tool_definitions` sent to the backend.
   void LogToolDefinitionsSent(
-      const std::vector<ttc::ToolDefinition>& tool_definitions);
+      base::span<const ttc::ToolDefinition> tool_definitions);
   // Logs a `TtcContextUpdateSent` journal entry recording the page context
   // update (`url`, `title`, and `AnnotatedPageContent` payload metadata) sent
   // to the backend without serializing the full DOM tree.

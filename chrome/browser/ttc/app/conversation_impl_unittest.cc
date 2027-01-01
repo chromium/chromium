@@ -420,9 +420,16 @@ TEST_F(ConversationImplTest, ToolCallForwardedToSessionController) {
 }
 
 TEST_F(ConversationImplTest, StartAndStopWiring) {
+  session_controller_.AddToolDefinition("navigate");
   ConversationImpl& conversation = CreateConversation();
 
-  EXPECT_CALL(backend(), Connect(&conversation)).Times(1);
+  EXPECT_CALL(
+      backend(),
+      Connect(&conversation,
+              testing::ElementsAre(testing::Field(
+                  &ToolDefinition::declaration,
+                  testing::Field(&actor::ToolDeclaration::name, "navigate")))))
+      .Times(1);
   conversation.Start();
   EXPECT_FALSE(audio_controller().is_capturing());
 
@@ -607,20 +614,13 @@ TEST_F(ConversationImplTest, ContextUpdatesIgnoredAfterSessionFinished) {
   conversation.SendContextUpdate(SharedPageContext{});
 }
 
-TEST_F(ConversationImplTest, BackendInitializedSendsToolSetUpdate) {
+TEST_F(ConversationImplTest, BackendInitializedDoesNotSendToolSetUpdate) {
   session_controller_.AddToolDefinition("navigate");
 
   ConversationImpl& conversation = CreateConversation();
 
-  std::vector<std::string> sent_tool_names;
-  EXPECT_CALL(backend(), SendToolSetUpdate(testing::_))
-      .WillOnce([&sent_tool_names](const std::vector<ToolDefinition>& tools) {
-        for (const ToolDefinition& tool : tools) {
-          sent_tool_names.push_back(tool.declaration.name);
-        }
-      });
+  EXPECT_CALL(backend(), SendToolSetUpdate(testing::_)).Times(0);
   conversation.OnBackendInitialized();
-  EXPECT_THAT(sent_tool_names, testing::ElementsAre("navigate"));
 }
 
 TEST_F(ConversationImplTest, BackendShutdownDoesNotSendToolSetUpdate) {
@@ -698,7 +698,7 @@ TEST_F(ConversationImplTest,
 TEST_F(ConversationImplTest, SessionGoesLiveOnlyOnceBackendInitialized) {
   ConversationImpl& conversation = CreateConversation();
 
-  EXPECT_CALL(backend(), Connect(&conversation)).WillOnce([&] {
+  EXPECT_CALL(backend(), Connect(&conversation, testing::_)).WillOnce([&] {
     EXPECT_EQ(session_controller_.GetSessionLifecycle(),
               SessionLifecycle::kInitializing);
   });

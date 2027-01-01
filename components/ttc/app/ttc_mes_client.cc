@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -21,7 +22,6 @@
 #include "base/logging.h"
 #include "base/notimplemented.h"
 #include "base/strings/strcat.h"
-#include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -202,6 +202,51 @@ base::expected<ToolRequest, ToolResponse> ToToolRequest(
   return tool_request;
 }
 
+void PopulateToolsetUpdate(base::span<const ToolDefinition> tools,
+                           optimization_guide::proto::ToolsetUpdate* update) {
+  for (const ToolDefinition& tool_def : tools) {
+    auto* proto_tool = update->add_active_tools();
+    *proto_tool->mutable_tool_declaration() = tool_def.declaration.ToProto();
+    proto_tool->set_behavior(ToProtoBehavior(tool_def.behavior));
+    proto_tool->set_verbalization(ToProtoVerbalization(tool_def.verbalization));
+  }
+}
+
+void AppendToolsetUpdateDetails(
+    std::string_view prefix,
+    const optimization_guide::proto::ToolsetUpdate& update,
+    actor::JournalDetailsBuilder& details) {
+  for (int i = 0; i < update.active_tools_size(); ++i) {
+    const auto& tool = update.active_tools(i);
+    const auto& decl = tool.tool_declaration();
+    const std::string tool_prefix =
+        base::StrCat({prefix, "[", base::ToString(i), "]."});
+    details.Add(base::StrCat({tool_prefix, "name"}), decl.name())
+        .Add(base::StrCat({tool_prefix, "description"}), decl.description())
+        .Add(base::StrCat({tool_prefix, "parameters_json_schema"}),
+             decl.parameters_json_schema())
+        .Add(base::StrCat({tool_prefix, "behavior"}),
+             EnumToString(tool.behavior(),
+                          &optimization_guide::proto::
+                              ToolDefinition_ExecutionBehavior_Name))
+        .Add(base::StrCat({tool_prefix, "verbalization"}),
+             EnumToString(tool.verbalization(),
+                          &optimization_guide::proto::
+                              ToolDefinition_VerbalizationBehavior_Name));
+    if (!decl.resolved_arguments().empty()) {
+      base::DictValue resolved_args;
+      for (const auto& [param, resolution] : decl.resolved_arguments()) {
+        resolved_args.Set(
+            param, EnumToString(resolution,
+                                &optimization_guide::proto::
+                                    ToolDeclaration_ArgumentResolution_Name));
+      }
+      details.Add(base::StrCat({tool_prefix, "resolved_arguments"}),
+                  base::WriteJson(resolved_args).value_or(""));
+    }
+  }
+}
+
 }  // namespace
 
 TtcMesClient::TtcMesClient(
@@ -217,7 +262,8 @@ void TtcMesClient::BindConversation(Conversation& conversation) {
   conversation_ = &conversation;
 }
 
-void TtcMesClient::Connect(Observer* observer) {
+void TtcMesClient::Connect(Observer* observer,
+                           base::span<const ToolDefinition> complete_toolset) {
   CHECK(observer);
 
   if (session_ && is_transport_connected_) {
@@ -272,6 +318,8 @@ void TtcMesClient::Connect(Observer* observer) {
         break;
     }
   }
+
+  PopulateToolsetUpdate(complete_toolset, setup->mutable_complete_toolset());
 
   setup_timer_.Start(
       FROM_HERE, kTtcSetupTimeout.Get(),
@@ -454,13 +502,7 @@ void TtcMesClient::SendToolSetUpdate(const std::vector<ToolDefinition>& tools) {
   optimization_guide::proto::TtcClientFrame frame;
   frame.set_client_timestamp_ms(
       base::Time::Now().InMillisecondsSinceUnixEpoch());
-  auto* update = frame.mutable_toolset_update();
-  for (const ToolDefinition& tool_def : tools) {
-    auto* proto_tool = update->add_active_tools();
-    *proto_tool->mutable_tool_declaration() = tool_def.declaration.ToProto();
-    proto_tool->set_behavior(ToProtoBehavior(tool_def.behavior));
-    proto_tool->set_verbalization(ToProtoVerbalization(tool_def.verbalization));
-  }
+  PopulateToolsetUpdate(tools, frame.mutable_toolset_update());
   SendFrame(frame);
 }
 
@@ -815,6 +857,10 @@ void TtcMesClient::LogClientFrame(
           .Add("model_preference",
                EnumToString(setup.model_preference(),
                             &optimization_guide::proto::ModelPreference_Name));
+      if (setup.has_complete_toolset()) {
+        AppendToolsetUpdateDetails("complete_toolset.active_tools",
+                                   setup.complete_toolset(), details);
+      }
       break;
     }
     case optimization_guide::proto::TtcClientFrame::kAudioInput:
@@ -846,36 +892,8 @@ void TtcMesClient::LogClientFrame(
     }
     case optimization_guide::proto::TtcClientFrame::kToolsetUpdate: {
       event_name = "ToolsetUpdate";
-      const auto& update = frame.toolset_update();
-      for (int i = 0; i < update.active_tools_size(); ++i) {
-        const auto& tool = update.active_tools(i);
-        const auto& decl = tool.tool_declaration();
-        const std::string prefix = base::StringPrintf("active_tools[%d].", i);
-        details.Add(base::StrCat({prefix, "name"}), decl.name())
-            .Add(base::StrCat({prefix, "description"}), decl.description())
-            .Add(base::StrCat({prefix, "parameters_json_schema"}),
-                 decl.parameters_json_schema())
-            .Add(base::StrCat({prefix, "behavior"}),
-                 EnumToString(tool.behavior(),
-                              &optimization_guide::proto::
-                                  ToolDefinition_ExecutionBehavior_Name))
-            .Add(base::StrCat({prefix, "verbalization"}),
-                 EnumToString(tool.verbalization(),
-                              &optimization_guide::proto::
-                                  ToolDefinition_VerbalizationBehavior_Name));
-        if (!decl.resolved_arguments().empty()) {
-          base::DictValue resolved_args;
-          for (const auto& [param, resolution] : decl.resolved_arguments()) {
-            resolved_args.Set(
-                param,
-                EnumToString(resolution,
-                             &optimization_guide::proto::
-                                 ToolDeclaration_ArgumentResolution_Name));
-          }
-          details.Add(base::StrCat({prefix, "resolved_arguments"}),
-                      base::WriteJson(resolved_args).value_or(""));
-        }
-      }
+      AppendToolsetUpdateDetails("active_tools", frame.toolset_update(),
+                                 details);
       break;
     }
     case optimization_guide::proto::TtcClientFrame::kToolResponse: {

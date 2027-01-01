@@ -42,7 +42,8 @@ class TtcWebSocketBackend : public ttc::TtcBackend {
   ~TtcWebSocketBackend() override;
 
   // `ttc::TtcBackend` implementation:
-  void Connect(Observer* observer) override;
+  void Connect(Observer* observer,
+               base::span<const ttc::ToolDefinition> complete_toolset) override;
   void SendToolSetUpdate(
       const std::vector<ttc::ToolDefinition>& tools) override;
   void SendAudioChunk(base::span<const int16_t> audio_data) override;
