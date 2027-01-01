@@ -139,6 +139,21 @@ void ShowFloatedWindow(aura::Window* floated_window) {
   floated_window->Show();
 }
 
+void SetFloatContainerVisibility(aura::Window* root_window, bool visible) {
+  aura::Window* float_container =
+      root_window->GetChildById(kShellWindowId_FloatContainer);
+  if (!float_container || float_container->TargetVisibility() == visible) {
+    return;
+  }
+
+  wm::ScopedAnimationDisabler disabler(float_container);
+  if (visible) {
+    float_container->Show();
+  } else {
+    float_container->Hide();
+  }
+}
+
 gfx::Rect GetFloatBounds(const gfx::Size& size,
                          const gfx::Rect& work_area_bounds,
                          chromeos::FloatStartLocation location) {
@@ -1016,11 +1031,14 @@ void FloatController::OnDisplayTabletStateChanged(display::TabletState state) {
 }
 
 void FloatController::OnRootWindowAdded(aura::Window* root_window) {
+  aura::Window* float_container =
+      root_window->GetChildById(kShellWindowId_FloatContainer);
   workspace_event_handlers_[root_window] =
-      std::make_unique<WorkspaceEventHandler>(
-          root_window->GetChildById(kShellWindowId_FloatContainer));
-  root_window->GetChildById(kShellWindowId_FloatContainer)
-      ->SetLayoutManager(std::make_unique<FloatLayoutManager>());
+      std::make_unique<WorkspaceEventHandler>(float_container);
+  float_container->SetLayoutManager(std::make_unique<FloatLayoutManager>());
+  SetFloatContainerVisibility(
+      root_window,
+      /*visible=*/!Shell::Get()->screen_pinning_controller()->IsPinned());
 }
 
 void FloatController::OnRootWindowWillShutdown(aura::Window* root_window) {
@@ -1061,18 +1079,11 @@ void FloatController::OnScreenRotationAnimationFinished(
 }
 
 void FloatController::OnPinnedStateChanged(aura::Window* pinned_window) {
-  if (aura::Window* floated_window =
-          window_util::GetFloatedWindowForActiveDesk()) {
-    // Note that the `pinned_window` will still not be null when unpinning.
-    // Check the screen pinning controller for the to be pinned window.
-    if (aura::Window* to_be_pinned_window =
-            Shell::Get()->screen_pinning_controller()->pinned_window()) {
-      if (to_be_pinned_window != floated_window) {
-        HideFloatedWindow(floated_window);
-      }
-    } else {
-      ShowFloatedWindow(floated_window);
-    }
+  // Note that `pinned_window` is still non-null when unpinning. Check the
+  // screen pinning controller to determine whether a window is pinned.
+  const bool visible = !Shell::Get()->screen_pinning_controller()->IsPinned();
+  for (aura::Window* root_window : Shell::GetAllRootWindows()) {
+    SetFloatContainerVisibility(root_window, visible);
   }
 }
 

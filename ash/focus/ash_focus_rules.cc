@@ -110,6 +110,13 @@ bool AshFocusRules::IsWindowConsideredVisibleForActivation(
   }
 
   if (window_state->IsFloated()) {
+    // `kShellWindowId_FloatContainer` is hidden while a window is pinned, so
+    // tucked or inactive-desk floated windows must not be activatable.
+    if (auto* screen_pinning_controller = shell->screen_pinning_controller();
+        screen_pinning_controller && screen_pinning_controller->IsPinned()) {
+      return false;
+    }
+
     auto* float_controller = shell->float_controller();
     // Floated windows are hidden if they belong to inactive desks, but they can
     // always be activated.

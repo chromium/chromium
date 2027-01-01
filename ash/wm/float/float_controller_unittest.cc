@@ -15,6 +15,7 @@
 #include "ash/display/screen_orientation_controller_test_api.h"
 #include "ash/frame/frame_view_ash.h"
 #include "ash/public/cpp/shelf_config.h"
+#include "ash/public/cpp/shell_window_ids.h"
 #include "ash/public/cpp/test/shell_test_api.h"
 #include "ash/public/cpp/window_properties.h"
 #include "ash/screen_util.h"
@@ -897,6 +898,128 @@ TEST_F(WindowFloatTest, PinnedWindow) {
   EXPECT_TRUE(floated_window->IsVisible());
 }
 
+// Tests that showing or activating a floated window while another window is
+// pinned keeps the floated window hidden and inactive until unpin.
+TEST_F(WindowFloatTest, FloatedWindowStaysHiddenOnShowWhilePinned) {
+  auto* desks_controller = DesksController::Get();
+  desks_controller->NewDesk(DesksCreationRemovalSource::kButton);
+  ASSERT_EQ(desks_controller->desks().size(), 2u);
+
+  std::unique_ptr<aura::Window> active_floated = CreateFloatedWindow();
+  ActivateDesk(desks_controller->desks()[1].get());
+  std::unique_ptr<aura::Window> inactive_floated = CreateFloatedWindow();
+  ActivateDesk(desks_controller->desks()[0].get());
+  ASSERT_TRUE(active_floated->IsVisible());
+  ASSERT_FALSE(inactive_floated->IsVisible());
+
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+  EXPECT_FALSE(active_floated->IsVisible());
+  EXPECT_FALSE(inactive_floated->IsVisible());
+
+  // Attempting to show or activate floated windows while pinned must keep them
+  // hidden and inactive.
+  active_floated->Show();
+  wm::ActivateWindow(active_floated.get());
+  wm::ActivateWindow(inactive_floated.get());
+  EXPECT_FALSE(active_floated->IsVisible());
+  EXPECT_FALSE(inactive_floated->IsVisible());
+  EXPECT_EQ(window_util::GetActiveWindow(), pinned_window.get());
+
+  // Unpinning restores only the active desk's floated window.
+  pinned_window.reset();
+  EXPECT_TRUE(active_floated->IsVisible());
+  EXPECT_FALSE(inactive_floated->IsVisible());
+}
+
+// Tests that switching desks while a window is pinned keeps the newly active
+// desk's floated window hidden until unpin.
+TEST_F(WindowFloatTest, FloatedWindowStaysHiddenOnDeskSwitchWhilePinned) {
+  auto* desks_controller = DesksController::Get();
+  desks_controller->NewDesk(DesksCreationRemovalSource::kButton);
+  ASSERT_EQ(desks_controller->desks().size(), 2u);
+
+  ActivateDesk(desks_controller->desks()[1].get());
+  std::unique_ptr<aura::Window> desk2_floated = CreateFloatedWindow();
+  ActivateDesk(desks_controller->desks()[0].get());
+  ASSERT_FALSE(desk2_floated->IsVisible());
+
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+
+  ActivateDesk(desks_controller->desks()[1].get());
+  EXPECT_FALSE(desk2_floated->IsVisible());
+
+  pinned_window.reset();
+  EXPECT_TRUE(desk2_floated->IsVisible());
+}
+
+// Tests that unfloating or minimizing a floated window while another window is
+// pinned reparents out of `kShellWindowId_FloatContainer` and preserves
+// minimized show state.
+TEST_F(WindowFloatTest, UnfloatAndMinimizeFloatedWindowWhilePinned) {
+  std::unique_ptr<aura::Window> unfloated_window = CreateFloatedWindow();
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+  ASSERT_FALSE(unfloated_window->IsVisible());
+
+  auto* float_controller = Shell::Get()->float_controller();
+  auto* window_state = WindowState::Get(unfloated_window.get());
+  float_controller->UnsetFloat(unfloated_window.get());
+  EXPECT_FALSE(window_state->IsFloated());
+  EXPECT_NE(unfloated_window->parent()->GetId(), kShellWindowId_FloatContainer);
+  EXPECT_TRUE(unfloated_window->TargetVisibility());
+
+  pinned_window.reset();
+  float_controller->SetFloat(unfloated_window.get(),
+                             chromeos::FloatStartLocation::kBottomRight);
+  ASSERT_TRUE(window_state->IsFloated());
+
+  pinned_window = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+  ASSERT_FALSE(unfloated_window->IsVisible());
+
+  window_state->Minimize();
+  EXPECT_TRUE(window_state->IsMinimized());
+  EXPECT_EQ(unfloated_window->GetProperty(aura::client::kShowStateKey),
+            ui::mojom::WindowShowState::kMinimized);
+  EXPECT_FALSE(unfloated_window->IsVisible());
+
+  pinned_window.reset();
+  window_state->Unminimize();
+  EXPECT_FALSE(window_state->IsMinimized());
+  EXPECT_TRUE(unfloated_window->IsVisible());
+}
+
+// Tests that `kShellWindowId_FloatContainer` on a newly attached display stays
+// hidden while a window is pinned and becomes visible after unpinning.
+TEST_F(WindowFloatTest, FloatContainerHiddenOnAddedDisplayWhilePinned) {
+  UpdateDisplay("800x600");
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+
+  UpdateDisplay("800x600,800x600");
+  ASSERT_EQ(Shell::GetAllRootWindows().size(), 2u);
+  for (aura::Window* root : Shell::GetAllRootWindows()) {
+    EXPECT_FALSE(
+        root->GetChildById(kShellWindowId_FloatContainer)->IsVisible());
+  }
+
+  pinned_window.reset();
+  for (aura::Window* root : Shell::GetAllRootWindows()) {
+    EXPECT_TRUE(root->GetChildById(kShellWindowId_FloatContainer)->IsVisible());
+  }
+}
+
 // Tests that floating a window is disallowed while another window is pinned.
 TEST_F(WindowFloatTest, NoFloatWhilePinned) {
   auto* float_controller = Shell::Get()->float_controller();
@@ -1496,6 +1619,83 @@ TEST_F(TabletWindowFloatTest, NoFloatWhilePinned) {
   float_controller->SetFloat(window.get(),
                              chromeos::FloatStartLocation::kBottomRight);
   EXPECT_TRUE(WindowState::Get(window.get())->IsFloated());
+}
+
+// Tests that a tucked floated window and its tuck handle remain hidden and
+// unactivatable while another window is pinned, and restore cleanly on unpin.
+TEST_F(TabletWindowFloatTest, TuckedFloatedWindowHandleHiddenWhilePinned) {
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+
+  std::unique_ptr<aura::Window> floated_window = CreateFloatedWindow();
+  auto* float_controller = Shell::Get()->float_controller();
+  FlingWindow(floated_window.get(), /*left=*/false, /*up=*/false);
+  ASSERT_TRUE(
+      float_controller->IsFloatedWindowTuckedForTablet(floated_window.get()));
+  views::Widget* tuck_handle =
+      float_controller->GetTuckHandleWidget(floated_window.get());
+  ASSERT_TRUE(tuck_handle);
+  ASSERT_TRUE(tuck_handle->IsVisible());
+
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+  EXPECT_FALSE(floated_window->IsVisible());
+  EXPECT_FALSE(tuck_handle->IsVisible());
+
+  wm::ActivateWindow(floated_window.get());
+  EXPECT_EQ(window_util::GetActiveWindow(), pinned_window.get());
+  EXPECT_TRUE(
+      float_controller->IsFloatedWindowTuckedForTablet(floated_window.get()));
+  EXPECT_FALSE(floated_window->IsVisible());
+  EXPECT_FALSE(tuck_handle->IsVisible());
+
+  // Unpinning restores the tuck handle without showing the tucked window.
+  pinned_window.reset();
+  EXPECT_FALSE(floated_window->IsVisible());
+  EXPECT_TRUE(tuck_handle->IsVisible());
+}
+
+// Tests that pinning while a tablet tuck animation is still running hides both
+// the animating floated window and its tuck handle, and minimizing a tucked
+// window while pinned preserves `kShowStateKey`.
+TEST_F(TabletWindowFloatTest, PinDuringTuckAnimationAndMinimizeWhilePinned) {
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+
+  std::unique_ptr<aura::Window> floated_window = CreateFloatedWindow();
+  auto* float_controller = Shell::Get()->float_controller();
+
+  {
+    gfx::ScopedAnimationDurationScaleMode test_duration_mode(
+        gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+    FlingWindow(floated_window.get(), /*left=*/false, /*up=*/false);
+    ASSERT_TRUE(
+        float_controller->IsFloatedWindowTuckedForTablet(floated_window.get()));
+    ASSERT_TRUE(floated_window->IsVisible());
+    views::Widget* tuck_handle =
+        float_controller->GetTuckHandleWidget(floated_window.get());
+    ASSERT_TRUE(tuck_handle);
+    ASSERT_TRUE(tuck_handle->IsVisible());
+
+    std::unique_ptr<aura::Window> pinned_window =
+        CreateWindowWithAppType(AppType::SYSTEM_APP);
+    wm::ActivateWindow(pinned_window.get());
+    window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+    EXPECT_FALSE(floated_window->IsVisible());
+    EXPECT_FALSE(tuck_handle->IsVisible());
+
+    auto* window_state = WindowState::Get(floated_window.get());
+    window_state->Minimize();
+    EXPECT_TRUE(window_state->IsMinimized());
+    EXPECT_EQ(floated_window->GetProperty(aura::client::kShowStateKey),
+              ui::mojom::WindowShowState::kMinimized);
+    EXPECT_FALSE(floated_window->IsVisible());
+
+    pinned_window.reset();
+    window_state->Unminimize();
+    EXPECT_FALSE(window_state->IsMinimized());
+    EXPECT_TRUE(floated_window->IsVisible());
+  }
 }
 
 // Tests that the expected windows are animating duration a tablet <-> clamshell
