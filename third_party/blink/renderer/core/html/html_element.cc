@@ -1693,7 +1693,7 @@ bool HTMLElement::IsPopoverReady(PopoverTriggerAction action,
   }
 
   if (action == PopoverTriggerAction::kShow &&
-      Fullscreen::IsFullscreenElement(*this)) {
+      Fullscreen::IsFullscreenFlagSetFor(*this)) {
     maybe_throw_exception(
         DOMExceptionCode::kInvalidStateError,
         "This element is already in fullscreen mode, and therefore cannot be "

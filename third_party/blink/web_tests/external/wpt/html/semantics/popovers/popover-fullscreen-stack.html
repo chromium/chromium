@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>showPopover() on a non-topmost fullscreen element</title>
+<link rel="help" href="https://html.spec.whatwg.org/#check-popover-validity">
+<link rel="help" href="https://fullscreen.spec.whatwg.org/#fullscreen-flag">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/top-layer.js"></script>
+
+<style>
+  #a:fullscreen {
+    display: block;
+  }
+</style>
+
+<button id="trigger">Trigger</button>
+<div id="a" popover>A</div>
+<div id="b">B</div>
+
+<script>
+promise_test(async (t) => {
+  const trigger = document.getElementById('trigger');
+  const a = document.getElementById('a');
+  const b = document.getElementById('b');
+  t.add_cleanup(async () => {
+    while (document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+  });
+
+  await blessTopLayer(trigger);
+  await a.requestFullscreen();
+  assert_equals(document.fullscreenElement, a);
+  assert_true(a.matches(':fullscreen'));
+
+  await blessTopLayer(a);
+  await b.requestFullscreen();
+  assert_equals(document.fullscreenElement, b);
+  assert_true(a.matches(':fullscreen'));
+  assert_true(b.matches(':fullscreen'));
+
+  assert_throws_dom(
+      'InvalidStateError',
+      () => a.showPopover(),
+      'showPopover() must throw InvalidStateError when the element has its fullscreen flag set');
+  assert_false(a.matches(':popover-open'));
+
+  assert_throws_dom(
+      'InvalidStateError',
+      () => a.togglePopover(),
+      'togglePopover() must throw InvalidStateError when the element has its fullscreen flag set');
+  assert_false(a.matches(':popover-open'));
+
+  // Calling hidePopover() (a no-op) and removing the element must not crash
+  // and must leave b as the fullscreen element.
+  a.hidePopover();
+  a.remove();
+  assert_false(a.matches(':fullscreen'));
+  assert_equals(document.fullscreenElement, b);
+}, 'Calling showPopover() on a non-topmost fullscreen element throws InvalidStateError and removing it does not crash');
+</script>
