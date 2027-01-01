@@ -60,6 +60,7 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
+#include "third_party/blink/public/mojom/manifest/manifest.mojom-shared.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -937,7 +938,7 @@ void WebAppPolicyManager::CustomManifestValues::SetIcon(const GURL& icon_gurl) {
 
   icon.src = GURL(icon_gurl);
   icon.sizes.emplace_back(0, 0);  // Represents size "any".
-  icon.purpose.push_back(blink::mojom::ManifestImageResource::Purpose::ANY);
+  icon.purpose.push_back(blink::mojom::ManifestImageResource_Purpose::ANY);
 
   // Initialize icons to only contain icon, possibly resetting icons:
   icons.emplace(1, icon);

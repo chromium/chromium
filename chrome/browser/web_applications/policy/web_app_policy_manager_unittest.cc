@@ -64,6 +64,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_invariants.h"
+#include "third_party/blink/public/mojom/manifest/manifest.mojom-shared.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "url/gurl.h"
 
@@ -428,7 +429,7 @@ TEST_F(WebAppPolicyManagerTestBase,
   blink::Manifest::ImageResource invalid_icon;
   invalid_icon.src = GURL("chrome://invalid-icon");
   invalid_icon.purpose.push_back(
-      blink::mojom::ManifestImageResource::Purpose::ANY);
+      blink::mojom::ManifestImageResource_Purpose::ANY);
   SetCustomManifestRawIconsForTesting(app_url, {invalid_icon});
 
   blink::Manifest manifest =

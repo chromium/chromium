@@ -33,6 +33,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
+#include "third_party/blink/public/mojom/manifest/manifest.mojom-shared.h"
 #include "third_party/blink/public/mojom/manifest/manifest_migration_behavior.mojom.h"
 
 namespace web_app {
@@ -110,8 +111,7 @@ TEST_F(MigrationTargetInstallJobTest, UpdateInstalledApp) {
   blink::Manifest::ImageResource icon_info;
   icon_info.src = GURL("https://example.com/icon.png");
   icon_info.sizes.push_back(gfx::Size(192, 192));
-  icon_info.purpose.push_back(
-      blink::mojom::ManifestImageResource::Purpose::ANY);
+  icon_info.purpose.push_back(blink::mojom::ManifestImageResource_Purpose::ANY);
 
   blink::Manifest::MigrateFrom migrate_from;
   migrate_from.id = GURL("https://example.com/old_app");
@@ -158,8 +158,7 @@ TEST_F(MigrationTargetInstallJobTest, NoUpdateSuggestedApp) {
   blink::Manifest::ImageResource icon_info;
   icon_info.src = GURL("https://example.com/icon.png");
   icon_info.sizes.push_back(gfx::Size(192, 192));
-  icon_info.purpose.push_back(
-      blink::mojom::ManifestImageResource::Purpose::ANY);
+  icon_info.purpose.push_back(blink::mojom::ManifestImageResource_Purpose::ANY);
 
   blink::Manifest::MigrateFrom migrate_from;
   migrate_from.id = GURL("https://example.com/old_app");
