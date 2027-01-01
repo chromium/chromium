@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Lists: the inline content of a list item goes back on one line when its block child becomes out-of-flow</title>
+<link rel="help" href="https://www.w3.org/TR/CSS22/visuren.html#anonymous-block-level">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#list-style-position-property">
+<link rel="match" href="list-item-block-child-becomes-out-of-flow-001-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+ul { font: 20px/1 Ahem; width: 400px; }
+</style>
+<ul>
+  <li>text<div id="blockChild"></div>more</li>
+  <li id="switchesToInside">text<div id="blockChildBeforeSwitch"></div>more</li>
+</ul>
+<script>
+document.body.offsetHeight;
+document.getElementById("blockChild").style.position = "absolute";
+document.getElementById("blockChildBeforeSwitch").style.position = "absolute";
+document.body.offsetHeight;
+document.getElementById("switchesToInside").style.listStylePosition = "inside";
+</script>

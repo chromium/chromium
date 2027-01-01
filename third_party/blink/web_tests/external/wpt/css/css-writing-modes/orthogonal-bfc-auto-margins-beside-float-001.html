@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>CSS Writing Modes Test: auto margins of an orthogonal block formatting context root beside a float</title>
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-4/#orthogonal-flows">
+<link rel="help" href="https://drafts.csswg.org/css2/#bfc-next-to-float">
+<link rel="match" href="orthogonal-bfc-auto-margins-beside-float-001-ref.html">
+<meta name="assert" content="Auto inline margins of an orthogonal block formatting context root center it in the space next to the float, like a box in the same writing mode.">
+<style>
+.container { width: 200px; height: 50px; margin-bottom: 10px; }
+.float { width: 50px; height: 50px; background: green; }
+.bfc { width: 50px; height: 50px; overflow: hidden; margin: 0 auto; background: green; }
+</style>
+<p>Test passes if each row matches the reference.</p>
+<div class="container"><div class="float" style="float: left"></div><div class="bfc" style="writing-mode: vertical-rl"></div></div>
+<div class="container"><div class="float" style="float: left"></div><div class="bfc" style="writing-mode: vertical-lr"></div></div>
+<div class="container"><div class="float" style="float: right"></div><div class="bfc" style="writing-mode: vertical-rl"></div></div>
+<div class="container" style="direction: rtl"><div class="float" style="float: left"></div><div class="bfc" style="writing-mode: vertical-lr"></div></div>
