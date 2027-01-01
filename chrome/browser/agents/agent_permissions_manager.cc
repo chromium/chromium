@@ -74,7 +74,7 @@ struct AgentPermissionsManager::SessionState {
       std::vector<ResolvedNavigableRequest> requests,
       RequestAccessCallback callback) {
     const Agent::Task* task =
-        conversation_id ? manager->GetActiveTask(*conversation_id) : nullptr;
+        task_id ? manager->GetActiveTask(*task_id) : nullptr;
     if (!task) {
       std::move(callback).Run(
           {.approved = false, .reason = kNoActiveTaskReason});
@@ -126,7 +126,7 @@ struct AgentPermissionsManager::SessionState {
   // when access was approved.
   base::flat_map<std::string, tabs::TabHandle> granted_tabs;
   AccessChangedCallback access_changed_listener;
-  std::optional<std::string> conversation_id;
+  std::optional<std::string> task_id;
   bool detached = false;
   base::WeakPtrFactory<SessionState> weak_factory{this};
 };
@@ -162,16 +162,16 @@ void AgentPermissionsManager::UnregisterSession(std::string_view session_id) {
 }
 
 bool AgentPermissionsManager::AttachSession(std::string_view session_id,
-                                            std::string_view conversation_id) {
+                                            std::string_view task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   SessionState* session = base::FindPtrOrNull(sessions_, session_id);
-  if (!session || session->conversation_id.has_value() || session->detached) {
+  if (!session || session->task_id.has_value() || session->detached) {
     return false;
   }
-  if (!task_lookup_.Run(conversation_id)) {
+  if (!task_lookup_.Run(task_id)) {
     return false;
   }
-  session->conversation_id.emplace(conversation_id);
+  session->task_id.emplace(task_id);
   return true;
 }
 
@@ -227,17 +227,15 @@ void AgentPermissionsManager::SetOnAccessChanged(
 }
 
 void AgentPermissionsManager::ReconcileSessions(
-    std::optional<std::string_view> conversation_id,
+    std::optional<std::string_view> task_id,
     std::optional<std::string> reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   for (auto& [session_id, session] : sessions_) {
-    if (conversation_id.has_value() &&
-        session->conversation_id != *conversation_id) {
+    if (task_id.has_value() && session->task_id != *task_id) {
       continue;
     }
-    const Agent::Task* task = session->conversation_id
-                                  ? GetActiveTask(*session->conversation_id)
-                                  : nullptr;
+    const Agent::Task* task =
+        session->task_id ? GetActiveTask(*session->task_id) : nullptr;
     NavigableAccessLevels lowered;
     for (auto it = session->granted_access.begin();
          it != session->granted_access.end();) {
@@ -274,10 +272,10 @@ void AgentPermissionsManager::DetachSessionsForTask(
     std::optional<std::string> reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   for (auto& [session_id, session] : sessions_) {
-    if (session->conversation_id != task_id) {
+    if (session->task_id != task_id) {
       continue;
     }
-    session->conversation_id.reset();
+    session->task_id.reset();
     session->detached = true;
     NavigableAccessLevels lowered;
     for (const auto& [navigable_id, level] : session->granted_access) {
@@ -309,9 +307,8 @@ void AgentPermissionsManager::OnTabActuationPaused(tabs::TabHandle tab) {
   std::vector<std::pair<base::WeakPtr<SessionState>, NavigableAccessLevels>>
       notifications;
   for (auto& [session_id, session] : sessions_) {
-    const Agent::Task* task = session->conversation_id
-                                  ? GetActiveTask(*session->conversation_id)
-                                  : nullptr;
+    const Agent::Task* task =
+        session->task_id ? GetActiveTask(*session->task_id) : nullptr;
     const TabAccessLevel max_allowed =
         task ? GetAllowedAccessLevel(*task, tab, /*is_actuation_paused=*/true)
              : TabAccessLevel::kNone;

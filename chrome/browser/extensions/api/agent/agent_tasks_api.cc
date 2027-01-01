@@ -536,7 +536,7 @@ void DispatchAgentTasksNavigationReviewRequested(
   CHECK(event_router);
   api::agent_tasks::NavigationReviewRequest v4_request;
   v4_request.request_id = request.request_id;
-  v4_request.task_id = request.conversation_id;
+  v4_request.task_id = request.task_id;
   v4_request.tab_id = tab_id;
   v4_request.url = request.destination_url.spec();
   if (!request.source_url.is_empty()) {

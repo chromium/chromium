@@ -48,8 +48,8 @@ struct NavigationReviewRequest {
   // Extension ID of the owning agent whose active task has write access to
   // `tab`.
   extensions::ExtensionId extension_id;
-  // Conversation ID of the active task.
-  std::string conversation_id;
+  // ID of the active task.
+  std::string task_id;
   // Writeable tab attempting the navigation (null for headless tabs).
   tabs::TabHandle tab;
   // Headless tab ID when the navigating tab is a background headless tab.

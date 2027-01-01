@@ -27,7 +27,7 @@ constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 class AgentTabControllerTest : public testing::Test {
  protected:
-  void SetUpAgentWithConversation(AgentService& service) {
+  void SetUpAgent(AgentService& service) {
     Agent agent(kExtensionId);
     std::vector<Agent> agents;
     agents.push_back(std::move(agent));
@@ -53,7 +53,7 @@ TEST_F(AgentTabControllerTest, RegistersAsUnownedUserData) {
 
 TEST_F(AgentTabControllerTest, TracksActivityStateTransitions) {
   AgentService service(&profile_);
-  SetUpAgentWithConversation(service);
+  SetUpAgent(service);
 
   tabs::MockTabInterface tab;
   const tabs::TabHandle handle = tab.GetHandle();
@@ -120,7 +120,7 @@ TEST_F(AgentTabControllerTest, TracksActivityStateTransitions) {
 
 TEST_F(AgentTabControllerTest, InitializesFromExistingActiveTask) {
   AgentService service(&profile_);
-  SetUpAgentWithConversation(service);
+  SetUpAgent(service);
 
   tabs::MockTabInterface tab;
   const tabs::TabHandle handle = tab.GetHandle();
@@ -134,7 +134,7 @@ TEST_F(AgentTabControllerTest, InitializesFromExistingActiveTask) {
 
 TEST_F(AgentTabControllerTest, NotifiesOnIconChangeAndDoneStateTransitions) {
   AgentService service(&profile_);
-  SetUpAgentWithConversation(service);
+  SetUpAgent(service);
 
   tabs::MockTabInterface tab;
   const tabs::TabHandle handle = tab.GetHandle();

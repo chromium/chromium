@@ -52,7 +52,7 @@ struct NavigableInfo {
 
 // Tracks the WebDriver BiDi sessions of a single agent and evaluates their
 // access requests against the active task's permissions in each session's
-// attached conversation. Owned by `AgentService`, which creates one per agent.
+// attached task. Owned by `AgentService`, which creates one per agent.
 //
 // The manager sees only navigables and access levels. The BiDi mapper owns the
 // access grants and the table that maps each command and event to a level.
@@ -93,7 +93,7 @@ class AgentPermissionsManager {
   ~AgentPermissionsManager();
 
   // Registers `session_id` (a WebDriver BiDi session ID) with no granted
-  // access, no attached conversation, and `navigable_resolver` for
+  // access, no attached task, and `navigable_resolver` for
   // resolving the session's top-level navigables. A session without a resolver
   // is refused all access. An agent may hold multiple concurrent
   // sessions. Returns false without changing state if `session_id` is empty or
@@ -101,17 +101,16 @@ class AgentPermissionsManager {
   bool RegisterSession(std::string_view session_id,
                        NavigableResolver navigable_resolver = {});
 
-  // Unregisters `session_id` if registered, dropping its conversation
+  // Unregisters `session_id` if registered, dropping its task
   // attachment and any pending `RequestAccess()` replies for that session. Safe
   // to call for an unknown or already-unregistered session.
   void UnregisterSession(std::string_view session_id);
 
-  // Attaches a registered `session_id` to the agent's conversation identified
-  // by `conversation_id`. A session can be attached only once. Returns false
+  // Attaches a registered `session_id` to the agent's active task identified
+  // by `task_id`. A session can be attached only once. Returns false
   // without changing state if `session_id` is not registered, is already
-  // attached, or `conversation_id` does not match a conversation of this agent.
-  bool AttachSession(std::string_view session_id,
-                     std::string_view conversation_id);
+  // attached, or `task_id` does not match an active task of this agent.
+  bool AttachSession(std::string_view session_id, std::string_view task_id);
 
   // Returns the access currently granted to `session_id`, or `std::nullopt` if
   // `session_id` is not registered. Navigables without access are absent.
@@ -119,11 +118,11 @@ class AgentPermissionsManager {
       std::string_view session_id) const;
 
   // Evaluates an access request of `session_id` against the active task's
-  // permissions in the session's attached conversation. `navigables` has the
+  // permissions of the session's attached task. `navigables` has the
   // level that the session requests in each navigable: `kRead` or `kWrite`.
   //
   // The request is approved or refused as a whole. It is approved only if the
-  // session is attached to a conversation with an active task, and each
+  // session is attached to an active task, and each
   // navigable is a tab that the task allows at the requested level. An
   // approved request raises the granted level of its navigables.
   //
@@ -141,14 +140,14 @@ class AgentPermissionsManager {
   void SetOnAccessChanged(std::string_view session_id,
                           AccessChangedCallback listener);
 
-  // Re-evaluates granted access for sessions attached to `conversation_id` (or
-  // all registered sessions when `conversation_id` is `std::nullopt`) against
+  // Re-evaluates granted access for sessions attached to `task_id` (or
+  // all registered sessions when `task_id` is `std::nullopt`) against
   // current task permissions, lowering or clearing any grants that exceed what
   // is now allowed and posting asynchronous notifications with `reason` on the
   // current `SequencedTaskRunner` to affected sessions' access-changed
   // listeners. Pending notifications are dropped on unregister, listener
   // removal, or manager destruction.
-  void ReconcileSessions(std::optional<std::string_view> conversation_id,
+  void ReconcileSessions(std::optional<std::string_view> task_id,
                          std::optional<std::string> reason);
 
   // Permanently detaches all sessions attached to `task_id`, revoking all

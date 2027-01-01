@@ -558,12 +558,12 @@ const AgentHeadlessTabManager* AgentService::GetHeadlessTabManager() const {
 
 void AgentService::OnHeadlessTabAdoptedFromTab(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     tabs::TabHandle tab) {
   if (tab == tabs::TabHandle::Null()) {
     return;
   }
-  Agent::Task* task = GetMutableTask(extension_id, conversation_id);
+  Agent::Task* task = GetMutableTask(extension_id, task_id);
   if (!task) {
     return;
   }
@@ -578,20 +578,20 @@ void AgentService::OnHeadlessTabAdoptedFromTab(
   PrunePausedActuationTabs();
   SyncActiveTaskTabSubscriptions();
   if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
-    manager->ReconcileSessions(conversation_id, kTabAdoptedAsHeadlessReason);
+    manager->ReconcileSessions(task_id, kTabAdoptedAsHeadlessReason);
   }
-  ReconcilePendingNavigationReviewsForTask(extension_id, conversation_id);
+  ReconcilePendingNavigationReviewsForTask(extension_id, task_id);
   observers_.Notify(&Observer::OnAgentsChanged);
 }
 
 void AgentService::OnHeadlessTabPromotedToTab(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     tabs::TabHandle tab) {
   if (tab == tabs::TabHandle::Null()) {
     return;
   }
-  Agent::Task* task = GetMutableTask(extension_id, conversation_id);
+  Agent::Task* task = GetMutableTask(extension_id, task_id);
   if (!task) {
     return;
   }
@@ -609,26 +609,26 @@ void AgentService::OnWillAdoptTabAsHeadless(tabs::TabHandle tab) {
 }
 
 bool AgentService::HasActiveTask(const extensions::ExtensionId& extension_id,
-                                 std::string_view conversation_id) const {
-  const Agent::Task* task = GetTask(extension_id, conversation_id);
+                                 std::string_view task_id) const {
+  const Agent::Task* task = GetTask(extension_id, task_id);
   return task != nullptr;
 }
 
 bool AgentService::HasExclusiveActiveWriteAccess(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     tabs::TabHandle tab) const {
   if (tab == tabs::TabHandle::Null() || IsTabActuationPaused(tab)) {
     return false;
   }
-  if (!HasActiveTaskWriteAccess(extension_id, conversation_id, tab)) {
+  if (!HasActiveTaskWriteAccess(extension_id, task_id, tab)) {
     return false;
   }
   // Reject adoption when any other active task (across any agent or sibling
   // task) also holds read or write access on `tab`.
   for (const Agent& agent : agents_) {
     for (const Agent::Task& task : agent.tasks) {
-      if (agent.extension_id == extension_id && task.id == conversation_id) {
+      if (agent.extension_id == extension_id && task.id == task_id) {
         continue;
       }
       const auto& perms = task.permissions;
@@ -643,24 +643,24 @@ bool AgentService::HasExclusiveActiveWriteAccess(
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
-                             std::string_view conversation_id,
+                             std::string_view task_id,
                              Agent::Task task) {
-  if (conversation_id.empty()) {
+  if (task_id.empty()) {
     return false;
   }
   Agent* agent = GetMutableAgent(extension_id);
   if (!agent) {
     return false;
   }
-  const std::string conversation_id_copy(conversation_id);
-  Agent::Task* existing = GetMutableTask(extension_id, conversation_id_copy);
+  const std::string task_id_copy(task_id);
+  Agent::Task* existing = GetMutableTask(extension_id, task_id_copy);
   if (existing) {
     return false;
   }
   if (agent->tasks.size() >= kMaxActiveTasksPerAgent) {
     return false;
   }
-  task.id = conversation_id_copy;
+  task.id = task_id_copy;
   task.input_unlocked_tabs.clear();
   PruneAllowedOriginSources(task.permissions);
   // TODO(crbug.com/593046030): Revisit clearing `kDone` state here so Chrome
@@ -717,9 +717,9 @@ std::vector<ActiveTaskInfo> AgentService::GetActiveTasks(
 
 bool AgentService::UpdateTaskPermissions(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     Agent::Permissions permissions) {
-  Agent::Task* task = GetMutableTask(extension_id, conversation_id);
+  Agent::Task* task = GetMutableTask(extension_id, task_id);
   if (!task) {
     return false;
   }
@@ -732,11 +732,10 @@ bool AgentService::UpdateTaskPermissions(
     SyncActiveTaskTabSubscriptions();
     if (AgentPermissionsManager* manager =
             GetPermissionsManager(extension_id)) {
-      manager->ReconcileSessions(conversation_id,
-                                 kTaskPermissionsChangedReason);
+      manager->ReconcileSessions(task_id, kTaskPermissionsChangedReason);
     }
     base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
-    ReconcilePendingNavigationReviewsForTask(extension_id, conversation_id);
+    ReconcilePendingNavigationReviewsForTask(extension_id, task_id);
     if (weak_this) {
       observers_.Notify(&Observer::OnAgentsChanged);
     }
@@ -746,7 +745,7 @@ bool AgentService::UpdateTaskPermissions(
 
 bool AgentService::GrantTaskOriginPermission(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     const url::Origin& origin,
     OriginPermissionSource granted_by) {
   if (origin.opaque() || (origin.scheme() != url::kHttpScheme &&
@@ -756,7 +755,7 @@ bool AgentService::GrantTaskOriginPermission(
   if (IsOriginDisallowed(origin)) {
     return false;
   }
-  Agent::Task* task = GetMutableTask(extension_id, conversation_id);
+  Agent::Task* task = GetMutableTask(extension_id, task_id);
   if (!task) {
     return false;
   }
@@ -985,18 +984,18 @@ TaskPermissionsSnapshot AgentService::BuildTaskPermissionsSnapshot(
 }
 
 bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
-                            std::string_view conversation_id) {
-  Agent::Task* task = GetMutableTask(extension_id, conversation_id);
+                            std::string_view task_id) {
+  Agent::Task* task = GetMutableTask(extension_id, task_id);
   if (!task) {
     return false;
   }
-  // Copy `conversation_id` before erasing the entry from `agent->tasks`
+  // Copy `task_id` before erasing the entry from `agent->tasks`
   // (callers may pass a `std::string_view` pointing into `task->id`).
-  const std::string conversation_id_copy(conversation_id);
+  const std::string task_id_copy(task_id);
   Agent* agent = GetMutableAgent(extension_id);
   CHECK(agent);
   std::erase_if(agent->tasks, [&](const Agent::Task& entry) {
-    return entry.id == conversation_id_copy;
+    return entry.id == task_id_copy;
   });
   PruneAgentTabStates(extension_id);
   PrunePausedActuationTabs();
@@ -1010,18 +1009,18 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
   if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
     // Detach BiDi sessions on stop so reusing `taskId` cannot silently
     // re-enable a previously attached session.
-    manager->DetachSessionsForTask(conversation_id_copy, kTaskStoppedReason);
+    manager->DetachSessionsForTask(task_id_copy, kTaskStoppedReason);
   }
 #if !BUILDFLAG(IS_ANDROID)
   // Close headless tabs after detaching/reconciling sessions so BiDi grants are
   // revoked with `kTaskStoppedReason` (matching the spec order) rather than a
   // tab-closed reconciliation.
   if (headless_tab_manager_) {
-    headless_tab_manager_->CloseTabsForTask(extension_id, conversation_id_copy);
+    headless_tab_manager_->CloseTabsForTask(extension_id, task_id_copy);
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
   base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
-  CancelPendingNavigationReviewsForTask(extension_id, conversation_id_copy);
+  CancelPendingNavigationReviewsForTask(extension_id, task_id_copy);
   if (weak_this) {
     observers_.Notify(&Observer::OnAgentsChanged);
   }
@@ -1030,29 +1029,29 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
 
 bool AgentService::StopTaskWithReason(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     TaskStopReason reason) {
-  // Copy before `StopTask()`, which erases the entry owning `conversation_id`.
+  // Copy before `StopTask()`, which erases the entry owning `task_id`.
   const extensions::ExtensionId extension_id_copy(extension_id);
-  const std::string conversation_id_copy(conversation_id);
-  if (!StopTask(extension_id_copy, conversation_id_copy)) {
+  const std::string task_id_copy(task_id);
+  if (!StopTask(extension_id_copy, task_id_copy)) {
     return false;
   }
-  observers_.Notify(&Observer::OnTaskStopped, extension_id_copy,
-                    conversation_id_copy, reason);
+  observers_.Notify(&Observer::OnTaskStopped, extension_id_copy, task_id_copy,
+                    reason);
   return true;
 }
 
 bool AgentService::RevokeTabFromTask(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     tabs::TabHandle tab) {
   if (tab == tabs::TabHandle::Null()) {
     return false;
   }
   const extensions::ExtensionId extension_id_copy(extension_id);
-  const std::string conversation_id_copy(conversation_id);
-  const Agent::Task* task = GetTask(extension_id_copy, conversation_id_copy);
+  const std::string task_id_copy(task_id);
+  const Agent::Task* task = GetTask(extension_id_copy, task_id_copy);
   if (!task) {
     return false;
   }
@@ -1067,9 +1066,9 @@ bool AgentService::RevokeTabFromTask(
   if (EraseAgentDoneTab(extension_id_copy, tab)) {
     SyncAgentDoneTabSubscriptions();
   }
-  CHECK(UpdateTaskPermissions(extension_id_copy, conversation_id_copy,
+  CHECK(UpdateTaskPermissions(extension_id_copy, task_id_copy,
                               std::move(updated)));
-  NotifyTaskPermissionsChanged(extension_id_copy, conversation_id_copy,
+  NotifyTaskPermissionsChanged(extension_id_copy, task_id_copy,
                                TaskPermissionsChangeReason::kUserRevoked);
   return true;
 }
@@ -1309,13 +1308,13 @@ bool AgentService::IsTabInputLocked(tabs::TabHandle tab) const {
 
 bool AgentService::SetTabInputLocked(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     tabs::TabHandle tab,
     bool locked) {
   if (tab == tabs::TabHandle::Null() || IsTabActuationPaused(tab)) {
     return false;
   }
-  Agent::Task* task = GetMutableTask(extension_id, conversation_id);
+  Agent::Task* task = GetMutableTask(extension_id, task_id);
   if (!task || !task->permissions.allowed_write_tabs.contains(tab)) {
     return false;
   }
@@ -1418,7 +1417,7 @@ void AgentService::SetAutoApprovePermissions(bool auto_approve) {
 void AgentService::RecordAgentCreatedTab(
     const extensions::ExtensionId& extension_id,
     tabs::TabHandle tab,
-    std::string_view conversation_id) {
+    std::string_view task_id) {
   if (!GetAgent(extension_id) || tab == tabs::TabHandle::Null()) {
     return;
   }
@@ -1428,10 +1427,10 @@ void AgentService::RecordAgentCreatedTab(
     agent_created_tab_observers_.emplace(
         tab, std::make_unique<AgentCreatedTabObserver>(this, tab_interface));
   }
-  if (conversation_id.empty()) {
+  if (task_id.empty()) {
     return;
   }
-  Agent::Task* task = GetMutableTask(extension_id, conversation_id);
+  Agent::Task* task = GetMutableTask(extension_id, task_id);
   if (!task) {
     return;
   }
@@ -1532,7 +1531,7 @@ std::string AgentService::ReviewWriteableTabNavigation(
   // order. Move origin gating to a task/session-scoped owner (b/590118107) to
   // attribute navigations to the initiating agent.
   std::optional<extensions::ExtensionId> primary_extension_id;
-  std::optional<std::string> primary_conversation_id;
+  std::optional<std::string> primary_task_id;
   bool has_trusted_task_allow = false;
   for (const Agent& agent : agents_) {
     for (const Agent::Task& task : agent.tasks) {
@@ -1542,7 +1541,7 @@ std::string AgentService::ReviewWriteableTabNavigation(
       }
       if (!primary_extension_id) {
         primary_extension_id = agent.extension_id;
-        primary_conversation_id = task.id;
+        primary_task_id = task.id;
       }
       if (is_valid_http_dest &&
           HasTrustedTaskOriginAllow(permissions, dest_origin)) {
@@ -1565,7 +1564,7 @@ std::string AgentService::ReviewWriteableTabNavigation(
 
   NavigationReviewRequest request;
   request.extension_id = std::move(*primary_extension_id);
-  request.conversation_id = std::move(*primary_conversation_id);
+  request.task_id = std::move(*primary_task_id);
   request.tab = tab;
   request.source_url = source;
   request.destination_url = destination;
@@ -1613,7 +1612,7 @@ std::string AgentService::ReviewHeadlessTabNavigation(
 
   NavigationReviewRequest request;
   request.extension_id = htab->agent_id;
-  request.conversation_id = htab->task_id;
+  request.task_id = htab->task_id;
   request.headless_tab_id = headless_tab_id;
   request.source_url = source;
   request.destination_url = destination;
@@ -1737,13 +1736,13 @@ bool AgentService::HasActiveReviewTarget(
     }
     std::optional<AgentHeadlessTabInfo> htab = headless_tab_manager_->Get(
         request.extension_id, *request.headless_tab_id);
-    return htab && htab->task_id == request.conversation_id &&
-           HasActiveTask(request.extension_id, request.conversation_id);
+    return htab && htab->task_id == request.task_id &&
+           HasActiveTask(request.extension_id, request.task_id);
 #else
     return false;
 #endif  // !BUILDFLAG(IS_ANDROID)
   }
-  return HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
+  return HasActiveTaskWriteAccess(request.extension_id, request.task_id,
                                   request.tab) &&
          !IsTabActuationPaused(request.tab);
 }
@@ -1774,7 +1773,7 @@ bool AgentService::RespondToNavigationReview(
 
   switch (decision) {
     case NavigationReviewDecision::kAllow:
-      GrantTaskOriginPermission(request.extension_id, request.conversation_id,
+      GrantTaskOriginPermission(request.extension_id, request.task_id,
                                 dest_origin, OriginPermissionSource::kAgent);
       CompleteNavigationReview(request.request_id, true);
       return true;
@@ -1849,7 +1848,7 @@ void AgentService::OnChromeNavigationPolicyDecision(
       // If the active task already holds a `kAgent` grant, allow immediately
       // now that Chrome policy returned `kAllow` without prompting the
       // self-critic again.
-      if (HasTaskOriginGrant(request.extension_id, request.conversation_id,
+      if (HasTaskOriginGrant(request.extension_id, request.task_id,
                              dest_origin)) {
         CompleteNavigationReview(request_id, true);
         return;
@@ -1944,7 +1943,7 @@ base::OnceClosure AgentService::ShowDefaultNavigationPermissionBanner(
   perm_request.agent_title = agent->title;
   perm_request.agent_icon = agent->icon;
   if (const Agent::Task* task =
-          GetTask(request.extension_id, request.conversation_id)) {
+          GetTask(request.extension_id, request.task_id)) {
     perm_request.task_title = task->title;
     perm_request.task_description = task->description;
   }
@@ -2010,8 +2009,8 @@ void AgentService::OnNavigationPermissionBannerDecision(
     return;
   }
 
-  GrantTaskOriginPermission(request.extension_id, request.conversation_id,
-                            dest_origin, OriginPermissionSource::kUser);
+  GrantTaskOriginPermission(request.extension_id, request.task_id, dest_origin,
+                            OriginPermissionSource::kUser);
   CompleteNavigationReview(request_id, true);
 }
 
@@ -2121,12 +2120,12 @@ void AgentService::ReconcilePendingNavigationReviewsForTab(
 
 void AgentService::ReconcilePendingNavigationReviewsForTask(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id) {
+    std::string_view task_id) {
   std::vector<std::unique_ptr<PendingNavigationReview>> to_resolve;
   for (auto it = pending_navigation_reviews_.begin();
        it != pending_navigation_reviews_.end();) {
     if (it->second->request.extension_id == extension_id &&
-        it->second->request.conversation_id == conversation_id &&
+        it->second->request.task_id == task_id &&
         !HasActiveReviewTarget(it->second->request)) {
       to_resolve.push_back(std::move(it->second));
       it = pending_navigation_reviews_.erase(it);
@@ -2166,12 +2165,12 @@ void AgentService::CancelPendingNavigationReviewsForAgent(
 
 void AgentService::CancelPendingNavigationReviewsForTask(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id) {
+    std::string_view task_id) {
   std::vector<std::unique_ptr<PendingNavigationReview>> to_cancel;
   for (auto it = pending_navigation_reviews_.begin();
        it != pending_navigation_reviews_.end();) {
     if (it->second->request.extension_id == extension_id &&
-        it->second->request.conversation_id == conversation_id) {
+        it->second->request.task_id == task_id) {
       to_cancel.push_back(std::move(it->second));
       it = pending_navigation_reviews_.erase(it);
     } else {
@@ -2350,34 +2349,34 @@ Agent* AgentService::GetMutableAgent(
 
 const Agent::Task* AgentService::GetTask(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id) const {
+    std::string_view task_id) const {
   const Agent* agent = GetAgent(extension_id);
   if (!agent) {
     return nullptr;
   }
-  auto it = std::ranges::find(agent->tasks, conversation_id, &Agent::Task::id);
+  auto it = std::ranges::find(agent->tasks, task_id, &Agent::Task::id);
   return it == agent->tasks.end() ? nullptr : &*it;
 }
 
 Agent::Task* AgentService::GetMutableTask(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id) {
-  return const_cast<Agent::Task*>(GetTask(extension_id, conversation_id));
+    std::string_view task_id) {
+  return const_cast<Agent::Task*>(GetTask(extension_id, task_id));
 }
 
 bool AgentService::HasActiveTaskWriteAccess(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     tabs::TabHandle tab) const {
-  const Agent::Task* task = GetTask(extension_id, conversation_id);
+  const Agent::Task* task = GetTask(extension_id, task_id);
   return task && task->permissions.allowed_write_tabs.contains(tab);
 }
 
 bool AgentService::HasTaskOriginGrant(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     const url::Origin& origin) const {
-  const Agent::Task* task = GetTask(extension_id, conversation_id);
+  const Agent::Task* task = GetTask(extension_id, task_id);
   return task && task->permissions.allowed_origins.contains(origin);
 }
 
@@ -2655,12 +2654,12 @@ void AgentService::UpdateEnterprisePolicyOriginsForTesting(
 
 void AgentService::NotifyTaskPermissionsChanged(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id,
+    std::string_view task_id,
     TaskPermissionsChangeReason reason) {
-  const Agent::Task* task = GetTask(extension_id, conversation_id);
+  const Agent::Task* task = GetTask(extension_id, task_id);
   CHECK(task);
   TaskPermissionsChangeEvent event;
-  event.task_id = std::string(conversation_id);
+  event.task_id = std::string(task_id);
   event.reason = reason;
   event.permissions = BuildTaskPermissionsSnapshot(*task);
   for (tabs::TabHandle tab : task->permissions.allowed_write_tabs) {
@@ -2747,16 +2746,16 @@ void AgentService::OnActiveTaskTabWillDetach(
   }
   PrunePausedActuationTabs();
 
-  for (const auto& [extension_id, conversation_id] : affected_tasks) {
+  for (const auto& [extension_id, task_id] : affected_tasks) {
     if (AgentPermissionsManager* manager =
             GetPermissionsManager(extension_id)) {
-      manager->ReconcileSessions(conversation_id, kTabClosedReason);
+      manager->ReconcileSessions(task_id, kTabClosedReason);
     }
-    ReconcilePendingNavigationReviewsForTask(extension_id, conversation_id);
+    ReconcilePendingNavigationReviewsForTask(extension_id, task_id);
   }
   observers_.Notify(&Observer::OnAgentsChanged);
-  for (const auto& [extension_id, conversation_id] : affected_tasks) {
-    NotifyTaskPermissionsChanged(extension_id, conversation_id,
+  for (const auto& [extension_id, task_id] : affected_tasks) {
+    NotifyTaskPermissionsChanged(extension_id, task_id,
                                  TaskPermissionsChangeReason::kTabClosed);
   }
 }

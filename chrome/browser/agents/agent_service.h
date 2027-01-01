@@ -258,16 +258,15 @@ class AgentService : public KeyedService,
   // Maximum number of concurrent active tasks per agent.
   static constexpr size_t kMaxActiveTasksPerAgent = 100;
 
-  // Starts a task identified by `conversation_id` for `extension_id`, creating
-  // a conversation entry keyed by `conversation_id` when none exists yet (or
-  // attaching to an existing entry without an active task), and notifies
+  // Starts a task identified by `task_id` for `extension_id`, adding an entry
+  // keyed by `task_id`, and notifies
   // observers. Any pre-populated `input_unlocked_tabs` on `task` are cleared.
   // Returns false without modifying state if `extension_id` is unknown,
-  // `conversation_id` is empty, a task with `conversation_id` is already
+  // `task_id` is empty, a task with `task_id` is already
   // active, or the agent has already reached `kMaxActiveTasksPerAgent`
   // concurrent active tasks.
   bool StartTask(const extensions::ExtensionId& extension_id,
-                 std::string_view conversation_id,
+                 std::string_view task_id,
                  Agent::Task task);
 
   // Returns the live effective granted capabilities for an active task, or
@@ -287,23 +286,23 @@ class AgentService : public KeyedService,
   // `always_disallowed_origins` (false when auto-approve is on).
   bool IsOriginDisallowed(const url::Origin& origin) const;
 
-  // Replaces the permissions of the active task on the conversation identified
-  // by `conversation_id` for the agent backed by `extension_id`, prunes any
-  // non-`kDone` entries in `agent_tab_states_` no longer permitted by the
-  // agent's active tasks, and notifies observers if the permissions changed.
-  // The task's title and description stay unchanged. Returns false if there is
-  // no such agent or active task.
+  // Replaces the permissions of the active task identified by `task_id` for the
+  // agent backed by `extension_id`, prunes any non-`kDone` entries in
+  // `agent_tab_states_` no longer permitted by the agent's active tasks, and
+  // notifies observers if the permissions changed. The task's title and
+  // description stay unchanged. Returns false if there is no such agent or
+  // active task.
   bool UpdateTaskPermissions(const extensions::ExtensionId& extension_id,
-                             std::string_view conversation_id,
+                             std::string_view task_id,
                              Agent::Permissions permissions);
 
-  // Grants `origin` to the active task of `conversation_id` for `extension_id`
+  // Grants `origin` to the active task `task_id` for `extension_id`
   // with provenance `granted_by` (upgrading provenance if `granted_by` has
   // higher precedence than an existing task-scoped grant). Rejects opaque,
   // non-HTTP(S), or profile always-disallowed origins. Returns false if there
-  // is no such agent, conversation, or active task, or if `origin` is rejected.
+  // is no such agent or active task, or if `origin` is rejected.
   bool GrantTaskOriginPermission(const extensions::ExtensionId& extension_id,
-                                 std::string_view conversation_id,
+                                 std::string_view task_id,
                                  const url::Origin& origin,
                                  OriginPermissionSource granted_by);
 
@@ -345,32 +344,32 @@ class AgentService : public KeyedService,
   void RevokePersistedTabPermission(const extensions::ExtensionId& extension_id,
                                     tabs::TabHandle tab);
 
-  // Stops the active task identified by `conversation_id` for the agent backed
+  // Stops the active task identified by `task_id` for the agent backed
   // by `extension_id`, removes its entry, permanently detaches its attached
   // sessions, and notifies observers. Returns false without changing state if
   // there is no such agent or active task.
   bool StopTask(const extensions::ExtensionId& extension_id,
-                std::string_view conversation_id);
+                std::string_view task_id);
 
-  // Stops the active task on `(extension_id, conversation_id)` due to a user
+  // Stops the active task on `(extension_id, task_id)` due to a user
   // action or policy (rather than an extension-initiated stop) and notifies
   // observers via `OnTaskStopped()`.
   // Returns false without notifying if no such active task exists.
   // TODO(crbug.com/593046030): Wire production UI/policy callers once
   // implemented.
   bool StopTaskWithReason(const extensions::ExtensionId& extension_id,
-                          std::string_view conversation_id,
+                          std::string_view task_id,
                           TaskStopReason reason);
 
   // Revokes user read and write access to `tab` on the active task of
-  // `(extension_id, conversation_id)`, clears any `kDone` state for `tab` in
+  // `(extension_id, task_id)`, clears any `kDone` state for `tab` in
   // `agent_tab_states_`, and notifies observers via
   // `OnTaskPermissionsChanged(kUserRevoked)`. Does not revoke persisted or
   // agent-created tab grants (callers such as `RevokeSharedTab()` handle
   // those). Returns false without mutating state if the task is inactive or
   // does not hold access to `tab`.
   bool RevokeTabFromTask(const extensions::ExtensionId& extension_id,
-                         std::string_view conversation_id,
+                         std::string_view task_id,
                          tabs::TabHandle tab);
 
   // Applies a partial, atomic update of per-tab strip indicator states
@@ -425,7 +424,7 @@ class AgentService : public KeyedService,
   bool IsTabInputLocked(tabs::TabHandle tab) const;
 
   // Toggles Chrome's user-input-blocking actuation scrim for `tab` within the
-  // active task of (`extension_id`, `conversation_id`) while retaining write
+  // active task of (`extension_id`, `task_id`) while retaining write
   // permission. Normal tabs start locked (`true`) whenever write access is
   // granted, and reset to locked if the user pauses actuation via
   // `PauseTabActuation()`. Returns false without mutating state if the task is
@@ -433,10 +432,9 @@ class AgentService : public KeyedService,
   // currently user-paused.
   // TODO(crbug.com/593046030): Suppress BiDi `input.*` writes via
   // `AgentPermissionsManager` while unlocked, and finalize whether script
-  // evaluation / screenshot reads should also be restricted while unlocked
-  // before wiring up `chrome.agent.tasks.setTabInputLocked()`.
+  // evaluation / screenshot reads should also be restricted while unlocked.
   bool SetTabInputLocked(const extensions::ExtensionId& extension_id,
-                         std::string_view conversation_id,
+                         std::string_view task_id,
                          tabs::TabHandle tab,
                          bool locked);
 
@@ -477,13 +475,13 @@ class AgentService : public KeyedService,
 
   // Records that `tab` was opened by the agent backed by `extension_id` (e.g.
   // via WebDriver BiDi or `chrome.tabs`), automatically granting actuate
-  // (`allowed_write_tabs`) access on `tab` for `conversation_id`'s active task
-  // (when `conversation_id` is non-empty and has an active task) and marking
+  // (`allowed_write_tabs`) access on `tab` for `task_id`'s active task
+  // (when `task_id` is non-empty and has an active task) and marking
   // `tab` implicitly authorized for that agent. No-op if `extension_id` is not
   // an agent or `tab` is null.
   void RecordAgentCreatedTab(const extensions::ExtensionId& extension_id,
                              tabs::TabHandle tab,
-                             std::string_view conversation_id = {});
+                             std::string_view task_id = {});
 
   // Returns whether `tab` was opened by the agent backed by `extension_id`
   // and has not since been closed or navigated by the user.
@@ -624,9 +622,8 @@ class AgentService : public KeyedService,
   // Like GetAgent(), but mutable. Private so that agents can't be changed
   // without notifying observers.
   Agent* GetMutableAgent(const extensions::ExtensionId& extension_id);
-  // Returns the conversation identified by `conversation_id` for the agent
-  // backed by `extension_id`, or nullptr if there is no such agent or
-  // conversation.
+  // Returns the active task identified by `task_id` for the agent backed by
+  // `extension_id`, or nullptr if there is no such agent or task.
   const Agent::Task* GetTask(const extensions::ExtensionId& extension_id,
                              std::string_view task_id) const;
   // Like GetTask(), but mutable.
@@ -635,15 +632,15 @@ class AgentService : public KeyedService,
   // Builds a snapshot of `task`'s live effective granted tabs and origins.
   TaskPermissionsSnapshot BuildTaskPermissionsSnapshot(
       const Agent::Task& task) const;
-  // Returns true if `(extension_id, conversation_id)` currently has an active
+  // Returns true if `(extension_id, task_id)` currently has an active
   // task granting write access to `tab`.
   bool HasActiveTaskWriteAccess(const extensions::ExtensionId& extension_id,
-                                std::string_view conversation_id,
+                                std::string_view task_id,
                                 tabs::TabHandle tab) const;
-  // Returns true if `(extension_id, conversation_id)` has an active task whose
+  // Returns true if `(extension_id, task_id)` has an active task whose
   // `allowed_origins` includes `origin`.
   bool HasTaskOriginGrant(const extensions::ExtensionId& extension_id,
-                          std::string_view conversation_id,
+                          std::string_view task_id,
                           const url::Origin& origin) const;
   // Removes any tabs from `paused_actuation_tabs_` that are no longer in any
   // active task's `allowed_write_tabs`.
@@ -704,35 +701,35 @@ class AgentService : public KeyedService,
       base::flat_set<url::Origin>* target_set,
       base::flat_set<url::Origin> origins);
 #if !BUILDFLAG(IS_ANDROID)
-  // Returns whether `(extension_id, conversation_id)` currently has an active
+  // Returns whether `(extension_id, task_id)` currently has an active
   // task.
   bool HasActiveTask(const extensions::ExtensionId& extension_id,
-                     std::string_view conversation_id) const;
-  // Returns whether `(extension_id, conversation_id)` holds active, unpaused,
+                     std::string_view task_id) const;
+  // Returns whether `(extension_id, task_id)` holds active, unpaused,
   // exclusive write permission on `tab` (no other active task holds read or
   // write access on `tab`).
   bool HasExclusiveActiveWriteAccess(
       const extensions::ExtensionId& extension_id,
-      std::string_view conversation_id,
+      std::string_view task_id,
       tabs::TabHandle tab) const;
   // Unsubscribes `tab` from `active_task_tab_subscriptions_` right before
   // `AgentHeadlessTabManager::AdoptFromTab()` detaches it so `OnActiveTaskTab-
   // WillDetach()` does not emit a spurious `kTabClosed` event.
   void OnWillAdoptTabAsHeadless(tabs::TabHandle tab);
   // Updates task permissions after `tab` is adopted from a normal tab strip
-  // into headless ownership under `(extension_id, conversation_id)`.
+  // into headless ownership under `(extension_id, task_id)`.
   void OnHeadlessTabAdoptedFromTab(const extensions::ExtensionId& extension_id,
-                                   std::string_view conversation_id,
+                                   std::string_view task_id,
                                    tabs::TabHandle tab);
   // Updates task permissions after a headless tab is promoted into a normal
-  // tab (`tab`) under `(extension_id, conversation_id)`, retaining write
+  // tab (`tab`) under `(extension_id, task_id)`, retaining write
   // permission in the active task.
   void OnHeadlessTabPromotedToTab(const extensions::ExtensionId& extension_id,
-                                  std::string_view conversation_id,
+                                  std::string_view task_id,
                                   tabs::TabHandle tab);
 #endif  // !BUILDFLAG(IS_ANDROID)
   void NotifyTaskPermissionsChanged(const extensions::ExtensionId& extension_id,
-                                    std::string_view conversation_id,
+                                    std::string_view task_id,
                                     TaskPermissionsChangeReason reason);
   void NotifyWriteTabPauseChanged(tabs::TabHandle tab,
                                   TaskPermissionsChangeReason reason);
@@ -774,12 +771,12 @@ class AgentService : public KeyedService,
   void ReconcilePendingNavigationReviewsForTab(tabs::TabHandle tab);
   void ReconcilePendingNavigationReviewsForTask(
       const extensions::ExtensionId& extension_id,
-      std::string_view conversation_id);
+      std::string_view task_id);
   void CancelPendingNavigationReviewsForAgent(
       const extensions::ExtensionId& extension_id);
   void CancelPendingNavigationReviewsForTask(
       const extensions::ExtensionId& extension_id,
-      std::string_view conversation_id);
+      std::string_view task_id);
 
   void ClearAgentCreatedTab(tabs::TabHandle tab);
   void PruneAgentCreatedTabObservers();
