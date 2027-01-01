@@ -176,14 +176,13 @@ bool HasActiveTargetTabInWindow(const std::vector<tabs::TabHandle>& target_tabs,
          std::ranges::contains(target_tabs, active_tab->GetHandle());
 }
 
-bool IsConversationValidForAgent(
-    const Agent& agent,
-    const std::optional<std::string>& conversation_id) {
-  if (!conversation_id.has_value()) {
+bool IsTaskValidForAgent(const Agent& agent,
+                         const std::optional<std::string>& task_id) {
+  if (!task_id.has_value()) {
     return true;
   }
-  return !conversation_id->empty() &&
-         std::ranges::contains(agent.tasks, *conversation_id, &Agent::Task::id);
+  return !task_id->empty() &&
+         std::ranges::contains(agent.tasks, *task_id, &Agent::Task::id);
 }
 
 bool IsWebContentsUrlAllowedForAgent(const Agent& agent,
@@ -372,7 +371,7 @@ struct AgentPaneManager::PaneEntry {
   uint64_t creation_seq = 0;
   std::string pane_id;
   extensions::ExtensionId agent_id;
-  std::optional<std::string> conversation_id;
+  std::optional<std::string> task_id;
   GURL initial_url;
   AgentPaneMode mode = AgentPaneMode::kHidden;
   std::optional<SessionID> window_id;
@@ -503,7 +502,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
     return base::unexpected(
         "URL must belong to the agent's extension or declared origin.");
   }
-  if (!IsConversationValidForAgent(*agent, options.conversation_id)) {
+  if (!IsTaskValidForAgent(*agent, options.task_id)) {
     return base::unexpected("Unknown conversation.");
   }
 
@@ -586,7 +585,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
   entry->creation_seq = next_creation_seq_++;
   entry->pane_id = base::UnguessableToken::Create().ToString();
   entry->agent_id = agent_id;
-  entry->conversation_id = std::move(options.conversation_id);
+  entry->task_id = std::move(options.task_id);
   entry->initial_url = options.url;
   entry->mode = options.mode;
 
@@ -681,7 +680,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
         "Source tab URL must belong to the agent's extension or declared "
         "origin.");
   }
-  if (!IsConversationValidForAgent(*agent, options.conversation_id)) {
+  if (!IsTaskValidForAgent(*agent, options.task_id)) {
     return base::unexpected("Unknown conversation.");
   }
 
@@ -716,7 +715,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
   entry->creation_seq = next_creation_seq_++;
   entry->pane_id = base::UnguessableToken::Create().ToString();
   entry->agent_id = agent_id;
-  entry->conversation_id = std::move(options.conversation_id);
+  entry->task_id = std::move(options.task_id);
   entry->initial_url = initial_url;
   entry->mode = AgentPaneMode::kCobrowse;
   entry->window_id = GetValidSessionId(target_window);
@@ -1103,11 +1102,10 @@ AgentPaneManager::UpdateFloatingWindow(const PaneEntry& entry,
   return BuildPaneInfo(entry);
 }
 
-base::expected<AgentPaneInfo, std::string>
-AgentPaneManager::SetPaneConversation(
+base::expected<AgentPaneInfo, std::string> AgentPaneManager::SetPaneTask(
     const extensions::ExtensionId& agent_id,
     std::string_view pane_id,
-    std::optional<std::string> conversation_id) {
+    std::optional<std::string> task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = panes_.find(pane_id);
   if (it == panes_.end() || it->second->agent_id != agent_id) {
@@ -1117,34 +1115,34 @@ AgentPaneManager::SetPaneConversation(
   if (!agent) {
     return base::unexpected("Unknown agent.");
   }
-  if (!IsConversationValidForAgent(*agent, conversation_id)) {
+  if (!IsTaskValidForAgent(*agent, task_id)) {
     return base::unexpected("Unknown conversation.");
   }
 
   PaneEntry& entry = *it->second;
-  if (entry.conversation_id == conversation_id) {
+  if (entry.task_id == task_id) {
     return BuildPaneInfo(entry);
   }
 
-  entry.conversation_id = std::move(conversation_id);
+  entry.task_id = std::move(task_id);
   UpdateActiveTaskKeepAlive(entry);
   SyncHost(entry.cobrowse_window);
 
   AgentPaneInfo info = BuildPaneInfo(entry);
-  PostPaneConversationChanged(info);
+  PostPaneTaskChanged(info);
   return info;
 }
 
-void AgentPaneManager::PruneStaleConversations(
+void AgentPaneManager::PruneStaleTasks(
     const extensions::ExtensionId& agent_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const Agent* agent = agent_lookup_.Run(agent_id);
   std::vector<PaneEntry*> stale_entries;
   for (const auto& [pane_id, entry] : panes_) {
-    if (entry->agent_id != agent_id || !entry->conversation_id) {
+    if (entry->agent_id != agent_id || !entry->task_id) {
       continue;
     }
-    if (agent && IsConversationValidForAgent(*agent, entry->conversation_id)) {
+    if (agent && IsTaskValidForAgent(*agent, entry->task_id)) {
       continue;
     }
     stale_entries.push_back(entry.get());
@@ -1158,7 +1156,7 @@ void AgentPaneManager::PruneStaleConversations(
   std::vector<AgentPaneInfo> updated_panes;
   updated_panes.reserve(stale_entries.size());
   for (PaneEntry* entry : stale_entries) {
-    entry->conversation_id.reset();
+    entry->task_id.reset();
     UpdateActiveTaskKeepAlive(*entry);
     if (entry->cobrowse_window) {
       affected_windows.insert(entry->cobrowse_window);
@@ -1170,7 +1168,7 @@ void AgentPaneManager::PruneStaleConversations(
     SyncHost(window);
   }
   for (AgentPaneInfo& info : updated_panes) {
-    PostPaneConversationChanged(std::move(info));
+    PostPaneTaskChanged(std::move(info));
   }
 }
 
@@ -1205,8 +1203,7 @@ std::vector<AgentPaneInfo> AgentPaneManager::GetPanes(
     if (filter.mode && entry->mode != *filter.mode) {
       continue;
     }
-    if (filter.conversation_id &&
-        entry->conversation_id != *filter.conversation_id) {
+    if (filter.task_id && entry->task_id != *filter.task_id) {
       continue;
     }
     if (filter.window_id && entry->window_id != *filter.window_id) {
@@ -1596,10 +1593,10 @@ void AgentPaneManager::PostPanePresentationChanged(
                      weak_ptr_factory_.GetWeakPtr(), std::move(change)));
 }
 
-void AgentPaneManager::PostPaneConversationChanged(AgentPaneInfo info) {
+void AgentPaneManager::PostPaneTaskChanged(AgentPaneInfo info) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
-      base::BindOnce(&AgentPaneManager::NotifyPaneConversationChanged,
+      base::BindOnce(&AgentPaneManager::NotifyPaneTaskChanged,
                      weak_ptr_factory_.GetWeakPtr(), std::move(info)));
 }
 
@@ -1614,9 +1611,9 @@ void AgentPaneManager::NotifyPanePresentationChanged(
   observers_.Notify(&Observer::OnPanePresentationChanged, change);
 }
 
-void AgentPaneManager::NotifyPaneConversationChanged(AgentPaneInfo info) {
+void AgentPaneManager::NotifyPaneTaskChanged(AgentPaneInfo info) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  observers_.Notify(&Observer::OnPaneConversationChanged, info);
+  observers_.Notify(&Observer::OnPaneTaskChanged, info);
 }
 
 std::unique_ptr<content::WebContents> AgentPaneManager::DetachTabForDocking(
@@ -1711,7 +1708,7 @@ AgentPaneInfo AgentPaneManager::BuildPaneInfo(const PaneEntry& entry) const {
   AgentPaneInfo info;
   info.pane_id = entry.pane_id;
   info.agent_id = entry.agent_id;
-  info.conversation_id = entry.conversation_id;
+  info.task_id = entry.task_id;
   info.url = ResolveLiveUrl(entry.web_contents, entry.initial_url);
   info.mode = entry.mode;
   info.window_id = entry.window_id;
@@ -1726,7 +1723,7 @@ AgentPaneInfo AgentPaneManager::BuildClosedPaneInfo(const PaneEntry& entry,
   AgentPaneInfo info;
   info.pane_id = entry.pane_id;
   info.agent_id = entry.agent_id;
-  info.conversation_id = entry.conversation_id;
+  info.task_id = entry.task_id;
   info.url = url;
   info.mode = AgentPaneMode::kClosed;
   return info;
@@ -1876,15 +1873,14 @@ void AgentPaneManager::ClearHostedTab(PaneEntry& entry) {
 }
 
 bool AgentPaneManager::HasActiveTask(const PaneEntry& entry) const {
-  if (!entry.conversation_id.has_value()) {
+  if (!entry.task_id.has_value()) {
     return false;
   }
   const Agent* agent = agent_lookup_.Run(entry.agent_id);
   if (!agent) {
     return false;
   }
-  return std::ranges::contains(agent->tasks, *entry.conversation_id,
-                               &Agent::Task::id);
+  return std::ranges::contains(agent->tasks, *entry.task_id, &Agent::Task::id);
 }
 
 void AgentPaneManager::UpdateActiveTaskKeepAlive(PaneEntry& entry) {

@@ -108,7 +108,7 @@ struct AgentPaneInfo {
   // `kHidden` transitions for the lifetime of the pane.
   std::string pane_id;
   extensions::ExtensionId agent_id;
-  std::optional<std::string> conversation_id;
+  std::optional<std::string> task_id;
   GURL url;
   AgentPaneMode mode = AgentPaneMode::kHidden;
   // Set when `mode` is `kCobrowse`, `kTab`, or `kPip`; unset for
@@ -138,7 +138,7 @@ struct AgentPanePresentationChange {
   AgentPaneMode new_mode = AgentPaneMode::kHidden;
   AgentPaneChangeReason reason = AgentPaneChangeReason::kApi;
   // Updated pane snapshot. When `new_mode` is `kClosed`, carries the last known
-  // `pane_id`, `agent_id`, `conversation_id`, and `url` with `mode == kClosed`.
+  // `pane_id`, `agent_id`, `task_id`, and `url` with `mode == kClosed`.
   AgentPaneInfo pane;
   // Set when `reason == kTabDetachedToOtherWindow`.
   tabs::TabHandle detached_tab;
@@ -168,7 +168,7 @@ struct CreatePaneOptions {
   // side-panel-proportioned content dimensions; a `(0, 0)` origin uses default
   // floating-window placement.
   gfx::Rect pip_bounds;
-  std::optional<std::string> conversation_id;
+  std::optional<std::string> task_id;
   // True when created in direct response to a user gesture. Only an active
   // target tab with a committed non-opaque HTTP(S) page receives implicit
   // co-browse tab authorization.
@@ -188,7 +188,7 @@ struct CreatePaneFromTabOptions {
   // tab). These are the user's browsing tabs to dock beside and may be on any
   // URL.
   std::vector<tabs::TabHandle> target_tabs;
-  std::optional<std::string> conversation_id;
+  std::optional<std::string> task_id;
   // True when created in direct response to a user gesture.
   bool initiated_by_user_gesture = false;
 };
@@ -233,7 +233,7 @@ struct PaneFilter {
   ~PaneFilter();
 
   std::optional<extensions::ExtensionId> agent_id;
-  std::optional<std::string> conversation_id;
+  std::optional<std::string> task_id;
   std::optional<SessionID> window_id;
   std::optional<AgentPaneMode> mode;
   tabs::TabHandle target_tab;
@@ -266,9 +266,9 @@ class AgentPaneManager : public ProfileObserver {
     virtual void OnPanePresentationChanged(
         const AgentPanePresentationChange& change) {}
 
-    // Called when a pane's associated `conversation_id` changes (via
-    // `SetPaneConversation()` or `PruneStaleConversations()`).
-    virtual void OnPaneConversationChanged(const AgentPaneInfo& pane) {}
+    // Called when a pane's associated `task_id` changes (via
+    // `SetPaneTask()` or `PruneStaleTasks()`).
+    virtual void OnPaneTaskChanged(const AgentPaneInfo& pane) {}
   };
 
   using AgentLookup =
@@ -349,18 +349,17 @@ class AgentPaneManager : public ProfileObserver {
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id);
 
-  // Associates `pane_id` (owned by `agent_id`) with `conversation_id`, or
-  // clears its conversation association when `conversation_id` is
-  // `std::nullopt`. When set, `conversation_id` must match a registered
-  // conversation of `agent_id`.
-  base::expected<AgentPaneInfo, std::string> SetPaneConversation(
+  // Associates `pane_id` (owned by `agent_id`) with `task_id`, or
+  // clears its task association when `task_id` is `std::nullopt`. When set,
+  // `task_id` must match an active task of `agent_id`.
+  base::expected<AgentPaneInfo, std::string> SetPaneTask(
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id,
-      std::optional<std::string> conversation_id);
+      std::optional<std::string> task_id);
 
-  // Clears `conversation_id` on any pane owned by `agent_id` whose
-  // conversation is no longer registered on `agent_id`.
-  void PruneStaleConversations(const extensions::ExtensionId& agent_id);
+  // Clears `task_id` on any pane owned by `agent_id` whose task is no longer
+  // active on `agent_id`.
+  void PruneStaleTasks(const extensions::ExtensionId& agent_id);
 
   // Closes and destroys `pane_id` owned by `agent_id`, emitting
   // `AgentPaneMode::kClosed` with `AgentPaneChangeReason::kApi`.
@@ -502,10 +501,10 @@ class AgentPaneManager : public ProfileObserver {
   // observers cannot re-enter `AgentPaneManager` or `TabStripModel`.
   void PostPaneCreated(AgentPaneInfo info);
   void PostPanePresentationChanged(AgentPanePresentationChange change);
-  void PostPaneConversationChanged(AgentPaneInfo info);
+  void PostPaneTaskChanged(AgentPaneInfo info);
   void NotifyPaneCreated(AgentPaneInfo info);
   void NotifyPanePresentationChanged(AgentPanePresentationChange change);
-  void NotifyPaneConversationChanged(AgentPaneInfo info);
+  void NotifyPaneTaskChanged(AgentPaneInfo info);
 
   // Detaches `tab` from `source_strip` for docking into the side panel, closes
   // any attached DevTools window, prunes navigation history, and sets the tab
@@ -593,8 +592,7 @@ class AgentPaneManager : public ProfileObserver {
   // Clears `entry`'s `hosted_tab` handle and hosted-tab subscriptions.
   void ClearHostedTab(PaneEntry& entry);
 
-  // Returns true if `entry` is linked to a `conversation_id` with an active
-  // task on its owning agent.
+  // Returns true if `entry` is linked to an active task on its owning agent.
   bool HasActiveTask(const PaneEntry& entry) const;
 
   // Acquires or releases `entry.active_task_keep_alive` to match

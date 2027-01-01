@@ -1003,7 +1003,7 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
   SyncActiveTaskTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
   if (pane_manager_) {
-    pane_manager_->PruneStaleConversations(extension_id);
+    pane_manager_->PruneStaleTasks(extension_id);
     pane_manager_->SyncActiveTaskProtection();
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -2229,7 +2229,7 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
       pane_manager_->RemovePanesForAgent(stale_id);
     }
     for (const Agent& agent : agents_) {
-      pane_manager_->PruneStaleConversations(agent.extension_id);
+      pane_manager_->PruneStaleTasks(agent.extension_id);
     }
     pane_manager_->SyncActiveTaskProtection();
   }

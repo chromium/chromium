@@ -330,7 +330,7 @@ void AgentSharedTabsBubbleView::Update(
                      IDS_AGENTS_SHARED_TABS_BUBBLE_TITLE_DEFAULT_AGENT)
                : l10n_util::GetStringFUTF16(IDS_AGENTS_SHARED_TABS_BUBBLE_TITLE,
                                             snapshot.agent_title));
-  SetSubtitle(snapshot.conversation_title);
+  SetSubtitle(snapshot.task_title);
 
   // Update existing rows in place when the ordered list of tab handles is
   // unchanged, preserving keyboard focus, hover state, and scroll offset.

@@ -37,11 +37,11 @@ namespace {
 
 AgentSharedTabEntry BuildTabEntry(tabs::TabHandle handle,
                                   tabs::TabInterface& tab,
-                                  std::vector<std::string> conversation_ids,
+                                  std::vector<std::string> task_ids,
                                   bool can_write) {
   AgentSharedTabEntry entry;
   entry.tab = handle;
-  entry.conversation_ids = std::move(conversation_ids);
+  entry.task_ids = std::move(task_ids);
   entry.can_write = can_write;
 
   TabUIHelper* helper = TabUIHelper::From(&tab);
@@ -121,7 +121,7 @@ AgentSharedTabsSnapshot::~AgentSharedTabsSnapshot() = default;
 
 AgentSharedTabsSnapshot CollectSharedTabs(
     const Agent& agent,
-    std::optional<std::string_view> active_conversation_id,
+    std::optional<std::string_view> active_task_id,
     const base::flat_set<tabs::TabHandle>& excluded_tabs) {
   AgentSharedTabsSnapshot snapshot;
   snapshot.agent_title = base::CollapseWhitespace(
@@ -130,11 +130,10 @@ AgentSharedTabsSnapshot CollectSharedTabs(
   base::flat_map<tabs::TabHandle, std::pair<std::vector<std::string>, bool>>
       merged;
 
-  if (active_conversation_id) {
-    auto it = std::ranges::find(agent.tasks, *active_conversation_id,
-                                &Agent::Task::id);
+  if (active_task_id) {
+    auto it = std::ranges::find(agent.tasks, *active_task_id, &Agent::Task::id);
     if (it != agent.tasks.end()) {
-      snapshot.conversation_title = base::CollapseWhitespace(
+      snapshot.task_title = base::CollapseWhitespace(
           it->title, /*trim_sequences_with_line_breaks=*/false);
       CollectFromTask(*it, excluded_tabs, merged);
     }
@@ -149,7 +148,7 @@ AgentSharedTabsSnapshot CollectSharedTabs(
       }
     }
     if (contributing_count == 1 && sole_contributing) {
-      snapshot.conversation_title =
+      snapshot.task_title =
           base::CollapseWhitespace(sole_contributing->title,
                                    /*trim_sequences_with_line_breaks=*/false);
     }
@@ -172,8 +171,8 @@ void RevokeSharedTab(AgentService& agent_service,
                      const AgentSharedTabEntry& entry) {
   agent_service.ClearAgentCreatedTabForAgent(extension_id, entry.tab);
   agent_service.RevokePersistedTabPermission(extension_id, entry.tab);
-  for (const std::string& conversation_id : entry.conversation_ids) {
-    agent_service.RevokeTabFromTask(extension_id, conversation_id, entry.tab);
+  for (const std::string& task_id : entry.task_ids) {
+    agent_service.RevokeTabFromTask(extension_id, task_id, entry.tab);
   }
 }
 
@@ -181,11 +180,11 @@ AgentSharedTabsController::AgentSharedTabsController(
     AgentService& agent_service,
     AgentSharedTabsChip& chip,
     extensions::ExtensionId extension_id,
-    std::optional<std::string> active_conversation_id)
+    std::optional<std::string> active_task_id)
     : agent_service_(agent_service),
       chip_(&chip),
       extension_id_(std::move(extension_id)),
-      active_conversation_id_(std::move(active_conversation_id)) {
+      active_task_id_(std::move(active_task_id)) {
   chip_observation_.Observe(chip_);
   chip_->SetPressedCallback(base::BindRepeating(
       &AgentSharedTabsController::ToggleBubble, base::Unretained(this)));
@@ -204,14 +203,13 @@ AgentSharedTabsController::~AgentSharedTabsController() {
 
 void AgentSharedTabsController::SetPane(
     extensions::ExtensionId extension_id,
-    std::optional<std::string> active_conversation_id) {
-  if (extension_id_ == extension_id &&
-      active_conversation_id_ == active_conversation_id) {
+    std::optional<std::string> active_task_id) {
+  if (extension_id_ == extension_id && active_task_id_ == active_task_id) {
     return;
   }
   const bool agent_changed = extension_id_ != extension_id;
   extension_id_ = std::move(extension_id);
-  active_conversation_id_ = std::move(active_conversation_id);
+  active_task_id_ = std::move(active_task_id);
   if (agent_changed) {
     CloseBubble();
   }
@@ -309,8 +307,7 @@ void AgentSharedTabsController::Refresh() {
       extension_id_.empty() ? nullptr : agent_service_->GetAgent(extension_id_);
   AgentSharedTabsSnapshot next_snapshot;
   if (agent) {
-    next_snapshot =
-        CollectSharedTabs(*agent, active_conversation_id_, closing_tabs_);
+    next_snapshot = CollectSharedTabs(*agent, active_task_id_, closing_tabs_);
   } else if (bubble_widget_) {
     CloseBubble();
   }

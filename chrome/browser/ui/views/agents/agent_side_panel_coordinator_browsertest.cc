@@ -440,30 +440,30 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   opts.url = GURL("https://agent-a.example/chat");
   opts.mode = AgentPaneMode::kCobrowse;
   opts.target_tabs = {tab1->GetHandle()};
-  opts.conversation_id = "conv-1";
+  opts.task_id = "conv-1";
   auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
   ASSERT_TRUE(pane.has_value()) << pane.error();
   ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
   ASSERT_TRUE(coordinator()->displayed_pane().has_value());
   EXPECT_EQ(kAgentIdA, coordinator()->displayed_pane()->agent_id);
-  EXPECT_EQ("conv-1", coordinator()->displayed_pane()->conversation_id);
+  EXPECT_EQ("conv-1", coordinator()->displayed_pane()->task_id);
 
   // Start `conv-2` so switching and later stopping it exercises pane pruning.
   ASSERT_TRUE(agent_service()->StartTask(kAgentIdA, "conv-2", Agent::Task()));
 
   // Switching the pane's conversation synchronously updates `displayed_pane()`.
   auto switched =
-      pane_manager()->SetPaneConversation(kAgentIdA, pane->pane_id, "conv-2");
+      pane_manager()->SetPaneTask(kAgentIdA, pane->pane_id, "conv-2");
   ASSERT_TRUE(switched.has_value()) << switched.error();
   ASSERT_TRUE(coordinator()->displayed_pane().has_value());
-  EXPECT_EQ("conv-2", coordinator()->displayed_pane()->conversation_id);
+  EXPECT_EQ("conv-2", coordinator()->displayed_pane()->task_id);
 
   // Stopping `conv-2` removes its entry and prunes `displayed_pane()` while
   // keeping the side panel open.
   ASSERT_TRUE(agent_service()->StopTask(kAgentIdA, "conv-2"));
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
   ASSERT_TRUE(coordinator()->displayed_pane().has_value());
-  EXPECT_EQ(std::nullopt, coordinator()->displayed_pane()->conversation_id);
+  EXPECT_EQ(std::nullopt, coordinator()->displayed_pane()->task_id);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -741,7 +741,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   ASSERT_EQ(focus_manager()->GetStoredFocusView(), contents_web_view);
   ASSERT_TRUE(agent_service()->StartTask(kAgentIdA, "conv-1", Agent::Task()));
   ASSERT_TRUE(pane_manager()
-                  ->SetPaneConversation(kAgentIdA, pane->pane_id, "conv-1")
+                  ->SetPaneTask(kAgentIdA, pane->pane_id, "conv-1")
                   .has_value());
   ExpectStoredFocusWebContents(tab2->GetContents());
 }
@@ -935,7 +935,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   opts_a.url = GURL("https://agent-a.example/chat");
   opts_a.mode = AgentPaneMode::kCobrowse;
   opts_a.target_tabs = {tab1->GetHandle()};
-  opts_a.conversation_id = "conv-1";
+  opts_a.task_id = "conv-1";
   auto pane_a = pane_manager()->CreatePane(kAgentIdA, std::move(opts_a));
   ASSERT_TRUE(pane_a.has_value()) << pane_a.error();
   ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
@@ -961,7 +961,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   // Switching the pane's conversation updates both the chip and open bubble in
   // place.
   auto switched =
-      pane_manager()->SetPaneConversation(kAgentIdA, pane_a->pane_id, "conv-2");
+      pane_manager()->SetPaneTask(kAgentIdA, pane_a->pane_id, "conv-2");
   ASSERT_TRUE(switched.has_value()) << switched.error();
   EXPECT_EQ(u"2 tabs", chip->GetText());
   EXPECT_EQ(bubble, controller->bubble_for_testing());

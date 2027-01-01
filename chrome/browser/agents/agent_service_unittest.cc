@@ -2472,30 +2472,28 @@ TEST_F(AgentServiceTest, StopTaskAndSetAgentsForTestingPrunePaneConversations) {
   CreatePaneOptions opts1;
   opts1.url = GURL("chrome-extension://" + agent_id + "/1.html");
   opts1.mode = AgentPaneMode::kHidden;
-  opts1.conversation_id = "c1";
+  opts1.task_id = "c1";
   auto pane1 = pane_manager->CreatePane(agent_id, std::move(opts1));
   ASSERT_TRUE(pane1.has_value()) << pane1.error();
 
   CreatePaneOptions opts2;
   opts2.url = GURL("chrome-extension://" + agent_id + "/2.html");
   opts2.mode = AgentPaneMode::kHidden;
-  opts2.conversation_id = "c2";
+  opts2.task_id = "c2";
   auto pane2 = pane_manager->CreatePane(agent_id, std::move(opts2));
   ASSERT_TRUE(pane2.has_value()) << pane2.error();
 
   // Stopping `c1` clears `pane1`'s conversation ID while keeping `pane2`
   // attached to `c2`.
   ASSERT_TRUE(service->StopTask(agent_id, "c1"));
-  EXPECT_EQ(std::nullopt,
-            pane_manager->GetPane(pane1->pane_id)->conversation_id);
-  EXPECT_EQ("c2", pane_manager->GetPane(pane2->pane_id)->conversation_id);
+  EXPECT_EQ(std::nullopt, pane_manager->GetPane(pane1->pane_id)->task_id);
+  EXPECT_EQ("c2", pane_manager->GetPane(pane2->pane_id)->task_id);
 
   // Replacing agent state via `SetAgentsForTesting()` without `c2` also prunes
   // `pane2`'s stale conversation ID.
   Agent remaining(agent_id);
   service->SetAgentsForTesting({std::move(remaining)});
-  EXPECT_EQ(std::nullopt,
-            pane_manager->GetPane(pane2->pane_id)->conversation_id);
+  EXPECT_EQ(std::nullopt, pane_manager->GetPane(pane2->pane_id)->task_id);
 
   // Close panes before `rvh_test_enabler` goes out of scope.
   service->SetAgentsForTesting({});
@@ -2522,8 +2520,8 @@ TEST_F(AgentServiceTest, StartAndStopTaskSyncPaneCaptureProtection) {
   ASSERT_TRUE(service->StartTask(id, "conv-1", MakeSampleTask()));
   EXPECT_FALSE(wc->IsBeingCaptured());
 
-  ASSERT_TRUE(pane_manager->SetPaneConversation(id, pane->pane_id, "conv-1")
-                  .has_value());
+  ASSERT_TRUE(
+      pane_manager->SetPaneTask(id, pane->pane_id, "conv-1").has_value());
   EXPECT_TRUE(wc->IsBeingCaptured());
 
   ASSERT_TRUE(service->StopTask(id, "conv-1"));

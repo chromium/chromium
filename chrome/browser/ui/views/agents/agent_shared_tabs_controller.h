@@ -43,20 +43,20 @@ struct AgentSharedTabEntry {
   ~AgentSharedTabEntry();
 
   tabs::TabHandle tab;
-  // Conversations whose active task currently grants access to `tab`.
-  std::vector<std::string> conversation_ids;
+  // Active tasks currently granting access to `tab`.
+  std::vector<std::string> task_ids;
   std::u16string title;
   std::u16string origin;
   ui::ImageModel favicon;
-  // True if any contributing conversation grants write/control permission
+  // True if any contributing task grants write/control permission
   // (including while actuation is temporarily paused).
   bool can_write = false;
 
   bool operator==(const AgentSharedTabEntry&) const = default;
 };
 
-// Snapshot of the tabs shared with an agent's active conversation (or the union
-// across all conversations with active tasks when no conversation is set).
+// Snapshot of the tabs shared with an agent's active task (or the union across
+// all active tasks when no task is set).
 struct AgentSharedTabsSnapshot {
   AgentSharedTabsSnapshot();
   AgentSharedTabsSnapshot(const AgentSharedTabsSnapshot&);
@@ -66,26 +66,25 @@ struct AgentSharedTabsSnapshot {
   ~AgentSharedTabsSnapshot();
 
   std::u16string agent_title;
-  // Non-empty when scoped to a single conversation (either via an explicit
-  // active conversation or when only one conversation contributes in union
-  // fallback mode).
-  std::u16string conversation_title;
+  // Non-empty when scoped to a single task (either via an explicit active task
+  // or when only one task contributes in union fallback mode).
+  std::u16string task_title;
   std::vector<AgentSharedTabEntry> tabs;
 
   bool operator==(const AgentSharedTabsSnapshot&) const = default;
 };
 
-// Collects live shared tabs for `agent`. When `active_conversation_id` is set,
-// returns only tabs for that conversation's active task. Otherwise falls back
-// to the union across all conversations with an active task. Any tab handle in
+// Collects live shared tabs for `agent`. When `active_task_id` is set,
+// returns only tabs for that task. Otherwise falls back to the union across
+// all active tasks. Any tab handle in
 // `excluded_tabs` (e.g. a tab mid-teardown during `WillDetach`) is omitted.
 AgentSharedTabsSnapshot CollectSharedTabs(
     const Agent& agent,
-    std::optional<std::string_view> active_conversation_id,
+    std::optional<std::string_view> active_task_id,
     const base::flat_set<tabs::TabHandle>& excluded_tabs = {});
 
-// Revokes read and write access to `entry.tab` from every conversation listed
-// in `entry.conversation_ids`, and clears any implicit agent-created tab
+// Revokes read and write access to `entry.tab` from every task listed
+// in `entry.task_ids`, and clears any implicit agent-created tab
 // authorization for `extension_id`.
 void RevokeSharedTab(AgentService& agent_service,
                      extensions::ExtensionId extension_id,
@@ -101,18 +100,18 @@ class AgentSharedTabsController : public AgentService::Observer,
       AgentService& agent_service,
       AgentSharedTabsChip& chip,
       extensions::ExtensionId extension_id = {},
-      std::optional<std::string> active_conversation_id = std::nullopt);
+      std::optional<std::string> active_task_id = std::nullopt);
   AgentSharedTabsController(const AgentSharedTabsController&) = delete;
   AgentSharedTabsController& operator=(const AgentSharedTabsController&) =
       delete;
   ~AgentSharedTabsController() override;
 
-  // Updates the agent and active conversation scope tracked by this controller
-  // (e.g. when the side panel switches panes or `AgentPaneManager` updates the
-  // pane's conversation). Closes any open bubble if the agent changed, or
-  // updates the bubble in place if only the conversation changed.
+  // Updates the agent and active task scope tracked by this controller (e.g.
+  // when the side panel switches panes or `AgentPaneManager` updates the pane's
+  // task). Closes any open bubble if the agent changed, or updates the bubble
+  // in place if only the task changed.
   void SetPane(extensions::ExtensionId extension_id,
-               std::optional<std::string> active_conversation_id);
+               std::optional<std::string> active_task_id);
 
   // Toggles the shared tabs bubble anchored to the chip.
   void ToggleBubble();
@@ -150,7 +149,7 @@ class AgentSharedTabsController : public AgentService::Observer,
   const raw_ref<AgentService> agent_service_;
   raw_ptr<AgentSharedTabsChip> chip_;
   extensions::ExtensionId extension_id_;
-  std::optional<std::string> active_conversation_id_;
+  std::optional<std::string> active_task_id_;
   AgentSharedTabsSnapshot latest_snapshot_;
   bool has_refreshed_ = false;
 

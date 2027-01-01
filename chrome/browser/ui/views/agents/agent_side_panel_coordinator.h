@@ -82,7 +82,7 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
 
   // Returns the snapshot of the pane currently displayed in this window's
   // agent side panel, or `std::nullopt` if none is showing. Consumers such as
-  // header controls can read `agent_id` and `conversation_id` from this
+  // header controls can read `agent_id` and `task_id` from this
   // snapshot.
   const std::optional<AgentPaneInfo>& displayed_pane() const {
     return displayed_pane_;

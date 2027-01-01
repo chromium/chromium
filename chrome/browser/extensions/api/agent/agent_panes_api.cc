@@ -141,7 +141,7 @@ api::agent_panes::PaneInfo ToApiPaneInfo(const agents::AgentPaneInfo& info) {
       api_info.target_tabs.push_back(*tab_id);
     }
   }
-  api_info.task_id = info.conversation_id;
+  api_info.task_id = info.task_id;
   return api_info;
 }
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -213,7 +213,7 @@ ExtensionFunction::ResponseAction AgentPanesCreatePaneFunction::Run() {
     ASSIGN_OR_RETURN(
         std::string task_id, ParseId(*params->options.task_id),
         [&](std::string error) { return RespondNow(Error(std::move(error))); });
-    options.conversation_id = std::move(task_id);
+    options.task_id = std::move(task_id);
   }
 
   if (params->options.target_tabs) {
@@ -293,7 +293,7 @@ ExtensionFunction::ResponseAction AgentPanesCreatePaneFromTabFunction::Run() {
     ASSIGN_OR_RETURN(
         std::string task_id, ParseId(*params->options.task_id),
         [&](std::string error) { return RespondNow(Error(std::move(error))); });
-    options.conversation_id = std::move(task_id);
+    options.task_id = std::move(task_id);
   }
 
   ASSIGN_OR_RETURN(
@@ -455,8 +455,8 @@ ExtensionFunction::ResponseAction AgentPanesSetPaneTaskFunction::Run() {
 
   ASSIGN_OR_RETURN(
       agents::AgentPaneInfo updated,
-      pane_manager->SetPaneConversation(extension_id(), params->pane_id,
-                                        std::move(task_id)),
+      pane_manager->SetPaneTask(extension_id(), params->pane_id,
+                                std::move(task_id)),
       [&](std::string error) { return RespondNow(Error(std::move(error))); });
 
   return RespondNow(ArgumentList(
@@ -487,7 +487,7 @@ ExtensionFunction::ResponseAction AgentPanesGetPanesFunction::Run() {
       filter.mode = FromApiPaneMode(params->filter->mode);
     }
     if (params->filter->task_id) {
-      filter.conversation_id = *params->filter->task_id;
+      filter.task_id = *params->filter->task_id;
     }
     if (params->filter->window_id) {
       filter.window_id =

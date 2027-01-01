@@ -1042,7 +1042,7 @@ void AgentSidePanelCoordinator::UpdateHeaderForPane(const AgentPaneInfo& pane) {
     view_->UpdateHeader(Agent::GetPlaceholderIcon(), std::u16string());
   }
   if (shared_tabs_controller_) {
-    shared_tabs_controller_->SetPane(pane.agent_id, pane.conversation_id);
+    shared_tabs_controller_->SetPane(pane.agent_id, pane.task_id);
   }
 }
 

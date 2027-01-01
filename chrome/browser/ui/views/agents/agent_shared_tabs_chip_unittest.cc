@@ -235,13 +235,13 @@ class AgentSharedTabsChipTest : public ChromeViewsTestBase {
   }
 
   AgentSharedTabsChip* CreateChipInWidget(
-      std::optional<std::string> active_conversation_id = std::nullopt) {
+      std::optional<std::string> active_task_id = std::nullopt) {
     controller_.reset();
     widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
     auto* chip =
         widget_->SetContentsView(std::make_unique<AgentSharedTabsChip>());
     controller_ = std::make_unique<AgentSharedTabsController>(
-        *service_, *chip, kExtensionId, std::move(active_conversation_id));
+        *service_, *chip, kExtensionId, std::move(active_task_id));
     widget_->Show();
     widget_->LayoutRootViewIfNecessary();
     return chip;
@@ -330,7 +330,7 @@ TEST_F(AgentSharedTabsChipTest, ActiveConversationScopeAndUnionFallback) {
 
   AgentSharedTabsChip* chip = CreateChipInWidget();
 
-  // With no active_conversation_id, falls back to union across all active
+  // With no active_task_id, falls back to union across all active
   // tasks (3 tabs total).
   EXPECT_TRUE(chip->GetVisible());
   EXPECT_EQ(u"3 tabs", chip->GetText());
@@ -352,7 +352,7 @@ TEST_F(AgentSharedTabsChipTest, ActiveConversationScopeAndUnionFallback) {
   EXPECT_TRUE(chip->GetVisible());
   EXPECT_EQ(u"0 tabs", chip->GetText());
 
-  // Clearing active_conversation_id returns to the union of 3 tabs.
+  // Clearing active_task_id returns to the union of 3 tabs.
   controller_->SetPane(kExtensionId, std::nullopt);
   EXPECT_EQ(u"3 tabs", chip->GetText());
 }
@@ -421,8 +421,8 @@ TEST_F(AgentSharedTabsChipTest,
   AgentSharedTabsSnapshot snapshot = CollectSharedTabs(*agent, std::nullopt);
   ASSERT_EQ(1u, snapshot.tabs.size());
   EXPECT_TRUE(snapshot.tabs[0].can_write);
-  EXPECT_EQ(2u, snapshot.tabs[0].conversation_ids.size());
-  EXPECT_TRUE(snapshot.conversation_title.empty());
+  EXPECT_EQ(2u, snapshot.tabs[0].task_ids.size());
+  EXPECT_TRUE(snapshot.task_title.empty());
 
   AgentSharedTabsChip* chip = CreateChipInWidget();
   ClickChip(chip);
@@ -448,10 +448,10 @@ TEST_F(AgentSharedTabsChipTest,
   ASSERT_NE(nullptr, agent);
   AgentSharedTabsSnapshot union_snapshot =
       CollectSharedTabs(*agent, std::nullopt);
-  EXPECT_EQ(u"Trip Planning", union_snapshot.conversation_title);
+  EXPECT_EQ(u"Trip Planning", union_snapshot.task_title);
   ASSERT_EQ(1u, union_snapshot.tabs.size());
   EXPECT_TRUE(union_snapshot.tabs[0].can_write);
-  EXPECT_EQ(1u, union_snapshot.tabs[0].conversation_ids.size());
+  EXPECT_EQ(1u, union_snapshot.tabs[0].task_ids.size());
 
   AgentSharedTabsChip* chip = CreateChipInWidget("conv-a");
   EXPECT_EQ(u"1 tab", chip->GetText());
@@ -1003,7 +1003,7 @@ TEST_F(AgentSharedTabsChipTest,
 
   AgentSharedTabsSnapshot snapshot = CollectSharedTabs(agent, "conv-a");
   EXPECT_EQ(u"Tabi Agent", snapshot.agent_title);
-  EXPECT_EQ(u"Trip Plan", snapshot.conversation_title);
+  EXPECT_EQ(u"Trip Plan", snapshot.task_title);
   ASSERT_EQ(3u, snapshot.tabs.size());
 
   auto find_entry = [&](tabs::TabHandle h) -> const AgentSharedTabEntry* {
