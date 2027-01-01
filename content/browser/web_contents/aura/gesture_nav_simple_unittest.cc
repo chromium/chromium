@@ -11,6 +11,9 @@
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
 #include "ui/aura/window.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_not_drawn.h"
+#include "ui/gfx/geometry/rect.h"
 
 namespace content {
 
@@ -238,6 +241,30 @@ TEST_F(GestureNavSimpleTest, CompletePreventedGestureNav) {
 
   EXPECT_EQ(OverscrollMode::OVERSCROLL_NONE, mode());
   EXPECT_EQ(second(), contents()->GetLastCommittedURL());
+}
+
+// Tests that the affordance covers the contents when their layer is not in the
+// parent window's layer, as when a NativeViewHost manages it.
+TEST_F(GestureNavSimpleTest, AffordanceBoundsWithLayerNotManagedByParent) {
+  constexpr gfx::Rect kHostBounds(50, 20, 200, 100);
+  ui::LayerNotDrawn host_layer;
+  host_layer.SetBounds(kHostBounds);
+  root_window()->layer()->Add(&host_layer);
+
+  aura::Window* window = contents()->GetNativeView();
+  window->SetLayerManagedByParent(false);
+  host_layer.Add(window->layer());
+  window->SetBounds(kHostBounds);
+  ASSERT_EQ(gfx::Rect(kHostBounds.size()), window->layer()->bounds());
+
+  OnOverscrollModeChange(
+      OverscrollMode::OVERSCROLL_NONE, OverscrollMode::OVERSCROLL_EAST,
+      OverscrollSource::TOUCHSCREEN, cc::OverscrollBehavior());
+
+  // The affordance is stacked on top of the contents.
+  ASSERT_EQ(2u, host_layer.children().size());
+  EXPECT_EQ(gfx::Rect(kHostBounds.size()),
+            host_layer.children().back()->bounds());
 }
 
 }  // namespace content

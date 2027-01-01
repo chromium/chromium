@@ -530,8 +530,12 @@ void GestureNavSimple::OnOverscrollModeChange(OverscrollMode old_mode,
   CHECK_LE(0, max_delta_, base::NotFatalUntil::M158);
 
   aura::Window* window = web_contents_->GetNativeView();
-  affordance_ = std::make_unique<Affordance>(
-      this, mode_, window->bounds(), max_delta_ / completion_threshold_);
+  // Use the layer's bounds, not the window's. The affordance is added to the
+  // layer's parent, which may not be the parent window's layer when the layer
+  // is managed by views (e.g. when the window is hosted in a NativeViewHost).
+  affordance_ =
+      std::make_unique<Affordance>(this, mode_, window->layer()->bounds(),
+                                   max_delta_ / completion_threshold_);
 
   // Adding the affordance as a child of the content window is not sufficient,
   // because it is possible for a new layer to be parented on top of the
