@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <memory>
 #include <set>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/thread.h"
 #include "base/threading/thread_restrictions.h"
@@ -188,6 +190,119 @@ ScopedGObject<GdkPixbuf> ConvertSkBitmapToGdkPixbuf(const SkBitmap& bitmap) {
   }
 
   return pixbuf;
+}
+
+constexpr char kWorkaroundSignalKey[] = "chromium-gtk4-signal";
+
+void AttachSignal(GObject* object, ScopedGSignal signal) {
+  g_object_set_data_full(
+      object, kWorkaroundSignalKey, new ScopedGSignal(std::move(signal)),
+      [](gpointer p) { delete static_cast<ScopedGSignal*>(p); });
+}
+
+bool IsGObjectType(gpointer object, std::string_view type_name) {
+  const char* name = object ? G_OBJECT_TYPE_NAME(object) : nullptr;
+  return name && std::string_view(name) == type_name;
+}
+
+GtkWidget* FindWidgetByTypeName(GtkWidget* root, std::string_view type_name) {
+  if (!root || IsGObjectType(root, type_name)) {
+    return root;
+  }
+  for (GtkWidget* child = gtk_widget_get_first_child(root); child;
+       child = gtk_widget_get_next_sibling(child)) {
+    if (GtkWidget* found = FindWidgetByTypeName(child, type_name)) {
+      return found;
+    }
+  }
+  return nullptr;
+}
+
+void ShrinkPathBar(ScopedGObject<GtkWidget> pb, ScopedGObject<GtkWidget> box) {
+  g_object_run_dispose(G_OBJECT(pb.get()));
+  g_object_set_data(G_OBJECT(pb.get()), kWorkaroundSignalKey, nullptr);
+  if (box) {
+    while (GtkWidget* child = gtk_widget_get_first_child(box.get())) {
+      gtk_box_remove(GTK_BOX(box.get()), child);
+    }
+  }
+}
+
+void OnUnparent(ScopedGObject<GtkWidget> box, GtkWidget* pb, GParamSpec*) {
+  if (gtk_widget_get_parent(pb) ||
+      g_object_get_data(G_OBJECT(pb), "chromium-pb-shrunk")) {
+    return;
+  }
+  g_object_set_data(G_OBJECT(pb), "chromium-pb-shrunk", GINT_TO_POINTER(1));
+  if (base::SingleThreadTaskRunner::HasCurrentDefault()) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(&ShrinkPathBar, WrapGObject(pb), box),
+        base::Seconds(2));
+  }
+}
+
+void OnFsModelToggleRef(gpointer, GObject* obj, gboolean is_last_ref) {
+  if (!is_last_ref) {
+    return;
+  }
+  g_object_ref(obj);
+  g_object_remove_toggle_ref(obj, OnFsModelToggleRef, nullptr);
+  g_object_run_dispose(obj);
+  g_timeout_add_seconds(
+      5,
+      [](gpointer o) -> gboolean {
+        g_object_unref(o);
+        return G_SOURCE_REMOVE;
+      },
+      obj);
+}
+
+ScopedGObject<GObject> GetModelProperty(gpointer object) {
+  GObject* model = nullptr;
+  if (g_object_class_find_property(G_OBJECT_GET_CLASS(object), "model")) {
+    g_object_get(object, "model", &model, nullptr);
+  }
+  return TakeGObject(model);
+}
+
+void OnFilterModelNotify(GObject* filter_model, GParamSpec*) {
+  if (auto model = GetModelProperty(filter_model);
+      IsGObjectType(model.get(), "GtkFileSystemModel") &&
+      !g_object_get_data(model.get(), "chromium-fs-model")) {
+    g_object_set_data(model.get(), "chromium-fs-model", GINT_TO_POINTER(1));
+    g_object_add_toggle_ref(model.get(), OnFsModelToggleRef, nullptr);
+  }
+}
+
+// Workaround for GTK4 file chooser async lifetime bugs (including GNOME/gtk
+// #8534): keep GtkPathBar and its buttons_box alive (shrinking 2s after
+// unparent), and dispose GtkFileSystemModel on its final GTK ref while
+// deferring finalization by 5s so cancelled GIO queries finish safely.
+void InstallGtk4FileChooserWorkarounds(GtkWidget* dialog) {
+  if (GtkWidget* path_bar = FindWidgetByTypeName(dialog, "GtkPathBar")) {
+    static base::NoDestructor<std::vector<ScopedGObject<GObject>>> retained;
+    GtkWidget* box = FindWidgetByTypeName(path_bar, "GtkBox");
+    retained->push_back(WrapGObject(G_OBJECT(path_bar)));
+    if (box) {
+      retained->push_back(WrapGObject(G_OBJECT(box)));
+    }
+    AttachSignal(
+        G_OBJECT(path_bar),
+        ScopedGSignal(path_bar, "notify::parent",
+                      base::BindRepeating(&OnUnparent, WrapGObject(box))));
+  }
+  if (GtkWidget* view = FindWidgetByTypeName(dialog, "GtkColumnView")) {
+    for (auto model = GetModelProperty(view); model;
+         model = GetModelProperty(model.get())) {
+      if (IsGObjectType(model.get(), "GtkFilterListModel")) {
+        OnFilterModelNotify(model.get(), nullptr);
+        AttachSignal(model.get(),
+                     ScopedGSignal(model.get(), "notify::model",
+                                   base::BindRepeating(&OnFilterModelNotify)));
+        break;
+      }
+    }
+  }
 }
 
 }  // namespace
@@ -430,6 +545,7 @@ void SelectFileDialogLinuxGtk::SelectFileImpl(
   }
   if (GtkCheckVersion(4)) {
     gtk_window_set_hide_on_close(GTK_WINDOW(dialog), true);
+    InstallGtk4FileChooserWorkarounds(dialog);
   } else {
     signals.emplace_back(dialog, "delete-event",
                          base::BindRepeating(gtk_widget_hide_on_delete));
