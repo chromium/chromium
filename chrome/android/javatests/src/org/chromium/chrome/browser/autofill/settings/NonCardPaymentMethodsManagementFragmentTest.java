@@ -37,7 +37,6 @@ import org.chromium.chrome.browser.autofill.AutofillUiUtils.IconSpecs;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.chrome.browser.settings.SettingsActivityInterface;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.autofill.ImageSize;
@@ -132,9 +131,9 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_A2A_TRIGGERED_ONCE, true);
                 });
 
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
+        mSettingsActivityTestRule.startSettingsActivity();
 
-        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference(activity);
+        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference();
         assertThat(a2aSwitch).isNotNull();
     }
 
@@ -148,9 +147,9 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                             .setBoolean(Pref.FACILITATED_PAYMENTS_A2A_TRIGGERED_ONCE, false);
                 });
 
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
+        mSettingsActivityTestRule.startSettingsActivity();
 
-        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference(activity);
+        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference();
         assertThat(a2aSwitch).isNull();
     }
 
@@ -159,8 +158,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     @MediumTest
     public void testEwalletAccountAvailable_eWalletSwitchShown() throws Exception {
         AutofillTestHelper.addEwallet(EWALLET_ACCOUNT);
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity();
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
         assertThat(eWalletSwitch).isNotNull();
     }
 
@@ -168,9 +167,9 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     @Test
     @MediumTest
     public void testEwalletAccountNotAvailable_eWalletSwitchNotShown() throws Exception {
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
+        mSettingsActivityTestRule.startSettingsActivity();
         // Verify that the switch preference for eWallet is not displayed.
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
         assertThat(eWalletSwitch).isNull();
     }
 
@@ -183,8 +182,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_A2A_ENABLED, true);
                 });
 
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
-        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity();
+        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference();
         assertThat(a2aSwitch.isChecked()).isTrue();
     }
 
@@ -197,8 +196,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_A2A_ENABLED, false);
                 });
 
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
-        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity();
+        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference();
         assertThat(a2aSwitch.isChecked()).isFalse();
     }
 
@@ -211,8 +210,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                 () -> {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_EWALLET, true);
                 });
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity();
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
         assertThat(eWalletSwitch.isChecked()).isTrue();
     }
 
@@ -226,8 +225,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                 () -> {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_EWALLET, false);
                 });
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity();
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
         assertThat(eWalletSwitch.isChecked()).isFalse();
     }
 
@@ -237,10 +236,10 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/571618450
     public void testEwalletAccountShown() {
         AutofillTestHelper.addEwallet(EWALLET_ACCOUNT);
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
+        mSettingsActivityTestRule.startSettingsActivity();
         String expectedPrefSummary =
                 String.format("eWallet  •  %s", EWALLET_ACCOUNT.getAccountDisplayName());
-        Preference eWalletPref = getEwalletPreference(activity, EWALLET_ACCOUNT);
+        Preference eWalletPref = getEwalletPreference(EWALLET_ACCOUNT);
         assertThat(eWalletPref.getTitle()).isEqualTo(EWALLET_ACCOUNT.getEwalletName());
         assertThat(eWalletPref.getSummary()).isEqualTo(expectedPrefSummary);
         assertThat(eWalletPref.getWidgetLayoutResource())
@@ -258,8 +257,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_A2A_ENABLED, true);
                 });
 
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
-        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity();
+        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference();
         assertThat(a2aSwitch.isChecked()).isTrue();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -282,8 +281,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_EWALLET, true);
                 });
 
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity();
-        ChromeSwitchPreference ewalletSwitch = getEwalletSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity();
+        ChromeSwitchPreference ewalletSwitch = getEwalletSwitchPreference();
         assertThat(ewalletSwitch.isChecked()).isTrue();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -302,14 +301,14 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     @MediumTest
     public void testEwalletSwitchDisabled_eWalletRowItemsRemoved() throws TimeoutException {
         AutofillTestHelper.addEwallet(EWALLET_ACCOUNT);
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity(new Bundle());
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
-        Preference eWalletPref = getEwalletPreference(activity, EWALLET_ACCOUNT);
+        mSettingsActivityTestRule.startSettingsActivity(new Bundle());
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
+        Preference eWalletPref = getEwalletPreference(EWALLET_ACCOUNT);
         assertThat(eWalletPref).isNotNull();
         // Set the eWallet toggle to off.
         rule.clickOnPreferenceAndWait(eWalletSwitch);
         // Verify that the eWallet preference is now null.
-        eWalletPref = getEwalletPreference(activity, EWALLET_ACCOUNT);
+        eWalletPref = getEwalletPreference(EWALLET_ACCOUNT);
         assertThat(eWalletPref).isNull();
     }
 
@@ -322,14 +321,14 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                 () -> {
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_EWALLET, false);
                 });
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity(new Bundle());
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
-        Preference eWalletPref = getEwalletPreference(activity, EWALLET_ACCOUNT);
+        mSettingsActivityTestRule.startSettingsActivity(new Bundle());
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
+        Preference eWalletPref = getEwalletPreference(EWALLET_ACCOUNT);
         assertThat(eWalletPref).isNull();
         // Set the eWallet toggle to on.
         rule.clickOnPreferenceAndWait(eWalletSwitch);
         // Verify that the eWallet account preference is now not null.
-        eWalletPref = getEwalletPreference(activity, EWALLET_ACCOUNT);
+        eWalletPref = getEwalletPreference(EWALLET_ACCOUNT);
         assertThat(eWalletPref).isNotNull();
     }
 
@@ -355,8 +354,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                         NonCardPaymentMethodsManagementFragment
                                 .NON_CARD_PAYMENT_METHODS_A2A_TOGGLE_UPDATED_HISTOGRAM,
                         true);
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity(new Bundle());
-        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity(new Bundle());
+        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference();
         assertThat(a2aSwitch.isChecked()).isFalse();
 
         // Set the A2A toggle to on.
@@ -380,8 +379,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                         NonCardPaymentMethodsManagementFragment
                                 .NON_CARD_PAYMENT_METHODS_A2A_TOGGLE_UPDATED_HISTOGRAM,
                         false);
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity(new Bundle());
-        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity(new Bundle());
+        ChromeSwitchPreference a2aSwitch = getA2aSwitchPreference();
         assertThat(a2aSwitch.isChecked()).isTrue();
 
         // Set the A2A toggle to off.
@@ -404,8 +403,8 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                         NonCardPaymentMethodsManagementFragment
                                 .NON_CARD_PAYMENT_METHODS_EWALLET_TOGGLE_UPDATED_HISTOGRAM,
                         true);
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity(new Bundle());
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity(new Bundle());
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
         assertThat(eWalletSwitch.isChecked()).isFalse();
         // Set the eWallet toggle to on.
         ThreadUtils.runOnUiThreadBlocking(
@@ -424,41 +423,40 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                         NonCardPaymentMethodsManagementFragment
                                 .NON_CARD_PAYMENT_METHODS_EWALLET_TOGGLE_UPDATED_HISTOGRAM,
                         false);
-        SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity(new Bundle());
-        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference(activity);
+        mSettingsActivityTestRule.startSettingsActivity(new Bundle());
+        ChromeSwitchPreference eWalletSwitch = getEwalletSwitchPreference();
         assertThat(eWalletSwitch.isChecked()).isTrue();
         // Set the eWallet toggle to off.
         rule.clickOnPreferenceAndWait(eWalletSwitch);
         eWalletToggleEnabledHistogram.assertExpected();
     }
 
-    private static PreferenceScreen getPreferenceScreen(SettingsActivityInterface activity) {
-        return ((NonCardPaymentMethodsManagementFragment) activity.getMainFragment())
-                .getPreferenceScreen();
+    private PreferenceScreen getPreferenceScreen() {
+        return mSettingsActivityTestRule.getFragment().getPreferenceScreen();
     }
 
     private static PrefService getPrefService() {
         return UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
     }
 
-    private static ChromeSwitchPreference getA2aSwitchPreference(SettingsActivityInterface activity) {
+    private ChromeSwitchPreference getA2aSwitchPreference() {
         return (ChromeSwitchPreference)
-                getPreferenceScreen(activity)
+                getPreferenceScreen()
                         .findPreference(NonCardPaymentMethodsManagementFragment.PREFERENCE_KEY_A2A);
     }
 
-    private static ChromeSwitchPreference getEwalletSwitchPreference(SettingsActivityInterface activity) {
+    private ChromeSwitchPreference getEwalletSwitchPreference() {
         return (ChromeSwitchPreference)
-                getPreferenceScreen(activity)
+                getPreferenceScreen()
                         .findPreference(
                                 NonCardPaymentMethodsManagementFragment.PREFERENCE_KEY_EWALLET);
     }
 
-    private static Preference getEwalletPreference(SettingsActivityInterface activity, Ewallet eWallet) {
+    private Preference getEwalletPreference(Ewallet eWallet) {
         String eWalletPrefKey =
                 String.format(
                         NonCardPaymentMethodsManagementFragment.PREFERENCE_KEY_EWALLET_ACCOUNT,
                         eWallet.getInstrumentId());
-        return getPreferenceScreen(activity).findPreference(eWalletPrefKey);
+        return getPreferenceScreen().findPreference(eWalletPrefKey);
     }
 }
