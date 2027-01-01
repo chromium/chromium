@@ -9175,3 +9175,6 @@ crbug.com/601950647 [ Linux Release ] external/wpt/webdriver/tests/classic/eleme
 crbug.com/601950647 [ Android ] external/wpt/webdriver/tests/classic/element_click/user_prompts.py [ Failure Pass ]
 crbug.com/598353020 [ Android ] external/wpt/webdriver/tests/bidi/script/get_realms/type.py [ Failure Pass ]
 crbug.com/601960564 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/create/type.py [ Failure Pass ]
+crbug.com/602103214 [ Android ] external/wpt/webdriver/tests/bidi/input/perform_actions/navigation.py [ Failure Pass ]
+crbug.com/602103214 [ Debug Linux ] external/wpt/webdriver/tests/bidi/browsing_context/context_destroyed/context_destroyed.py [ Failure Pass ]
+crbug.com/602103214 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/context_destroyed/context_destroyed.py [ Failure Pass ]
