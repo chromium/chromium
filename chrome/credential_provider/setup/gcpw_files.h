@@ -11,8 +11,11 @@
 
 namespace credential_provider {
 
-extern base::FilePath::StringType kCredentialProviderSetupExe;
-extern base::FilePath::StringType kCredentialProviderExtensionExe;
+inline constexpr base::FilePath::StringViewType kCredentialProviderSetupExe =
+    FILE_PATH_LITERAL("gcp_setup.exe");
+inline constexpr base::FilePath::StringViewType
+    kCredentialProviderExtensionExe =
+        FILE_PATH_LITERAL("extension\\gcpw_extension.exe");
 
 // Provides a common way of retrieving list of files to copy from 7zip archive
 // into the system folder. Anyone who wants to iterate over these files, need to
