@@ -33,17 +33,14 @@
 #include "chrome/browser/actor/task_ui/buildflags.h"
 #include "chrome/browser/actor/tools/registry/tool_registry.h"
 #include "chrome/browser/actor/tools/tool_result.h"
-#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/page_content_annotations/multi_source_page_context_fetcher.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/common/actor/action_result.h"
-#include "chrome/common/actor_webui.mojom.h"
 #include "chrome/common/buildflags.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
-#include "components/download/content/public/all_download_item_notifier.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/sessions/core/session_id.h"
@@ -54,7 +51,13 @@ class Profile;
 
 namespace content {
 class BrowserContext;
+class DownloadManager;
+class WebContents;
 }  // namespace content
+
+namespace download {
+class DownloadItem;
+}  // namespace download
 
 namespace optimization_guide::proto {
 class AgentContainerConfig;
@@ -115,8 +118,7 @@ class ScopedHeadlessActorSurface {
 // memory until the process is destroyed.
 class ActorKeyedService : public KeyedService,
                           public base::SupportsUserData,
-                          public ProfileObserver,
-                          public download::AllDownloadItemNotifier::Observer {
+                          public ProfileObserver {
  public:
   explicit ActorKeyedService(Profile* profile);
   ActorKeyedService(const ActorKeyedService&) = delete;
@@ -392,12 +394,13 @@ class ActorKeyedService : public KeyedService,
                       SessionID initiator_window_id,
                       CreateActorTabCallback callback);
 
-  // download::AllDownloadItemNotifier::Observer
+  // Forwarding target for the internal download::AllDownloadItemNotifier
+  // observer (kept public for tests).
   void OnDownloadCreated(content::DownloadManager* manager,
-                         download::DownloadItem* item) override;
+                         download::DownloadItem* item);
 
-  // Once the profile is initialized, we can get the DownloadManager for the
-  // download::AllDownloadItemNotifier::Observer
+  // Once the profile is initialized, we can get the DownloadManager for
+  // `download_observer_`.
   void OnProfileInitializationComplete(Profile* profile) override;
 
   class BackgroundActuationObserver : public base::CheckedObserver {
@@ -468,6 +471,8 @@ class ActorKeyedService : public KeyedService,
  private:
   friend class ActorKeyedServiceWithGlicTest;
 
+  class DownloadObserver;
+
   // Placeholder key for the external trigger pending task, which has no
   // triggering context ID until the FCM message arrives.
   struct ExternalTriggerToken {
@@ -525,9 +530,8 @@ class ActorKeyedService : public KeyedService,
   // Serializes journal events to a file when --actor-trace-path is set.
   std::unique_ptr<AggregatedJournalFileSerializer> trace_file_serializer_;
 
-  // download notifier for metrics and the profile observer to help set up the
-  // download notifier.
-  std::unique_ptr<download::AllDownloadItemNotifier> download_notifier_;
+  // Download observer for metrics and the profile observer to help set it up.
+  std::unique_ptr<DownloadObserver> download_observer_;
   base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
 
   // Needs to be declared before the tasks, as they will indirectly have a

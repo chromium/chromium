@@ -13,12 +13,14 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
@@ -81,6 +83,7 @@
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/browser_actuator/public/features.h"
+#include "components/download/content/public/all_download_item_notifier.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
@@ -221,6 +224,30 @@ ActorSurfaceHandle ScopedHeadlessActorSurface::ReleaseOwnership(
   return std::exchange(actor_surface_handle_, ActorSurfaceHandle::Null());
 }
 
+// Kept out of actor_keyed_service.h to avoid pulling
+// all_download_item_notifier.h and its transitive download headers into every
+// includer.
+class ActorKeyedService::DownloadObserver final
+    : public download::AllDownloadItemNotifier::Observer {
+ public:
+  // `manager` and `owner` must be non-null, and `owner` must outlive `this`.
+  DownloadObserver(content::DownloadManager* manager, ActorKeyedService* owner)
+      : owner_(CHECK_DEREF(owner)), notifier_(manager, this) {}
+  DownloadObserver(const DownloadObserver&) = delete;
+  DownloadObserver& operator=(const DownloadObserver&) = delete;
+  ~DownloadObserver() override = default;
+
+  // download::AllDownloadItemNotifier::Observer:
+  void OnDownloadCreated(content::DownloadManager* manager,
+                         download::DownloadItem* item) override {
+    owner_->OnDownloadCreated(manager, item);
+  }
+
+ private:
+  const raw_ref<ActorKeyedService> owner_;
+  download::AllDownloadItemNotifier notifier_;
+};
+
 ActorKeyedService::ActorKeyedService(Profile* profile) : profile_(profile) {
   actor_ui_state_manager_ = std::make_unique<ui::ActorUiStateManager>(*this);
   headless_web_contents_manager_ =
@@ -288,11 +315,11 @@ void ActorKeyedService::OnTraceFileInitDone(bool success) {
 }
 
 void ActorKeyedService::OnProfileInitializationComplete(Profile* profile) {
-  // `download_notifier_` is set up after profile initialization because
+  // `download_observer_` is set up after profile initialization because
   // `GetDownloadManager()` relies on other download services to be fully
   // initialized which may not be true until the profile is initialized.
-  download_notifier_ = std::make_unique<download::AllDownloadItemNotifier>(
-      profile_->GetDownloadManager(), this);
+  download_observer_ =
+      std::make_unique<DownloadObserver>(profile_->GetDownloadManager(), this);
 }
 
 ScopedHeadlessActorSurface ActorKeyedService::CreateHeadlessActorSurface() {
