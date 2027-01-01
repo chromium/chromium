@@ -2,8 +2,8 @@ Name: Tink C++
 Short Name: tink-cc
 URL: https://github.com/tink-crypto/tink-cc
 Version: N/A
-Date: 2026-12-19
-Revision: 46f5a956ccfe6e88a128e169d0d58b88774fbb01
+Date: 2026-12-31
+Revision: 059830c04d7da52fde4ee974b44014f1a290a8e4
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE
