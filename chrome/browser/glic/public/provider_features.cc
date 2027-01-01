@@ -186,4 +186,6 @@ glic::GlicNetworkWarmupFeatureParams PopulateNetworkWarmupFeatureParams(
       params.use_performance_manager);
   return params;
 }
+
+BASE_FEATURE(kGlicWakeTransportSession, base::FEATURE_DISABLED_BY_DEFAULT);
 }  // namespace features

@@ -7,7 +7,6 @@
 #include <string_view>
 
 #include "base/feature_list.h"
-#include "base/types/expected.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/profiles/profile.h"
@@ -22,31 +21,28 @@
 
 namespace glic {
 
-base::expected<void, WakeTransportSessionErrorReason>
-WakeTransportSessionForGlic(Profile* profile, std::string_view session_id) {
-  if (!profile || !profile->IsRegularProfile()) {
-    return base::unexpected(WakeTransportSessionErrorReason::kExecutionFailed);
+bool WakeTransportSessionForGlic(Profile& profile,
+                                 std::string_view session_id) {
+  if (!CanWakeTransportSessionForGlic(profile)) {
+    return false;
   }
   signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile);
+      IdentityManagerFactory::GetForProfile(&profile);
   if (!identity_manager ||
       !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    return base::unexpected(WakeTransportSessionErrorReason::kExecutionFailed);
-  }
-  if (!stream_transport::IsValidSessionId(session_id)) {
-    return base::unexpected(WakeTransportSessionErrorReason::kInvalidArguments);
+    return false;
   }
   stream_transport::TransportService* transport_service =
-      stream_transport::TransportServiceFactory::GetForProfile(profile);
+      stream_transport::TransportServiceFactory::GetForProfile(&profile);
   if (!transport_service) {
-    return base::unexpected(WakeTransportSessionErrorReason::kExecutionFailed);
+    return false;
   }
   stream_transport::TransportSession* session = transport_service->WakeSession(
       session_id, stream_transport::InitIngressSource::kGlic);
   if (!session) {
-    return base::unexpected(WakeTransportSessionErrorReason::kExecutionFailed);
+    return false;
   }
-  if (GetGlicProviderSpec(profile).SupportsFeature(
+  if (GetGlicProviderSpec(&profile).SupportsFeature(
           GlicFeature::kExperimentalTriggering) &&
       base::FeatureList::IsEnabled(
           browser_actuator::
@@ -58,7 +54,13 @@ WakeTransportSessionForGlic(Profile* profile, std::string_view session_id) {
         stream_transport::PayloadType::kExperimentalTriggering,
         /*serialized_payload=*/"");
   }
-  return base::ok();
+  return true;
+}
+
+bool CanWakeTransportSessionForGlic(Profile& profile) {
+  return profile.IsRegularProfile() &&
+         GetGlicProviderSpec(&profile).SupportsFeature(
+             GlicFeature::kWakeTransportSession);
 }
 
 }  // namespace glic

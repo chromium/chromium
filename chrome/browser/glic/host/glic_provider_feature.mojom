@@ -74,4 +74,6 @@ enum GlicFeature {
   kExperimentalTriggeringScreenshot,
   // The small-chip text selection inline cue.
   kSelectionSmallChip,
+  // Waking `stream_transport` sessions from the Glic web client.
+  kWakeTransportSession,
 };

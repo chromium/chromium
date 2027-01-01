@@ -7,31 +7,25 @@
 
 #include <string_view>
 
-#include "base/types/expected.h"
-
 class Profile;
 
 namespace glic {
 
-// Error reasons returned by `WakeTransportSessionForGlic()`.
-enum class WakeTransportSessionErrorReason {
-  // `session_id` is empty, exceeds `kMaxSessionIdLength`, or contains
-  // whitespace or non-printable ASCII characters.
-  kInvalidArguments,
-  // `profile` is ineligible, signed out, or `TransportService::WakeSession()`
-  // failed.
-  kExecutionFailed,
-};
+// Returns whether waking a `stream_transport` session is enabled for
+// `profile` (requires a regular profile whose `GlicProviderSpec` supports
+// `GlicFeature::kWakeTransportSession`).
+bool CanWakeTransportSessionForGlic(Profile& profile);
 
 // Wakes a `stream_transport` session for `session_id` on `profile` via
 // `TransportService::WakeSession()` attributed to `InitIngressSource::kGlic`.
-// Returns `base::ok()` immediately if `session_id` is already active (leaving
-// it untouched), or creates and starts the session. When experimental
-// triggering is enabled for `profile`, also dispatches an empty
-// `kExperimentalTriggering` wake payload (repeat pings on an existing session
-// are deduplicated by `TransportSessionImpl::OnWakeMessage`).
-base::expected<void, WakeTransportSessionErrorReason>
-WakeTransportSessionForGlic(Profile* profile, std::string_view session_id);
+// Returns `true` immediately if `session_id` is already active (leaving it
+// untouched), or creates and starts the session. Returns `false` if waking is
+// disabled for `profile`, the profile is signed out, or
+// `TransportService::WakeSession()` fails. When experimental triggering is
+// enabled for `profile`, also dispatches an empty `kExperimentalTriggering`
+// wake payload (repeat pings on an existing session are deduplicated by
+// `TransportSessionImpl::OnWakeMessage`).
+bool WakeTransportSessionForGlic(Profile& profile, std::string_view session_id);
 
 }  // namespace glic
 

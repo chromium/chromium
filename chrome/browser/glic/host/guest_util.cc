@@ -44,6 +44,7 @@
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/host/glic_guest_observer.h"
+#include "chrome/browser/glic/host/glic_transport_session_util.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util_internal.h"
@@ -1100,6 +1101,8 @@ void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,
   }
   state->enable_action_first_suggestions =
       base::FeatureList::IsEnabled(features::kGlicActionFirstSuggestions);
+  state->enable_wake_transport_session =
+      CanWakeTransportSessionForGlic(*profile);
 }
 
 double GetZoomFactor(PrefService* pref_service) {

@@ -8,12 +8,18 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
+#include "base/values.h"
+#include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
+#include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
@@ -26,6 +32,7 @@
 #include "components/stream_transport/public/transport_service.h"
 #include "components/stream_transport/public/transport_session.h"
 #include "components/stream_transport/test_support/mock_transport_service.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -115,7 +122,8 @@ class GlicTransportSessionUtilTest : public testing::Test {
 TEST_F(GlicTransportSessionUtilTest,
        WakeTransportSessionWakesNewSessionWithoutExperimentalTriggering) {
   InitFeatures(
-      /*enabled_features=*/{browser_actuator::kBrowserActuator,
+      /*enabled_features=*/{features::kGlicWakeTransportSession,
+                            browser_actuator::kBrowserActuator,
                             features::kGlicExperimentalTriggering},
       /*disabled_features=*/{
           browser_actuator::
@@ -132,16 +140,14 @@ TEST_F(GlicTransportSessionUtilTest,
       .WillOnce(Return(&mock_session));
   EXPECT_CALL(mock_session, OnWakeMessage(_, _)).Times(0);
 
-  base::expected<void, WakeTransportSessionErrorReason> result =
-      WakeTransportSessionForGlic(profile.get(), "session_abc_123");
-  EXPECT_TRUE(result.has_value());
+  EXPECT_TRUE(WakeTransportSessionForGlic(*profile, "session_abc_123"));
 }
 
 TEST_F(GlicTransportSessionUtilTest,
        WakeTransportSessionSkipsExperimentalTriggeringWhenProviderDisallows) {
   InitFeatures(
       /*enabled_features=*/
-      {browser_actuator::kBrowserActuator,
+      {features::kGlicWakeTransportSession, browser_actuator::kBrowserActuator,
        browser_actuator::kEnableBrowserActuatorForGlicExperimentalTriggering},
       /*disabled_features=*/{features::kGlicExperimentalTriggering});
 
@@ -156,16 +162,14 @@ TEST_F(GlicTransportSessionUtilTest,
       .WillOnce(Return(&mock_session));
   EXPECT_CALL(mock_session, OnWakeMessage(_, _)).Times(0);
 
-  base::expected<void, WakeTransportSessionErrorReason> result =
-      WakeTransportSessionForGlic(profile.get(), "session_provider_off");
-  EXPECT_TRUE(result.has_value());
+  EXPECT_TRUE(WakeTransportSessionForGlic(*profile, "session_provider_off"));
 }
 
 TEST_F(GlicTransportSessionUtilTest,
        WakeTransportSessionDispatchesExperimentalTriggeringWhenEnabled) {
   InitFeatures(
       /*enabled_features=*/
-      {browser_actuator::kBrowserActuator,
+      {features::kGlicWakeTransportSession, browser_actuator::kBrowserActuator,
        features::kGlicExperimentalTriggering,
        browser_actuator::kEnableBrowserActuatorForGlicExperimentalTriggering});
 
@@ -184,16 +188,14 @@ TEST_F(GlicTransportSessionUtilTest,
                     Eq("")))
       .Times(1);
 
-  base::expected<void, WakeTransportSessionErrorReason> result =
-      WakeTransportSessionForGlic(profile.get(), "session_trigger_456");
-  EXPECT_TRUE(result.has_value());
+  EXPECT_TRUE(WakeTransportSessionForGlic(*profile, "session_trigger_456"));
 }
 
 TEST_F(GlicTransportSessionUtilTest,
        WakeTransportSessionIsIdempotentWhenSessionAlreadyActive) {
   InitFeatures(
       /*enabled_features=*/
-      {browser_actuator::kBrowserActuator,
+      {features::kGlicWakeTransportSession, browser_actuator::kBrowserActuator,
        features::kGlicExperimentalTriggering,
        browser_actuator::kEnableBrowserActuatorForGlicExperimentalTriggering});
 
@@ -202,22 +204,20 @@ TEST_F(GlicTransportSessionUtilTest,
       stream_transport::TransportServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(transport_service, nullptr);
 
-  base::expected<void, WakeTransportSessionErrorReason> first =
-      WakeTransportSessionForGlic(profile.get(), "already_active_session");
-  EXPECT_TRUE(first.has_value());
+  EXPECT_TRUE(WakeTransportSessionForGlic(*profile, "already_active_session"));
   stream_transport::TransportSession* session =
       transport_service->GetSession("already_active_session");
   ASSERT_NE(session, nullptr);
 
-  base::expected<void, WakeTransportSessionErrorReason> second =
-      WakeTransportSessionForGlic(profile.get(), "already_active_session");
-  EXPECT_TRUE(second.has_value());
+  EXPECT_TRUE(WakeTransportSessionForGlic(*profile, "already_active_session"));
   EXPECT_EQ(transport_service->GetSession("already_active_session"), session);
 }
 
-TEST_F(GlicTransportSessionUtilTest, WakeTransportSessionValidatesSessionId) {
+TEST_F(GlicTransportSessionUtilTest,
+       WakeTransportSessionForwardsOpaqueSessionId) {
   InitFeatures(
-      /*enabled_features=*/{browser_actuator::kBrowserActuator},
+      /*enabled_features=*/{features::kGlicWakeTransportSession,
+                            browser_actuator::kBrowserActuator},
       /*disabled_features=*/{
           browser_actuator::
               kEnableBrowserActuatorForGlicExperimentalTriggering});
@@ -226,36 +226,19 @@ TEST_F(GlicTransportSessionUtilTest, WakeTransportSessionValidatesSessionId) {
   std::unique_ptr<TestingProfile> profile = BuildSignedInProfile(&mock_service);
   ASSERT_NE(mock_service, nullptr);
 
-  const std::string max_session_id(stream_transport::kMaxSessionIdLength, 'a');
   MockTransportSession mock_session;
-  EXPECT_CALL(
-      *mock_service,
-      WakeSession(max_session_id, stream_transport::InitIngressSource::kGlic))
+  EXPECT_CALL(*mock_service,
+              WakeSession("opaque-session with spaces",
+                          stream_transport::InitIngressSource::kGlic))
       .WillOnce(Return(&mock_session));
-  base::expected<void, WakeTransportSessionErrorReason> ok_result =
-      WakeTransportSessionForGlic(profile.get(), max_session_id);
-  EXPECT_TRUE(ok_result.has_value());
-
-  const std::string too_long_id(stream_transport::kMaxSessionIdLength + 1, 'a');
-  EXPECT_CALL(*mock_service, WakeSession(_, _)).Times(0);
-  for (std::string_view bad_id :
-       {std::string_view(""), std::string_view(too_long_id),
-        std::string_view("has space"), std::string_view("has\ttab"),
-        std::string_view("has\nnewline"),
-        std::string_view("has\x7f"
-                         "del"),
-        std::string_view("has\x80utf8")}) {
-    SCOPED_TRACE(bad_id);
-    base::expected<void, WakeTransportSessionErrorReason> result =
-        WakeTransportSessionForGlic(profile.get(), bad_id);
-    EXPECT_EQ(result, base::unexpected(
-                          WakeTransportSessionErrorReason::kInvalidArguments));
-  }
+  EXPECT_TRUE(
+      WakeTransportSessionForGlic(*profile, "opaque-session with spaces"));
 }
 
 TEST_F(GlicTransportSessionUtilTest,
        WakeTransportSessionReturnsExecutionFailedWhenWakeSessionReturnsNull) {
-  InitFeatures(/*enabled_features=*/{browser_actuator::kBrowserActuator});
+  InitFeatures(/*enabled_features=*/{features::kGlicWakeTransportSession,
+                                     browser_actuator::kBrowserActuator});
 
   NiceMock<MockTransportService>* mock_service = nullptr;
   std::unique_ptr<TestingProfile> profile = BuildSignedInProfile(&mock_service);
@@ -265,15 +248,13 @@ TEST_F(GlicTransportSessionUtilTest,
       *mock_service,
       WakeSession("session_err", stream_transport::InitIngressSource::kGlic))
       .WillOnce(Return(nullptr));
-  base::expected<void, WakeTransportSessionErrorReason> res =
-      WakeTransportSessionForGlic(profile.get(), "session_err");
-  EXPECT_EQ(
-      res, base::unexpected(WakeTransportSessionErrorReason::kExecutionFailed));
+  EXPECT_FALSE(WakeTransportSessionForGlic(*profile, "session_err"));
 }
 
 TEST_F(GlicTransportSessionUtilTest,
        WakeTransportSessionRejectsSignedOutRegularProfile) {
-  InitFeatures(/*enabled_features=*/{browser_actuator::kBrowserActuator});
+  InitFeatures(/*enabled_features=*/{features::kGlicWakeTransportSession,
+                                     browser_actuator::kBrowserActuator});
 
   NiceMock<MockTransportService>* mock_service = nullptr;
   std::unique_ptr<TestingProfile> profile = BuildRegularProfile(&mock_service);
@@ -281,48 +262,104 @@ TEST_F(GlicTransportSessionUtilTest,
 
   EXPECT_CALL(*mock_service, WakeSession(_, _)).Times(0);
 
-  base::expected<void, WakeTransportSessionErrorReason> result =
-      WakeTransportSessionForGlic(profile.get(), "session_signed_out");
-  EXPECT_EQ(result, base::unexpected(
-                        WakeTransportSessionErrorReason::kExecutionFailed));
+  EXPECT_FALSE(WakeTransportSessionForGlic(*profile, "session_signed_out"));
+}
+
+TEST_F(GlicTransportSessionUtilTest,
+       WakeTransportSessionFailsWhenBrowserActuatorDisabled) {
+  InitFeatures(/*enabled_features=*/{features::kGlicWakeTransportSession},
+               /*disabled_features=*/{browser_actuator::kBrowserActuator});
+
+  std::unique_ptr<TestingProfile> profile = BuildSignedInProfile(nullptr);
+  EXPECT_FALSE(CanWakeTransportSessionForGlic(*profile));
+  EXPECT_FALSE(WakeTransportSessionForGlic(*profile, "session_disabled"));
 }
 
 TEST_F(GlicTransportSessionUtilTest,
        WakeTransportSessionFailsWhenTransportServiceUnavailable) {
-  InitFeatures(/*enabled_features=*/{},
-               /*disabled_features=*/{browser_actuator::kBrowserActuator});
+  InitFeatures(/*enabled_features=*/{features::kGlicWakeTransportSession,
+                                     browser_actuator::kBrowserActuator});
 
-  std::unique_ptr<TestingProfile> profile = BuildSignedInProfile(nullptr);
-  base::expected<void, WakeTransportSessionErrorReason> result =
-      WakeTransportSessionForGlic(profile.get(), "session_disabled");
-  EXPECT_EQ(result, base::unexpected(
-                        WakeTransportSessionErrorReason::kExecutionFailed));
+  TestingProfile::Builder builder;
+  builder.AddTestingFactory(
+      stream_transport::TransportServiceFactory::GetInstance(),
+      base::BindRepeating(
+          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            return nullptr;
+          }));
+  std::unique_ptr<TestingProfile> profile =
+      IdentityTestEnvironmentProfileAdaptor::
+          CreateProfileForIdentityTestEnvironment(builder);
+  IdentityTestEnvironmentProfileAdaptor adaptor(profile.get());
+  adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
 
-  // Session ID validation runs before looking up `TransportService`, so
-  // invalid arguments still report `kInvalidArguments` when the service is
-  // unavailable.
-  EXPECT_EQ(
-      WakeTransportSessionForGlic(profile.get(), ""),
-      base::unexpected(WakeTransportSessionErrorReason::kInvalidArguments));
+  ASSERT_TRUE(CanWakeTransportSessionForGlic(*profile));
+  ASSERT_EQ(
+      stream_transport::TransportServiceFactory::GetForProfile(profile.get()),
+      nullptr);
+  EXPECT_FALSE(WakeTransportSessionForGlic(*profile, "session_no_service"));
 }
 
 TEST_F(GlicTransportSessionUtilTest,
-       WakeTransportSessionFailsForNullAndOffTheRecordProfiles) {
-  InitFeatures(/*enabled_features=*/{browser_actuator::kBrowserActuator});
+       WakeTransportSessionFailsWhenGlicWakeTransportSessionDisabled) {
+  InitFeatures(/*enabled_features=*/{browser_actuator::kBrowserActuator},
+               /*disabled_features=*/{features::kGlicWakeTransportSession});
 
-  base::expected<void, WakeTransportSessionErrorReason> null_result =
-      WakeTransportSessionForGlic(nullptr, "session_null_profile");
-  EXPECT_EQ(
-      null_result,
-      base::unexpected(WakeTransportSessionErrorReason::kExecutionFailed));
+  NiceMock<MockTransportService>* mock_service = nullptr;
+  std::unique_ptr<TestingProfile> profile = BuildSignedInProfile(&mock_service);
+  ASSERT_NE(mock_service, nullptr);
+  EXPECT_FALSE(CanWakeTransportSessionForGlic(*profile));
+  EXPECT_CALL(*mock_service, WakeSession(_, _)).Times(0);
+
+  EXPECT_FALSE(WakeTransportSessionForGlic(*profile, "session_flag_disabled"));
+}
+
+TEST_F(GlicTransportSessionUtilTest,
+       WakeTransportSessionFailsForOffTheRecordProfile) {
+  InitFeatures(/*enabled_features=*/{features::kGlicWakeTransportSession,
+                                     browser_actuator::kBrowserActuator});
 
   std::unique_ptr<TestingProfile> profile = BuildSignedInProfile(nullptr);
   Profile* otr_profile = profile->GetOffTheRecordProfile(
       Profile::OTRProfileID::PrimaryID(), /*create_if_needed=*/true);
-  base::expected<void, WakeTransportSessionErrorReason> otr_result =
-      WakeTransportSessionForGlic(otr_profile, "session_otr_profile");
-  EXPECT_EQ(otr_result, base::unexpected(
-                            WakeTransportSessionErrorReason::kExecutionFailed));
+  EXPECT_FALSE(
+      WakeTransportSessionForGlic(*otr_profile, "session_otr_profile"));
+}
+
+TEST_F(GlicTransportSessionUtilTest, WakeTransportSessionRejectsGeicProfile) {
+  InitFeatures(
+      /*enabled_features=*/{features::kGlicWakeTransportSession,
+                            browser_actuator::kBrowserActuator, features::kGeic,
+                            features::kGeicActuation});
+
+  auto pref_service =
+      std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+  RegisterUserProfilePrefs(pref_service->registry());
+  pref_service->SetManagedPref(
+      prefs::kGlicGeminiEnterpriseUrl,
+      base::Value("https://business.gemini.google/home/cid/abc123"));
+
+  NiceMock<MockTransportService>* mock_service = nullptr;
+  TestingProfile::Builder builder;
+  builder.SetPrefService(std::move(pref_service));
+  builder.AddTestingFactory(
+      stream_transport::TransportServiceFactory::GetInstance(),
+      base::BindRepeating(&BuildMockTransportService, &mock_service));
+  std::unique_ptr<TestingProfile> profile =
+      IdentityTestEnvironmentProfileAdaptor::
+          CreateProfileForIdentityTestEnvironment(builder);
+  IdentityTestEnvironmentProfileAdaptor adaptor(profile.get());
+  adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  ASSERT_NE(mock_service, nullptr);
+  ASSERT_EQ(GetGlicProviderSpec(profile.get()).GetSettingsSectionId(),
+            kGeminiEnterpriseSettingsSectionId);
+
+  EXPECT_FALSE(CanWakeTransportSessionForGlic(*profile));
+  EXPECT_CALL(*mock_service, WakeSession(_, _)).Times(0);
+
+  EXPECT_FALSE(WakeTransportSessionForGlic(*profile, "session_geic"));
 }
 
 }  // namespace
