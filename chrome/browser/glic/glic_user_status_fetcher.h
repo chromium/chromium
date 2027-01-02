@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_GLIC_GLIC_USER_STATUS_FETCHER_H_
 #define CHROME_BROWSER_GLIC_GLIC_USER_STATUS_FETCHER_H_
 
+#include <memory>
+
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
@@ -17,9 +19,12 @@
 #include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "google_apis/common/request_sender.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "url/gurl.h"
+
+namespace google_apis {
+class RequestSender;
+}  // namespace google_apis
 
 namespace optimization_guide::prefs {
 enum class GeminiSettingsPolicyState;

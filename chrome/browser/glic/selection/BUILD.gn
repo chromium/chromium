@@ -240,6 +240,7 @@ if (!is_android) {
       "//content/test:test_support",
       "//extensions/common",
       "//net:test_support",
+      "//services/network/public/cpp",
       "//services/network/public/mojom",
       "//testing/gtest",
       "//third_party/blink/public/common:headers",
