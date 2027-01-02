@@ -8973,3 +8973,7 @@ crbug.com/602180167 [ Android ] external/wpt/webdriver/tests/classic/element_sen
 crbug.com/602180167 [ Linux Release ] external/wpt/webdriver/tests/classic/element_click/bubbling.py [ Failure Pass ]
 crbug.com/602180167 [ Android ] external/wpt/webdriver/tests/classic/element_click/bubbling.py [ Failure Pass ]
 crbug.com/602180167 [ Android ] external/wpt/webdriver/tests/bidi/input/perform_actions/pointer_mouse_multiclick.py [ Failure Pass ]
+crbug.com/602180167 [ Linux Release ] external/wpt/webdriver/tests/classic/element_click/iframe.py [ Failure Pass ]
+crbug.com/602180167 [ Android ] external/wpt/webdriver/tests/classic/element_click/iframe.py [ Failure Pass ]
+crbug.com/602180167 [ Linux Release ] external/wpt/webdriver/tests/classic/element_send_keys/iframe.py [ Failure Pass ]
+crbug.com/602180167 [ Android ] external/wpt/webdriver/tests/classic/element_send_keys/iframe.py [ Failure Pass ]
