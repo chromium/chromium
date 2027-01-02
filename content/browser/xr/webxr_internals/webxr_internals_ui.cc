@@ -11,8 +11,8 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "device/vr/buildflags/buildflags.h"
-
 #include "device/vr/public/cpp/features.h"
+#include "services/network/public/mojom/content_security_policy.mojom-shared.h"
 
 namespace content {
 

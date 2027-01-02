@@ -17,6 +17,7 @@
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/url_constants.h"
+#include "services/network/public/mojom/content_security_policy.mojom-shared.h"
 #include "ui/base/webui/resource_path.h"
 #include "ui/webui/mojo_web_ui_controller.h"
 #include "ui/webui/resources/grit/webui_resources.h"

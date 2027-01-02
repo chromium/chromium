@@ -19,6 +19,7 @@
 #include "chrome/grit/side_panel_read_anything_resources.h"
 #include "chrome/grit/side_panel_read_anything_resources_map.h"
 #include "chrome/grit/side_panel_shared_resources_map.h"
+#include "services/network/public/mojom/content_security_policy.mojom-shared.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
