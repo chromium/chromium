@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid: an absolutely positioned column-flow grid with auto-fill rows gets narrower when the containing block that sets its height gets taller</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#auto-repeat">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#definite">
+<link rel="match" href="out-of-flow-grid-auto-fill-rows-height-change-001-ref.html">
+<meta name="assert" content="The grid's height comes from top and bottom, so after its containing block gets taller more rows fit, the items flow into one column, and the grid's max-content width shrinks to that column.">
+<style>
+.containing-block {
+    position: relative;
+    height: 100px;
+    margin-bottom: 10px;
+}
+.grid {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(auto-fill, 50px);
+    grid-auto-columns: 50px;
+    background-color: green;
+}
+</style>
+<p>Test passes if there are two green rectangles, 50px wide and 200px tall.</p>
+<div class="containing-block" style="display: flex"><div class="grid"><div></div><div></div><div></div><div></div></div></div>
+<div class="containing-block"><div></div><div class="grid"><div></div><div></div><div></div><div></div></div></div>
+<script>
+document.body.offsetHeight;
+for (const containingBlock of document.querySelectorAll(".containing-block"))
+    containingBlock.style.height = "200px";
+</script>

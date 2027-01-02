@@ -1,0 +1,14 @@
+<!doctype html>
+<title>CSS Reference</title>
+<style>
+.row { display: flex; width: 300px; margin-bottom: 10px; }
+.column { display: flex; flex-direction: column; width: 100px; margin-bottom: 10px; }
+.item { overflow: hidden; background: green; }
+.row > .item { width: 100px; height: 50px; }
+.column > .item { width: 50px; height: 100px; }
+.content { width: 20px; height: 20px; }
+.sibling { width: 50px; height: 50px; background: blue; }
+</style>
+<div class="row"><div class="item" style="flex-basis: content"><div class="content" style="width: 60px"></div></div><div class="sibling"></div></div>
+<div class="row"><div class="item" style="flex-basis: max-content"><div class="content" style="width: 60px"></div></div><div class="sibling"></div></div>
+<div class="column"><div class="item" style="flex-basis: 50%"><div class="content" style="height: 60px"></div></div><div class="sibling"></div></div>

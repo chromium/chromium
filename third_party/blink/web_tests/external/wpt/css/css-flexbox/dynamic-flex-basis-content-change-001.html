@@ -1,0 +1,28 @@
+<!doctype html>
+<title>CSS Flexbox Test: Dynamic change to the content of a clipping flex item whose flex basis is a content size</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#flex-basis-property">
+<link rel="match" href="dynamic-flex-basis-content-change-001-ref.html">
+<meta name="assert" content="A flex item whose flex basis is its content size is resized when its content changes, even when it has a fixed size and clips its overflow.">
+<style>
+.row { display: flex; width: 300px; margin-bottom: 10px; }
+.column { display: flex; flex-direction: column; width: 100px; margin-bottom: 10px; }
+.item { overflow: hidden; background: green; }
+.row > .item { width: 100px; height: 50px; }
+.column > .item { width: 50px; height: 100px; }
+.content { width: 20px; height: 20px; }
+.sibling { width: 50px; height: 50px; background: blue; }
+</style>
+<div class="row"><div class="item" style="flex-basis: content"><div class="content" id="content"></div></div><div class="sibling"></div></div>
+<div class="row"><div class="item" style="flex-basis: max-content"><div class="content" id="maxContent"></div></div><div class="sibling"></div></div>
+<!-- A percentage flex basis in a flex container with an indefinite main size is content. -->
+<div class="column"><div class="item" style="flex-basis: 50%"><div class="content" id="percentage"></div></div><div class="sibling"></div></div>
+<script>
+onload = () => {
+  window.unused = content.offsetTop;
+  // Lay out after each change, so that each one is laid out on its own.
+  for (const [element, property] of [[content, "width"], [maxContent, "width"], [percentage, "height"]]) {
+    element.style[property] = "60px";
+    window.unused = element.offsetTop;
+  }
+};
+</script>

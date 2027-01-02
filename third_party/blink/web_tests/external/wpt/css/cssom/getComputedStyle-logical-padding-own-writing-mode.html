@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSSOM: getComputedStyle maps a percentage logical padding with the box's own writing mode when its containing block changes size</title>
+<link rel="help" href="https://drafts.csswg.org/cssom/#resolved-values">
+<link rel="help" href="https://drafts.csswg.org/css-logical-1/#box">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="outOfFlowContainingBlock" style="position: relative; width: 200px; height: 20px">
+    <div style="display: flex; writing-mode: vertical-rl">
+        <div id="outOfFlowFlexChild" style="position: absolute; padding-right: 10%"></div>
+    </div>
+</div>
+<div id="orthogonalContainingBlock" style="width: 200px">
+    <div id="orthogonalChild" style="writing-mode: vertical-rl; padding-right: 10%"></div>
+</div>
+<script>
+function testAfterContainingBlockResize(description, containingBlock, target)
+{
+    test(() => {
+        document.body.offsetHeight;
+        assert_equals(getComputedStyle(target).paddingBlockStart, "20px", "before the resize");
+        containingBlock.style.width = "400px";
+        assert_equals(getComputedStyle(target).paddingBlockStart, "40px", "after the resize");
+    }, description);
+}
+testAfterContainingBlockResize("padding-block-start of an absolutely positioned child of a flex container whose writing mode differs from its containing block's", outOfFlowContainingBlock, outOfFlowFlexChild);
+testAfterContainingBlockResize("padding-block-start of a block whose writing mode differs from its containing block's", orthogonalContainingBlock, orthogonalChild);
+</script>
