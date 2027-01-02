@@ -570,10 +570,6 @@ shared_library("remoting_core") {
     "uuid.lib",
     "wtsapi32.lib",
   ]
-
-  if (is_clang) {
-    cflags = [ "-Wno-header-hygiene" ]
-  }
 }
 
 executable("remoting_desktop") {
