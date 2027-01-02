@@ -21,20 +21,21 @@
 let borderBoxBlockSize = null;
 let borderBoxInlineSize = null;
 
-function rafPromise() {
-  return new Promise(requestAnimationFrame);
-}
-
-async function setSize(width, height) {
+function setSize(width, height) {
   iframe.contentWindow.postMessage({
     msgName: "setSize",
     width: width,
     height: height
   }, "*");
+}
 
-  await rafPromise();
-  await rafPromise();
-  await rafPromise();
+// The iframe can be in another process, which reports the size in a message, so
+// there's no fixed number of frames after which the new size is known here.
+function waitForSize(t, inlineSize, blockSize) {
+  return t.step_wait(() => {
+    return borderBoxInlineSize === inlineSize &&
+           borderBoxBlockSize === blockSize;
+  }, `Observed size should become ${inlineSize}x${blockSize}`);
 }
 
 promise_setup(() => {
@@ -57,24 +58,18 @@ promise_setup(() => {
 });
 
 promise_test(async t => {
-  await setSize("200px", "100px");
-
-  assert_equals(borderBoxInlineSize, 200);
-  assert_equals(borderBoxBlockSize, 100)
+  setSize("200px", "100px");
+  await waitForSize(t, 200, 100);
 }, "Cross-origin observer responds to explicitly set physical size");
 
 promise_test(async t => {
   // Initial iframe size is 300x200
-  await setSize("50vw", "50vh");
-  assert_equals(borderBoxInlineSize, 150);
-  assert_equals(borderBoxBlockSize, 100);
+  setSize("50vw", "50vh");
+  await waitForSize(t, 150, 100);
 
   iframe.style.width = "400px";
   iframe.style.height = "500px";
-  await setSize("50vw", "50vh");
-
-  assert_equals(borderBoxInlineSize, 200);
-  assert_equals(borderBoxBlockSize, 250);
+  await waitForSize(t, 200, 250);
 }, "When size is viewport-dependant, cross-origin observer responds to viewport size changes");
 
 </script>
