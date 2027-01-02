@@ -46,6 +46,10 @@ class SiteBasedSearchToolRequest : public TabToolRequest {
   // JSON argument key for the search query string parameter.
   static constexpr std::string_view kQueryParam = "query";
 
+  // JSON argument key for the optional tab disposition override parameter.
+  static constexpr std::string_view kOpenDispositionParam =
+      kTabOpenDispositionParamName;
+
   SiteBasedSearchToolRequest(
       ActorSurfaceHandle actor_surface_handle,
       GURL site_url,

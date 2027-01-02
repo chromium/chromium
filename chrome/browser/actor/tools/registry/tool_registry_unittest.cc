@@ -41,6 +41,7 @@
 #include "chrome/browser/actor/tools/select_tool_request.h"
 #include "chrome/browser/actor/tools/site_based_search_tool_request.h"
 #include "chrome/browser/actor/tools/switch_tab_tool_request.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
@@ -1139,6 +1140,28 @@ TEST(ToolRegistryTest, SiteBasedSearchToolDefinition) {
               HasParamOfType(SiteBasedSearchToolRequest::kUrlParam, "string"));
   EXPECT_THAT(*definition,
               RequiresParam(SiteBasedSearchToolRequest::kUrlParam));
+  EXPECT_THAT(*definition,
+              HasParamOfType(SiteBasedSearchToolRequest::kOpenDispositionParam,
+                             "string"));
+  EXPECT_THAT(*definition,
+              testing::Not(RequiresParam(
+                  SiteBasedSearchToolRequest::kOpenDispositionParam)));
+
+  const base::DictValue* properties =
+      definition->declaration.parameters_json_schema.FindDict("properties");
+  ASSERT_TRUE(properties);
+  const base::DictValue* target_tab_prop =
+      properties->FindDict(SiteBasedSearchToolRequest::kOpenDispositionParam);
+  ASSERT_TRUE(target_tab_prop);
+  const base::ListValue* enum_list = target_tab_prop->FindList("enum");
+  ASSERT_TRUE(enum_list);
+  std::vector<std::string> actual_enum;
+  for (const base::Value& item : *enum_list) {
+    ASSERT_TRUE(item.is_string());
+    actual_enum.push_back(item.GetString());
+  }
+  EXPECT_THAT(actual_enum,
+              testing::ElementsAreArray(actor::kTabOpenDispositionValues));
 }
 
 TEST(ToolRegistryTest, GetAllToolsContainsSiteBasedSearchTool) {

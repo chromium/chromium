@@ -162,7 +162,10 @@ std::optional<ToolDefinition> SiteBasedSearchToolRequest::GetToolDefinition() {
       .SetToolParameterSchema(
           ToolSchemaBuilder()
               .AddStringProperty(kUrlParam, kUrlParamDescription)
-              .AddStringProperty(kQueryParam, kQueryParamDescription))
+              .AddStringProperty(kQueryParam, kQueryParamDescription)
+              .AddOptionalStringEnumProperty(
+                  kOpenDispositionParam, kTabOpenDispositionParamDescription,
+                  kTabOpenDispositionValues))
       .Build();
 }
 

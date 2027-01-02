@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/optional_ref.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/webui_url_constants.h"
@@ -236,6 +237,31 @@ TEST_F(TabDispositionTest, ResolveTabDisposition_CustomDse) {
                               GURL("https://example.com/article"), target),
         ResolvedTabDisposition::kNewForegroundTab);
   }
+}
+
+TEST_F(TabDispositionTest, ParseTabOpenDispositionParam) {
+  EXPECT_EQ(ParseTabOpenDispositionParam(base::DictValue()),
+            TabDisposition::kDefault);
+
+  EXPECT_EQ(ParseTabOpenDispositionParam(base::DictValue().Set(
+                kTabOpenDispositionParamName, "current_tab")),
+            TabDisposition::kExistingTab);
+  EXPECT_EQ(ParseTabOpenDispositionParam(
+                base::DictValue().Set(kTabOpenDispositionParamName, "new_tab")),
+            TabDisposition::kNewForegroundTab);
+
+  EXPECT_EQ(ParseTabOpenDispositionParam(
+                base::DictValue().Set(kTabOpenDispositionParamName, "")),
+            std::nullopt);
+  EXPECT_EQ(ParseTabOpenDispositionParam(
+                base::DictValue().Set(kTabOpenDispositionParamName, "invalid")),
+            std::nullopt);
+  EXPECT_EQ(ParseTabOpenDispositionParam(
+                base::DictValue().Set(kTabOpenDispositionParamName, true)),
+            std::nullopt);
+  EXPECT_EQ(ParseTabOpenDispositionParam(
+                base::DictValue().Set(kTabOpenDispositionParamName, 1)),
+            std::nullopt);
 }
 
 }  // namespace

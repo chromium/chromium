@@ -54,6 +54,7 @@
 #include "chrome/browser/actor/tools/select_tool_request.h"
 #include "chrome/browser/actor/tools/site_based_search_tool_request.h"
 #include "chrome/browser/actor/tools/switch_tab_tool_request.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
 #include "chrome/browser/actor/tools/template_url_search_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
@@ -110,10 +111,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
-#endif
-
-#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
-#include "chrome/browser/actor/tools/tab_disposition.h"
 #endif
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
@@ -683,17 +680,29 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   // Defined here rather than taken from the registry: default-engine search is
   // implemented by TemplateUrlSearchToolRequest with a nullopt site_url, which
   // is internal and not exposed in the registry. Defining perform_search
-  // locally exposes a fixed-argument default-search tool to the model without
-  // optional parameters.
+  // locally exposes a fixed-argument default-search tool with an optional
+  // `target_tab` override.
+  base::ListValue perform_search_target_tab_enum;
+  for (std::string_view value : actor::kTabOpenDispositionValues) {
+    perform_search_target_tab_enum.Append(value);
+  }
   actor::ToolDeclaration perform_search(
       "perform_search", "Search using the default search engine.",
       base::DictValue()
           .Set("type", "object")
-          .Set("properties", base::DictValue().Set(
-                                 "query", base::DictValue()
-                                              .Set("type", "string")
-                                              .Set("description",
-                                                   "The terms to search for.")))
+          .Set("properties",
+               base::DictValue()
+                   .Set("query",
+                        base::DictValue()
+                            .Set("type", "string")
+                            .Set("description", "The terms to search for."))
+                   .Set(actor::kTabOpenDispositionParamName,
+                        base::DictValue()
+                            .Set("type", "string")
+                            .Set("enum",
+                                 std::move(perform_search_target_tab_enum))
+                            .Set("description",
+                                 actor::kTabOpenDispositionParamDescription)))
           .Set("required", base::ListValue().Append("query")),
       {});
   tools.emplace_back(std::move(perform_search),
@@ -1302,23 +1311,33 @@ void ToolController::PerformSearch(const base::DictValue& arguments,
     return;
   }
 
+  const std::optional<actor::TabDisposition> tab_disposition =
+      actor::ParseTabOpenDispositionParam(arguments);
+  if (!tab_disposition.has_value()) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            "Invalid target_tab argument"));
+    return;
+  }
+
   bool opens_new_tab = false;
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   if (content::WebContents* contents =
           session_controller_->GetVoiceFocusedWebContents()) {
     opens_new_tab =
-        actor::ResolveTabDisposition(actor::TabDisposition::kDefault,
-                                     *GetProfile(),
+        actor::ResolveTabDisposition(*tab_disposition, *GetProfile(),
                                      contents->GetLastCommittedURL()) !=
         actor::ResolvedTabDisposition::kExistingTab;
   }
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 
   PerformActionOnTrackedContents(
-      [&query](actor::ActorSurfaceHandle actor_surface_handle)
+      [&query, tab_disposition = *tab_disposition](
+          actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::TemplateUrlSearchToolRequest>(
-            actor_surface_handle, /*site_url=*/std::nullopt, *query);
+            actor_surface_handle, /*site_url=*/std::nullopt, *query,
+            tab_disposition);
       },
       std::move(callback), opens_new_tab);
 }
@@ -1508,6 +1527,15 @@ void ToolController::SiteBasedSearch(const base::DictValue& arguments,
     return;
   }
 
+  const std::optional<actor::TabDisposition> tab_disposition =
+      actor::ParseTabOpenDispositionParam(arguments);
+  if (!tab_disposition.has_value()) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            "Invalid target_tab argument"));
+    return;
+  }
+
   // The model often names a site without a scheme (e.g. "amazon.com").
   GURL site_url(*url);
   if (!site_url.is_valid() || !site_url.has_host()) {
@@ -1519,8 +1547,7 @@ void ToolController::SiteBasedSearch(const base::DictValue& arguments,
   if (content::WebContents* contents =
           session_controller_->GetVoiceFocusedWebContents()) {
     opens_new_tab =
-        actor::ResolveTabDisposition(actor::TabDisposition::kDefault,
-                                     *GetProfile(),
+        actor::ResolveTabDisposition(*tab_disposition, *GetProfile(),
                                      contents->GetLastCommittedURL(),
                                      site_url) !=
         actor::ResolvedTabDisposition::kExistingTab;
@@ -1528,10 +1555,11 @@ void ToolController::SiteBasedSearch(const base::DictValue& arguments,
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 
   PerformActionOnTrackedContents(
-      [&site_url, &query](actor::ActorSurfaceHandle actor_surface_handle)
+      [&site_url, &query, tab_disposition = *tab_disposition](
+          actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::SiteBasedSearchToolRequest>(
-            actor_surface_handle, site_url, *query);
+            actor_surface_handle, site_url, *query, tab_disposition);
       },
       std::move(callback), opens_new_tab);
 }

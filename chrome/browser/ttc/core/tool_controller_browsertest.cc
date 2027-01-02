@@ -59,6 +59,7 @@
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
 #include "chrome/browser/actor/tools/site_based_search_tool_request.h"
 #include "chrome/browser/actor/tools/switch_tab_tool_request.h"
+#include "chrome/browser/actor/tools/tab_disposition.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
@@ -686,6 +687,247 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   EXPECT_EQ(
       web_contents()->GetLastCommittedURL(),
       embedded_https_test_server().GetURL("b.com", "/title2.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       PerformSearchExplicitCurrentTabOnContentPageReusesTab) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("a.com", "/title1.html")));
+  TabListInterface* tab_list = this->tab_list();
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  TemplateURLData data;
+  data.SetShortName(u"test");
+  data.SetKeyword(u"test");
+  data.SetURL(embedded_https_test_server()
+                  .GetURL("example.com", "/title1.html?q={searchTerms}")
+                  .spec());
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  ASSERT_TRUE(template_url);
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = "perform_search";
+  tool_request.arguments.Set("query", "kittens");
+  tool_request.arguments.Set(actor::kTabOpenDispositionParamName,
+                             "current_tab");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TRUE(response.Ok());
+  EXPECT_EQ(tab_list->GetTabCount(), 1);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(),
+            embedded_https_test_server().GetURL("example.com",
+                                                "/title1.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ToolControllerBrowserTest,
+    PerformSearchExplicitNewTabOnSearchResultsPageOpensNewTab) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  TemplateURLData data;
+  data.SetShortName(u"test");
+  data.SetKeyword(u"test");
+  data.SetURL(embedded_https_test_server()
+                  .GetURL("example.com", "/title1.html?q={searchTerms}")
+                  .spec());
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  ASSERT_TRUE(template_url);
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+  const GURL serp_url = embedded_https_test_server().GetURL(
+      "example.com", "/title1.html?q=puppies");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), serp_url));
+  TabListInterface* tab_list = this->tab_list();
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = "perform_search";
+  tool_request.arguments.Set("query", "kittens");
+  tool_request.arguments.Set(actor::kTabOpenDispositionParamName, "new_tab");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TRUE(response.Ok());
+  ASSERT_EQ(tab_list->GetTabCount(), 2);
+  EXPECT_EQ(tab_list->GetTab(0)->GetContents()->GetLastCommittedURL(),
+            serp_url);
+  EXPECT_EQ(tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL(),
+            embedded_https_test_server().GetURL("example.com",
+                                                "/title1.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       PerformSearchInvalidTargetTabFails) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = "perform_search";
+  tool_request.arguments.Set("query", "kittens");
+  tool_request.arguments.Set(actor::kTabOpenDispositionParamName, "invalid");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kArgumentsInvalid);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       SiteBasedSearchExplicitCurrentTabOnOtherSiteReusesTab) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("a.com", "/title1.html")));
+  TabListInterface* tab_list = this->tab_list();
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+
+  const GURL site_url = embedded_https_test_server().GetURL("b.com", "/");
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  TemplateURLData data;
+  data.SetShortName(u"b");
+  data.SetKeyword(TemplateURL::GenerateKeyword(site_url));
+  data.SetURL(embedded_https_test_server()
+                  .GetURL("b.com", "/title2.html?q={searchTerms}")
+                  .spec());
+  ASSERT_TRUE(template_url_service->Add(std::make_unique<TemplateURL>(data)));
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name =
+      std::string(actor::SiteBasedSearchToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kUrlParam,
+                             base::StrCat({"b.com:", site_url.GetPort()}));
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kQueryParam,
+                             "kittens");
+  tool_request.arguments.Set(
+      actor::SiteBasedSearchToolRequest::kOpenDispositionParam, "current_tab");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TRUE(response.Ok());
+  EXPECT_EQ(tab_list->GetTabCount(), 1);
+  EXPECT_EQ(
+      web_contents()->GetLastCommittedURL(),
+      embedded_https_test_server().GetURL("b.com", "/title2.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       SiteBasedSearchExplicitNewTabOnSameSiteOpensNewTab) {
+  const GURL start_url =
+      embedded_https_test_server().GetURL("b.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  TabListInterface* tab_list = this->tab_list();
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+
+  const GURL site_url = embedded_https_test_server().GetURL("b.com", "/");
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  TemplateURLData data;
+  data.SetShortName(u"b");
+  data.SetKeyword(TemplateURL::GenerateKeyword(site_url));
+  data.SetURL(embedded_https_test_server()
+                  .GetURL("b.com", "/title2.html?q={searchTerms}")
+                  .spec());
+  ASSERT_TRUE(template_url_service->Add(std::make_unique<TemplateURL>(data)));
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name =
+      std::string(actor::SiteBasedSearchToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kUrlParam,
+                             base::StrCat({"b.com:", site_url.GetPort()}));
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kQueryParam,
+                             "kittens");
+  tool_request.arguments.Set(
+      actor::SiteBasedSearchToolRequest::kOpenDispositionParam, "new_tab");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TRUE(response.Ok());
+  ASSERT_EQ(tab_list->GetTabCount(), 2);
+  EXPECT_EQ(tab_list->GetTab(0)->GetContents()->GetLastCommittedURL(),
+            start_url);
+  EXPECT_EQ(
+      tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL(),
+      embedded_https_test_server().GetURL("b.com", "/title2.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       SiteBasedSearchInvalidTargetTabFails) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name =
+      std::string(actor::SiteBasedSearchToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kUrlParam,
+                             "https://example.com");
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kQueryParam,
+                             "kittens");
+  tool_request.arguments.Set(
+      actor::SiteBasedSearchToolRequest::kOpenDispositionParam, "invalid");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kArgumentsInvalid);
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchMissingUrl) {
@@ -4189,6 +4431,24 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       perform_search_schema.FindList("required");
   ASSERT_TRUE(perform_search_required);
   EXPECT_EQ(*perform_search_required, base::ListValue().Append("query"));
+
+  const std::string* perform_search_target_tab_type =
+      perform_search_schema.FindStringByDottedPath(base::StrCat(
+          {"properties.", actor::kTabOpenDispositionParamName, ".type"}));
+  ASSERT_TRUE(perform_search_target_tab_type);
+  EXPECT_EQ(*perform_search_target_tab_type, "string");
+
+  const base::ListValue* perform_search_target_tab_enum =
+      perform_search_schema.FindListByDottedPath(base::StrCat(
+          {"properties.", actor::kTabOpenDispositionParamName, ".enum"}));
+  ASSERT_TRUE(perform_search_target_tab_enum);
+  std::vector<std::string> actual_perform_search_target_tab_enum;
+  for (const base::Value& item : *perform_search_target_tab_enum) {
+    ASSERT_TRUE(item.is_string());
+    actual_perform_search_target_tab_enum.push_back(item.GetString());
+  }
+  EXPECT_THAT(actual_perform_search_target_tab_enum,
+              testing::ElementsAreArray(actor::kTabOpenDispositionValues));
 
   const ToolDefinition& click = tools[expected_tools.size() + 1];
   EXPECT_EQ(click.declaration.name, actor::ClickToolRequest::kModelFacingName);

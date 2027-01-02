@@ -4,11 +4,14 @@
 
 #include "chrome/browser/actor/tools/tab_disposition.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/types/optional_ref.h"
+#include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -95,6 +98,25 @@ bool IsDefaultSearchProviderHomePage(
 }
 
 }  // namespace
+
+std::optional<TabDisposition> ParseTabOpenDispositionParam(
+    const base::DictValue& arguments) {
+  const base::Value* value = arguments.Find(kTabOpenDispositionParamName);
+  if (!value) {
+    return TabDisposition::kDefault;
+  }
+  if (!value->is_string()) {
+    return std::nullopt;
+  }
+  const std::string& target_tab = value->GetString();
+  if (target_tab == kTabOpenDispositionCurrentTab) {
+    return TabDisposition::kExistingTab;
+  }
+  if (target_tab == kTabOpenDispositionNewTab) {
+    return TabDisposition::kNewForegroundTab;
+  }
+  return std::nullopt;
+}
 
 ResolvedTabDisposition ResolveExplicitTabDisposition(
     TabDisposition disposition) {
