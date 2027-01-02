@@ -28,7 +28,8 @@ MediaInterfaceFactory::MediaInterfaceFactory(
 MediaInterfaceFactory::MediaInterfaceFactory(
     scoped_refptr<base::SingleThreadTaskRunner> task_runner,
     mojo::PendingRemote<media::mojom::InterfaceFactory> interface_factory)
-    : media_interface_factory_(std::move(interface_factory)),
+    : interface_broker_(nullptr),
+      media_interface_factory_(std::move(interface_factory)),
       task_runner_(std::move(task_runner)) {
   // `interface_broker_` remains null, but we don't need it since we already
   // have `media_interface_factory_`.

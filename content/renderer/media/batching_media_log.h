@@ -67,7 +67,7 @@ class CONTENT_EXPORT BatchingMediaLog : public media::MediaLog {
 
   std::string MediaEventToMessageString(const media::MediaLogRecord& event);
 
-  scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
+  const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 
   // |lock_| protects access to all of the following member variables.  It
   // allows any render process thread to AddEvent(), while preserving their

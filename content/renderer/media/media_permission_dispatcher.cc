@@ -51,7 +51,6 @@ MediaPermissionDispatcher::MediaPermissionDispatcher(
           // Use `kInternalMedia` rather than `kPermission` so media permission
           // replies are not deferred during user gestures when playback starts.
           render_frame->GetTaskRunner(blink::TaskType::kInternalMedia)),
-      next_request_id_(0),
       render_frame_(render_frame) {
   DCHECK(render_frame_);
   weak_ptr_ = weak_factory_.GetWeakPtr();

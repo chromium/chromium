@@ -110,7 +110,7 @@ class CONTENT_EXPORT RendererWebMediaPlayerDelegate final
 
   // Flag for gating if players should ever transition to a stale state after a
   // period of inactivity.
-  bool allow_idle_cleanup_ = true;
+  const bool allow_idle_cleanup_;
 
   // Tracks which players have entered an idle state. After some period of
   // inactivity these players will be notified and become stale.

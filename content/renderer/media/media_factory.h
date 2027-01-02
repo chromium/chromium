@@ -175,13 +175,13 @@ class MediaFactory {
 
   // The render frame we're helping. RenderFrameImpl owns this factory, so the
   // pointer will always be valid.
-  raw_ptr<RenderFrameImpl> render_frame_;
+  const raw_ptr<RenderFrameImpl> render_frame_;
 
   // The media interface provider attached to this frame, lazily initialized.
   std::unique_ptr<MediaInterfaceFactory> media_interface_factory_;
 
   // Injected callback for requesting overlay routing tokens.
-  media::RequestRoutingTokenCallback request_routing_token_cb_;
+  const media::RequestRoutingTokenCallback request_routing_token_cb_;
 
   // Manages play, pause notifications for WebMediaPlayer implementations; its
   // lifetime is tied to the RenderFrame via the RenderFrameObserver interface.

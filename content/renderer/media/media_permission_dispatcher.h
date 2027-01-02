@@ -83,8 +83,8 @@ class MediaPermissionDispatcher : public media::MediaPermission {
   // Callback for |permission_service_| connection errors.
   void OnPermissionServiceConnectionError();
 
-  scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
-  uint32_t next_request_id_;
+  const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
+  uint32_t next_request_id_ = 0;
   RequestMap requests_;
   mojo::Remote<blink::mojom::PermissionService> permission_service_;
 
