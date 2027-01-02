@@ -19,6 +19,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/ptr_util.h"
+#include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/strings/strcat_win.h"
 #include "base/strings/utf_string_conversions.h"
@@ -229,8 +230,8 @@ namespace credential_provider {
 // static
 WinHttpUrlFetcher::CreatorCallback*
 WinHttpUrlFetcher::GetCreatorFunctionStorage() {
-  static CreatorCallback creator_for_testing;
-  return &creator_for_testing;
+  static base::NoDestructor<CreatorCallback> creator_for_testing;
+  return creator_for_testing.get();
 }
 
 // static

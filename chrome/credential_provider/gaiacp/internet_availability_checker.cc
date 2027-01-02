@@ -56,10 +56,10 @@ void InternetAvailabilityChecker::SetInstanceForTesting(
 // static
 InternetAvailabilityChecker**
 InternetAvailabilityChecker::GetInstanceStorage() {
-  static InternetAvailabilityChecker instance;
-  static InternetAvailabilityChecker* instance_storage = &instance;
-
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static InternetAvailabilityChecker* instance =
+      new InternetAvailabilityChecker();
+  return &instance;
 }
 
 InternetAvailabilityChecker::InternetAvailabilityChecker() = default;

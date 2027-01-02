@@ -10,6 +10,7 @@
 #include <ntstatus.h>
 
 #include "base/compiler_specific.h"
+#include "base/no_destructor.h"
 #include "base/win/ntsecapi_shim.h"
 #include "chrome/credential_provider/gaiacp/gcp_utils.h"
 #include "chrome/credential_provider/gaiacp/logging.h"
@@ -18,8 +19,8 @@ namespace credential_provider {
 
 // static
 ScopedLsaPolicy::CreatorCallback* ScopedLsaPolicy::GetCreatorCallbackStorage() {
-  static CreatorCallback creator_for_testing;
-  return &creator_for_testing;
+  static base::NoDestructor<CreatorCallback> creator_for_testing;
+  return creator_for_testing.get();
 }
 
 // static

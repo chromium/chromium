@@ -19,9 +19,9 @@ TokenGenerator* TokenGenerator::Get() {
 
 // static
 TokenGenerator** TokenGenerator::GetInstanceStorage() {
-  static TokenGenerator instance;
-  static TokenGenerator* instance_storage = &instance;
-  return &instance_storage;
+  // Intentionally leaked to avoid an exit-time destructor.
+  static TokenGenerator* instance = new TokenGenerator();
+  return &instance;
 }
 
 TokenGenerator::TokenGenerator() = default;
