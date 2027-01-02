@@ -22,7 +22,6 @@
 #import "ios/web/public/web_state_observer.h"
 #import "net/http/http_request_headers.h"
 #import "net/http/http_util.h"
-#import "services/network/public/cpp/resource_request_body.h"
 
 namespace web {
 

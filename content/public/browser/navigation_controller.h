@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -29,6 +28,7 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/referrer.h"
+#include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/blink/public/common/navigation/navigation_policy.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/navigation/was_activated_option.mojom.h"
@@ -41,7 +41,6 @@ class RefCountedString;
 }  // namespace base
 
 namespace network {
-class ResourceRequestBody;
 class SharedURLLoaderFactory;
 }  // namespace network
 

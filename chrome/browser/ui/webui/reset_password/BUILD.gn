@@ -34,7 +34,6 @@ if (safe_browsing_mode != 0) {
       "//content/public/browser",
       "//content/public/common",
       "//mojo/public/cpp/bindings",
-      "//services/network/public/cpp:cpp_base",
       "//ui/base",
       "//ui/webui",
     ]
