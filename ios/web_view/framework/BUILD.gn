@@ -61,7 +61,10 @@ source_set("web_view_sources") {
 
   public_deps = ios_web_view_deps
   deps = [ "//components/version_info:channel" ]
-  configs += [ ":config" ]
+  configs += [
+    ":config",
+    "//ios/web_view:nullability_warnings",
+  ]
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
@@ -98,7 +101,10 @@ if (current_toolchain == _framework_toolchain) {
       "//testing/gtest:ios_coverage_utils",
     ]
 
-    configs += [ ":config" ]
+    configs += [
+      ":config",
+      "//ios/web_view:nullability_warnings",
+    ]
   }
 } else {
   _output_name = ios_web_view_output_name

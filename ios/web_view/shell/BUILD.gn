@@ -58,6 +58,8 @@ source_set("shell_auth_service_interface") {
 source_set("shell_auth_service_fake_impl") {
   sources = [ "shell_auth_service_fake.m" ]
 
+  configs += [ "//ios/web_view:nullability_warnings" ]
+
   deps = [
     ":shell_auth_service_interface",
     "//ios/web_view/framework:web_view+link",
@@ -72,6 +74,8 @@ source_set("shell_risk_data_loader_interface") {
 
 source_set("shell_risk_data_loader_fake_impl") {
   sources = [ "shell_risk_data_loader_fake.m" ]
+
+  configs += [ "//ios/web_view:nullability_warnings" ]
 
   deps = [
     ":shell_risk_data_loader_interface",
@@ -91,6 +95,8 @@ source_set("shell_trusted_vault_provider_interface") {
 source_set("shell_trusted_vault_provider_fake_impl") {
   sources = [ "shell_trusted_vault_provider_fake.m" ]
 
+  configs += [ "//ios/web_view:nullability_warnings" ]
+
   deps = [
     ":shell_trusted_vault_provider_interface",
     "//ios/web_view/framework:web_view+link",
@@ -109,6 +115,8 @@ source_set("shell") {
     "shell_view_controller.h",
     "shell_view_controller.m",
   ]
+
+  configs += [ "//ios/web_view:nullability_warnings" ]
 
   deps = [
     ":shell_auth_service_interface",
