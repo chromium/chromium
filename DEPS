@@ -3267,7 +3267,7 @@ deps = {
   'src/third_party/vulkan-validation-layers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-ValidationLayers@69265bf5ee2ef024f8c76b2d254e50f7c5557f8d',
 
   'src/third_party/vulkan_memory_allocator':
-    Var('chromium_git') + '/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git' + '@' + '82a9d47e4f9d91f0e32d2b6acd9714fcee1933a0',
+    Var('chromium_git') + '/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git' + '@' + '59307ab5aeb660b7353d99302558eceb3bc61ddb',
 
   # Display server protocol for Linux.
   'src/third_party/wayland/src': {
