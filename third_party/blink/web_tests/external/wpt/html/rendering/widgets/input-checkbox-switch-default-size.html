@@ -1,0 +1,89 @@
+<!doctype html>
+<title>Switch rendering uses the resolved control size</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/input.html#attr-input-switch">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#the-input-element-as-a-checkbox-and-radio-button-widgets">
+<link rel="match" href="input-checkbox-switch-default-size-ref.html">
+<style>
+  .cases {
+    display: grid;
+    grid-template-columns: repeat(4, 180px);
+    grid-auto-rows: 120px;
+    gap: 8px;
+  }
+  .vertical-rl input { writing-mode: vertical-rl; }
+  .vertical-lr input { writing-mode: vertical-lr; }
+  .inline-size input { inline-size: 64px; }
+  .block-size input { block-size: 32px; }
+  .min-block-size input { min-block-size: 32px; }
+  .max-block-size input { max-block-size: 12px; }
+  .percent input { inline-size: 40%; block-size: 50%; }
+  .aspect-ratio input { inline-size: 64px; aspect-ratio: 4; }
+  .contain input {
+    contain: size;
+    contain-intrinsic-block-size: 32px;
+    inline-size: 64px;
+  }
+  .zoom input { zoom: 1.25; }
+  .flex { display: flex; height: 40px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 70px);
+    height: 40px;
+  }
+  .appearance-none input {
+    appearance: none;
+    inline-size: 40px;
+    block-size: 20px;
+    background: green;
+  }
+</style>
+<div class="cases">
+  <div>
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div dir="rtl">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="vertical-rl">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="vertical-lr">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="inline-size">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="block-size">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="min-block-size">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="max-block-size">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="percent">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="aspect-ratio">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="contain">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="zoom">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="flex">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="grid">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div class="appearance-none">
+    <input type="checkbox" switch> <input type="checkbox" switch checked>
+  </div>
+  <div>
+    <input type="checkbox" checked> <input type="radio" checked>
+  </div>
+</div>

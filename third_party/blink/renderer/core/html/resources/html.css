@@ -843,6 +843,7 @@ input[type="checkbox" i] {
 @supports blink-feature(HTMLSwitchAttribute) {
     input[type="checkbox" i][switch] {
         cursor: pointer;
+        position: relative;
         margin: 3px;
         padding: 0;
         border: none;
@@ -854,9 +855,8 @@ input[type="checkbox" i] {
     input[type="checkbox" i][switch]::-internal-switch-track {
         display: none;
         container-type: size;
-        position: relative;
-        inline-size: 100%;
-        block-size: 100%;
+        position: absolute;
+        inset: 0;
         box-sizing: border-box;
         border-radius: 9999px;
         overflow: hidden;
