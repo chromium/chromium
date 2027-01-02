@@ -1,0 +1,11 @@
+<!doctype html>
+<title>CSS Reference</title>
+<style>
+.container { display: inline-block; vertical-align: top; margin-right: 10px; background: blue; }
+.box { overflow: hidden; background: green; }
+.content { width: 20px; height: 20px; }
+</style>
+<div class="container"><div class="box" style="width: 10px; height: 50px; min-width: max-content"><div class="content" style="width: 60px"></div></div></div>
+<div class="container"><div class="box" style="width: 50px; height: 10px; min-height: max-content"><div class="content" style="height: 60px"></div></div></div>
+<div class="container"><div class="box" style="width: 200px; height: 50px; max-width: max-content"><div class="content" style="width: 60px"></div></div></div>
+<div class="container"><div class="box" style="width: 50px; height: 200px; max-height: max-content"><div class="content" style="height: 60px"></div></div></div>

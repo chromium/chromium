@@ -1,0 +1,25 @@
+<!doctype html>
+<title>CSS Sizing Test: Dynamic change to the content of a clipping box whose min or max size is an intrinsic size keyword</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#min-size-properties">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#max-size-properties">
+<link rel="match" href="dynamic-min-max-sizing-keyword-content-change-001-ref.html">
+<meta name="assert" content="A box with a fixed size whose min or max size is an intrinsic size keyword is resized when its content changes, and its container follows, even when it clips its overflow.">
+<style>
+.container { display: inline-block; vertical-align: top; margin-right: 10px; background: blue; }
+.box { overflow: hidden; background: green; }
+.content { width: 20px; height: 20px; }
+</style>
+<div class="container"><div class="box" style="width: 10px; height: 50px; min-width: max-content"><div class="content" id="minWidth"></div></div></div>
+<div class="container"><div class="box" style="width: 50px; height: 10px; min-height: max-content"><div class="content" id="minHeight"></div></div></div>
+<div class="container"><div class="box" style="width: 200px; height: 50px; max-width: max-content"><div class="content" id="maxWidth"></div></div></div>
+<div class="container"><div class="box" style="width: 50px; height: 200px; max-height: max-content"><div class="content" id="maxHeight"></div></div></div>
+<script>
+onload = () => {
+  window.unused = minWidth.offsetTop;
+  // Lay out after each change, so that each one is laid out on its own.
+  for (const [content, property] of [[minWidth, "width"], [minHeight, "height"], [maxWidth, "width"], [maxHeight, "height"]]) {
+    content.style[property] = "60px";
+    window.unused = content.offsetTop;
+  }
+};
+</script>
