@@ -8,6 +8,8 @@
 #import <IOKit/pwr_mgt/IOPMLib.h>
 #include <stdint.h>
 
+#include <memory>
+
 #include "base/containers/flat_set.h"
 #include "base/run_loop.h"
 #include "ui/display/display_observer.h"
@@ -68,6 +70,8 @@ class VirtualDisplayUtilMac : public VirtualDisplayUtil,
   static const DisplayParams k1280x1800;
 
  private:
+  struct DisplayMap;
+
   class DisplaySleepBlocker {
    public:
     DisplaySleepBlocker();
@@ -104,6 +108,7 @@ class VirtualDisplayUtilMac : public VirtualDisplayUtil,
   raw_ptr<Screen> screen_;
   base::flat_set<int64_t> waiting_for_ids_;
   std::unique_ptr<base::RunLoop> run_loop_;
+  std::unique_ptr<DisplayMap> display_map_;
 
   DisplaySleepBlocker display_sleep_blocker_;
 };

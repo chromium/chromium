@@ -104,9 +104,6 @@ namespace {
 
 static bool g_need_display_removal_workaround = true;
 
-// A global singleton that tracks the current set of mocked displays.
-std::map<int64_t, CGVirtualDisplay * __strong> g_display_map;
-
 // A helper function for creating virtual display and return CGVirtualDisplay
 // object.
 CGVirtualDisplay* CreateVirtualDisplay(int width,
@@ -306,7 +303,14 @@ uint64_t SynthesizeSerialNumber() {
 
 namespace display::test {
 
-VirtualDisplayUtilMac::VirtualDisplayUtilMac(Screen* screen) : screen_(screen) {
+// Tracks the current set of mocked displays for a VirtualDisplayUtilMac
+// instance. Kept in the .mm file so CGVirtualDisplay stays private.
+struct VirtualDisplayUtilMac::DisplayMap {
+  std::map<int64_t, CGVirtualDisplay * __strong> displays;
+};
+
+VirtualDisplayUtilMac::VirtualDisplayUtilMac(Screen* screen)
+    : screen_(screen), display_map_(std::make_unique<DisplayMap>()) {
   CHECK(screen);
   screen->AddObserver(this);
 }
@@ -322,8 +326,9 @@ int64_t VirtualDisplayUtilMac::AddDisplay(const DisplayParams& display_params) {
 }
 
 void VirtualDisplayUtilMac::RemoveDisplay(int64_t display_id) {
-  auto it = g_display_map.find(display_id);
-  CHECK(it != g_display_map.end(), base::NotFatalUntil::M163);
+  auto& display_map = display_map_->displays;
+  auto it = display_map.find(display_id);
+  CHECK(it != display_map.end(), base::NotFatalUntil::M163);
 
   // The first display removal has known flaky timeouts if removed
   // individually. Remove another display simultaneously during the first
@@ -331,14 +336,14 @@ void VirtualDisplayUtilMac::RemoveDisplay(int64_t display_id) {
   // TODO(crbug.com/40148077): Resolve this defect in a more hermetic manner.
   if (g_need_display_removal_workaround) {
     const int64_t tmp_display_id = AddDisplay(0, k1920x1080);
-    auto tmp_it = g_display_map.find(tmp_display_id);
-    CHECK(tmp_it != g_display_map.end(), base::NotFatalUntil::M163);
+    auto tmp_it = display_map.find(tmp_display_id);
+    CHECK(tmp_it != display_map.end(), base::NotFatalUntil::M163);
 
     waiting_for_ids_.insert(display_id);
     waiting_for_ids_.insert(tmp_display_id);
 
-    g_display_map.erase(it);
-    g_display_map.erase(tmp_it);
+    display_map.erase(it);
+    display_map.erase(tmp_it);
 
     g_need_display_removal_workaround = false;
 
@@ -347,7 +352,7 @@ void VirtualDisplayUtilMac::RemoveDisplay(int64_t display_id) {
     return;
   }
 
-  g_display_map.erase(it);
+  display_map.erase(it);
 
   // TODO(crbug.com/40148077): Please remove this log or replace it with
   // [D]CHECK() ASAP when the TEST is stable.
@@ -363,7 +368,8 @@ void VirtualDisplayUtilMac::RemoveDisplay(int64_t display_id) {
 }
 
 void VirtualDisplayUtilMac::ResetDisplays() {
-  int display_count = g_display_map.size();
+  auto& display_map = display_map_->displays;
+  int display_count = display_map.size();
 
   // TODO(crbug.com/40148077): Please remove this log or replace it with
   // [D]CHECK() ASAP when the TEST is stable.
@@ -375,15 +381,15 @@ void VirtualDisplayUtilMac::ResetDisplays() {
   }
 
   if (display_count == 1 && g_need_display_removal_workaround) {
-    RemoveDisplay(g_display_map.begin()->first);
+    RemoveDisplay(display_map.begin()->first);
     return;
   }
 
-  for (const auto& [id, display] : g_display_map) {
+  for (const auto& [id, display] : display_map) {
     waiting_for_ids_.insert(id);
   }
 
-  g_display_map.clear();
+  display_map.clear();
 
   StartWaiting();
 }
@@ -423,8 +429,9 @@ int64_t VirtualDisplayUtilMac::AddDisplay(int64_t serial_number,
             << " - serial number: " << serial_number << "(" << id
             << "). WaitForDisplay success.";
 
-  CHECK(!g_display_map[id], base::NotFatalUntil::M163);
-  g_display_map[id] = display;
+  auto& display_map = display_map_->displays;
+  CHECK(!display_map[id], base::NotFatalUntil::M163);
+  display_map[id] = display;
 
   return id;
 }

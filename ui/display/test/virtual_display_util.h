@@ -6,6 +6,7 @@
 #define UI_DISPLAY_TEST_VIRTUAL_DISPLAY_UTIL_H_
 
 #include <memory>
+#include <string_view>
 
 #include "ui/display/display_observer.h"
 #include "ui/gfx/geometry/size.h"
@@ -19,7 +20,7 @@ namespace test {
 struct DISPLAY_EXPORT DisplayParams {
   gfx::Size resolution;
   gfx::Vector2d dpi = gfx::Vector2d(96, 96);
-  std::string description;
+  std::string_view description;
 };
 
 bool constexpr operator<(const display::test::DisplayParams& a,
