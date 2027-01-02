@@ -32,7 +32,6 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
-#include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/client_security_state.mojom-forward.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-forward.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-forward.h"
@@ -63,6 +62,7 @@ class GURL;
 class SkBitmap;
 
 namespace network {
+struct ParsedPermissionsPolicyDeclaration;
 class PermissionsPolicy;
 }  // namespace network
 
@@ -964,7 +964,7 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
   virtual const network::PermissionsPolicy* GetPermissionsPolicy() = 0;
 
   // Returns the parsed permissions policy header for this frame.
-  virtual const network::ParsedPermissionsPolicy&
+  virtual const std::vector<network::ParsedPermissionsPolicyDeclaration>&
   GetPermissionsPolicyHeader() = 0;
 
   // Returns true if the queried PermissionsPolicyFeature is allowed by
