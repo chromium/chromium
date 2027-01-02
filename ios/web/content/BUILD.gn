@@ -70,6 +70,7 @@ source_set("content") {
     "//ios/web/public/session/proto:proto_util",
     "//ios/web/util",
     "//ios/web/webui",
+    "//services/network/public/cpp:cpp_base",
     "//third_party/abseil-cpp:absl",
   ]
 }

@@ -407,6 +407,7 @@ static_library("safe_browsing") {
       "//components/variations/service",
       "//components/version_info",
       "//content/public/browser",
+      "//services/network/public/cpp",
       "//services/preferences/public/mojom",
     ]
 
@@ -600,7 +601,6 @@ static_library("safe_browsing") {
         "//crypto",
         "//extensions/browser",
         "//net",
-        "//services/network/public/cpp",
         "//third_party/abseil-cpp:absl",
       ]
       if (is_mac) {

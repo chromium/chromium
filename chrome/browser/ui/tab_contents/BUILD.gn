@@ -69,6 +69,7 @@ source_set("impl") {
     "//content/public/common",
     "//extensions/buildflags",
     "//net",
+    "//services/network/public/cpp:cpp_base",
     "//skia",
     "//third_party/blink/public/common:headers",
     "//ui/base",
