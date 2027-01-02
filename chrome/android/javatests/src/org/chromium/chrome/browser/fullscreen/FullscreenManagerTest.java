@@ -38,8 +38,6 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.layouts.LayoutManager;
-import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.omnibox.UrlBar;
 import org.chromium.chrome.browser.tab.Tab;
@@ -52,8 +50,11 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.TabThumbnailsLoadedCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabSelectedCondition;
+import org.chromium.chrome.test.transit.tabmodel.TabThumbnailsCapturedCarryOn;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.content_public.browser.WebContents;
@@ -151,6 +152,10 @@ public class FullscreenManagerTest {
                             + "    </p>"
                             + "</body>"
                             + "</html>");
+    // Slower emulator builds can exceed ConditionWaiter.MAX_TIME_TO_POLL (5000 ms) while Hub
+    // finishes thumbnail capture, layout transitions, and unresponsive-renderer browser-controls
+    // updates.
+    private static final long HUB_TRANSITION_TIMEOUT_MS = 10000L;
 
     @Before
     public void setUp() {
@@ -816,22 +821,7 @@ public class FullscreenManagerTest {
     })
     public void testControlsShownOnUnresponsiveRendererUponExitingTabSwitcherModeLegacy()
             throws Exception {
-        FullscreenManagerTestUtils.disableBrowserOverrides();
-        WebPageStation page = mActivityTestRule.startOnUrl(LONG_HTML_TEST_PAGE);
-
-        ChromeTabbedActivity activity = page.getActivity();
-        Tab tab = page.getTab();
-        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(
-                activity, /* showControls= */ false);
-
-        setTabSwitcherModeAndWait(true);
-        final TabWebContentsDelegateAndroid delegate = TabTestUtils.getTabWebContentsDelegate(tab);
-        PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, delegate::rendererUnresponsive);
-        setTabSwitcherModeAndWait(false);
-
-        FullscreenManagerTestUtils.waitForBrowserControlsPosition(activity, 0);
-
-        PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, delegate::rendererResponsive);
+        verifyControlsShownOnUnresponsiveRendererUponExitingTabSwitcherMode();
     }
 
     @Test
@@ -847,6 +837,10 @@ public class FullscreenManagerTest {
     })
     public void testControlsShownOnUnresponsiveRendererUponExitingTabSwitcherMode()
             throws Exception {
+        verifyControlsShownOnUnresponsiveRendererUponExitingTabSwitcherMode();
+    }
+
+    private void verifyControlsShownOnUnresponsiveRendererUponExitingTabSwitcherMode() {
         FullscreenManagerTestUtils.disableBrowserOverrides();
         WebPageStation page = mActivityTestRule.startOnUrl(LONG_HTML_TEST_PAGE);
 
@@ -855,14 +849,29 @@ public class FullscreenManagerTest {
         FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(
                 activity, /* showControls= */ false);
 
-        setTabSwitcherModeAndWait(true);
+        RegularTabSwitcherStation tabSwitcher = new RegularTabSwitcherStation();
+        TabThumbnailsCapturedCarryOn thumbnailsCaptured =
+                new TabThumbnailsCapturedCarryOn(
+                        page.getTabModelSelector(), /* isIncognito= */ false);
+        thumbnailsCaptured.setParent(tabSwitcher);
+        page.runOnUiThreadTo(
+                        () ->
+                                activity.getLayoutManager()
+                                        .showLayout(LayoutType.HUB, /* animate= */ false))
+                .withTimeout(HUB_TRANSITION_TIMEOUT_MS)
+                .enterStateAnd(thumbnailsCaptured)
+                .waitForAnd(new TabThumbnailsLoadedCondition(tabSwitcher.recyclerViewElement))
+                .arriveAt(tabSwitcher);
         final TabWebContentsDelegateAndroid delegate = TabTestUtils.getTabWebContentsDelegate(tab);
-        PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, delegate::rendererUnresponsive);
-        setTabSwitcherModeAndWait(false);
+        ThreadUtils.runOnUiThreadBlocking(delegate::rendererUnresponsive);
+        tabSwitcher
+                .selectTabAtCardIndexTo(0)
+                .withTimeout(HUB_TRANSITION_TIMEOUT_MS)
+                .reach(WebPageStation.newBuilder().withIncognito(false).inSelectedTab());
 
-        FullscreenManagerTestUtils.waitForBrowserControlsPosition(activity, 0);
-
-        PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, delegate::rendererResponsive);
+        // WebPageStation's default ToolbarFacility already checks
+        // BrowserControlsOffsetCondition.shown().
+        ThreadUtils.runOnUiThreadBlocking(delegate::rendererResponsive);
     }
 
     @Test
@@ -1230,17 +1239,6 @@ public class FullscreenManagerTest {
                             SelectionPopupController.fromWebContents(tab.getWebContents());
                     return !controller.isFocusedNodeEditable();
                 });
-    }
-
-    /**
-     * Enter or exit the tab switcher with animations and wait for the scene to change.
-     *
-     * @param inSwitcher Whether to enter or exit the tab switcher.
-     */
-    private void setTabSwitcherModeAndWait(boolean inSwitcher) {
-        LayoutManager layoutManager = mActivityTestRule.getActivity().getLayoutManager();
-        @LayoutType int layout = inSwitcher ? LayoutType.HUB : LayoutType.BROWSING;
-        LayoutTestUtils.startShowingAndWaitForLayout(layoutManager, layout, false);
     }
 
     @Test
