@@ -15,8 +15,10 @@ bool NativeInitializationHook(base::android::LibraryProcessType) {
   // Setup a working test environment for the network service in case it's used.
   // Only create this object in the utility process, so that its members don't
   // interfere with other test objects in the browser process.
-  static std::unique_ptr<content::NetworkServiceTestHelper>
-      network_service_test_helper = content::NetworkServiceTestHelper::Create();
+  // Intentionally leaked to avoid an exit-time destructor.
+  [[maybe_unused]] static content::NetworkServiceTestHelper*
+      network_service_test_helper =
+          content::NetworkServiceTestHelper::Create().release();
 
   return android::OnJNIOnLoadInit();
 }
