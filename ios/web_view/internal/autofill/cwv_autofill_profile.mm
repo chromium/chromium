@@ -114,6 +114,10 @@
   [self setValue:email forType:autofill::EMAIL_ADDRESS];
 }
 
+- (BOOL)isAccountProfile {
+  return _internalProfile->IsAccountProfile();
+}
+
 #pragma mark - NSObject
 
 - (NSString*)debugDescription {

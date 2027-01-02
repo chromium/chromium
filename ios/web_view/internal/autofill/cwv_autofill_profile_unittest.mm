@@ -96,4 +96,16 @@ TEST_F(CWVAutofillProfileTest, ModifyProperties) {
   EXPECT_NSEQ(new_email, cwv_profile.email);
 }
 
+// Tests that only profiles from the user's account are account profiles.
+TEST_F(CWVAutofillProfileTest, IsAccountProfile) {
+  autofill::AutofillProfile local_profile = autofill::test::GetFullProfile();
+  CWVAutofillProfile* cwv_local_profile =
+      [[CWVAutofillProfile alloc] initWithProfile:local_profile];
+  EXPECT_FALSE(cwv_local_profile.accountProfile);
+
+  CWVAutofillProfile* cwv_account_profile = [[CWVAutofillProfile alloc]
+      initWithProfile:local_profile.ConvertToAccountProfile()];
+  EXPECT_TRUE(cwv_account_profile.accountProfile);
+}
+
 }  // namespace ios_web_view

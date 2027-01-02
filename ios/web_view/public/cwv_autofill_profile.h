@@ -36,6 +36,10 @@ CWV_EXPORT
 // The email. e.g. "hjs@aol.com".
 @property(nonatomic, copy, nullable) NSString* email;
 
+// Whether this profile comes from the signed in user's Google Account. NO for
+// profiles that are not in the account, such as those saved while signed out.
+@property(nonatomic, readonly, getter=isAccountProfile) BOOL accountProfile;
+
 - (instancetype)init NS_UNAVAILABLE;
 
 @end

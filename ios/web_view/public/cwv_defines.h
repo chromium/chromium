@@ -172,4 +172,7 @@
 // Supports -[CWVEarlyInitFlags autofillSubmissionDetection*Enabled].
 #define IOS_WEB_VIEW_SUPPORTS_AUTOFILL_SUBMISSION_DETECTION_FLAGS 1
 
+// Supports -[CWVAutofillProfile isAccountProfile].
+#define IOS_WEB_VIEW_SUPPORTS_AUTOFILL_PROFILE_IS_ACCOUNT_PROFILE 1
+
 #endif  // IOS_WEB_VIEW_PUBLIC_CWV_DEFINES_H_
